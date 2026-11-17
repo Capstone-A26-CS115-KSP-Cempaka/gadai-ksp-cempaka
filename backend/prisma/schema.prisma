@@ -1,0 +1,12 @@
+// Skema basis data Microsoft SQL Server (Azure SQL Database).
+// Model/tabel dikerjakan di tugas ClickUp "Setup Azure SQL + skema Prisma".
+// Setelah menambah model: npm run prisma:migrate
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}

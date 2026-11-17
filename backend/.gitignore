@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+coverage/
+dist/
+*.log
+.DS_Store
+.vscode/
+.idea/
+# Jangan pernah commit data asli koperasi, KTP, atau dump database
+data/private/
+*.bak
+*.bacpac

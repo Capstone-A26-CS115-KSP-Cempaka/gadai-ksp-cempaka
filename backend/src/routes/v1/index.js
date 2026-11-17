@@ -1,0 +1,35 @@
+import { Router } from 'express';
+import healthRoutes from '../../modules/health/health.routes.js';
+import authRoutes from '../../modules/auth/auth.routes.js';
+import pendaftaranRoutes from '../../modules/pendaftaran/pendaftaran.routes.js';
+import anggotaRoutes from '../../modules/anggota/anggota.routes.js';
+import katalogRoutes from '../../modules/katalog/katalog.routes.js';
+import pengajuanRoutes from '../../modules/pengajuan/pengajuan.routes.js';
+import transaksiRoutes from '../../modules/transaksi/transaksi.routes.js';
+import buktiBayarRoutes from '../../modules/bukti-bayar/bukti-bayar.routes.js';
+import rekeningKoperasiRoutes from '../../modules/rekening-koperasi/rekening-koperasi.routes.js';
+import pemantauanRoutes from '../../modules/pemantauan/pemantauan.routes.js';
+import notifikasiRoutes from '../../modules/notifikasi/notifikasi.routes.js';
+import asistenRoutes from '../../modules/asisten/asisten.routes.js';
+import ringkasanRoutes from '../../modules/ringkasan/ringkasan.routes.js';
+
+// Semua alamat API diawali /api/v1 (lihat src/app.js).
+const router = Router();
+
+router.use('/health', healthRoutes);
+router.use('/auth', authRoutes);
+router.use('/pendaftaran', pendaftaranRoutes);
+router.use('/anggota', anggotaRoutes);
+router.use('/katalog', katalogRoutes);
+router.use('/pengajuan', pengajuanRoutes);
+router.use('/transaksi', transaksiRoutes);
+router.use('/bukti-bayar', buktiBayarRoutes);
+router.use('/rekening-koperasi', rekeningKoperasiRoutes);
+router.use('/pemantauan', pemantauanRoutes);
+router.use('/notifikasi', notifikasiRoutes);
+router.use('/asisten', asistenRoutes);
+router.use('/ringkasan', ringkasanRoutes);
+// Catatan: modul bukti-bayar juga punya alamat di bawah /transaksi/:kode/bukti-bayar.
+// Daftarkan route itu di dalam modul transaksi atau bukti-bayar saat fiturnya dibuat.
+
+export default router;

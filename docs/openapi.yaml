@@ -1,0 +1,61 @@
+openapi: 3.0.3
+info:
+  title: API Platform Gadai KSP Cempaka
+  version: 0.1.0-draf
+  description: |
+    **DRAF** — mengikuti Dokumen Kebutuhan v1.9 bagian 10.3.
+    Diganti versi final setelah kontrak API disepakati tim Full-Stack, Gen AI, dan Data Science.
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: VALIDASI_GAGAL }
+            message: { type: string, example: Data yang dikirim belum sesuai. }
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+paths:
+  /health:
+    get:
+      summary: Cek server hidup
+      tags: [Sistem]
+      responses:
+        '200':
+          description: Server berjalan
+          content:
+            application/json:
+              example: { status: ok, service: gadai-backend, waktu: '2026-11-17T13:00:00.000Z' }
+  /auth/login:
+    post:
+      summary: Masuk (semua peran)
+      tags: [Auth]
+      requestBody:
+        content:
+          application/json:
+            example: { username: pengurus01, password: rahasia }
+      responses:
+        '200':
+          description: Berhasil masuk
+          content:
+            application/json:
+              example: { token: eyJ..., peran: pengurus, status_akun: aktif }
+        '401':
+          description: Username atau password salah
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }

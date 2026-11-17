@@ -1,0 +1,34 @@
+// Format lokal Indonesia (NFR-10). Semua tampilan uang dan tanggal wajib lewat sini.
+
+const rupiah = new Intl.NumberFormat('id-ID', {
+  style: 'currency',
+  currency: 'IDR',
+  maximumFractionDigits: 0,
+});
+
+export function formatRupiah(nilai) {
+  return rupiah.format(Number(nilai) || 0); // 3500000 -> "Rp 3.500.000"
+}
+
+export function formatTanggal(tanggal) {
+  if (!tanggal) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(tanggal)); // "10 Desember 2026"
+}
+
+export function formatTanggalJam(tanggal) {
+  if (!tanggal) return '-';
+  const teks = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(tanggal));
+  return `${teks} WIB`;
+}

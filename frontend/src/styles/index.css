@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+
+/*
+ * Token warna & font. Sesuaikan nilai warna dengan design system di Figma
+ * (halaman "System Design"): primer = brand/lime-muted, font judul Space Grotesk, isi DM Sans.
+ */
+:root {
+  --background: #ffffff;
+  --foreground: #0f1f17;
+  --muted: #f3f5f2;
+  --muted-foreground: #5b6660;
+  --border: #e2e6e1;
+  --primary: #b5cc5c; /* brand/lime-muted — cocokkan dengan Figma */
+  --primary-foreground: #0f1f17;
+  --secondary: #0f4c3a; /* hijau tua koperasi — cocokkan dengan Figma */
+  --secondary-foreground: #ffffff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --ring: #0f4c3a;
+  --radius: 0.625rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-ring: var(--ring);
+  --radius-md: var(--radius);
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-background text-foreground font-sans antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+}

@@ -1,0 +1,30 @@
+# Umum
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+# Rahasia — jangan pernah di-commit
+.env
+.env.*
+!.env.example
+
+# Python (ai-service, dashboard)
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+.streamlit/secrets.toml
+
+# Data & model besar / data asli koperasi
+data/private/
+*.bak
+*.bacpac
+*.pkl
+*.joblib
+!**/models/README.md
+.vercel
