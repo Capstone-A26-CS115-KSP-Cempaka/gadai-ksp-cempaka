@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 
-// Pemanggil layanan AI/DS (gadai-ai-service, FastAPI).
+// Pemanggil layanan AI/DS (folder ai-service/, FastAPI).
 // Hanya back-end yang boleh memanggilnya; kunci API dikirim lewat header X-API-Key.
 // Batas waktu 8 detik (NFR-09). Bila gagal, kembalikan null agar fitur memakai fallback.
 export async function callAiService(path, body) {
