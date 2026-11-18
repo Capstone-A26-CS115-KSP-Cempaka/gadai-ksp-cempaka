@@ -1,7 +1,3 @@
-// Skema basis data Microsoft SQL Server (Azure SQL Database).
-// Model/tabel dikerjakan di tugas ClickUp "Setup Azure SQL + skema Prisma".
-// Setelah menambah model: npm run prisma:migrate
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -9,4 +5,103 @@ generator client {
 datasource db {
   provider = "sqlserver"
   url      = env("DATABASE_URL")
+}
+
+model Pengguna {
+  id              Int       @id @default(autoincrement())
+  username        String    @unique @db.NVarChar(50)
+  password_hash   String    @db.NVarChar(100)
+  peran           String    @db.VarChar(10)
+  gagal_login     Int       @default(0) @db.TinyInt
+  terkunci_sampai DateTime? @db.DateTime2
+  dibuat_pada     DateTime  @default(now()) @db.DateTime2
+
+  notifikasi       Notifikasi[]
+  parameter_diubah ParameterGadai[]
+}
+
+model Notifikasi {
+  id          Int      @id @default(autoincrement())
+  pengguna_id Int
+  jenis       String   @db.VarChar(30)
+  judul       String   @db.NVarChar(100)
+  pesan       String   @db.NVarChar(300)
+  tautan      String?  @db.NVarChar(200)
+  dibaca      Boolean  @default(false)
+  dibuat_pada DateTime @default(now()) @db.DateTime2
+
+  pengguna Pengguna @relation(fields: [pengguna_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pengguna_id])
+}
+
+model ParameterGadai {
+  kunci       String   @id @db.VarChar(40)
+  nilai       String   @db.NVarChar(50)
+  diubah_oleh Int
+  diubah_pada DateTime @default(now()) @updatedAt @db.DateTime2
+
+  pengguna Pengguna @relation(fields: [diubah_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model RekeningKoperasi {
+  id             Int      @id @default(autoincrement())
+  nama_bank      String   @db.NVarChar(50)
+  nomor_rekening String   @db.VarChar(20)
+  atas_nama      String   @db.NVarChar(100)
+  aktif          Boolean  @default(true)
+  dibuat_pada    DateTime @default(now()) @db.DateTime2
+  diubah_pada    DateTime @default(now()) @updatedAt @db.DateTime2
+
+  @@unique([nama_bank, nomor_rekening])
+}
+
+model JenisBarang {
+  id                   Int     @id @default(autoincrement())
+  nama                 String  @unique @db.NVarChar(50)
+  kelompok             String  @db.NVarChar(30)
+  satuan               String  @db.VarChar(5)
+  persen_pinjaman_maks Decimal @db.Decimal(5, 2)
+  dokumen_wajib        String  @db.NVarChar(300)
+  pakai_tahun          Boolean @default(true)
+  batas_umur_tahun     Int?    @db.TinyInt
+  aktif                Boolean @default(true)
+
+  daftar_merek MerekBarang[]
+}
+
+model MerekBarang {
+  id              Int     @id @default(autoincrement())
+  jenis_barang_id Int
+  nama            String  @db.NVarChar(50)
+  nilai_acuan     BigInt
+  aktif           Boolean @default(true)
+
+  jenis_barang JenisBarang   @relation(fields: [jenis_barang_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  daftar_model ModelBarang[]
+
+  @@unique([jenis_barang_id, nama])
+}
+
+model ModelBarang {
+  id       Int     @id @default(autoincrement())
+  merek_id Int
+  nama     String  @db.NVarChar(60)
+  aktif    Boolean @default(true)
+
+  merek         MerekBarang    @relation(fields: [merek_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  daftar_varian VarianBarang[]
+
+  @@unique([merek_id, nama])
+}
+
+model VarianBarang {
+  id       Int     @id @default(autoincrement())
+  model_id Int
+  nama     String  @db.NVarChar(60)
+  aktif    Boolean @default(true)
+
+  model_barang ModelBarang @relation(fields: [model_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([model_id, nama])
 }
