@@ -7,6 +7,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ---------------------------------------------------------------------------
+// 1. Akun, Berkas & Sistem
+// ---------------------------------------------------------------------------
+
 model Pengguna {
   id              Int       @id @default(autoincrement())
   username        String    @unique @db.NVarChar(50)
@@ -16,8 +20,58 @@ model Pengguna {
   terkunci_sampai DateTime? @db.DateTime2
   dibuat_pada     DateTime  @default(now()) @db.DateTime2
 
-  notifikasi       Notifikasi[]
-  parameter_diubah ParameterGadai[]
+  anggota               Anggota?              @relation("AkunAnggota")
+  anggota_diverifikasi  Anggota[]             @relation("VerifikatorAnggota")
+  riwayat_acuan_diubah  RiwayatNilaiAcuan[]
+  pengajuan_ditinjau    PengajuanGadai[]
+  transaksi_dibuat      TransaksiGadai[]
+  pembayaran_dicatat    PembayaranBunga[]
+  bukti_diverifikasi    BuktiPembayaran[]
+  notifikasi            Notifikasi[]
+  parameter_diubah      ParameterGadai[]
+  eskalasi_ditangani    Eskalasi[]
+  jejak_audit           JejakAudit[]
+}
+
+model Anggota {
+  id                Int       @id @default(autoincrement())
+  pengguna_id       Int?      @unique
+  kode_anggota      String?   @unique @db.VarChar(20)
+  kode_pendaftaran  String?   @unique @db.VarChar(20)
+  nama_sesuai_ktp   String    @db.NVarChar(100)
+  alamat            String    @db.NVarChar(200)
+  nomor_telepon     String    @db.VarChar(15)
+  nik_hmac          Bytes?    @unique @db.VarBinary(32)
+  nik_tersamar      String?   @db.VarChar(16)
+  ktp_berkas_id     Int?      @unique
+  status_akun       String    @db.VarChar(10)
+  alasan_tolak      String?   @db.NVarChar(200)
+  diverifikasi_oleh Int?
+  diverifikasi_pada DateTime? @db.DateTime2
+  sumber_data       String    @default("sintetis") @db.VarChar(10)
+  dibuat_pada       DateTime  @default(now()) @db.DateTime2
+
+  pengguna       Pengguna?            @relation("AkunAnggota", fields: [pengguna_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  verifikator    Pengguna?            @relation("VerifikatorAnggota", fields: [diverifikasi_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ktp_berkas     Berkas?              @relation("BerkasKtpAnggota", fields: [ktp_berkas_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pengajuan      PengajuanGadai[]
+  transaksi      TransaksiGadai[]
+  percakapan     PercakapanAsisten[]
+}
+
+model Berkas {
+  id          Int      @id @default(autoincrement())
+  entitas     String   @db.VarChar(20)
+  entitas_id  Int
+  nama_acak   String   @db.VarChar(64)
+  mime        String   @db.VarChar(50)
+  ukuran      Int
+  isi         Bytes    @db.VarBinary(Max)
+  sha256      String   @db.Char(64)
+  dibuat_pada DateTime @default(now()) @db.DateTime2
+
+  anggota_ktp      Anggota?          @relation("BerkasKtpAnggota")
+  bukti_pembayaran BuktiPembayaran[]
 }
 
 model Notifikasi {
@@ -31,30 +85,34 @@ model Notifikasi {
   dibuat_pada DateTime @default(now()) @db.DateTime2
 
   pengguna Pengguna @relation(fields: [pengguna_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
 
-  @@index([pengguna_id])
+model JejakAudit {
+  id          BigInt   @id @default(autoincrement())
+  entitas     String   @db.VarChar(30)
+  entitas_id  Int
+  aksi        String   @db.VarChar(30)
+  nilai_lama  String?  @db.NVarChar(Max)
+  nilai_baru  String?  @db.NVarChar(Max)
+  pelaku_id   Int?
+  ip          String   @db.VarChar(45)
+  waktu       DateTime @default(now()) @db.DateTime2
+
+  pelaku Pengguna? @relation(fields: [pelaku_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 model ParameterGadai {
   kunci       String   @id @db.VarChar(40)
   nilai       String   @db.NVarChar(50)
   diubah_oleh Int
-  diubah_pada DateTime @default(now()) @updatedAt @db.DateTime2
+  diubah_pada DateTime @default(now()) @db.DateTime2
 
-  pengguna Pengguna @relation(fields: [diubah_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pengubah Pengguna @relation(fields: [diubah_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
-model RekeningKoperasi {
-  id             Int      @id @default(autoincrement())
-  nama_bank      String   @db.NVarChar(50)
-  nomor_rekening String   @db.VarChar(20)
-  atas_nama      String   @db.NVarChar(100)
-  aktif          Boolean  @default(true)
-  dibuat_pada    DateTime @default(now()) @db.DateTime2
-  diubah_pada    DateTime @default(now()) @updatedAt @db.DateTime2
-
-  @@unique([nama_bank, nomor_rekening])
-}
+// ---------------------------------------------------------------------------
+// 2. Katalog & Nilai Acuan
+// ---------------------------------------------------------------------------
 
 model JenisBarang {
   id                   Int     @id @default(autoincrement())
@@ -67,7 +125,8 @@ model JenisBarang {
   batas_umur_tahun     Int?    @db.TinyInt
   aktif                Boolean @default(true)
 
-  daftar_merek MerekBarang[]
+  merek     MerekBarang[]
+  pengajuan PengajuanGadai[]
 }
 
 model MerekBarang {
@@ -77,8 +136,9 @@ model MerekBarang {
   nilai_acuan     BigInt
   aktif           Boolean @default(true)
 
-  jenis_barang JenisBarang   @relation(fields: [jenis_barang_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  daftar_model ModelBarang[]
+  jenis_barang JenisBarang      @relation(fields: [jenis_barang_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  model        ModelBarang[]
+  pengajuan    PengajuanGadai[]
 
   @@unique([jenis_barang_id, nama])
 }
@@ -89,8 +149,10 @@ model ModelBarang {
   nama     String  @db.NVarChar(60)
   aktif    Boolean @default(true)
 
-  merek         MerekBarang    @relation(fields: [merek_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  daftar_varian VarianBarang[]
+  merek        MerekBarang       @relation(fields: [merek_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  varian       VarianBarang[]
+  nilai_acuan  NilaiAcuanModel[]
+  pengajuan    PengajuanGadai[]
 
   @@unique([merek_id, nama])
 }
@@ -101,7 +163,254 @@ model VarianBarang {
   nama     String  @db.NVarChar(60)
   aktif    Boolean @default(true)
 
-  model_barang ModelBarang @relation(fields: [model_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  model       ModelBarang       @relation(fields: [model_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  nilai_acuan NilaiAcuanModel[]
+  pengajuan   PengajuanGadai[]
 
   @@unique([model_id, nama])
+}
+
+model NilaiAcuanModel {
+  id            Int       @id @default(autoincrement())
+  model_id      Int
+  varian_id     Int?
+  tahun         Int       @db.SmallInt
+  nilai_acuan   BigInt
+  status_terima String    @db.VarChar(14)
+  sumber_harga  String?   @db.NVarChar(150)
+  ditinjau_pada DateTime? @db.Date
+  aktif         Boolean   @default(true)
+  dibuat_pada   DateTime  @default(now()) @db.DateTime2
+  diubah_pada   DateTime  @default(now()) @db.DateTime2
+
+  model     ModelBarang      @relation(fields: [model_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  varian    VarianBarang?    @relation(fields: [varian_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pengajuan PengajuanGadai[]
+
+  @@unique([model_id, varian_id, tahun])
+}
+
+model RiwayatNilaiAcuan {
+  id          Int      @id @default(autoincrement())
+  entitas     String   @db.VarChar(12)
+  entitas_id  Int
+  nilai_lama  BigInt
+  nilai_baru  BigInt
+  alasan      String   @db.NVarChar(200)
+  diubah_oleh Int
+  diubah_pada DateTime @default(now()) @db.DateTime2
+
+  pengubah Pengguna @relation(fields: [diubah_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+// ---------------------------------------------------------------------------
+// 3. Gadai Inti
+// ---------------------------------------------------------------------------
+
+model PengajuanGadai {
+  id                   Int       @id @default(autoincrement())
+  kode                 String    @unique @db.VarChar(20)
+  anggota_id           Int
+  jenis_barang_id      Int
+  merek_id             Int
+  model_id             Int?
+  varian_id            Int?
+  nilai_acuan_model_id Int?
+  status_terima_snap   String    @db.VarChar(14)
+  tahun_barang         Int?      @db.SmallInt
+  jumlah               Decimal   @db.Decimal(9, 1)
+  deskripsi            String    @db.NVarChar(500)
+  nama_barang_snap     String    @db.NVarChar(100)
+  nilai_acuan_snap     BigInt
+  persen_snap          Decimal   @db.Decimal(5, 2)
+  sumber_acuan         String    @db.VarChar(16)
+  estimasi_taksiran    BigInt
+  pinjaman_maks        BigInt
+  pinjaman_min         BigInt
+  pinjaman_diminta     BigInt
+  estimasi_bunga       BigInt
+  setuju_ketentuan     Boolean
+  status               String    @db.VarChar(12)
+  diajukan_pada        DateTime  @default(now()) @db.DateTime2
+  diterima_pada        DateTime? @db.DateTime2
+  batas_kedatangan     DateTime? @db.DateTime2
+  ditinjau_oleh        Int?
+  ditinjau_pada        DateTime? @db.DateTime2
+  alasan_tolak         String?   @db.NVarChar(200)
+  tahap_tolak          String?   @db.VarChar(12)
+  sumber_data          String    @default("sintetis") @db.VarChar(10)
+
+  anggota           Anggota          @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  jenis_barang      JenisBarang      @relation(fields: [jenis_barang_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  merek             MerekBarang      @relation(fields: [merek_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  model             ModelBarang?     @relation(fields: [model_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  varian            VarianBarang?    @relation(fields: [varian_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  nilai_acuan_model NilaiAcuanModel? @relation(fields: [nilai_acuan_model_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  peninjau          Pengguna?        @relation(fields: [ditinjau_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  transaksi         TransaksiGadai?
+}
+
+model TransaksiGadai {
+  id                    Int       @id @default(autoincrement())
+  kode                  String    @unique @db.VarChar(20)
+  pengajuan_id          Int       @unique
+  anggota_id            Int
+  jenis_barang_id       Int
+  merek_id              Int
+  model_id              Int?
+  varian_id             Int?
+  jumlah                Decimal   @db.Decimal(9, 1)
+  deskripsi             String    @db.NVarChar(500)
+  nama_barang_snap      String    @db.NVarChar(100)
+  nilai_acuan_snap      BigInt
+  persen_snap           Decimal   @db.Decimal(5, 2)
+  sumber_acuan          String    @db.VarChar(16)
+  estimasi_taksiran     BigInt
+  pinjaman_maks_acuan   BigInt
+  pinjaman_diminta      BigInt
+  grade_kondisi         String    @db.Char(1)
+  faktor_grade_snap     Decimal   @db.Decimal(5, 2)
+  pinjaman_disarankan   BigInt
+  pinjaman_disetujui    BigInt
+  bunga_persen          Decimal   @db.Decimal(4, 2)
+  bunga_per_bulan       BigInt
+  tanggal_gadai         DateTime  @db.DateTime2
+  jatuh_tempo           DateTime  @db.Date
+  lokasi_barang         String    @db.NVarChar(30)
+  status                String    @db.VarChar(12)
+  kode_verifikasi       String    @db.Char(6)
+  tanggal_tebus         DateTime? @db.DateTime2
+  metode_tebus          String?   @db.VarChar(8)
+  pokok_tebus           BigInt?
+  bunga_tebus           BigInt?
+  tanggal_lelang        DateTime? @db.DateTime2
+  hasil_lelang          BigInt?
+  dibuat_oleh           Int
+  sumber_data           String    @default("sintetis") @db.VarChar(10)
+
+  pengajuan          PengajuanGadai      @relation(fields: [pengajuan_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  anggota            Anggota             @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pembuat            Pengguna            @relation(fields: [dibuat_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pembayaran_bunga   PembayaranBunga[]
+  bukti_pembayaran   BuktiPembayaran[]
+  prediksi_tunggakan PrediksiTunggakan[]
+}
+
+// ---------------------------------------------------------------------------
+// 4. Pembayaran
+// ---------------------------------------------------------------------------
+
+model RekeningKoperasi {
+  id             Int      @id @default(autoincrement())
+  nama_bank      String   @db.NVarChar(50)
+  nomor_rekening String   @db.VarChar(20)
+  atas_nama      String   @db.NVarChar(100)
+  aktif          Boolean  @default(true)
+  dibuat_pada    DateTime @default(now()) @db.DateTime2
+  diubah_pada    DateTime @default(now()) @db.DateTime2
+
+  bukti_pembayaran BuktiPembayaran[]
+
+  @@unique([nama_bank, nomor_rekening])
+}
+
+model BuktiPembayaran {
+  id                   Int       @id @default(autoincrement())
+  kode                 String    @unique @db.VarChar(20)
+  transaksi_id         Int
+  rekening_tujuan_id   Int
+  berkas_id            Int
+  jenis                String    @db.VarChar(6)
+  jumlah_bulan         Int?      @db.TinyInt
+  bulan_dari           Int?      @db.TinyInt
+  bulan_sampai         Int?      @db.TinyInt
+  nominal_tagihan_snap BigInt
+  nominal_transfer     BigInt
+  tanggal_transfer     DateTime  @db.Date
+  catatan              String?   @db.NVarChar(200)
+  status               String    @db.VarChar(9)
+  alasan_tolak         String?   @db.NVarChar(200)
+  diverifikasi_oleh    Int?
+  diverifikasi_pada    DateTime? @db.DateTime2
+  dibuat_pada          DateTime  @default(now()) @db.DateTime2
+
+  transaksi        TransaksiGadai   @relation(fields: [transaksi_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  rekening_tujuan  RekeningKoperasi @relation(fields: [rekening_tujuan_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  berkas           Berkas           @relation(fields: [berkas_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  verifikator      Pengguna?        @relation(fields: [diverifikasi_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pembayaran_bunga PembayaranBunga?
+}
+
+model PembayaranBunga {
+  id             Int      @id @default(autoincrement())
+  transaksi_id   Int
+  bukti_id       Int?     @unique
+  kode_kuitansi  String   @unique @db.VarChar(20)
+  tanggal_bayar  DateTime @db.DateTime2
+  bulan_dari     Int      @db.TinyInt
+  bulan_sampai   Int      @db.TinyInt
+  nominal        BigInt
+  metode         String   @db.VarChar(8)
+  status         String   @db.VarChar(6)
+  alasan_batal   String?  @db.NVarChar(200)
+  dicatat_oleh   Int
+
+  transaksi TransaksiGadai   @relation(fields: [transaksi_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bukti     BuktiPembayaran? @relation(fields: [bukti_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pencatat  Pengguna         @relation(fields: [dicatat_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+// ---------------------------------------------------------------------------
+// 5. Data Science
+// ---------------------------------------------------------------------------
+
+model PrediksiTunggakan {
+  id                     Int      @id @default(autoincrement())
+  transaksi_id           Int
+  periode                DateTime @db.Date
+  jatuh_tempo_target     DateTime @db.Date
+  probabilitas_menunggak Decimal  @db.Decimal(4, 3)
+  label_risiko           String   @db.VarChar(6)
+  alasan                 String   @db.NVarChar(200)
+  hasil_aktual           Boolean?
+  versi_model            String   @db.VarChar(20)
+  dibuat_pada            DateTime @default(now()) @db.DateTime2
+
+  transaksi TransaksiGadai @relation(fields: [transaksi_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([transaksi_id, periode])
+}
+
+// ---------------------------------------------------------------------------
+// 6. Asisten Virtual (Gen AI)
+// ---------------------------------------------------------------------------
+
+model PercakapanAsisten {
+  id          Int      @id @default(autoincrement())
+  sesi_id     String   @db.UniqueIdentifier
+  anggota_id  Int
+  pertanyaan  String   @db.NVarChar(Max)
+  jawaban     String   @db.NVarChar(Max)
+  intent      String   @db.VarChar(20)
+  keyakinan   Decimal  @db.Decimal(4, 3)
+  sumber      String   @db.NVarChar(Max)
+  status      String   @db.VarChar(8)
+  sentimen    String?  @db.VarChar(8)
+  latensi_ms  Int
+  dibuat_pada DateTime @default(now()) @db.DateTime2
+
+  anggota  Anggota   @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  eskalasi Eskalasi?
+}
+
+model Eskalasi {
+  id             Int       @id @default(autoincrement())
+  percakapan_id  Int       @unique
+  ringkasan      String    @db.NVarChar(300)
+  status         String    @db.VarChar(16)
+  ditangani_oleh Int?
+  ditangani_pada DateTime? @db.DateTime2
+
+  percakapan PercakapanAsisten @relation(fields: [percakapan_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  penangan   Pengguna?         @relation(fields: [ditangani_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
