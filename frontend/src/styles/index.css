@@ -7,18 +7,18 @@
 :root {
   --background: #ffffff;
   --foreground: #0f1f17;
-  --muted: #f3f5f2;
+  --muted: #f5f7f6;
   --muted-foreground: #5b6660;
   --border: #e2e6e1;
-  --primary: #b5cc5c; /* brand/lime-muted — cocokkan dengan Figma */
-  --primary-foreground: #0f1f17;
-  --secondary: #0f4c3a; /* hijau tua koperasi — cocokkan dengan Figma */
+  --primary: #b6f24a; /* hijau lime tombol utama, diambil dari layar A01/A02 Figma */
+  --primary-foreground: #0e2a1a;
+  --secondary: #0e2a1a; /* hijau tua panel merek, diambil dari layar A01/A02 Figma */
   --secondary-foreground: #ffffff;
   --success: #16a34a;
   --warning: #d97706;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --ring: #0f4c3a;
+  --ring: #16a34a;
   --radius: 0.625rem;
 }
 
