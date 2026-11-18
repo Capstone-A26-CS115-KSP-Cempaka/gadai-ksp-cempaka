@@ -88,6 +88,14 @@ describe('PATCH /anggota/:id/verifikasi', () => {
     expect(res.status).toBe(409);
     expect(db.update).not.toHaveBeenCalled();
   });
+  it('kode anggota bentrok (P2002) → 409, bukan 500', async () => {
+    db.findUnique.mockResolvedValue({ status_akun: 'menunggu' });
+    db.findFirst.mockResolvedValue(null);
+    db.update.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
+    const res = await verifikasi({ aksi: 'terima' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('KONFLIK');
+  });
 });
 
 describe('kodeAnggotaBerikutnya', () => {

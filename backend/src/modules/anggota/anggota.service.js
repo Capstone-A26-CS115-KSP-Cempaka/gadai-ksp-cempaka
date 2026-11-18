@@ -62,7 +62,7 @@ export function verifikasiAnggota(id, { aksi, alasan }, penggunaId) {
         orderBy: { kode_anggota: 'desc' },
         select: { kode_anggota: true },
       });
-      // shortcut: dua penerimaan bersamaan bisa dapat nomor sama; kolom unik menolaknya (P2002 → coba lagi), tambah retry bila sering terjadi.
+      // shortcut: dua penerimaan bersamaan bisa dapat nomor sama; kolom unik menolaknya (P2002 → 409, pengurus coba lagi), tambah retry bila sering terjadi.
       data = {
         ...jejak,
         status_akun: 'aktif',
@@ -72,5 +72,8 @@ export function verifikasiAnggota(id, { aksi, alasan }, penggunaId) {
       data = { ...jejak, status_akun: 'ditolak', alasan_tolak: alasan };
     }
     return tx.anggota.update({ where: { id }, data, select: kolomDetail });
+  }).catch((err) => {
+    if (err.code === 'P2002') throw AppError.conflict('Kode anggota sedang dipakai. Coba lagi.');
+    throw err;
   });
 }
