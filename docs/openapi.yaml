@@ -59,3 +59,65 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /anggota:
+    get:
+      summary: Daftar pendaftaran/anggota menurut status (FR-42)
+      tags: [Anggota]
+      security: [{ bearerAuth: [] }]
+      description: Hanya Pengurus. NIK hanya dikirim tersamar.
+      parameters:
+        - in: query
+          name: status_akun
+          schema: { type: string, enum: [menunggu, aktif, ditolak], default: menunggu }
+      responses:
+        '200':
+          description: Daftar, urut dari pendaftaran terlama
+          content:
+            application/json:
+              example:
+                data:
+                  - { id: 1, kode_pendaftaran: DF-2611-0001, nama_sesuai_ktp: Budi Santoso, nik_tersamar: '3519********0001', status_akun: menunggu, dibuat_pada: '2026-11-18T03:00:00.000Z' }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan Pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /anggota/{id}:
+    get:
+      summary: Detail pendaftaran/anggota (FR-42)
+      tags: [Anggota]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Detail. Foto KTP diambil lewat endpoint berkas privat memakai ktp_berkas_id.
+          content:
+            application/json:
+              example:
+                data: { id: 1, kode_pendaftaran: DF-2611-0001, kode_anggota: null, nama_sesuai_ktp: Budi Santoso, nik_tersamar: '3519********0001', alamat: 'Jl. Melati No. 5, Surabaya', nomor_telepon: '081234567890', ktp_berkas_id: 3, status_akun: menunggu, alasan_tolak: null, diverifikasi_oleh: null, diverifikasi_pada: null, dibuat_pada: '2026-11-18T03:00:00.000Z' }
+        '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /anggota/{id}/verifikasi:
+    patch:
+      summary: Terima atau tolak pendaftaran (FR-42, BR-14)
+      tags: [Anggota]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Terima → status aktif + kode_anggota AG-YYMM-NNNN (urut per bulan, WIB).
+        Tolak → alasan wajib 5–200 karakter; status ditolak (calon anggota boleh mendaftar ulang).
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              terima: { value: { aksi: terima } }
+              tolak: { value: { aksi: tolak, alasan: Foto KTP buram } }
+      responses:
+        '200':
+          description: Data anggota setelah diverifikasi (bentuk sama dengan detail)
+          content:
+            application/json:
+              example:
+                data: { id: 1, kode_anggota: AG-2611-0001, status_akun: aktif, diverifikasi_oleh: 7, diverifikasi_pada: '2026-11-18T04:00:00.000Z' }
+        '400': { description: 'VALIDASI_GAGAL: aksi tidak dikenal atau alasan kosong', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: sudah diverifikasi, atau kode anggota bentrok (coba lagi)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
