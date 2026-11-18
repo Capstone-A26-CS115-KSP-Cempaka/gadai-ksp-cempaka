@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
 
+# Izin minimum agar dorny/paths-filter bisa membaca daftar file PR.
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   changes:
     runs-on: ubuntu-latest
