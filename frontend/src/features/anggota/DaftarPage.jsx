@@ -433,7 +433,8 @@ export function DaftarPage() {
 
       {/* Figma "A Modal — Pendaftaran Terkirim". */}
       {hasil && (
-        <Modal judul="Pendaftaran terkirim" ikon={UserPlus}>
+        // Tutup (✕) juga ke halaman masuk: formulir sudah terkirim, tidak untuk diisi ulang.
+        <Modal judul="Pendaftaran terkirim" ikon={UserPlus} onTutup={() => navigate('/masuk')}>
           <p className="mt-2 text-sm text-muted-foreground">
             Pengurus akan memverifikasi data dan foto KTP Anda. Anda bisa masuk untuk melihat
             status.
@@ -441,11 +442,11 @@ export function DaftarPage() {
           <dl className="mt-4 space-y-2 rounded-xl bg-muted p-4 text-left text-sm">
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Nomor pendaftaran</dt>
-              <dd className="font-semibold">{hasil.kode}</dd>
+              <dd className="font-heading font-bold text-success">{hasil.kode}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Status</dt>
-              <dd className="font-semibold">Menunggu verifikasi</dd>
+              <dd className="font-semibold text-warning">Menunggu verifikasi</dd>
             </div>
           </dl>
           <Button className="mt-5 w-full rounded-full" autoFocus onClick={() => navigate('/masuk')}>

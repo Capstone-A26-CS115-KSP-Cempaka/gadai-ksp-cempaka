@@ -25,7 +25,7 @@ export function Modal({ judul, ikon: Ikon, onTutup, children }) {
           </button>
         )}
         {Ikon && (
-          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-primary/30 text-secondary">
+          <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-secondary text-primary">
             <Ikon className="size-7" aria-hidden />
           </span>
         )}
