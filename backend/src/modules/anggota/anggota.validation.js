@@ -21,7 +21,7 @@ export const verifikasiBody = Joi.object({
   // Alasan wajib bila ditolak; diabaikan bila diterima.
   alasan: Joi.when('aksi', {
     is: 'tolak',
-    then: Joi.string().trim().min(5).max(255).required(),
+    then: Joi.string().trim().min(5).max(200).required(),
     otherwise: Joi.any().strip(),
-  }).messages({ '*': 'Alasan penolakan wajib diisi, 5–255 karakter.' }),
+  }).messages({ '*': 'Alasan penolakan wajib diisi, 5–200 karakter.' }),
 });

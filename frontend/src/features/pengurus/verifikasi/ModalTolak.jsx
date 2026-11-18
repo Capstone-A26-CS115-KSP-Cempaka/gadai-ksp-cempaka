@@ -81,7 +81,7 @@ export function ModalTolak({ anggota, proses, galat, onBatal, onKirim }) {
           <textarea
             id="pesan-tolak"
             rows={2}
-            maxLength={200}
+            maxLength={pilihan === 'Lainnya' ? 200 : 200 - pilihan.length - 3} // gabungan "pilihan — pesan" ≤ 200 (kolom alasan_tolak)
             value={pesan}
             onChange={(e) => setPesan(e.target.value)}
             placeholder="Contoh: Foto KTP buram di bagian NIK. Silakan unggah ulang foto yang lebih terang."
