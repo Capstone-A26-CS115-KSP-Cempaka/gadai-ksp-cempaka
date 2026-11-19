@@ -1,25 +1,25 @@
 @import 'tailwindcss';
 
 /*
- * Token warna & font. Sesuaikan nilai warna dengan design system di Figma
- * (halaman "System Design"): primer = brand/lime-muted, font judul Space Grotesk, isi DM Sans.
+ * Token warna & font sesuai Figma "Design System — Web" (nama token Figma di komentar).
+ * Font judul & angka Space Grotesk, isi DM Sans.
  */
 :root {
   --background: #ffffff;
-  --foreground: #0f1f17;
-  --muted: #f3f5f2;
-  --muted-foreground: #5b6660;
-  --border: #e2e6e1;
-  --primary: #b5cc5c; /* brand/lime-muted — cocokkan dengan Figma */
-  --primary-foreground: #0f1f17;
-  --secondary: #0f4c3a; /* hijau tua koperasi — cocokkan dengan Figma */
+  --foreground: #101828; /* neutral/ink */
+  --muted: #f5f7f6; /* neutral/background */
+  --muted-foreground: #667085; /* neutral/muted */
+  --border: #e4e7ec; /* neutral/line */
+  --primary: #b6f24a; /* brand/lime-muted: tombol aksi utama */
+  --primary-foreground: #0e2a1a;
+  --secondary: #0e2a1a; /* neutral/sidebar: panel & CTA gelap */
   --secondary-foreground: #ffffff;
-  --success: #16a34a;
-  --warning: #d97706;
-  --destructive: #dc2626;
+  --success: #059638; /* brand/primary (Hijau Cempaka) = status Lunas */
+  --warning: #d97706; /* status/warning */
+  --destructive: #dc2626; /* status/danger */
   --destructive-foreground: #ffffff;
-  --ring: #0f4c3a;
-  --radius: 0.625rem;
+  --ring: #059638;
+  --radius: 0.75rem; /* 12 px: input & mini card */
 }
 
 @theme inline {
