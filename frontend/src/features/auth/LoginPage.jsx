@@ -1,18 +1,32 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { CircleAlert, Lock, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
+import { Modal } from '@/components/ui/modal';
+import { Merek } from '@/components/layout/Merek';
 import { useAuth } from './AuthContext';
 import { berandaPeran } from '@/routes/paths';
 
+// Angka ringkas di panel hijau, teks persis dari Figma A01 (bukan dipakai untuk perhitungan).
+const SOROTAN = [
+  ['2%', 'bunga per bulan'],
+  ['4 bulan', 'masa gadai'],
+  ['s.d. 85%', 'pinjaman dari taksiran'],
+];
+
+/**
+ * Halaman masuk untuk semua peran. Tampilan mengikuti Figma "A01 Login — Anggota".
+ * Setelah berhasil, pengguna diarahkan ke beranda sesuai perannya.
+ */
 export function LoginPage() {
   const { sesi, login } = useAuth();
   const navigate = useNavigate();
   const [galat, setGalat] = useState(null);
+  const [lupa, setLupa] = useState(false);
   const {
     register,
     handleSubmit,
@@ -32,21 +46,52 @@ export function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-muted px-4 py-10">
-      <Card className="w-full max-w-sm">
-        <h1 className="text-2xl font-bold">Masuk</h1>
-        <p className="mt-1 text-sm text-muted-foreground">KSP Cempaka Charta Sejahtera</p>
+    <main className="min-h-dvh bg-muted p-4 md:grid md:grid-cols-2 md:gap-6 md:p-6">
+      <section className="hidden flex-col justify-between rounded-3xl bg-secondary p-12 text-white md:flex">
+        <Merek subjudul="Charta Sejahtera" />
+        <div>
+          <h2 className="text-4xl leading-tight font-bold">
+            Pencatatan gadai yang cepat, akurat, dan transparan.
+          </h2>
+          <p className="mt-6 text-white/80">
+            Satu tempat untuk mencatat transaksi, memantau jatuh tempo, dan melayani anggota
+            koperasi.
+          </p>
+          <div className="mt-6 grid grid-cols-3 gap-3">
+            {SOROTAN.map(([nilai, ket]) => (
+              <div key={ket} className="rounded-xl bg-white/10 p-4">
+                <p className="font-heading text-xl font-bold text-primary">{nilai}</p>
+                <p className="mt-1 text-xs text-white/80">{ket}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
+      <div className="flex min-h-full flex-col items-center justify-center py-6">
+        <div className="mb-8 w-full max-w-100 rounded-2xl bg-secondary p-5 md:hidden">
+          <Merek subjudul="Charta Sejahtera" />
+        </div>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-100 space-y-4" noValidate>
+          <div>
+            <h1 className="text-3xl font-bold">Masuk</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Gunakan akun yang diberikan koperasi. Halaman akan menyesuaikan peran Anda.
+            </p>
+          </div>
+
           {galat && <Alert variant="error">{galat}</Alert>}
 
           <div className="space-y-1.5">
-            <Label htmlFor="username">Username</Label>
+            <Label htmlFor="username">Nama pengguna</Label>
             <Input
               id="username"
+              ikon={User}
               autoComplete="username"
+              placeholder="budi.santoso"
               invalid={!!errors.username}
-              {...register('username', { required: 'Username wajib diisi.' })}
+              {...register('username', { required: 'Nama pengguna wajib diisi.' })}
             />
             {errors.username && (
               <p className="text-sm text-destructive">{errors.username.message}</p>
@@ -54,24 +99,71 @@ export function LoginPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">Kata sandi</Label>
             <Input
               id="password"
+              ikon={Lock}
               type="password"
               autoComplete="current-password"
               invalid={!!errors.password}
-              {...register('password', { required: 'Password wajib diisi.' })}
+              {...register('password', { required: 'Kata sandi wajib diisi.' })}
             />
             {errors.password && (
               <p className="text-sm text-destructive">{errors.password.message}</p>
             )}
           </div>
 
-          <Button type="submit" className="w-full" loading={isSubmitting}>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setLupa(true)}
+              className="min-h-11 text-sm font-semibold text-success hover:underline"
+            >
+              Lupa kata sandi?
+            </button>
+          </div>
+
+          <Button type="submit" className="w-full rounded-full" loading={isSubmitting}>
             {isSubmitting ? 'Memproses…' : 'Masuk'}
           </Button>
+
+          <p className="flex gap-2 rounded-xl bg-success/10 p-3 text-xs text-foreground">
+            <CircleAlert className="size-4 shrink-0 text-success" aria-hidden />
+            Belum diverifikasi? Anda tetap bisa masuk untuk melihat status pendaftaran. Lupa kata
+            sandi? Minta reset ke Pengurus di kantor.
+          </p>
+
+          <p className="text-center text-sm text-muted-foreground">
+            Belum jadi anggota?{' '}
+            <Link to="/daftar" className="font-semibold text-secondary hover:underline">
+              Daftar dengan KTP
+            </Link>
+          </p>
         </form>
-      </Card>
+      </div>
+
+      {/* Figma "A Modal — Lupa Kata Sandi": reset hanya lewat Pengurus. */}
+      {lupa && (
+        <Modal judul="Lupa kata sandi?" ikon={Lock} onTutup={() => setLupa(false)}>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Demi keamanan, kata sandi hanya bisa direset oleh Pengurus. Datang ke kantor membawa KTP
+            asli.
+          </p>
+          <dl className="mt-4 space-y-2 rounded-xl bg-muted p-4 text-left text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Alamat</dt>
+              <dd className="font-semibold">Jl. Cempaka No. 12</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Jam layanan</dt>
+              <dd className="font-semibold">Sen–Sab 08.00–15.00</dd>
+            </div>
+          </dl>
+          <Button className="mt-5 w-full rounded-full" autoFocus onClick={() => setLupa(false)}>
+            Mengerti
+          </Button>
+        </Modal>
+      )}
     </main>
   );
 }

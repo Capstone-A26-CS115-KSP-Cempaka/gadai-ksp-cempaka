@@ -59,6 +59,53 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /pendaftaran:
+    post:
+      summary: Daftar sebagai anggota baru (publik)
+      description: |
+        Akun dibuat berstatus `menunggu` sampai diverifikasi Pengurus (FR-41, BR-10).
+        NIK yang pernah `ditolak` boleh mendaftar ulang (BR-14); NIK `menunggu`/`aktif` dibalas 409.
+      tags: [Pendaftaran]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [nama_sesuai_ktp, nik, alamat, nomor_telepon, username, password, setuju, ktp]
+              properties:
+                nama_sesuai_ktp: { type: string, maxLength: 100, example: Dewi Anggraini (DATA CONTOH) }
+                nik: { type: string, pattern: '^\d{16}$', example: '3201041288030007' }
+                alamat: { type: string, minLength: 10, maxLength: 200, example: 'Jl. Melati No. 8, Mejayan' }
+                nomor_telepon:
+                  type: string
+                  description: Spasi dan tanda hubung dibuang, lalu harus 08 + 8–11 digit.
+                  example: '081234567890'
+                username: { type: string, pattern: '^[A-Za-z0-9._]{3,50}$', example: dewi.anggraini }
+                password: { type: string, minLength: 8, maxLength: 72 }
+                setuju: { type: boolean, enum: [true] }
+                ktp: { type: string, format: binary, description: Foto KTP JPG/PNG, maks 2 MB }
+      responses:
+        '201':
+          description: Pendaftaran tersimpan
+          content:
+            application/json:
+              example: { kode: DF-2611-0001, status: menunggu }
+        '400':
+          description: Data belum sesuai, foto KTP belum diunggah, atau foto lebih dari 2 MB
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: NIK sudah terdaftar atau nama pengguna sudah dipakai
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '415':
+          description: Isi berkas bukan JPG/PNG
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /anggota:
     get:
       summary: Daftar pendaftaran/anggota menurut status (FR-42)
