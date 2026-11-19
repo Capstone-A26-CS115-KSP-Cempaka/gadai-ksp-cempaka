@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: pengajuan
  * Penanggung jawab (Project Plan): Hafizh (buat, batal) & Daniel (review, peninjauan)
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   POST  /api/v1/pengajuan  (anggota aktif, multipart)
  *   PATCH /api/v1/pengajuan/:kode/batal  (anggota)
  *   PATCH /api/v1/pengajuan/:kode/review  (pengurus)
