@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: auth
  * Penanggung jawab (Project Plan): Atfal
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   POST /api/v1/auth/login  (semua) {username,password} -> {token,peran,status_akun}
  *
  * Pola file di folder ini:

@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: asisten
  * Penanggung jawab (Project Plan): Hafizh
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   POST /api/v1/asisten/chat  (anggota aktif) -> diteruskan ke layanan ai-service/
  *
  * Pola file di folder ini:
