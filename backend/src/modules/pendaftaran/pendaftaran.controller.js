@@ -29,7 +29,7 @@ export async function postPendaftaran(req, res, next) {
       throw new AppError(
         415,
         'BERKAS_TIDAK_VALID',
-        'Foto lebih dari 2 MB atau bukan JPG/PNG. Pilih foto lain.',
+        'Foto harus berformat JPG atau PNG. Pilih foto lain.',
       );
     }
     const hasil = await daftarAnggota(req.body, req.file);
