@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: rekening-koperasi
  * Penanggung jawab (Project Plan): Daniel
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   GET /api/v1/rekening-koperasi  (semua)
  *   POST|PUT|DELETE /api/v1/rekening-koperasi/:id  (pengurus)
  *

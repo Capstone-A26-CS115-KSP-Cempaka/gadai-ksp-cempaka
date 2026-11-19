@@ -3,7 +3,7 @@ info:
   title: API Platform Gadai KSP Cempaka
   version: 0.1.0-draf
   description: |
-    **DRAF** — mengikuti Dokumen Kebutuhan v1.9 bagian 10.3.
+    **DRAF** — mengikuti PRD v2.3.
     Diganti versi final setelah kontrak API disepakati tim Full-Stack, Gen AI, dan Data Science.
 servers:
   - url: /api/v1

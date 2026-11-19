@@ -5,7 +5,7 @@ import { estimasiQuery } from './katalog.validation.js';
 import { getEstimasi, getJenisBarang } from './katalog.controller.js';
 
 /**
- * Modul: katalog · Penanggung jawab: Hafizh · FR-04, FR-07, FR-08
+ * Modul: katalog · Penanggung jawab: Hafizh · FR-04, FR-07, FR-08 (PRD v2.3)
  *   GET /api/v1/katalog/jenis-barang   (semua peran yang sudah masuk)
  *   GET /api/v1/katalog/estimasi?merek_id&model_id&tahun&jumlah
  * Endpoint ubah katalog untuk pengurus (Master Data) milik Daniel.

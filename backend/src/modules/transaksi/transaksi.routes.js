@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: transaksi
  * Penanggung jawab (Project Plan): Daniel
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   POST /api/v1/transaksi/:kode/pembayaran  (pengurus)
  *   POST /api/v1/transaksi/:kode/tebus  (pengurus)
  *   GET  /api/v1/transaksi/:kode/tagihan  (anggota pemilik transaksi)
