@@ -261,15 +261,10 @@ export function AjukanGadaiPage() {
                   })}
                 />
               </Kolom>
-              <Kolom
-                id="deskripsi"
-                label="Deskripsi * (min. 10 karakter)"
-                galat={errors.deskripsi}
-                className="sm:row-span-2"
-              >
+              <Kolom id="deskripsi" label="Deskripsi * (min. 10 karakter)" galat={errors.deskripsi}>
                 <textarea
                   id="deskripsi"
-                  rows={4}
+                  rows={2}
                   maxLength={500}
                   placeholder="Kondisi dan kelengkapan, mis. mulus, charger & dus"
                   aria-invalid={!!errors.deskripsi || undefined}
@@ -328,7 +323,6 @@ export function AjukanGadaiPage() {
               <Kolom
                 id="nilai_acuan"
                 label="Nilai acuan (otomatis)"
-                className="sm:col-start-3"
                 petunjuk={
                   estimasi?.sumber_acuan === 'merek' ? 'Memakai nilai acuan merek.' : undefined
                 }
