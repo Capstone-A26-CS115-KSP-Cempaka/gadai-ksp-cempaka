@@ -24,3 +24,18 @@ export function requireRole(...peran) {
     return next();
   };
 }
+
+// Anggota yang belum diverifikasi ('menunggu' atau 'ditolak') dilarang masuk ke fitur gadai.
+export function requireActiveMember(req, _res, next) {
+  if (!req.user) return next(AppError.unauthorized());
+  if (req.user.peran === 'anggota' && req.user.status_akun !== 'aktif') {
+    return next(
+      AppError.forbidden('Akun Anda belum diverifikasi Pengurus. Fitur gadai belum dapat diakses.'),
+    );
+  }
+  return next();
+}
+
+// Alias penamaan sesuai kartu tugas ClickUp
+export const cekLogin = requireAuth;
+export const cekPeran = requireRole;
