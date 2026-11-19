@@ -11,8 +11,8 @@ import { awalanKode, kodeBerikutnya } from '../src/utils/kodeDokumen.js';
 import { decryptBuffer } from '../src/utils/crypto.js';
 
 const tx = {
-  pengguna: { findUnique: vi.fn(), create: vi.fn() },
-  anggota: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+  pengguna: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+  anggota: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   berkas: { create: vi.fn(), update: vi.fn() },
 };
 
@@ -43,6 +43,8 @@ beforeEach(() => {
   tx.pengguna.create.mockResolvedValue({ id: 11 });
   tx.berkas.create.mockResolvedValue({ id: 21 });
   tx.anggota.create.mockResolvedValue({ id: 31 });
+  tx.pengguna.update.mockResolvedValue({ id: 12 });
+  tx.anggota.update.mockResolvedValue({ id: 32 });
 });
 
 describe('kode dokumen', () => {
@@ -100,12 +102,47 @@ describe('daftarAnggota', () => {
   });
 
   it('menolak NIK yang sudah terdaftar (409, kasus uji F baris 4)', async () => {
-    tx.anggota.findUnique.mockResolvedValue({ id: 5 });
+    tx.anggota.findUnique.mockResolvedValue({ id: 5, pengguna_id: 12, status_akun: 'aktif' });
     await expect(daftarAnggota(data, ktp)).rejects.toMatchObject({
       status: 409,
       message: 'NIK sudah terdaftar.',
     });
     expect(tx.pengguna.create).not.toHaveBeenCalled();
+  });
+
+  it('NIK berstatus menunggu juga ditolak (409)', async () => {
+    tx.anggota.findUnique.mockResolvedValue({ id: 5, pengguna_id: 12, status_akun: 'menunggu' });
+    await expect(daftarAnggota(data, ktp)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('NIK yang pernah ditolak boleh daftar ulang: baris lama diperbarui (BR-14)', async () => {
+    tx.anggota.findUnique.mockResolvedValue({ id: 32, pengguna_id: 12, status_akun: 'ditolak' });
+    tx.pengguna.findUnique.mockResolvedValue({ id: 12 }); // nama pengguna lamanya sendiri
+
+    const hasil = await daftarAnggota(data, ktp);
+
+    expect(hasil.status).toBe('menunggu');
+    expect(tx.pengguna.create).not.toHaveBeenCalled();
+    expect(tx.anggota.create).not.toHaveBeenCalled();
+    expect(tx.pengguna.update.mock.calls[0][0].where).toEqual({ id: 12 });
+    const ubah = tx.anggota.update.mock.calls[0][0];
+    expect(ubah.where).toEqual({ id: 32 });
+    expect(ubah.data).toMatchObject({
+      status_akun: 'menunggu',
+      kode_pendaftaran: hasil.kode,
+      ktp_berkas_id: 21,
+      alasan_tolak: null,
+      diverifikasi_oleh: null,
+      diverifikasi_pada: null,
+    });
+    expect(tx.berkas.update).toHaveBeenCalledWith({ where: { id: 21 }, data: { entitas_id: 32 } });
+  });
+
+  it('daftar ulang tetap menolak nama pengguna milik orang lain (409)', async () => {
+    tx.anggota.findUnique.mockResolvedValue({ id: 32, pengguna_id: 12, status_akun: 'ditolak' });
+    tx.pengguna.findUnique.mockResolvedValue({ id: 99 });
+    await expect(daftarAnggota(data, ktp)).rejects.toMatchObject({ status: 409 });
+    expect(tx.pengguna.update).not.toHaveBeenCalled();
   });
 
   it('mengubah pelanggaran UNIQUE dari basis data menjadi 409', async () => {
