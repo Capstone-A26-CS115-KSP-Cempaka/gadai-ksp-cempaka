@@ -202,8 +202,9 @@ paths:
       description: |
         Taksiran = nilai acuan × jumlah. Maks = taksiran × persen jenis (bulat ke bawah);
         min = faktor_pinjaman_min × maks (bulat ke atas); estimasi_bunga = bunga_persen × maks.
-        sumber_acuan: tepat (tahun ada), tahun_terdekat (tahun di bawahnya), di_luar_tabel
-        (lebih tua dari semua baris, sementara memakai nilai merek), merek (model tidak dipilih/belum ada).
+        sumber_acuan: tepat (tahun ada), tahun_terdekat (tahun diterima terdekat di bawahnya),
+        merek (model tidak dipilih/belum ada). Tahun lebih tua dari semua baris sementara ditolak 422
+        sampai aturan tahun di luar tabel disepakati.
       parameters:
         - { in: query, name: merek_id, required: true, schema: { type: integer } }
         - { in: query, name: model_id, schema: { type: integer } }
@@ -222,4 +223,5 @@ paths:
         '400': { description: 'VALIDASI_GAGAL: merek/jumlah/tahun tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Merek atau model tidak ditemukan / nonaktif, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '422': { description: 'BARANG_TIDAK_DITERIMA: baris tahun berstatus tidak diterima (BR-29)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'VALIDASI_GAGAL (field tahun): tahun berstatus tidak diterima (BR-29) atau di luar tabel', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: 'KESALAHAN_SERVER: parameter gadai belum diisi', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }

@@ -11,11 +11,12 @@ const id = (pesan) =>
 export const estimasiQuery = Joi.object({
   merek_id: id('Pilih merek barang.').required(),
   model_id: id('Model barang tidak valid.'),
+  // Batas atas dicek tiap permintaan, bukan sekali saat server menyala (BR-21).
   tahun: Joi.number()
     .integer()
     .min(1990)
-    .max(new Date().getFullYear())
-    .messages({ '*': `Tahun harus 4 digit, 1990–${new Date().getFullYear()}.` }), // BR-21
+    .custom((v, helpers) => (v <= new Date().getFullYear() ? v : helpers.error('number.max')))
+    .messages({ '*': 'Tahun harus 4 digit, mulai 1990 sampai tahun ini.' }),
   // Satuan unit wajib bulat (dicek di service, karena butuh jenis barang); emas boleh 1 desimal (BR-15).
   jumlah: Joi.number()
     .positive()
