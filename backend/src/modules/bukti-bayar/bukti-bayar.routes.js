@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: bukti-bayar
  * Penanggung jawab (Project Plan): Hafizh (unggah) & Daniel (verifikasi)
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   POST  /api/v1/transaksi/:kode/bukti-bayar  (anggota, multipart)
  *   GET   /api/v1/bukti-bayar?status=menunggu  (pengurus)
  *   GET   /api/v1/bukti-bayar/:id/gambar  (pengurus, pemilik)

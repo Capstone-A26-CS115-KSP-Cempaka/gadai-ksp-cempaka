@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: ringkasan
  * Penanggung jawab (Project Plan): Atfal
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   Dasbor ringkasan Pemilik, rekap bulanan, ekspor, jejak audit (lihat Dokumen Kebutuhan)
  *
  * Pola file di folder ini:

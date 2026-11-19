@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: pemantauan
  * Penanggung jawab (Project Plan): Daniel
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   GET /api/v1/pemantauan?penanda=menunggak  (pengurus, pemilik) + prediksi dari layanan AI/DS
  *
  * Pola file di folder ini:

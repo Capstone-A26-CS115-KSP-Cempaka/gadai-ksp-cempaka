@@ -4,7 +4,7 @@ import { Router } from 'express';
  * Modul: notifikasi
  * Penanggung jawab (Project Plan): Hafizh
  *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
+ * Endpoint menurut DRAF kontrak API (PRD v2.3):
  *   GET /api/v1/notifikasi  (semua)
  *
  * Pola file di folder ini:

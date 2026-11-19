@@ -1,21 +1,19 @@
 import { Router } from 'express';
+import { requireAuth } from '../../middlewares/auth.js';
+import { validate } from '../../middlewares/validate.js';
+import { estimasiQuery } from './katalog.validation.js';
+import { getEstimasi, getJenisBarang } from './katalog.controller.js';
 
 /**
- * Modul: katalog
- * Penanggung jawab (Project Plan): Hafizh
- *
- * Endpoint menurut DRAF kontrak API (Dokumen Kebutuhan v1.9 bagian 10.3):
- *   GET /api/v1/katalog/jenis-barang  (semua)
- *   GET /api/v1/katalog/estimasi  (semua)
- *   POST|PUT|DELETE /api/v1/katalog/model  (pengurus)
- *
- * Pola file di folder ini:
- *   katalog.routes.js      -> daftar alamat + middleware (requireAuth, requireRole, validate)
- *   katalog.validation.js  -> skema Joi untuk body/params/query
- *   katalog.controller.js  -> membaca req, memanggil service, mengirim res
- *   katalog.service.js     -> logika bisnis + akses database (Prisma)
- * Lihat modul "health" sebagai contoh lengkap.
+ * Modul: katalog · Penanggung jawab: Hafizh · FR-04, FR-07, FR-08 (PRD v2.3)
+ *   GET /api/v1/katalog/jenis-barang   (semua peran yang sudah masuk)
+ *   GET /api/v1/katalog/estimasi?merek_id&model_id&tahun&jumlah
+ * Endpoint ubah katalog untuk pengurus (Master Data) milik Daniel.
  */
 const router = Router();
+
+router.use(requireAuth);
+router.get('/jenis-barang', getJenisBarang);
+router.get('/estimasi', validate({ query: estimasiQuery }), getEstimasi);
 
 export default router;

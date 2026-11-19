@@ -1,0 +1,137 @@
+import { useState } from 'react';
+import { NavLink, Outlet } from 'react-router-dom';
+import { Clock, LogOut, Menu, X } from 'lucide-react';
+import { useAuth } from '@/features/auth/AuthContext';
+import { Merek } from '@/components/layout/Merek';
+import { cn } from '@/lib/utils';
+
+/**
+ * Kerangka halaman peran Anggota: sidebar kiri + topbar (Figma "Komponen Halaman Anggota").
+ * Modul: anggota · Penanggung jawab: Hafizh
+ * Khusus anggota; layout pengurus & pemilik tetap memakai AppLayout.
+ * Di ponsel sidebar menjadi laci (drawer) yang dibuka dari tombol menu.
+ *
+ * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any }[] }[] }} props
+ *   Tambahkan item HANYA bila halamannya sudah berfungsi (NFR-13).
+ */
+export function AnggotaLayout({ menu }) {
+  const { sesi, logout } = useAuth();
+  const [terbuka, setTerbuka] = useState(false);
+  // TODO(menunggu Atfal): nama & kode anggota diambil dari sesi login bila sudah dikirim back-end.
+  const nama = sesi?.nama ?? sesi?.username ?? 'Anggota';
+  const inisial = nama
+    .split(/\s+/)
+    .map((k) => k[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const isiSidebar = (
+    <>
+      <Merek subjudul="Portal Anggota" terang />
+      <nav className="mt-6 flex-1 space-y-5" aria-label="Menu anggota">
+        {menu.map(({ grup, item }) => (
+          <div key={grup}>
+            <p className="px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              {grup}
+            </p>
+            <div className="mt-2 space-y-1">
+              {item.map(({ to, label, ikon: Ikon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end
+                  onClick={() => setTerbuka(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium',
+                      isActive ? 'bg-secondary text-white' : 'hover:bg-muted',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Ikon
+                        className={cn('size-5', isActive ? 'text-primary' : 'text-foreground')}
+                        aria-hidden
+                      />
+                      {label}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        ))}
+      </nav>
+      <div className="mt-6 rounded-xl bg-secondary p-4 text-sm text-white">
+        <p className="flex items-center gap-2 font-semibold text-primary">
+          <Clock className="size-4" aria-hidden /> Kantor koperasi
+        </p>
+        <p className="mt-1 text-white/85">
+          Jl. Cempaka No. 12 · Senin–Sabtu 08.00–15.00. Bayar bunga & tebus di kantor atau via
+          transfer.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={logout}
+        className="mt-4 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-destructive hover:bg-destructive/10"
+      >
+        <LogOut className="size-5" aria-hidden /> Keluar
+      </button>
+    </>
+  );
+
+  return (
+    <div className="min-h-dvh bg-muted lg:flex lg:gap-4 lg:p-4">
+      <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] w-58 shrink-0 flex-col overflow-y-auto rounded-2xl bg-background p-4 lg:flex">
+        {isiSidebar}
+      </aside>
+
+      {terbuka && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setTerbuka(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col overflow-y-auto bg-background p-4 shadow-xl">
+            <button
+              type="button"
+              onClick={() => setTerbuka(false)}
+              aria-label="Tutup menu"
+              className="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-full hover:bg-muted"
+            >
+              <X className="size-5" />
+            </button>
+            {isiSidebar}
+          </aside>
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background px-4 lg:static lg:mb-4 lg:justify-end lg:rounded-2xl lg:border-0">
+          <button
+            type="button"
+            onClick={() => setTerbuka(true)}
+            aria-label="Buka menu"
+            className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted lg:hidden"
+          >
+            <Menu className="size-5" />
+          </button>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-full bg-success/10 font-heading text-sm font-bold text-success">
+              {inisial}
+            </span>
+            <span className="text-sm leading-tight">
+              <span className="block font-semibold">{nama}</span>
+              <span className="block text-xs text-muted-foreground">
+                Anggota{sesi?.kode_anggota ? ` · ${sesi.kode_anggota}` : ''}
+              </span>
+            </span>
+          </div>
+        </header>
+        <main className="p-4 lg:p-0">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

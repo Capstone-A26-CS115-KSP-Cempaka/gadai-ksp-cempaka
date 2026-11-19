@@ -3,7 +3,7 @@ info:
   title: API Platform Gadai KSP Cempaka
   version: 0.1.0-draf
   description: |
-    **DRAF** — mengikuti Dokumen Kebutuhan v1.9 bagian 10.3.
+    **DRAF** — mengikuti PRD v2.3.
     Diganti versi final setelah kontrak API disepakati tim Full-Stack, Gen AI, dan Data Science.
 servers:
   - url: /api/v1
@@ -168,3 +168,58 @@ paths:
         '400': { description: 'VALIDASI_GAGAL: aksi tidak dikenal atau alasan kosong', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: sudah diverifikasi, atau kode anggota bentrok (coba lagi)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /katalog/jenis-barang:
+    get:
+      summary: Daftar jenis → merek → model → tahun beserta nilai acuan (FR-04)
+      tags: [Katalog]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Semua peran yang sudah masuk. Hanya jenis, merek, dan model aktif; baris tahun berstatus
+        tidak_diterima tidak dikirim (BR-29). `ketentuan` diambil dari parameter gadai (FR-05).
+      responses:
+        '200':
+          description: Katalog aktif
+          content:
+            application/json:
+              example:
+                jenis_barang:
+                  - id: 1
+                    nama: Laptop
+                    kelompok: Elektronik
+                    satuan: unit
+                    persen_pinjaman_maks: 80
+                    dokumen_wajib: Nota pembelian atau kartu garansi
+                    pakai_tahun: true
+                    merek:
+                      - { id: 2, nama: Asus, nilai_acuan: 5500000, model: [] }
+                ketentuan: { bunga_persen: 2, masa_gadai_bulan: 4 }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /katalog/estimasi:
+    get:
+      summary: Estimasi taksiran dan rentang pinjaman (FR-07, FR-08, BR-01)
+      tags: [Katalog]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Taksiran = nilai acuan × jumlah. Maks = taksiran × persen jenis (bulat ke bawah);
+        min = faktor_pinjaman_min × maks (bulat ke atas); estimasi_bunga = bunga_persen × maks.
+        sumber_acuan: tepat (tahun ada), tahun_terdekat (tahun di bawahnya), di_luar_tabel
+        (lebih tua dari semua baris, sementara memakai nilai merek), merek (model tidak dipilih/belum ada).
+      parameters:
+        - { in: query, name: merek_id, required: true, schema: { type: integer } }
+        - { in: query, name: model_id, schema: { type: integer } }
+        - { in: query, name: tahun, schema: { type: integer, minimum: 1990 } }
+        - in: query
+          name: jumlah
+          required: true
+          schema: { type: number, minimum: 0.1 }
+          description: Bilangan bulat untuk satuan unit; emas boleh 1 desimal (gram).
+      responses:
+        '200':
+          description: Hasil estimasi
+          content:
+            application/json:
+              example: { nilai_acuan: 1800000, sumber_acuan: tepat, taksiran: 1800000, pinjaman_maks: 1440000, pinjaman_min: 1296000, estimasi_bunga: 28800 }
+        '400': { description: 'VALIDASI_GAGAL: merek/jumlah/tahun tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Merek atau model tidak ditemukan / nonaktif, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'BARANG_TIDAK_DITERIMA: baris tahun berstatus tidak diterima (BR-29)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
