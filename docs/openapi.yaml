@@ -45,17 +45,96 @@ paths:
       summary: Masuk (semua peran)
       tags: [Auth]
       requestBody:
+        required: true
         content:
           application/json:
-            example: { username: pengurus01, password: rahasia }
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, example: pengurus01 }
+                password: { type: string, example: Password123! }
       responses:
         '200':
           description: Berhasil masuk
           content:
             application/json:
               example: { token: eyJ..., peran: pengurus, status_akun: aktif }
+        '400':
+          description: 'VALIDASI_GAGAL: username atau password kosong'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '401':
-          description: Username atau password salah
+          description: 'BELUM_MASUK: Username atau password salah'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: 'TERLALU_BANYAK: Akun dikunci 15 menit setelah 5x salah kata sandi'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /auth/saya:
+    get:
+      summary: Profil pengguna yang sedang masuk
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Data profil pengguna (menyertakan detail anggota jika peran anggota)
+          content:
+            application/json:
+              example:
+                id: 3
+                username: anggota01
+                peran: anggota
+                status_akun: aktif
+                anggota:
+                  id: 1
+                  kode_anggota: AG-2611-0001
+                  kode_pendaftaran: DF-2611-0001
+                  nama_sesuai_ktp: Budi Santoso
+                  status_akun: aktif
+                  alasan_tolak: null
+        '401':
+          description: 'BELUM_MASUK: Token tidak ada atau kedaluwarsa'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: 'TIDAK_DITEMUKAN: Pengguna tidak ditemukan'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /auth/kata-sandi:
+    patch:
+      summary: Ubah kata sandi pengguna yang sedang masuk
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kata_sandi_lama, kata_sandi_baru]
+              properties:
+                kata_sandi_lama: { type: string, example: Password123! }
+                kata_sandi_baru: { type: string, minLength: 8, maxLength: 72, example: SandiBaru456! }
+      responses:
+        '200':
+          description: Kata sandi berhasil diperbarui
+          content:
+            application/json:
+              example: { message: Kata sandi berhasil diperbarui. }
+        '400':
+          description: 'VALIDASI_GAGAL: Kata sandi lama salah atau sandi baru kurang dari 8 karakter'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: 'BELUM_MASUK: Token tidak ada atau kedaluwarsa'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
