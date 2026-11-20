@@ -30,6 +30,8 @@ export function hitungEstimasi({ nilaiAcuan, jumlah, persen, bungaPersen, faktor
 
 /**
  * Memilih nilai acuan model untuk tahun tertentu.
+ * Status "tidak diterima" hanya berlaku untuk tahunnya sendiri (BR-29); tahun kosong tidak
+ * mewarisinya, jadi baris tidak diterima dilewati saat mencari tahun terdekat (BR-28).
  * @param {Array<{ tahun: number, nilai_acuan: bigint|number, status_terima: string }>} baris baris aktif satu model
  * @param {number} tahun
  * @returns {{ baris: object, sumber: 'tepat'|'tahun_terdekat' } | null} null bila tidak ada tahun ≤ yang diminta
@@ -38,7 +40,7 @@ export function pilihBarisTahun(baris, tahun) {
   const tepat = baris.find((b) => b.tahun === tahun);
   if (tepat) return { baris: tepat, sumber: 'tepat' };
   const terdekat = baris
-    .filter((b) => b.tahun < tahun)
+    .filter((b) => b.tahun < tahun && b.status_terima !== 'tidak_diterima')
     .reduce((a, b) => (!a || b.tahun > a.tahun ? b : a), null);
   return terdekat ? { baris: terdekat, sumber: 'tahun_terdekat' } : null;
 }
@@ -107,10 +109,19 @@ async function bacaParameter(kunci) {
   const semua = Object.fromEntries(baris.map((r) => [r.kunci, Number(r.nilai)]));
   const p = Object.fromEntries(kunci.map((k) => [k, semua[k]]));
   if (kunci.some((k) => !Number.isFinite(p[k]))) {
-    throw new AppError(500, 'PARAMETER_KOSONG', 'Parameter gadai belum diisi. Hubungi pengurus.');
+    throw new AppError(500, 'KESALAHAN_SERVER', 'Parameter gadai belum diisi. Hubungi pengurus.');
   }
   return p;
 }
+
+/**
+ * Galat 422 untuk tahun yang tidak bisa diajukan (BR-29). Kode memakai daftar standar tim.
+ * @param {string} pesan
+ */
+const ditolakTahun = (pesan) =>
+  new AppError(422, 'VALIDASI_GAGAL', 'Data yang dikirim belum sesuai.', [
+    { field: 'tahun', message: pesan },
+  ]);
 
 /**
  * Estimasi taksiran dan rentang pinjaman untuk satu barang.
@@ -149,15 +160,14 @@ export async function estimasi({ merek_id, model_id, tahun, jumlah }) {
     if (model.nilai_acuan.length && tahun) {
       const pilihan = pilihBarisTahun(model.nilai_acuan, tahun);
       if (pilihan?.baris.status_terima === 'tidak_diterima') {
-        throw new AppError(422, 'BARANG_TIDAK_DITERIMA', 'Barang ini tidak diterima koperasi.'); // BR-29
+        throw ditolakTahun('Barang dengan tahun ini tidak diterima koperasi.'); // BR-29
       }
-      if (pilihan) {
-        nilaiAcuan = Number(pilihan.baris.nilai_acuan);
-        sumber = pilihan.sumber;
-      } else {
-        // TODO(konfirmasi tim): aturan E.1 untuk tahun di luar tabel belum ada; sementara nilai merek.
-        sumber = 'di_luar_tabel';
+      if (!pilihan) {
+        // TODO(konfirmasi tim): aturan E.1 untuk tahun di luar tabel belum ada; sementara ditolak.
+        throw ditolakTahun('Tahun ini belum ada di tabel harga koperasi. Hubungi pengurus.');
       }
+      nilaiAcuan = Number(pilihan.baris.nilai_acuan);
+      sumber = pilihan.sumber;
     }
   }
 

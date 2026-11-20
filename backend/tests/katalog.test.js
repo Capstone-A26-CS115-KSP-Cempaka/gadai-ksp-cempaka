@@ -93,6 +93,19 @@ describe('pilihBarisTahun', () => {
       baris: { tahun: 2020 },
     }));
   it('lebih tua dari semua baris → null', () => expect(pilihBarisTahun(baris, 2019)).toBeNull());
+  it('tahun kosong tidak mewarisi status tidak diterima', () => {
+    const campur = [
+      ...baris,
+      { tahun: 2021, nilai_acuan: 500_000, status_terima: 'tidak_diterima' },
+    ];
+    expect(pilihBarisTahun(campur, 2022)).toMatchObject({ sumber: 'tepat' });
+    expect(pilihBarisTahun(campur, 2021)).toMatchObject({
+      baris: { status_terima: 'tidak_diterima' },
+    });
+    expect(pilihBarisTahun(campur, 2023)).toMatchObject({ baris: { tahun: 2022 } });
+    expect(pilihBarisTahun(baris.slice(0, 1), 2021)).toMatchObject({ baris: { tahun: 2020 } });
+    expect(pilihBarisTahun([campur[2]], 2022)).toBeNull();
+  });
 });
 
 describe('GET /katalog/estimasi', () => {
@@ -134,6 +147,22 @@ describe('GET /katalog/estimasi', () => {
     });
     const res = await estimasi({ merek_id: 12, model_id: 40, tahun: 2015, jumlah: 1 });
     expect(res.status).toBe(422);
+    expect(res.body.error).toMatchObject({ code: 'VALIDASI_GAGAL', details: [{ field: 'tahun' }] });
+  });
+
+  it('tahun lebih tua dari semua baris → 422, tidak memakai nilai merek', async () => {
+    db.modelBarang.findFirst.mockResolvedValue({
+      nilai_acuan: [{ tahun: 2020, nilai_acuan: 1_800_000n, status_terima: 'diterima' }],
+    });
+    const res = await estimasi({ merek_id: 12, model_id: 40, tahun: 2018, jumlah: 1 });
+    expect(res.status).toBe(422);
+    expect(res.body.error.details[0].message).toMatch(/belum ada di tabel/);
+  });
+
+  it('tahun setelah tahun ini → 400', async () => {
+    const res = await estimasi({ merek_id: 2, tahun: new Date().getFullYear() + 1, jumlah: 1 });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].field).toBe('tahun');
   });
 
   it('barang satuan unit dengan jumlah desimal → 400', async () => {
@@ -146,7 +175,7 @@ describe('GET /katalog/estimasi', () => {
     db.parameterGadai.findMany.mockResolvedValue([]);
     const res = await estimasi({ merek_id: 2, jumlah: 1 });
     expect(res.status).toBe(500);
-    expect(res.body.error.code).toBe('PARAMETER_KOSONG');
+    expect(res.body.error.code).toBe('KESALAHAN_SERVER');
   });
 
   it('merek nonaktif → 404', async () => {
