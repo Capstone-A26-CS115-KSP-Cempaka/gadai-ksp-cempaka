@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Clock, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { ambilProfil } from '@/api/auth';
 import { Merek } from '@/components/layout/Merek';
 import { cn } from '@/lib/utils';
 
@@ -18,8 +19,16 @@ export function AnggotaLayout({ menu }) {
   const { sesi, logout } = useAuth();
   const [terbuka, setTerbuka] = useState(false);
   const [kepala, setKepala] = useState({ judul: '', sub: '' }); // diisi halaman lewat useJudul
-  // TODO(menunggu Atfal): nama & kode anggota diambil dari sesi login bila sudah dikirim back-end.
-  const nama = sesi?.nama ?? sesi?.username ?? 'Anggota';
+  const [profil, setProfil] = useState(null);
+  // Nama, kode, dan status terbaru dari GET /auth/saya; sesi login hanya berisi token & peran.
+  useEffect(() => {
+    ambilProfil()
+      .then(setProfil)
+      .catch(() => {}); // gagal muat profil tidak menghalangi halaman; chip memakai teks cadangan
+  }, []);
+  const nama = profil?.anggota?.nama_sesuai_ktp ?? profil?.username ?? 'Anggota';
+  const kodeAnggota = profil?.anggota?.kode_anggota;
+  const statusAkun = profil?.status_akun ?? sesi?.status_akun;
   const inisial = nama
     .split(/\s+/)
     .map((k) => k[0])
@@ -38,7 +47,7 @@ export function AnggotaLayout({ menu }) {
             </p>
             <div className="mt-2 space-y-1">
               {item
-                .filter((m) => !m.hanyaAktif || sesi?.status_akun === 'aktif')
+                .filter((m) => !m.hanyaAktif || statusAkun === 'aktif')
                 .map(({ to, label, ikon: Ikon }) => (
                   <NavLink
                     key={to}
@@ -130,7 +139,7 @@ export function AnggotaLayout({ menu }) {
             <span className="hidden text-sm leading-tight sm:block">
               <span className="block font-semibold">{nama}</span>
               <span className="block text-xs text-muted-foreground">
-                Anggota{sesi?.kode_anggota ? ` · ${sesi.kode_anggota}` : ''}
+                Anggota{kodeAnggota ? ` · ${kodeAnggota}` : ''}
               </span>
             </span>
           </div>
