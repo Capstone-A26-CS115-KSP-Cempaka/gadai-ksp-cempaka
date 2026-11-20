@@ -1,8 +1,6 @@
+import { useJudul } from './useJudul';
+
 export function AnggotaBeranda() {
-  return (
-    <section>
-      <h1 className="text-2xl font-bold">Beranda Anggota</h1>
-      <p className="mt-1 text-muted-foreground">Selamat datang di platform gadai KSP Cempaka.</p>
-    </section>
-  );
+  useJudul('Beranda Anggota', 'Selamat datang di platform gadai KSP Cempaka.');
+  return null;
 }

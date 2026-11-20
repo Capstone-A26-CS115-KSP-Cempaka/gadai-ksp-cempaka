@@ -1,11 +1,13 @@
 import { X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 /**
  * Jendela modal sederhana sesuai pola "A Modal — …" di Figma (lebar 440 px).
- * @param {{ judul: string, ikon?: any, onTutup?: () => void, children: any }} props
+ * @param {{ judul: string, ikon?: any, kelasIkon?: string, onTutup?: () => void, children: any }} props
  *   `onTutup` kosong = modal tanpa tombol tutup (pengguna harus memilih aksi di dalamnya).
+ *   `kelasIkon` mengganti warna lingkaran ikon, mis. merah untuk konfirmasi pembatalan.
  */
-export function Modal({ judul, ikon: Ikon, onTutup, children }) {
+export function Modal({ judul, ikon: Ikon, kelasIkon, onTutup, children }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div
@@ -25,7 +27,12 @@ export function Modal({ judul, ikon: Ikon, onTutup, children }) {
           </button>
         )}
         {Ikon && (
-          <span className="mx-auto flex size-16 items-center justify-center rounded-full bg-secondary text-primary">
+          <span
+            className={cn(
+              'mx-auto flex size-16 items-center justify-center rounded-full bg-secondary text-primary',
+              kelasIkon,
+            )}
+          >
             <Ikon className="size-7" aria-hidden />
           </span>
         )}

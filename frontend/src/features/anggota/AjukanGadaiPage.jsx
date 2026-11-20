@@ -1,30 +1,37 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
-import { Check, CircleAlert } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Check, CircleAlert, CircleCheck, FileText, ImagePlus, Plus, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Modal } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
 import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
+import { kirimPengajuan } from '@/api/pengajuan';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useJudul } from './useJudul';
 
 /**
- * Halaman Ajukan Gadai: pilih barang dan lihat estimasi pinjaman (FR-07, FR-08, BR-01).
+ * Halaman Ajukan Gadai 3 langkah: data barang, dokumen & foto, nominal & kirim
+ * (FR-34, FR-07, FR-08, BR-01, BR-12, BR-15).
  * Modul: anggota · Penanggung jawab: Hafizh
- * Acuan tampilan: Figma "A06 Ajukan Gadai — Data Barang" dan kotak kiri
- * "A07 Ajukan Gadai — Nominal & Kirim". Semua angka (persen, nilai acuan, bunga) dari back-end.
- *
- * TODO(Task D): langkah 2 "Dokumen & foto" (A06b), ringkasan + persetujuan, dan tombol
- * Kirim Pengajuan (POST /pengajuan) ditambahkan di task Ajukan Gadai.
+ * Acuan tampilan: Figma A06, A06b, A07 dan "A Modal — Pengajuan Terkirim".
+ * Semua angka (persen, nilai acuan, bunga) dari back-end.
+ * Query ?jenis&merek&model&tahun&jumlah mengisi awal formulir (tombol "Ajukan ulang").
  */
 
 const LANGKAH = ['Data barang', 'Dokumen & foto', 'Nominal & kirim'];
-const URUTAN = [1, 3]; // TODO(Task D): sisipkan langkah 2
+const MAKS_BERKAS = 2 * 1024 * 1024; // 2 MB, sama dengan back-end
+const TIPE_FOTO = ['image/jpeg', 'image/png'];
+const TIPE_DOKUMEN = [...TIPE_FOTO, 'application/pdf'];
+const MAKS_DOKUMEN = 5;
 const TAHUN_INI = new Date().getFullYear();
 const DAFTAR_TAHUN = Array.from({ length: TAHUN_INI - 1989 }, (_, i) => TAHUN_INI - i); // BR-21
+// shortcut: pilihan "Lainnya" memakai nilai merek selama data model belum diisi;
+// hapus setelah data model masuk, karena barang di luar daftar harga ditolak (keputusan tim).
 const MODEL_LAIN = 'lainnya';
 const angka = (teks = '') => Number(String(teks).replace(/\D/g, '')) || 0;
 
@@ -52,7 +59,7 @@ function Penanda({ langkah }) {
       {LANGKAH.map((label, i) => {
         const no = i + 1;
         const aktif = no === langkah;
-        const selesai = no < langkah && URUTAN.includes(no);
+        const selesai = no < langkah;
         return (
           <li
             key={label}
@@ -106,6 +113,95 @@ function PanelKetentuan({ jenis, ketentuan }) {
   );
 }
 
+/**
+ * Cek berkas di peramban sebelum diunggah (back-end tetap mengecek isinya).
+ * @returns {string|null} pesan galat, atau null bila boleh
+ */
+function cekBerkas(berkas, tipe) {
+  if (!tipe.includes(berkas.type)) {
+    return tipe.includes('application/pdf')
+      ? 'Dokumen harus JPG, PNG, atau PDF.'
+      : 'Foto harus JPG atau PNG.';
+  }
+  if (berkas.size > MAKS_BERKAS) return 'Ukuran berkas maksimal 2 MB.';
+  return null;
+}
+
+/**
+ * Satu kotak foto: kosong = tombol pilih, terisi = pratinjau + tombol hapus.
+ * @param {{ no: number, isi: { berkas: File, url: string } | null }} props
+ *   url pratinjau dibuat sekali saat foto dipilih, supaya tetap tampil setelah pindah langkah.
+ */
+function SlotFoto({ no, isi, onPilih, onHapus }) {
+  if (isi) {
+    return (
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+        <img src={isi.url} alt={`Foto ${no}`} className="size-full object-cover" />
+        <button
+          type="button"
+          onClick={onHapus}
+          aria-label={`Hapus foto ${no}`}
+          className="absolute top-1 right-1 inline-flex size-9 items-center justify-center rounded-full bg-background/90"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border text-sm text-muted-foreground hover:bg-muted focus-within:ring-2 focus-within:ring-ring">
+      <ImagePlus className="size-6 text-success" aria-hidden />
+      Foto {no}
+      <input
+        type="file"
+        accept={TIPE_FOTO.join(',')}
+        className="sr-only"
+        onChange={(e) => {
+          if (e.target.files[0]) onPilih(e.target.files[0]);
+          e.target.value = '';
+        }}
+      />
+    </label>
+  );
+}
+
+/** Kotak kanan langkah 3 "Ringkasan & persetujuan" (A07). */
+function PanelRingkasan({ baris, setuju, onSetuju, galat, bisaKirim, proses, onKirim }) {
+  return (
+    <aside className="h-fit space-y-4 rounded-2xl bg-background p-5">
+      <h2 className="font-bold">Ringkasan & persetujuan</h2>
+      <dl className="space-y-3 text-sm">
+        {baris.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd className="text-right font-semibold">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {/* BR-12: estimasi bukan janji. */}
+      <label className="flex gap-3 rounded-xl bg-muted p-3 text-sm">
+        <input
+          type="checkbox"
+          checked={setuju}
+          onChange={(e) => onSetuju(e.target.checked)}
+          className="mt-0.5 size-5 shrink-0 accent-success"
+        />
+        Saya paham estimasi ini bukan janji. Nilai pinjaman final ditentukan Pengurus setelah barang
+        diperiksa.
+      </label>
+      {galat && <Alert variant="error">{galat}</Alert>}
+      <Button
+        className="w-full rounded-full"
+        disabled={!bisaKirim}
+        loading={proses}
+        onClick={onKirim}
+      >
+        Kirim pengajuan
+      </Button>
+    </aside>
+  );
+}
+
 export function AjukanGadaiPage() {
   const navigate = useNavigate();
   const [katalog, setKatalog] = useState(null);
@@ -113,11 +209,21 @@ export function AjukanGadaiPage() {
   const [estimasi, setEstimasi] = useState(null);
   const [galatEstimasi, setGalatEstimasi] = useState(null);
   const [langkah, setLangkah] = useState(1);
+  const [params] = useSearchParams();
+  const [foto, setFoto] = useState([null, null, null]);
+  const [dokumen, setDokumen] = useState([]);
+  const [galatBerkas, setGalatBerkas] = useState(null);
+  const [setuju, setSetuju] = useState(false);
+  const [proses, setProses] = useState(false);
+  const [galatKirim, setGalatKirim] = useState(null);
+  const [terkirim, setTerkirim] = useState(null);
+  useJudul('Ajukan Gadai', `Langkah ${langkah} dari 3 · ${LANGKAH[langkah - 1].toLowerCase()}`);
 
   const {
     register,
     watch,
     setValue,
+    getValues,
     trigger,
     formState: { errors },
   } = useForm({
@@ -142,9 +248,19 @@ export function AjukanGadaiPage() {
 
   useEffect(() => {
     ambilJenisBarang()
-      .then(setKatalog)
+      .then((data) => {
+        setKatalog(data);
+        // "Ajukan ulang": isi awal dari query; isian tetap bisa diubah.
+        if (params.get('jenis')) {
+          setValue('jenis_id', params.get('jenis'));
+          setValue('merek_id', params.get('merek') ?? '');
+          setValue('model_id', params.get('model') ?? MODEL_LAIN);
+          setValue('tahun', params.get('tahun') ?? '');
+          setValue('jumlah', (params.get('jumlah') ?? '1').replace('.', ','));
+        }
+      })
       .catch((err) => setGalatMuat(err.message));
-  }, []);
+  }, [params, setValue]);
 
   // Estimasi dihitung back-end setiap isian barang berubah (jeda 300 ms agar tidak membanjiri server).
   const siapHitung =
@@ -174,27 +290,87 @@ export function AjukanGadaiPage() {
   }, [siapHitung, merek, model, jenis, tahun, jumlahAngka]);
 
   const lanjut = async () => {
-    const ok = await trigger(['jenis_id', 'merek_id', 'model_id', 'tahun', 'jumlah', 'deskripsi']);
-    if (!ok || !estimasi) return;
-    if (!nominalTeks) setValue('nominal', estimasi.pinjaman_maks.toLocaleString('id-ID'));
-    setLangkah(URUTAN[URUTAN.indexOf(langkah) + 1]);
+    if (langkah === 1) {
+      const ok = await trigger([
+        'jenis_id',
+        'merek_id',
+        'model_id',
+        'tahun',
+        'jumlah',
+        'deskripsi',
+      ]);
+      if (!ok || !estimasi) return;
+      if (!nominalTeks) setValue('nominal', estimasi.pinjaman_maks.toLocaleString('id-ID'));
+    }
+    if (langkah === 2) {
+      if (foto.some((f) => !f)) return setGalatBerkas('Unggah tepat 3 foto barang.');
+      if (!dokumen.length) return setGalatBerkas('Unggah minimal 1 dokumen.');
+    }
+    setGalatBerkas(null);
+    setLangkah(langkah + 1);
+  };
+
+  // shortcut: url pratinjau tidak dilepas saat halaman ditutup (hanya 3 gambar, hilang saat tab ditutup).
+  const gantiFoto = (i, baru) => {
+    if (foto[i]) URL.revokeObjectURL(foto[i].url);
+    setFoto((f) => f.map((x, j) => (j === i ? baru : x)));
+  };
+  const pilihFoto = (i, berkas) => {
+    const salah = cekBerkas(berkas, TIPE_FOTO);
+    setGalatBerkas(salah);
+    if (salah) return;
+    gantiFoto(i, { berkas, url: URL.createObjectURL(berkas) });
+  };
+  const tambahDokumen = (daftar) => {
+    const baru = [...daftar];
+    const salah = baru.map((b) => cekBerkas(b, TIPE_DOKUMEN)).find(Boolean);
+    if (salah) return setGalatBerkas(salah);
+    if (dokumen.length + baru.length > MAKS_DOKUMEN) {
+      return setGalatBerkas(`Maksimal ${MAKS_DOKUMEN} dokumen.`);
+    }
+    setGalatBerkas(null);
+    setDokumen((d) => [...d, ...baru]);
+  };
+
+  const kirim = async () => {
+    const ok = await trigger('nominal');
+    if (!ok) return;
+    const v = getValues();
+    const fd = new FormData();
+    fd.append('jenis_barang_id', jenis.id);
+    fd.append('merek_id', merek.id);
+    if (model) fd.append('model_id', model.id);
+    if (jenis.pakai_tahun && v.tahun) fd.append('tahun_barang', v.tahun);
+    fd.append('jumlah', jumlahAngka);
+    fd.append('deskripsi', v.deskripsi.trim());
+    fd.append('pinjaman_diminta', angka(v.nominal));
+    fd.append('setuju', 'true');
+    foto.forEach((f) => fd.append('foto', f.berkas));
+    dokumen.forEach((d) => fd.append('dokumen', d));
+    setProses(true);
+    setGalatKirim(null);
+    try {
+      const hasil = await kirimPengajuan(fd);
+      setTerkirim({ ...hasil, pinjaman_diminta: angka(v.nominal) });
+    } catch (err) {
+      const rinci = err.details?.map((d) => d.message).join(' ');
+      setGalatKirim(rinci || err.message);
+    } finally {
+      setProses(false);
+    }
   };
 
   if (galatMuat) return <Alert variant="error">{galatMuat}</Alert>;
   if (!katalog) return <p className="text-muted-foreground">Memuat katalog barang…</p>;
 
-  const langkahBerikut = URUTAN[URUTAN.indexOf(langkah) + 1];
+  const langkahBerikut = langkah < 3 ? langkah + 1 : null;
   const nominal = angka(nominalTeks);
+  const nominalValid =
+    !!estimasi && nominal >= estimasi.pinjaman_min && nominal <= estimasi.pinjaman_maks;
   const { bunga_persen: bunga, masa_gadai_bulan: masa } = katalog.ketentuan;
 
   return (
     <section className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold">Ajukan Gadai</h1>
-        <p className="text-sm text-muted-foreground">
-          Langkah {langkah} dari 3 · {LANGKAH[langkah - 1].toLowerCase()}
-        </p>
-      </header>
       <Penanda langkah={langkah} />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -341,6 +517,74 @@ export function AjukanGadaiPage() {
             {galatEstimasi && <Alert variant="error">{galatEstimasi}</Alert>}
           </div>
 
+          {langkah === 2 && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-bold">Foto barang (tepat 3)</h2>
+                <p className="text-sm text-muted-foreground">
+                  JPG atau PNG, maks. 2 MB per foto. Foto dari beberapa sisi supaya kondisi barang
+                  terlihat jelas.
+                </p>
+              </div>
+              <div className="grid max-w-md grid-cols-3 gap-3">
+                {foto.map((f, i) => (
+                  <SlotFoto
+                    key={i}
+                    no={i + 1}
+                    isi={f}
+                    onPilih={(b) => pilihFoto(i, b)}
+                    onHapus={() => gantiFoto(i, null)}
+                  />
+                ))}
+              </div>
+
+              <div>
+                <h2 className="font-bold">Dokumen pendukung (min. 1)</h2>
+                <p className="text-sm text-muted-foreground">
+                  {jenis?.dokumen_wajib ? `Wajib: ${jenis.dokumen_wajib}. ` : ''}JPG, PNG, atau PDF,
+                  maks. 2 MB per berkas.
+                </p>
+              </div>
+              {dokumen.length > 0 && (
+                <ul className="space-y-2">
+                  {dokumen.map((d, i) => (
+                    <li
+                      key={`${d.name}-${i}`}
+                      className="flex items-center gap-3 rounded-xl bg-muted px-3 py-2 text-sm"
+                    >
+                      <FileText className="size-4 shrink-0 text-success" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{d.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setDokumen((x) => x.filter((_, j) => j !== i))}
+                        aria-label={`Hapus ${d.name}`}
+                        className="inline-flex size-9 items-center justify-center rounded-full hover:bg-background"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {dokumen.length < MAKS_DOKUMEN && (
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted focus-within:ring-2 focus-within:ring-ring">
+                  <Plus className="size-4" aria-hidden /> Tambah dokumen
+                  <input
+                    type="file"
+                    multiple
+                    accept={TIPE_DOKUMEN.join(',')}
+                    className="sr-only"
+                    onChange={(e) => {
+                      tambahDokumen(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
+              {galatBerkas && <Alert variant="error">{galatBerkas}</Alert>}
+            </div>
+          )}
+
           {langkah === 3 && estimasi && (
             <div className="space-y-5">
               <h2 className="font-bold">Estimasi & nominal yang diminta</h2>
@@ -476,7 +720,7 @@ export function AjukanGadaiPage() {
                 type="button"
                 variant="outline"
                 className="rounded-full"
-                onClick={() => setLangkah(URUTAN[URUTAN.indexOf(langkah) - 1])}
+                onClick={() => setLangkah(langkah - 1)}
               >
                 Kembali
               </Button>
@@ -489,8 +733,64 @@ export function AjukanGadaiPage() {
           </div>
         </form>
 
-        <PanelKetentuan jenis={jenis} ketentuan={katalog.ketentuan} />
+        {langkah === 3 && estimasi ? (
+          <PanelRingkasan
+            baris={[
+              ['Barang', [jenis.nama, merek.nama, model?.nama].filter(Boolean).join(' ')],
+              ['Jumlah', `${jumlah} ${gram ? 'gram' : 'unit'}`],
+              ...(jenis.pakai_tahun ? [['Tahun', tahun]] : []),
+              ['Foto & dokumen', `${foto.length} foto · ${dokumen.length} dokumen`],
+              ['Nominal diminta', formatRupiah(nominal)],
+            ]}
+            setuju={setuju}
+            onSetuju={setSetuju}
+            galat={galatKirim}
+            bisaKirim={setuju && nominalValid}
+            proses={proses}
+            onKirim={kirim}
+          />
+        ) : (
+          <PanelKetentuan jenis={jenis} ketentuan={katalog.ketentuan} />
+        )}
       </div>
+
+      {terkirim && (
+        <Modal
+          judul="Pengajuan terkirim"
+          ikon={CircleCheck}
+          onTutup={() => navigate('/anggota/pengajuan')}
+        >
+          <p className="mt-2 text-sm text-muted-foreground">
+            Pengurus akan mereview pengajuan Anda. Notifikasi dikirim saat Diterima (batas datang 7
+            hari) atau Ditolak.
+          </p>
+          <dl className="mt-4 space-y-2 rounded-2xl bg-muted p-3.5 text-left text-sm">
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Nomor</dt>
+              <dd className="font-semibold text-success">{terkirim.kode}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Status</dt>
+              <dd className="font-semibold text-blue-600">Diajukan</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Pinjaman diminta</dt>
+              <dd className="font-semibold">{formatRupiah(terkirim.pinjaman_diminta)}</dd>
+            </div>
+          </dl>
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <Button variant="outline" className="rounded-full" onClick={() => navigate('/anggota')}>
+              Ke Beranda
+            </Button>
+            <Button
+              className="rounded-full"
+              onClick={() => navigate(`/anggota/pengajuan/${terkirim.kode}`)}
+            >
+              Lihat pengajuan
+            </Button>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }

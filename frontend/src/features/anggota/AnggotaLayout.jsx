@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 export function AnggotaLayout({ menu }) {
   const { sesi, logout } = useAuth();
   const [terbuka, setTerbuka] = useState(false);
+  const [kepala, setKepala] = useState({ judul: '', sub: '' }); // diisi halaman lewat useJudul
   // TODO(menunggu Atfal): nama & kode anggota diambil dari sesi login bila sudah dikirim back-end.
   const nama = sesi?.nama ?? sesi?.username ?? 'Anggota';
   const inisial = nama
@@ -36,30 +37,32 @@ export function AnggotaLayout({ menu }) {
               {grup}
             </p>
             <div className="mt-2 space-y-1">
-              {item.map(({ to, label, ikon: Ikon }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end
-                  onClick={() => setTerbuka(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium',
-                      isActive ? 'bg-secondary text-white' : 'hover:bg-muted',
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <Ikon
-                        className={cn('size-5', isActive ? 'text-primary' : 'text-foreground')}
-                        aria-hidden
-                      />
-                      {label}
-                    </>
-                  )}
-                </NavLink>
-              ))}
+              {item
+                .filter((m) => !m.hanyaAktif || sesi?.status_akun === 'aktif')
+                .map(({ to, label, ikon: Ikon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={to === '/anggota'}
+                    onClick={() => setTerbuka(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium',
+                        isActive ? 'bg-secondary text-white' : 'hover:bg-muted',
+                      )
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <Ikon
+                          className={cn('size-5', isActive ? 'text-primary' : 'text-foreground')}
+                          aria-hidden
+                        />
+                        {label}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
             </div>
           </div>
         ))}
@@ -107,20 +110,24 @@ export function AnggotaLayout({ menu }) {
       )}
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background px-4 lg:static lg:mb-4 lg:justify-end lg:rounded-2xl lg:border-0">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-border bg-background px-4 lg:static lg:mb-4 lg:border-0 lg:bg-transparent lg:px-1">
           <button
             type="button"
             onClick={() => setTerbuka(true)}
             aria-label="Buka menu"
-            className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted lg:hidden"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted lg:hidden"
           >
             <Menu className="size-5" />
           </button>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-xl font-bold lg:text-2xl">{kepala.judul}</h1>
+            {kepala.sub && <p className="truncate text-sm text-muted-foreground">{kepala.sub}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-3 rounded-full bg-background p-1 lg:pr-4">
             <span className="flex size-10 items-center justify-center rounded-full bg-success/10 font-heading text-sm font-bold text-success">
               {inisial}
             </span>
-            <span className="text-sm leading-tight">
+            <span className="hidden text-sm leading-tight sm:block">
               <span className="block font-semibold">{nama}</span>
               <span className="block text-xs text-muted-foreground">
                 Anggota{sesi?.kode_anggota ? ` · ${sesi.kode_anggota}` : ''}
@@ -129,7 +136,7 @@ export function AnggotaLayout({ menu }) {
           </div>
         </header>
         <main className="p-4 lg:p-0">
-          <Outlet />
+          <Outlet context={setKepala} />
         </main>
       </div>
     </div>
