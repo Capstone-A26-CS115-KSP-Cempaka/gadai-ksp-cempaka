@@ -31,15 +31,16 @@ export async function loginPengguna({ username, password }) {
   if (pengguna.terkunci_sampai && pengguna.terkunci_sampai > sekarang) {
     const sisaMenit = Math.ceil((pengguna.terkunci_sampai.getTime() - sekarang.getTime()) / 60000);
     throw new AppError(
-      423,
-      'AKUN_TERKUNCI',
+      429,
+      'TERLALU_BANYAK',
       `Akun terkunci sementara karena 5x salah kata sandi. Coba lagi dalam ${sisaMenit} menit.`,
     );
   }
 
   const sandiCocok = await bcrypt.compare(password, pengguna.password_hash);
   if (!sandiCocok) {
-    const gagalBaru = (pengguna.gagal_login ?? 0) + 1;
+    const kunciLewat = Boolean(pengguna.terkunci_sampai && pengguna.terkunci_sampai <= sekarang);
+    const gagalBaru = (kunciLewat ? 0 : (pengguna.gagal_login ?? 0)) + 1;
     const terkunci = gagalBaru >= MAKS_GAGAL_LOGIN;
 
     await prisma.pengguna.update({
@@ -52,8 +53,8 @@ export async function loginPengguna({ username, password }) {
 
     if (terkunci) {
       throw new AppError(
-        423,
-        'AKUN_TERKUNCI',
+        429,
+        'TERLALU_BANYAK',
         'Kata sandi salah 5 kali. Akun dikunci selama 15 menit.',
       );
     }
