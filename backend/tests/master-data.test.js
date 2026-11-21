@@ -136,6 +136,22 @@ describe('hapus', () => {
     expect(res.status).toBe(200);
     expect(db.nilaiAcuanModel.delete).toHaveBeenCalledWith({ where: { id: 3 } });
   });
+  it('baris tahun yang sudah punya riwayat harga → 409', async () => {
+    db.nilaiAcuanModel.findUnique.mockResolvedValue({ id: 3 });
+    db.riwayatNilaiAcuan.count.mockResolvedValue(1);
+    const res = await kirim('delete', '/nilai-acuan/3');
+    expect(res.status).toBe(409);
+    expect(db.nilaiAcuanModel.delete).not.toHaveBeenCalled();
+  });
+  it('tambah tahun setelah tahun berjalan → 400', async () => {
+    const res = await kirim('post', '/nilai-acuan', {
+      model_id: 1,
+      tahun: new Date().getFullYear() + 1,
+      nilai_acuan: 1,
+      status_terima: 'diterima',
+    });
+    expect(res.status).toBe(400);
+  });
 });
 
 describe('riwayat harga (FR-04b)', () => {

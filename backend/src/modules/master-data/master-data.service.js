@@ -117,7 +117,8 @@ export async function ubah(entitas, id, { alasan, ...data }, penggunaId) {
           ...(data.nilai_acuan != null && { nilai_acuan: BigInt(data.nilai_acuan) }),
           ...(entitas === 'nilai-acuan' && { diubah_pada: new Date() }),
           // Harga yang disimpan ulang dianggap sudah ditinjau hari ini (penanda > 90 hari di UI).
-          ...(entitas === 'nilai-acuan' && data.nilai_acuan != null && { ditinjau_pada: new Date() }),
+          ...(entitas === 'nilai-acuan' &&
+            data.nilai_acuan != null && { ditinjau_pada: new Date() }),
         },
       });
       if (hargaBerubah) {
@@ -146,6 +147,11 @@ export async function hapus(entitas, id) {
     const ada = await tx[k.tabel].findUnique({ where: { id }, select: { id: true } });
     if (!ada) throw AppError.notFound();
     const jumlah = await k.terpakai(tx, id);
+    // Baris yang sudah punya riwayat harga juga dianggap dipakai, agar riwayatnya tidak yatim.
+    if (k.riwayat)
+      jumlah.push(
+        await tx.riwayatNilaiAcuan.count({ where: { entitas: k.riwayat, entitas_id: id } }),
+      );
     if (jumlah.some((n) => n > 0)) throw AppError.conflict('Data sudah dipakai, nonaktifkan saja.');
     await tx[k.tabel].delete({ where: { id } });
     return { id };

@@ -40,7 +40,16 @@ export const bodyBuat = {
   }),
   'nilai-acuan': Joi.object({
     model_id: id.required(),
-    tahun: Joi.number().integer().min(1990).max(2100).required(),
+    tahun: Joi.number()
+      .integer()
+      .min(1990)
+      // BR-21: estimasi hanya menerima sampai tahun berjalan
+      .custom((v, helpers) =>
+        v <= new Date().getFullYear()
+          ? v
+          : helpers.error('number.max', { limit: new Date().getFullYear() }),
+      )
+      .required(),
     nilai_acuan: harga.required(),
     status_terima: Joi.string()
       .valid(...STATUS_TERIMA)
