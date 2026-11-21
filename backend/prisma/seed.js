@@ -21,9 +21,9 @@ const KTP_CONTOH = Buffer.from(
 );
 
 /** Nomor berikutnya untuk kolom kode (DF-/AG-) di bulan berjalan. */
-async function kodeBaru(jenis, kolom) {
+async function kodeBaru(db, jenis, kolom) {
   const awalan = awalanKode(jenis);
-  const terakhir = await prisma.anggota.findFirst({
+  const terakhir = await db.anggota.findFirst({
     where: { [kolom]: { startsWith: awalan } },
     orderBy: { [kolom]: 'desc' },
     select: { [kolom]: true },
@@ -84,37 +84,41 @@ async function seedAnggota(idPengguna, pengurusId) {
     const penggunaId = idPengguna[username];
     if (await prisma.anggota.findUnique({ where: { pengguna_id: penggunaId } })) continue;
 
-    // ktp_berkas_id UNIQUE biasa: tiap anggota demo butuh berkas sendiri, tidak boleh NULL.
-    const berkas = await prisma.berkas.create({
-      data: {
-        entitas: 'ktp',
-        entitas_id: 0,
-        nama_acak: crypto.randomBytes(16).toString('hex'),
-        mime: 'image/png',
-        ukuran: KTP_CONTOH.length,
-        isi: encryptBuffer(KTP_CONTOH),
-        sha256: crypto.createHash('sha256').update(KTP_CONTOH).digest('hex'),
-      },
+    // Berkas, anggota, dan tautan berkas dalam satu transaksi: bila gagal di tengah,
+    // tidak ada berkas KTP yatim yang tertinggal.
+    await prisma.$transaction(async (tx) => {
+      // ktp_berkas_id UNIQUE biasa: tiap anggota demo butuh berkas sendiri, tidak boleh NULL.
+      const berkas = await tx.berkas.create({
+        data: {
+          entitas: 'ktp',
+          entitas_id: 0,
+          nama_acak: crypto.randomBytes(16).toString('hex'),
+          mime: 'image/png',
+          ukuran: KTP_CONTOH.length,
+          isi: encryptBuffer(KTP_CONTOH),
+          sha256: crypto.createHash('sha256').update(KTP_CONTOH).digest('hex'),
+        },
+      });
+      const sudahDiverifikasi = a.status !== 'menunggu';
+      const { id } = await tx.anggota.create({
+        data: {
+          pengguna_id: penggunaId,
+          kode_pendaftaran: await kodeBaru(tx, 'DF', 'kode_pendaftaran'),
+          kode_anggota: a.status === 'aktif' ? await kodeBaru(tx, 'AG', 'kode_anggota') : null,
+          nama_sesuai_ktp: a.nama,
+          alamat: a.alamat,
+          nomor_telepon: a.telepon,
+          nik_hmac: Buffer.from(hashNik(a.nik), 'hex'),
+          nik_tersamar: samarkanNik(a.nik),
+          ktp_berkas_id: berkas.id,
+          status_akun: a.status,
+          alasan_tolak: a.alasanTolak ?? null,
+          diverifikasi_oleh: sudahDiverifikasi ? pengurusId : null,
+          diverifikasi_pada: sudahDiverifikasi ? new Date() : null,
+        },
+      });
+      await tx.berkas.update({ where: { id: berkas.id }, data: { entitas_id: id } });
     });
-    const sudahDiverifikasi = a.status !== 'menunggu';
-    const { id } = await prisma.anggota.create({
-      data: {
-        pengguna_id: penggunaId,
-        kode_pendaftaran: await kodeBaru('DF', 'kode_pendaftaran'),
-        kode_anggota: a.status === 'aktif' ? await kodeBaru('AG', 'kode_anggota') : null,
-        nama_sesuai_ktp: a.nama,
-        alamat: a.alamat,
-        nomor_telepon: a.telepon,
-        nik_hmac: Buffer.from(hashNik(a.nik), 'hex'),
-        nik_tersamar: samarkanNik(a.nik),
-        ktp_berkas_id: berkas.id,
-        status_akun: a.status,
-        alasan_tolak: a.alasanTolak ?? null,
-        diverifikasi_oleh: sudahDiverifikasi ? pengurusId : null,
-        diverifikasi_pada: sudahDiverifikasi ? new Date() : null,
-      },
-    });
-    await prisma.berkas.update({ where: { id: berkas.id }, data: { entitas_id: id } });
   }
 }
 
