@@ -5,3 +5,9 @@ export async function login({ username, password }) {
   const { data } = await api.post('/auth/login', { username, password });
   return data;
 }
+
+// GET /api/v1/auth/saya -> { data: { id, username, peran, status_akun, anggota: { nama_sesuai_ktp, kode_anggota, ... } | null } }
+export async function ambilProfil() {
+  const { data } = await api.get('/auth/saya');
+  return data.data;
+}

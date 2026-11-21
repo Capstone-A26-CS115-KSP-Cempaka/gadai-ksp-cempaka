@@ -101,7 +101,7 @@ export async function daftarJenisBarang() {
  * @returns {Promise<Record<string, number>>}
  * @throws {AppError} 500 bila ada parameter yang belum diisi
  */
-async function bacaParameter(kunci) {
+export async function bacaParameter(kunci) {
   const baris = await prisma.parameterGadai.findMany({
     where: { kunci: { in: kunci } },
     select: { kunci: true, nilai: true },
@@ -124,17 +124,32 @@ const ditolakTahun = (pesan) =>
   ]);
 
 /**
- * Estimasi taksiran dan rentang pinjaman untuk satu barang.
- * @param {{ merek_id: number, model_id?: number, tahun?: number, jumlah: number }} q query yang lolos Joi
- * @returns {Promise<{ nilai_acuan: number, sumber_acuan: string, taksiran: number, pinjaman_maks: number, pinjaman_min: number, estimasi_bunga: number }>}
+ * Nilai acuan + hitungan BR-01 untuk satu barang, beserta data snapshot yang dipakai
+ * pengajuan (BR-16). Dipakai GET /katalog/estimasi dan POST /pengajuan.
+ * @param {{ merek_id: number, model_id?: number, tahun?: number, jumlah: number }} q
+ * @returns {Promise<{ jenis: { id: number, nama: string, pakai_tahun: boolean }, persen: number,
+ *   nama_barang: string, nilai_acuan_model_id: number|null, status_terima: string,
+ *   nilai_acuan: number, sumber_acuan: string, taksiran: number, pinjaman_maks: number,
+ *   pinjaman_min: number, estimasi_bunga: number }>}
+ * @throws {AppError} 404 merek/model tidak ada, 400 jumlah tidak bulat, 422 tahun ditolak
  */
-export async function estimasi({ merek_id, model_id, tahun, jumlah }) {
+export async function acuanBarang({ merek_id, model_id, tahun, jumlah }) {
   const merek = await prisma.merekBarang.findUnique({
     where: { id: merek_id },
     select: {
+      nama: true,
       nilai_acuan: true,
       aktif: true,
-      jenis_barang: { select: { aktif: true, satuan: true, persen_pinjaman_maks: true } },
+      jenis_barang: {
+        select: {
+          id: true,
+          nama: true,
+          aktif: true,
+          satuan: true,
+          pakai_tahun: true,
+          persen_pinjaman_maks: true,
+        },
+      },
     },
   });
   if (!merek?.aktif || !merek.jenis_barang.aktif) throw AppError.notFound('Merek tidak ditemukan.');
@@ -145,14 +160,19 @@ export async function estimasi({ merek_id, model_id, tahun, jumlah }) {
   }
 
   let nilaiAcuan = Number(merek.nilai_acuan);
-  let sumber = 'merek'; // model tidak dipilih / belum terdaftar: pakai nilai cadangan merek
+  // shortcut: model tidak dipilih ("Lainnya") memakai nilai cadangan merek selama data model
+  // belum diisi; setelah data model masuk, barang di luar daftar ditolak (keputusan tim).
+  let sumber = 'merek';
+  let baris = null;
+  let model = null;
   if (model_id) {
-    const model = await prisma.modelBarang.findFirst({
+    model = await prisma.modelBarang.findFirst({
       where: { id: model_id, merek_id, aktif: true },
       select: {
+        nama: true,
         nilai_acuan: {
           where: { aktif: true, varian_id: null },
-          select: { tahun: true, nilai_acuan: true, status_terima: true },
+          select: { id: true, tahun: true, nilai_acuan: true, status_terima: true },
         },
       },
     });
@@ -163,25 +183,51 @@ export async function estimasi({ merek_id, model_id, tahun, jumlah }) {
         throw ditolakTahun('Barang dengan tahun ini tidak diterima koperasi.'); // BR-29
       }
       if (!pilihan) {
-        // TODO(konfirmasi tim): aturan E.1 untuk tahun di luar tabel belum ada; sementara ditolak.
+        // Keputusan tim: model/tahun di luar daftar harga koperasi ditolak (aturan E.1).
         throw ditolakTahun('Tahun ini belum ada di tabel harga koperasi. Hubungi pengurus.');
       }
-      nilaiAcuan = Number(pilihan.baris.nilai_acuan);
+      baris = pilihan.baris;
+      nilaiAcuan = Number(baris.nilai_acuan);
       sumber = pilihan.sumber;
     }
   }
 
   const p = await bacaParameter(['bunga_persen', 'faktor_pinjaman_min']);
+  const jenis = merek.jenis_barang;
+  const persen = Number(jenis.persen_pinjaman_maks);
 
   return {
+    jenis: { id: jenis.id, nama: jenis.nama, pakai_tahun: jenis.pakai_tahun },
+    persen,
+    nama_barang: [jenis.nama, merek.nama, model?.nama].filter(Boolean).join(' ').slice(0, 100),
+    nilai_acuan_model_id: baris?.id ?? null,
+    // Hanya baris tahun yang tepat membawa statusnya; tahun kosong & nilai merek "perlu dicek" (BR-28).
+    status_terima: sumber === 'tepat' ? baris.status_terima : 'perlu_dicek',
     nilai_acuan: nilaiAcuan,
     sumber_acuan: sumber,
     ...hitungEstimasi({
       nilaiAcuan,
       jumlah,
-      persen: merek.jenis_barang.persen_pinjaman_maks,
+      persen,
       bungaPersen: p.bunga_persen,
       faktorMin: p.faktor_pinjaman_min,
     }),
+  };
+}
+
+/**
+ * Estimasi taksiran dan rentang pinjaman untuk satu barang (respons publik GET /katalog/estimasi).
+ * @param {{ merek_id: number, model_id?: number, tahun?: number, jumlah: number }} q query yang lolos Joi
+ * @returns {Promise<{ nilai_acuan: number, sumber_acuan: string, taksiran: number, pinjaman_maks: number, pinjaman_min: number, estimasi_bunga: number }>}
+ */
+export async function estimasi(q) {
+  const a = await acuanBarang(q);
+  return {
+    nilai_acuan: a.nilai_acuan,
+    sumber_acuan: a.sumber_acuan,
+    taksiran: a.taksiran,
+    pinjaman_maks: a.pinjaman_maks,
+    pinjaman_min: a.pinjaman_min,
+    estimasi_bunga: a.estimasi_bunga,
   };
 }

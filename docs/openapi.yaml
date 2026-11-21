@@ -304,3 +304,75 @@ paths:
         '404': { description: Merek atau model tidak ditemukan / nonaktif, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 'VALIDASI_GAGAL (field tahun): tahun berstatus tidak diterima (BR-29) atau di luar tabel', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { description: 'KESALAHAN_SERVER: parameter gadai belum diisi', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /pengajuan:
+    post:
+      summary: Buat pengajuan gadai (FR-34, BR-12, BR-13, BR-15, BR-16)
+      tags: [Pengajuan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Hanya anggota berstatus aktif (dibaca dari database). Estimasi dihitung ulang di server
+        dan disimpan sebagai snapshot. Maksimal pengajuan Diajukan/Diterima sekaligus mengikuti
+        parameter maks_pengajuan_aktif (3). Isi berkas dicek dari byte awalnya.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [jenis_barang_id, merek_id, jumlah, deskripsi, pinjaman_diminta, setuju, foto, dokumen]
+              properties:
+                jenis_barang_id: { type: integer }
+                merek_id: { type: integer }
+                model_id: { type: integer }
+                tahun_barang: { type: integer, minimum: 1990 }
+                jumlah: { type: number, minimum: 0.1 }
+                deskripsi: { type: string, minLength: 10, maxLength: 500 }
+                pinjaman_diminta: { type: integer }
+                setuju: { type: boolean, enum: [true] }
+                foto: { type: array, minItems: 3, maxItems: 3, items: { type: string, format: binary }, description: JPG/PNG maks. 2 MB }
+                dokumen: { type: array, minItems: 1, maxItems: 5, items: { type: string, format: binary }, description: JPG/PNG/PDF maks. 2 MB }
+      responses:
+        '201':
+          description: Pengajuan dibuat
+          content:
+            application/json:
+              example: { kode: PG-2611-0001, status: diajukan, estimasi_taksiran: 5500000, pinjaman_maks: 4400000, pinjaman_min: 3960000, estimasi_bunga: 88000, sumber_acuan: tepat }
+        '400': { description: 'VALIDASI_GAGAL (mis. "Pinjaman minimal adalah Rp3.960.000") atau BERKAS_TIDAK_VALID (jumlah berkas melebihi batas)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan anggota atau akun belum aktif', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: sudah mencapai batas pengajuan aktif', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '415': { description: 'BERKAS_TIDAK_VALID: isi berkas bukan JPG/PNG (foto) atau JPG/PNG/PDF (dokumen)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'VALIDASI_GAGAL (field tahun): tahun tidak diterima atau di luar daftar harga', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    get:
+      summary: Daftar pengajuan milik anggota yang masuk (A08)
+      tags: [Pengajuan]
+      security: [{ bearerAuth: [] }]
+      description: Daftar untuk pengurus/pemilik belum tersedia.
+      responses:
+        '200':
+          description: Terbaru dulu
+          content:
+            application/json:
+              example:
+                maks_aktif: 3
+                pengajuan: [{ kode: PG-2611-0001, status: diajukan, nama_barang: Laptop Asus VivoBook 14, jenis: Laptop, merek: Asus, satuan: unit, jumlah: 1, persen: 80, nilai_acuan: 5500000, pinjaman_min: 3960000, pinjaman_maks: 4400000, pinjaman_diminta: 4000000, diajukan_pada: '2026-11-20T03:00:00.000Z', batas_kedatangan: null, transaksi: null }]
+  /pengajuan/{kode}:
+    get:
+      summary: Detail pengajuan milik anggota (A09, FR-04c)
+      tags: [Pengajuan]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: PG-2611-0001 } }
+      responses:
+        '200': { description: 'Bentuk sama dengan item daftar, ditambah berkas: { foto, dokumen } (jumlah)' }
+        '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /pengajuan/{kode}/batal:
+    patch:
+      summary: Batalkan pengajuan sendiri, hanya saat Diajukan (FR-35)
+      tags: [Pengajuan]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Dibatalkan, content: { application/json: { example: { kode: PG-2611-0001, status: dibatalkan } } } }
+        '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: status sudah bukan Diajukan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
