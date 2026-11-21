@@ -376,3 +376,69 @@ paths:
         '200': { description: Dibatalkan, content: { application/json: { example: { kode: PG-2611-0001, status: dibatalkan } } } }
         '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: status sudah bukan Diajukan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /master-data/{entitas}:
+    parameters:
+      - { in: path, name: entitas, required: true, schema: { type: string, enum: [merek, model, nilai-acuan] } }
+    get:
+      summary: Daftar Master Data termasuk yang nonaktif (pengurus, FR-04)
+      tags: [Master Data]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: jenis_barang_id, schema: { type: integer }, description: filter merek }
+        - { in: query, name: merek_id, schema: { type: integer }, description: filter model }
+        - { in: query, name: model_id, schema: { type: integer }, description: filter baris tahun & harga }
+      responses:
+        '200': { description: 'OK', content: { application/json: { example: { data: [{ id: 1, jenis_barang_id: 2, nama: Asus, nilai_acuan: 5000000, aktif: true }] } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    post:
+      summary: Tambah merek / model / baris tahun & harga (FR-04)
+      tags: [Master Data]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              merek: { value: { jenis_barang_id: 2, nama: Asus, nilai_acuan: 5000000 } }
+              model: { value: { merek_id: 1, nama: VivoBook 14 } }
+              nilai-acuan: { value: { model_id: 1, tahun: 2022, nilai_acuan: 5500000, status_terima: diterima, sumber_harga: Harga pasar Nov 2026 } }
+      responses:
+        '201': { description: Dibuat }
+        '400': { description: 'VALIDASI_GAGAL atau data induk tidak ditemukan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: nama/tahun sudah ada', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /master-data/{entitas}/{id}:
+    parameters:
+      - { in: path, name: entitas, required: true, schema: { type: string, enum: [merek, model, nilai-acuan] } }
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    put:
+      summary: Ubah atau nonaktifkan (aktif=false); ubah harga wajib alasan dan tercatat di riwayat (FR-04a)
+      tags: [Master Data]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { nilai_acuan: 5500000, alasan: Harga pasar naik }
+      responses:
+        '200': { description: Diubah }
+        '400': { description: 'VALIDASI_GAGAL (field alasan): harga berubah tanpa alasan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: nama/tahun sudah ada', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      summary: Hapus permanen bila belum dipakai
+      tags: [Master Data]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Terhapus }
+        '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: "Data sudah dipakai, nonaktifkan saja."', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /master-data/riwayat-harga:
+    get:
+      summary: Riwayat perubahan harga satu merek atau baris tahun (FR-04b)
+      tags: [Master Data]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: entitas, required: true, schema: { type: string, enum: [merek, model_tahun] } }
+        - { in: query, name: entitas_id, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Terbaru dulu, content: { application/json: { example: { data: [{ id: 1, entitas: model_tahun, entitas_id: 3, nilai_lama: 5000000, nilai_baru: 5500000, alasan: Harga pasar naik, diubah_oleh: pengurus01, diubah_pada: '2026-11-20T08:00:00.000Z' }] } } } }
