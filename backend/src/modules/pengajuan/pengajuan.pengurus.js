@@ -18,11 +18,11 @@ const keJsonPengurus = (p) => ({ ...keJson(p), anggota: p.anggota });
 export const daftarQuery = Joi.object({ status: Joi.string().valid(...STATUS) });
 
 export const reviewBody = Joi.object({
-  keputusan: Joi.string()
+  aksi: Joi.string()
     .valid('terima', 'tolak')
     .required()
     .messages({ '*': 'Pilih terima atau tolak.' }),
-  alasan: Joi.when('keputusan', {
+  alasan: Joi.when('aksi', {
     is: 'tolak',
     then: Joi.string().trim().min(5).max(200).required(),
     otherwise: Joi.forbidden(),
@@ -56,10 +56,10 @@ export async function detailPengajuan(kode) {
  * Terima → Diterima + batas kedatangan; Tolak → Ditolak (tahap review) + alasan.
  * @throws {AppError} 404 tidak ada, 409 status bukan Diajukan (sudah final/dibatalkan)
  */
-export async function reviewPengajuan(penggunaId, kode, { keputusan, alasan }) {
+export async function reviewPengajuan(penggunaId, kode, { aksi, alasan }) {
   const sekarang = new Date();
   const data =
-    keputusan === 'terima'
+    aksi === 'terima'
       ? { status: 'diterima', diterima_pada: sekarang, batas_kedatangan: batasKedatangan(sekarang) }
       : { status: 'ditolak', alasan_tolak: alasan, tahap_tolak: 'review' };
   // Syarat status di WHERE supaya tidak bertabrakan dengan pembatalan anggota.

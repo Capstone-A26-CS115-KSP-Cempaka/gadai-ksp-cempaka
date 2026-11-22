@@ -74,8 +74,8 @@ export function PengajuanPage() {
     try {
       const hasil = await kirimReview(kode, body);
       setPesan(
-        body.keputusan === 'terima'
-          ? `${hasil.kode} diterima. Batas kedatangan ${formatTanggalJam(hasil.batas_kedatangan)} WIB.`
+        body.aksi === 'terima'
+          ? `${hasil.kode} diterima. Batas kedatangan ${formatTanggalJam(hasil.batas_kedatangan)}.`
           : `${hasil.kode} ditolak.`,
       );
       muatDaftar();
@@ -216,7 +216,7 @@ export function PengajuanPage() {
                 )}
                 {detail.batas_kedatangan && (
                   <p className="text-sm text-[#101828]">
-                    Batas kedatangan: {formatTanggalJam(detail.batas_kedatangan)} WIB
+                    Batas kedatangan: {formatTanggalJam(detail.batas_kedatangan)}
                   </p>
                 )}
 
@@ -269,7 +269,7 @@ export function PengajuanPage() {
                       </button>
                       {tolak ? (
                         <button
-                          onClick={() => review({ keputusan: 'tolak', alasan: alasan.trim() })}
+                          onClick={() => review({ aksi: 'tolak', alasan: alasan.trim() })}
                           disabled={!alasanValid || proses}
                           className={cn(pill, warna.danger, 'px-3')}
                         >
@@ -278,7 +278,7 @@ export function PengajuanPage() {
                         </button>
                       ) : (
                         <button
-                          onClick={() => review({ keputusan: 'terima' })}
+                          onClick={() => review({ aksi: 'terima' })}
                           disabled={proses}
                           className={cn(pill, warna.lime)}
                         >

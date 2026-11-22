@@ -45,7 +45,7 @@ beforeEach(() => {
 describe('PATCH /pengajuan/:kode/review', () => {
   it('terima → diterima + batas kedatangan, peninjau tercatat', async () => {
     db.pengajuanGadai.updateMany.mockResolvedValue({ count: 1 });
-    const res = await review({ keputusan: 'terima' });
+    const res = await review({ aksi: 'terima' });
     expect(res.status).toBe(200);
     expect(res.body.anggota.nama_sesuai_ktp).toBe('Budi');
     const arg = db.pengajuanGadai.updateMany.mock.calls[0][0];
@@ -56,7 +56,7 @@ describe('PATCH /pengajuan/:kode/review', () => {
 
   it('tolak dengan alasan → ditolak tahap review', async () => {
     db.pengajuanGadai.updateMany.mockResolvedValue({ count: 1 });
-    expect((await review({ keputusan: 'tolak', alasan: 'Foto barang buram' })).status).toBe(200);
+    expect((await review({ aksi: 'tolak', alasan: 'Foto barang buram' })).status).toBe(200);
     expect(db.pengajuanGadai.updateMany.mock.calls[0][0].data).toMatchObject({
       status: 'ditolak',
       alasan_tolak: 'Foto barang buram',
@@ -65,20 +65,20 @@ describe('PATCH /pengajuan/:kode/review', () => {
   });
 
   it('tolak tanpa alasan → 400', async () => {
-    const res = await review({ keputusan: 'tolak' });
+    const res = await review({ aksi: 'tolak' });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDASI_GAGAL');
     expect(db.pengajuanGadai.updateMany).not.toHaveBeenCalled();
   });
 
-  it('keputusan tidak dikenal → 400', async () => {
-    expect((await review({ keputusan: 'mungkin' })).status).toBe(400);
+  it('aksi tidak dikenal → 400', async () => {
+    expect((await review({ aksi: 'mungkin' })).status).toBe(400);
   });
 
   it('status sudah final → 409', async () => {
     db.pengajuanGadai.updateMany.mockResolvedValue({ count: 0 });
     db.pengajuanGadai.findUnique.mockResolvedValue({ status: 'dibatalkan' });
-    const res = await review({ keputusan: 'terima' });
+    const res = await review({ aksi: 'terima' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('KONFLIK');
   });
@@ -86,11 +86,11 @@ describe('PATCH /pengajuan/:kode/review', () => {
   it('kode tidak ada → 404', async () => {
     db.pengajuanGadai.updateMany.mockResolvedValue({ count: 0 });
     db.pengajuanGadai.findUnique.mockResolvedValue(null);
-    expect((await review({ keputusan: 'terima' })).status).toBe(404);
+    expect((await review({ aksi: 'terima' })).status).toBe(404);
   });
 
   it('anggota tidak boleh review → 403', async () => {
-    expect((await review({ keputusan: 'terima' }, 'anggota')).status).toBe(403);
+    expect((await review({ aksi: 'terima' }, 'anggota')).status).toBe(403);
   });
 });
 
