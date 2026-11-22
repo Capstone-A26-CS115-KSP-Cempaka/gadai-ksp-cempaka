@@ -89,6 +89,8 @@ describe('GET /api/v1/berkas/:id', () => {
     expect(res.headers['content-type']).toContain('image/png');
     expect(res.headers['cache-control']).toContain('no-store');
     expect(Buffer.from(res.body).equals(gambarKtp)).toBe(true);
+    // Prisma menolak id berupa teks di DB sungguhan; id harus angka hasil validasi Joi.
+    expect(db.berkas.findUnique.mock.calls[0][0].where).toEqual({ id: 1 });
   });
 
   it('mengembalikan 404 jika berkas tidak ditemukan', async () => {
