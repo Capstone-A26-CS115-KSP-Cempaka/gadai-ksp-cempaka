@@ -7,6 +7,7 @@ import { formatRupiah, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { STATUS } from '@/features/anggota/pengajuan/status';
 import { kartu, pill, warna } from '../verifikasi/gaya';
+import { PanelPeninjauan } from './PanelPeninjauan';
 
 const TAB = [
   ['diajukan', 'Menunggu review'],
@@ -217,6 +218,20 @@ export function PengajuanPage() {
                   <p className="text-sm text-[#101828]">
                     Batas kedatangan: {formatTanggalJam(detail.batas_kedatangan)} WIB
                   </p>
+                )}
+
+                {detail.status === 'diterima' && (
+                  <PanelPeninjauan
+                    key={detail.kode}
+                    pengajuan={detail}
+                    onSelesai={(hasil) => {
+                      muatDaftar();
+                      if (!hasil.transaksi) {
+                        setPesan(`${detail.kode} ditolak setelah cek fisik.`);
+                        navigate({ pathname: '/pengurus/pengajuan', search: params.toString() });
+                      }
+                    }}
+                  />
                 )}
 
                 {detail.status === 'diajukan' && (

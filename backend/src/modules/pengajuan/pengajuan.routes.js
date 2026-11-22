@@ -11,6 +11,7 @@ import {
   patchReview,
   reviewBody,
 } from './pengajuan.pengurus.js';
+import { peninjauanBody, postPeninjauan } from './pengajuan.peninjauan.js';
 
 /**
  * Modul: pengajuan
@@ -64,5 +65,11 @@ router.patch(
   patchReview,
 );
 router.patch('/:kode/batal', requireRole('anggota'), validate({ params: kodeParams }), patchBatal);
+router.post(
+  '/:kode/peninjauan',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: peninjauanBody }),
+  postPeninjauan,
+);
 
 export default router;
