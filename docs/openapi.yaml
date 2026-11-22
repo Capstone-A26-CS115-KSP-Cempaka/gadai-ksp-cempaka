@@ -247,6 +247,30 @@ paths:
         '400': { description: 'VALIDASI_GAGAL: aksi tidak dikenal atau alasan kosong', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: sudah diverifikasi, atau kode anggota bentrok (coba lagi)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  
+  /berkas/{id}:
+    get:
+      summary: Ambil dan dekripsi foto KTP privat (FR-42, FR-43)
+      tags: [Berkas]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Hanya Pengurus yang dapat mengakses berkas foto KTP. Anggota dan Pemilik ditolak (403).
+        Berkas didekripsi di server menggunakan AES-256-GCM dan dikirim sebagai gambar biner tanpa URL publik.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Gambar KTP hasil dekripsi (JPG/PNG)
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        '400': { description: 'VALIDASI_GAGAL: ID berkas tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: Selain Pengurus (Anggota/Pemilik) dilarang mengakses KTP', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Berkas tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
   /katalog/jenis-barang:
     get:
       summary: Daftar jenis → merek → model → tahun beserta nilai acuan (FR-04)
