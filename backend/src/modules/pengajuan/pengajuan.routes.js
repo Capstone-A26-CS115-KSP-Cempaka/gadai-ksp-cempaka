@@ -4,6 +4,13 @@ import { upload } from '../../middlewares/upload.js';
 import { validate } from '../../middlewares/validate.js';
 import { kodeParams, pengajuanBody } from './pengajuan.validation.js';
 import { getDaftar, getDetail, patchBatal, postPengajuan } from './pengajuan.controller.js';
+import {
+  daftarQuery,
+  getDaftarPengurus,
+  getDetailPengurus,
+  patchReview,
+  reviewBody,
+} from './pengajuan.pengurus.js';
 
 /**
  * Modul: pengajuan
@@ -35,9 +42,27 @@ router.post(
   validate({ body: pengajuanBody }),
   postPengajuan,
 );
-// TODO(Daniel): daftar & detail untuk pengurus/pemilik (semua pengajuan + filter).
-router.get('/', requireRole('anggota'), getDaftar);
-router.get('/:kode', requireRole('anggota'), validate({ params: kodeParams }), getDetail);
+// Satu path dua peran: pengurus melihat semua pengajuan, anggota hanya miliknya.
+const perPeran = (pengurus, anggota) => (req, res, next) =>
+  (req.user.peran === 'pengurus' ? pengurus : anggota)(req, res, next);
+router.get(
+  '/',
+  requireRole('anggota', 'pengurus'),
+  validate({ query: daftarQuery }),
+  perPeran(getDaftarPengurus, getDaftar),
+);
+router.get(
+  '/:kode',
+  requireRole('anggota', 'pengurus'),
+  validate({ params: kodeParams }),
+  perPeran(getDetailPengurus, getDetail),
+);
+router.patch(
+  '/:kode/review',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: reviewBody }),
+  patchReview,
+);
 router.patch('/:kode/batal', requireRole('anggota'), validate({ params: kodeParams }), patchBatal);
 
 export default router;
