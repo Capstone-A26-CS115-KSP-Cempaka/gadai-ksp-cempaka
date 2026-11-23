@@ -277,8 +277,9 @@ paths:
       tags: [Katalog]
       security: [{ bearerAuth: [] }]
       description: |
-        Semua peran yang sudah masuk. Hanya jenis, merek, dan model aktif; baris tahun berstatus
-        tidak_diterima tidak dikirim (BR-29). `ketentuan` diambil dari parameter gadai (FR-05).
+        Semua peran yang sudah masuk. Hanya jenis, merek, dan model aktif; baris tahun nonaktif
+        (tidak diterima) tidak dikirim (BR-29). `batas_umur_tahun` = umur barang maksimal yang diterima
+        (null = tidak dibatasi). `ketentuan` diambil dari parameter gadai (FR-05).
       responses:
         '200':
           description: Katalog aktif
@@ -288,11 +289,11 @@ paths:
                 jenis_barang:
                   - id: 1
                     nama: Laptop
-                    kelompok: Elektronik
                     satuan: unit
                     persen_pinjaman_maks: 80
                     dokumen_wajib: Nota pembelian atau kartu garansi
                     pakai_tahun: true
+                    batas_umur_tahun: 7
                     merek:
                       - { id: 2, nama: Asus, nilai_acuan: 5500000, model: [] }
                 ketentuan: { bunga_persen: 2, masa_gadai_bulan: 4 }
@@ -307,7 +308,8 @@ paths:
         min = faktor_pinjaman_min × maks (bulat ke atas); estimasi_bunga = bunga_persen × maks.
         sumber_acuan: tepat (tahun ada), tahun_terdekat (tahun diterima terdekat di bawahnya),
         merek (model tidak dipilih/belum ada). Tahun lebih tua dari semua baris sementara ditolak 422
-        sampai aturan tahun di luar tabel disepakati.
+        sampai aturan tahun di luar tabel disepakati. Barang yang lebih tua dari batas_umur_tahun
+        jenisnya ditolak 422, termasuk yang memakai nilai merek (BR-29).
       parameters:
         - { in: query, name: merek_id, required: true, schema: { type: integer } }
         - { in: query, name: model_id, schema: { type: integer } }
@@ -326,7 +328,7 @@ paths:
         '400': { description: 'VALIDASI_GAGAL: merek/jumlah/tahun tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Merek atau model tidak ditemukan / nonaktif, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '422': { description: 'VALIDASI_GAGAL (field tahun): tahun berstatus tidak diterima (BR-29) atau di luar tabel', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'VALIDASI_GAGAL (field tahun): baris tahun nonaktif/tidak diterima, melewati batas umur jenis (BR-29), atau di luar tabel', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { description: 'KESALAHAN_SERVER: parameter gadai belum diisi', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pengajuan:
     post:
@@ -425,7 +427,7 @@ paths:
             examples:
               merek: { value: { jenis_barang_id: 2, nama: Asus, nilai_acuan: 5000000 } }
               model: { value: { merek_id: 1, nama: VivoBook 14 } }
-              nilai-acuan: { value: { model_id: 1, tahun: 2022, nilai_acuan: 5500000, status_terima: diterima, sumber_harga: Harga pasar Nov 2026 } }
+              nilai-acuan: { value: { model_id: 1, tahun: 2022, nilai_acuan: 5500000, aktif: true, sumber_harga: Harga pasar Nov 2026 } }
       responses:
         '201': { description: Dibuat }
         '400': { description: 'VALIDASI_GAGAL atau data induk tidak ditemukan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
