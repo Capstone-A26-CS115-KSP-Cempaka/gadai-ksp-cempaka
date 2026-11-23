@@ -82,8 +82,8 @@ describe('hitungEstimasi (BR-01)', () => {
 
 describe('pilihBarisTahun', () => {
   const baris = [
-    { tahun: 2020, nilai_acuan: 1_800_000, status_terima: 'diterima' },
-    { tahun: 2022, nilai_acuan: 2_400_000, status_terima: 'diterima' },
+    { tahun: 2020, nilai_acuan: 1_800_000, aktif: true },
+    { tahun: 2022, nilai_acuan: 2_400_000, aktif: true },
   ];
   it('tahun ada → tepat', () =>
     expect(pilihBarisTahun(baris, 2022)).toMatchObject({ sumber: 'tepat' }));
@@ -93,15 +93,10 @@ describe('pilihBarisTahun', () => {
       baris: { tahun: 2020 },
     }));
   it('lebih tua dari semua baris → null', () => expect(pilihBarisTahun(baris, 2019)).toBeNull());
-  it('tahun kosong tidak mewarisi status tidak diterima', () => {
-    const campur = [
-      ...baris,
-      { tahun: 2021, nilai_acuan: 500_000, status_terima: 'tidak_diterima' },
-    ];
+  it('tahun kosong tidak mewarisi baris nonaktif (tidak diterima)', () => {
+    const campur = [...baris, { tahun: 2021, nilai_acuan: 500_000, aktif: false }];
     expect(pilihBarisTahun(campur, 2022)).toMatchObject({ sumber: 'tepat' });
-    expect(pilihBarisTahun(campur, 2021)).toMatchObject({
-      baris: { status_terima: 'tidak_diterima' },
-    });
+    expect(pilihBarisTahun(campur, 2021)).toMatchObject({ baris: { aktif: false } });
     expect(pilihBarisTahun(campur, 2023)).toMatchObject({ baris: { tahun: 2022 } });
     expect(pilihBarisTahun(baris.slice(0, 1), 2021)).toMatchObject({ baris: { tahun: 2020 } });
     expect(pilihBarisTahun([campur[2]], 2022)).toBeNull();
@@ -135,15 +130,15 @@ describe('GET /katalog/estimasi', () => {
 
   it('model + tahun ada di tabel → tepat', async () => {
     db.modelBarang.findFirst.mockResolvedValue({
-      nilai_acuan: [{ tahun: 2020, nilai_acuan: 1_800_000n, status_terima: 'diterima' }],
+      nilai_acuan: [{ tahun: 2020, nilai_acuan: 1_800_000n, aktif: true }],
     });
     const res = await estimasi({ merek_id: 12, model_id: 40, tahun: 2020, jumlah: 1 });
     expect(res.body).toMatchObject({ sumber_acuan: 'tepat', pinjaman_maks: 1_440_000 });
   });
 
-  it('baris tahun berstatus tidak diterima → 422 (BR-29)', async () => {
+  it('baris tahun nonaktif (tidak diterima) → 422 (BR-29)', async () => {
     db.modelBarang.findFirst.mockResolvedValue({
-      nilai_acuan: [{ tahun: 2015, nilai_acuan: 500_000n, status_terima: 'tidak_diterima' }],
+      nilai_acuan: [{ tahun: 2015, nilai_acuan: 500_000n, aktif: false }],
     });
     const res = await estimasi({ merek_id: 12, model_id: 40, tahun: 2015, jumlah: 1 });
     expect(res.status).toBe(422);
@@ -152,11 +147,56 @@ describe('GET /katalog/estimasi', () => {
 
   it('tahun lebih tua dari semua baris → 422, tidak memakai nilai merek', async () => {
     db.modelBarang.findFirst.mockResolvedValue({
-      nilai_acuan: [{ tahun: 2020, nilai_acuan: 1_800_000n, status_terima: 'diterima' }],
+      nilai_acuan: [{ tahun: 2020, nilai_acuan: 1_800_000n, aktif: true }],
     });
     const res = await estimasi({ merek_id: 12, model_id: 40, tahun: 2018, jumlah: 1 });
     expect(res.status).toBe(422);
     expect(res.body.error.details[0].message).toMatch(/belum ada di tabel/);
+  });
+
+  describe('batas umur jenis barang (BR-29)', () => {
+    const tahunIni = new Date(Date.now() + 7 * 3600 * 1000).getUTCFullYear();
+    beforeEach(() => {
+      db.merekBarang.findUnique.mockResolvedValue({
+        nilai_acuan: 5_500_000n,
+        aktif: true,
+        jenis_barang: {
+          aktif: true,
+          satuan: 'unit',
+          persen_pinjaman_maks: '80',
+          batas_umur_tahun: 7,
+        },
+      });
+    });
+
+    it('lebih tua dari batas → 422, juga untuk nilai merek', async () => {
+      const res = await estimasi({ merek_id: 2, tahun: tahunIni - 8, jumlah: 1 });
+      expect(res.status).toBe(422);
+      expect(res.body.error.details[0]).toMatchObject({
+        field: 'tahun',
+        message: 'Barang ini hanya diterima maksimal 7 tahun.',
+      });
+    });
+
+    it('tepat di batas → diterima', async () => {
+      const res = await estimasi({ merek_id: 2, tahun: tahunIni - 7, jumlah: 1 });
+      expect(res.status).toBe(200);
+      expect(res.body.sumber_acuan).toBe('merek');
+    });
+
+    it('jenis tanpa batas umur → tidak dibatasi', async () => {
+      db.merekBarang.findUnique.mockResolvedValue({
+        nilai_acuan: 3_500_000n,
+        aktif: true,
+        jenis_barang: {
+          aktif: true,
+          satuan: 'unit',
+          persen_pinjaman_maks: '70',
+          batas_umur_tahun: null,
+        },
+      });
+      expect((await estimasi({ merek_id: 2, tahun: 1995, jumlah: 1 })).status).toBe(200);
+    });
   });
 
   it('tahun setelah tahun ini → 400', async () => {

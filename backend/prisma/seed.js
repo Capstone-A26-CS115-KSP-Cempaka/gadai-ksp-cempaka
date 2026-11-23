@@ -38,11 +38,11 @@ async function seedKatalog() {
       update: {},
       create: {
         nama: jenis.nama,
-        kelompok: jenis.kelompok,
         satuan: jenis.satuan,
         persen_pinjaman_maks: jenis.persen,
         dokumen_wajib: jenis.dokumen,
         pakai_tahun: jenis.pakaiTahun,
+        batas_umur_tahun: jenis.batasUmur,
       },
     });
     for (const [nama, nilai] of jenis.merek) {
@@ -87,7 +87,7 @@ async function seedAnggota(idPengguna, pengurusId) {
     // Berkas, anggota, dan tautan berkas dalam satu transaksi: bila gagal di tengah,
     // tidak ada berkas KTP yatim yang tertinggal.
     await prisma.$transaction(async (tx) => {
-      // ktp_berkas_id UNIQUE biasa: tiap anggota demo butuh berkas sendiri, tidak boleh NULL.
+      // Tiap anggota demo diberi berkas KTP contoh sendiri (ktp_berkas_id unik bila terisi).
       const berkas = await tx.berkas.create({
         data: {
           entitas: 'ktp',

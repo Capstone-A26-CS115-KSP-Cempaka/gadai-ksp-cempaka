@@ -97,9 +97,11 @@ describe('POST /pengajuan', () => {
       nama_barang_snap: 'Laptop Asus',
       nilai_acuan_snap: 5_500_000n,
       pinjaman_diminta: 4_000_000n,
-      status_terima_snap: 'perlu_dicek',
+      nilai_acuan_model_id: null,
       status: 'diajukan',
     });
+    expect(data).not.toHaveProperty('model_id');
+    expect(data).not.toHaveProperty('status_terima_snap');
     const berkas = db.berkas.createMany.mock.calls[0][0].data;
     expect(berkas.map((b) => b.entitas)).toEqual([
       'foto_barang',
@@ -108,6 +110,30 @@ describe('POST /pengajuan', () => {
       'dokumen_pendukung',
     ]);
     expect(berkas.every((b) => b.entitas_id === 55)).toBe(true);
+  });
+
+  it('nama barang: merek tidak diulang bila nama model diawali merek', async () => {
+    db.merekBarang.findUnique.mockResolvedValue({
+      nama: 'HP',
+      nilai_acuan: 4_500_000n,
+      aktif: true,
+      jenis_barang: {
+        id: 1,
+        nama: 'Laptop',
+        aktif: true,
+        satuan: 'unit',
+        pakai_tahun: true,
+        persen_pinjaman_maks: '80',
+      },
+    });
+    db.modelBarang.findFirst.mockResolvedValue({ nama: 'HP 240 G7', nilai_acuan: [] });
+    const res = await kirim({
+      ubah: { model_id: 9, tahun_barang: 2022, pinjaman_diminta: 3_500_000 },
+    });
+    expect(res.status).toBe(201);
+    expect(db.pengajuanGadai.create.mock.calls[0][0].data.nama_barang_snap).toBe(
+      'Laptop HP 240 G7',
+    );
   });
 
   it('akun belum aktif → 403', async () => {
@@ -193,8 +219,9 @@ describe('GET /pengajuan & /pengajuan/:kode', () => {
     pinjaman_maks: 4_400_000n,
     pinjaman_diminta: 4_000_000n,
     estimasi_bunga: 88_000n,
-    jenis_barang: { nama: 'Laptop', kelompok: 'Elektronik', satuan: 'unit' },
+    jenis_barang: { nama: 'Laptop', satuan: 'unit' },
     merek: { nama: 'Asus' },
+    nilai_acuan_model: { model_id: 40 },
     transaksi: null,
   };
 
@@ -204,7 +231,12 @@ describe('GET /pengajuan & /pengajuan/:kode', () => {
     expect(res.status).toBe(200);
     expect(db.pengajuanGadai.findMany.mock.calls[0][0].where).toEqual({ anggota_id: 10 });
     expect(res.body.maks_aktif).toBe(3);
-    expect(res.body.pengajuan[0]).toMatchObject({ pinjaman_diminta: 4_000_000, persen: 80 });
+    expect(res.body.pengajuan[0]).toMatchObject({
+      pinjaman_diminta: 4_000_000,
+      persen: 80,
+      model_id: 40, // diturunkan dari baris nilai acuan
+    });
+    expect(res.body.pengajuan[0]).not.toHaveProperty('kelompok');
   });
 
   it('detail milik orang lain → 404', async () => {

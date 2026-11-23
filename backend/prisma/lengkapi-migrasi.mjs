@@ -1,5 +1,5 @@
 // Melengkapi migrasi Prisma dengan aturan yang TIDAK bisa ditulis di schema.prisma:
-//   1. CHECK constraint (peran, status, rentang nilai, dll. sesuai Kamus Data PRD v2.3)
+//   1. CHECK constraint: daftar nilai kolom status (pengganti enum), rentang nilai, aturan antarkolom
 //   2. Filtered unique index untuk kolom UNIQUE yang boleh NULL
 //      (SQL Server hanya mengizinkan satu NULL pada UNIQUE biasa)
 //
@@ -25,10 +25,12 @@ function berhenti(pesan) {
 }
 
 // ---------------------------------------------------------------------------
-// Daftar aturan (sumber: Kamus Data PRD v2.3, kolom "Kunci / aturan")
-// Format: [Tabel, kolom-utama, ekspresi CHECK]. Kolom-utama hanya dipakai untuk pengecekan nama.
+// Daftar aturan (sumber: Kamus Data PRD v2.3 kolom "Kunci / aturan", disesuaikan skema v2)
+// Format: [Tabel, nama, ekspresi CHECK] -> constraint CK_<Tabel>_<nama>.
+// Semua kolom yang ditulis [kolom] di ekspresi dicek keberadaannya di migrasi init.
 // ---------------------------------------------------------------------------
 const CHECKS = [
+  // 1. Daftar nilai kolom status/kategori (pengganti enum)
   ['Pengguna', 'peran', `[peran] IN ('anggota', 'pengurus', 'pemilik')`],
 
   ['Anggota', 'status_akun', `[status_akun] IN ('menunggu', 'aktif', 'ditolak', 'nonaktif')`],
@@ -36,30 +38,16 @@ const CHECKS = [
 
   ['Berkas', 'entitas', `[entitas] IN ('ktp', 'foto_barang', 'dokumen_pendukung', 'bukti_transfer')`],
   ['Berkas', 'mime', `[mime] IN ('image/jpeg', 'image/png', 'application/pdf')`],
-  ['Berkas', 'ukuran', `[ukuran] > 0 AND [ukuran] <= 2097152`],
 
   ['JenisBarang', 'satuan', `[satuan] IN ('unit', 'gram')`],
-  ['JenisBarang', 'persen_pinjaman_maks', `[persen_pinjaman_maks] > 0 AND [persen_pinjaman_maks] <= 100`],
 
-  ['MerekBarang', 'nilai_acuan', `[nilai_acuan] > 0`],
-
-  ['NilaiAcuanModel', 'tahun', `[tahun] >= 1990 AND [tahun] <= YEAR(GETUTCDATE())`],
-  ['NilaiAcuanModel', 'nilai_acuan', `[nilai_acuan] > 0`],
-  ['NilaiAcuanModel', 'status_terima', `[status_terima] IN ('diterima', 'perlu_dicek', 'tidak_diterima')`],
-
-  ['RiwayatNilaiAcuan', 'entitas', `[entitas] IN ('merek', 'model_tahun')`],
-
-  ['PengajuanGadai', 'jumlah', `[jumlah] > 0`],
-  ['PengajuanGadai', 'deskripsi', `LEN([deskripsi]) >= 10`],
   ['PengajuanGadai', 'sumber_acuan', `[sumber_acuan] IN ('tepat', 'tahun_terdekat', 'di_luar_tabel', 'merek')`],
-  ['PengajuanGadai', 'pinjaman_diminta', `[pinjaman_diminta] >= [pinjaman_min] AND [pinjaman_diminta] <= [pinjaman_maks]`],
-  ['PengajuanGadai', 'setuju_ketentuan', `[setuju_ketentuan] = 1`],
   ['PengajuanGadai', 'status', `[status] IN ('diajukan', 'diterima', 'ditolak', 'dibatalkan', 'kedaluwarsa', 'selesai')`],
   ['PengajuanGadai', 'tahap_tolak', `[tahap_tolak] IN ('review', 'peninjauan')`],
   ['PengajuanGadai', 'sumber_data', `[sumber_data] IN ('asli', 'sintetis')`],
 
+  ['TransaksiGadai', 'sumber_acuan', `[sumber_acuan] IN ('tepat', 'tahun_terdekat', 'di_luar_tabel', 'merek')`],
   ['TransaksiGadai', 'grade_kondisi', `[grade_kondisi] IN ('A', 'B', 'C')`],
-  ['TransaksiGadai', 'pinjaman_disetujui', `[pinjaman_disetujui] > 0`],
   ['TransaksiGadai', 'status', `[status] IN ('gadai_aktif', 'ditebus', 'dilelang')`],
   ['TransaksiGadai', 'metode_tebus', `[metode_tebus] IN ('tunai', 'transfer')`],
   ['TransaksiGadai', 'sumber_data', `[sumber_data] IN ('asli', 'sintetis')`],
@@ -70,9 +58,6 @@ const CHECKS = [
   ['BuktiPembayaran', 'jenis', `[jenis] IN ('bunga', 'tebus')`],
   ['BuktiPembayaran', 'status', `[status] IN ('menunggu', 'diterima', 'ditolak')`],
 
-  ['RekeningKoperasi', 'nomor_rekening', `[nomor_rekening] NOT LIKE '%[^0-9]%' AND LEN([nomor_rekening]) BETWEEN 5 AND 20`],
-
-  ['PrediksiTunggakan', 'probabilitas_menunggak', `[probabilitas_menunggak] >= 0 AND [probabilitas_menunggak] <= 1`],
   ['PrediksiTunggakan', 'label_risiko', `[label_risiko] IN ('tinggi', 'sedang', 'rendah')`],
 
   ['PercakapanAsisten', 'intent', `[intent] IN ('ketentuan_gadai', 'jenis_barang', 'cara_tebus', 'status_transaksi', 'keluhan', 'di_luar_konteks')`],
@@ -80,6 +65,68 @@ const CHECKS = [
   ['PercakapanAsisten', 'sentimen', `[sentimen] IN ('positif', 'negatif')`],
 
   ['Eskalasi', 'status', `[status] IN ('baru', 'ditindaklanjuti')`],
+
+  // 2. Rentang nilai
+  ['Berkas', 'ukuran', `[ukuran] > 0 AND [ukuran] <= 2097152`],
+  ['JenisBarang', 'persen_pinjaman_maks', `[persen_pinjaman_maks] > 0 AND [persen_pinjaman_maks] <= 100`],
+  ['JenisBarang', 'batas_umur_tahun', `[batas_umur_tahun] IS NULL OR [batas_umur_tahun] > 0`],
+  ['MerekBarang', 'nilai_acuan', `[nilai_acuan] > 0`],
+  ['NilaiAcuanModel', 'tahun', `[tahun] >= 1990 AND [tahun] <= YEAR(GETUTCDATE())`],
+  ['NilaiAcuanModel', 'nilai_acuan', `[nilai_acuan] > 0`],
+  ['RekeningKoperasi', 'nomor_rekening', `[nomor_rekening] NOT LIKE '%[^0-9]%' AND LEN([nomor_rekening]) BETWEEN 5 AND 20`],
+  ['PrediksiTunggakan', 'probabilitas_menunggak', `[probabilitas_menunggak] >= 0 AND [probabilitas_menunggak] <= 1`],
+  ['PercakapanAsisten', 'keyakinan', `[keyakinan] >= 0 AND [keyakinan] <= 1 AND [latensi_ms] >= 0`],
+
+  // 3. Aturan antarkolom
+  ['Anggota', 'kode_anggota', `[status_akun] NOT IN ('aktif', 'nonaktif') OR [kode_anggota] IS NOT NULL`],
+  ['Anggota', 'alasan_tolak', `[status_akun] <> 'ditolak' OR [alasan_tolak] IS NOT NULL`],
+
+  // Riwayat harga menunjuk tepat satu: merek atau baris tahun model
+  [
+    'RiwayatNilaiAcuan',
+    'entitas',
+    `([merek_id] IS NOT NULL AND [nilai_acuan_model_id] IS NULL) OR ([merek_id] IS NULL AND [nilai_acuan_model_id] IS NOT NULL)`,
+  ],
+  ['RiwayatNilaiAcuan', 'nilai', `[nilai_lama] > 0 AND [nilai_baru] > 0 AND [nilai_baru] <> [nilai_lama]`],
+
+  ['PengajuanGadai', 'jumlah', `[jumlah] > 0`],
+  ['PengajuanGadai', 'deskripsi', `LEN([deskripsi]) >= 10`],
+  // Batas minimum (faktor_pinjaman_min) divalidasi aplikasi; data historis ada yang di bawahnya.
+  ['PengajuanGadai', 'pinjaman_diminta', `[pinjaman_diminta] > 0 AND [pinjaman_diminta] <= [pinjaman_maks]`],
+  ['PengajuanGadai', 'setuju_ketentuan', `[setuju_ketentuan] = 1`],
+  ['PengajuanGadai', 'ditinjau_pada', `[ditinjau_pada] IS NULL OR [ditinjau_pada] >= [diajukan_pada]`],
+
+  [
+    'TransaksiGadai',
+    'pinjaman',
+    `[pinjaman_disetujui] > 0 AND [pinjaman_disetujui] <= [pinjaman_diminta] AND [bunga_persen] > 0 AND [bunga_per_bulan] > 0`,
+  ],
+  [
+    'TransaksiGadai',
+    'grade',
+    `([grade_kondisi] IS NULL AND [faktor_grade_snap] IS NULL) OR ([grade_kondisi] IS NOT NULL AND [faktor_grade_snap] IS NOT NULL)`,
+  ],
+  ['TransaksiGadai', 'jatuh_tempo', `[jatuh_tempo] > CAST([tanggal_gadai] AS DATE)`],
+  [
+    'TransaksiGadai',
+    'tebus',
+    `([status] = 'ditebus' AND [tanggal_tebus] >= [tanggal_gadai] AND [metode_tebus] IS NOT NULL AND [pokok_tebus] IS NOT NULL AND [bunga_tebus] IS NOT NULL)` +
+      ` OR ([status] <> 'ditebus' AND [tanggal_tebus] IS NULL AND [metode_tebus] IS NULL AND [pokok_tebus] IS NULL AND [bunga_tebus] IS NULL)`,
+  ],
+  [
+    'TransaksiGadai',
+    'lelang',
+    `([status] = 'dilelang' AND [tanggal_lelang] > [jatuh_tempo] AND [hasil_lelang] > 0)` +
+      ` OR ([status] <> 'dilelang' AND [tanggal_lelang] IS NULL AND [hasil_lelang] IS NULL)`,
+  ],
+
+  ['PembayaranBunga', 'bulan', `[bulan_dari] >= 1 AND [bulan_dari] <= [bulan_sampai]`],
+  // Entri batal boleh berupa pembalik (nominal negatif atau nol).
+  ['PembayaranBunga', 'nominal', `[status] = 'batal' OR [nominal] > 0`],
+  ['PembayaranBunga', 'alasan_batal', `[status] <> 'batal' OR [alasan_batal] IS NOT NULL`],
+
+  ['BuktiPembayaran', 'nominal', `[nominal_transfer] > 0 AND [nominal_tagihan_snap] > 0`],
+  ['BuktiPembayaran', 'bulan', `[bulan_dari] IS NULL OR ([bulan_dari] >= 1 AND [bulan_dari] <= [bulan_sampai])`],
 ];
 
 // Kolom UNIQUE yang boleh NULL -> diganti filtered unique index (WHERE kolom IS NOT NULL)
@@ -88,6 +135,7 @@ const UNIK_BOLEH_NULL = [
   ['Anggota', 'kode_anggota'],
   ['Anggota', 'kode_pendaftaran'],
   ['Anggota', 'nik_hmac'],
+  ['Anggota', 'ktp_berkas_id'], // anggota historis tidak punya foto KTP
   ['PembayaranBunga', 'bukti_id'],
 ];
 
@@ -129,7 +177,13 @@ function blokTabel(tabel) {
 }
 
 // Pastikan semua tabel dan kolom yang disebut aturan benar-benar ada
-for (const [tabel, kolom] of [...CHECKS, ...UNIK_BOLEH_NULL]) {
+const kolomDisebut = [
+  ...CHECKS.flatMap(([tabel, , ekspresi]) =>
+    [...ekspresi.matchAll(/\[(\w+)\]/g)].map((m) => [tabel, m[1]]),
+  ),
+  ...UNIK_BOLEH_NULL,
+];
+for (const [tabel, kolom] of kolomDisebut) {
   const blok = blokTabel(tabel);
   if (!blok) berhenti(`Tabel [${tabel}] tidak ada di migrasi init. Apakah nama model di schema.prisma berubah?`);
   if (!blok.includes(`[${kolom}]`)) berhenti(`Kolom [${kolom}] tidak ada di tabel [${tabel}] pada migrasi init.`);
@@ -156,7 +210,7 @@ function cariUnik(tabel, kolom) {
 // ---------------------------------------------------------------------------
 const baris = [];
 baris.push('-- Aturan tambahan yang tidak bisa dinyatakan di schema.prisma (dibuat oleh prisma/lengkapi-migrasi.mjs).');
-baris.push('-- Sumber: Kamus Data PRD v2.3, kolom "Kunci / aturan".');
+baris.push('-- Sumber: Kamus Data PRD v2.3 kolom "Kunci / aturan", disesuaikan skema v2.');
 baris.push('');
 baris.push('BEGIN TRY');
 baris.push('');

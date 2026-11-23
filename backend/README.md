@@ -110,6 +110,44 @@ npm start            # mode produksi
 | `npm run lint`           | mengecek kode                                                   |
 | `npm run format`         | merapikan format kode                                           |
 | `npm run prisma:migrate` | membuat atau memperbarui tabel setelah mengubah `schema.prisma` |
+| `npm run db:seed`        | mengisi katalog, parameter gadai, dan akun demo                 |
+| `npm run db:seed:data-science` | mengisi data historis koperasi dari CSV data science |
+
+### Seed data historis (data science)
+
+Data historis koperasi (sintetis) hasil notebook `dashboard/notebooks/explaratory-analysis.ipynb`
+disimpan sebagai CSV di `dashboard/data/processed/` dan dimuat oleh `prisma/seed-data-science.js`:
+
+```bash
+npm run db:seed                # wajib lebih dulu: akun demo, parameter, jenis & merek
+npm run db:seed:data-science   # memuat data historis (sekitar 10–20 detik)
+```
+
+Skrip langsung memuat data dan menampilkan jumlah baris serta lama setiap tahap. Opsi:
+`-- --akun-anggota=0` untuk tidak membuat login anggota contoh (bawaan 5), dan `-- --ya` wajib saat
+`NODE_ENV=production` sebagai pengaman.
+
+- Isinya: model & tahun barang (152 model, 695 harga), 1.652 riwayat perubahan harga, 362 anggota,
+  7.163 pengajuan, 6.395 transaksi, 21.744 pembayaran bunga, dan akun petugas `endang`, `wahyu`, `rina`.
+- Kata sandi akun petugas dan 5 akun anggota historis dengan transaksi terbanyak (username = kode anggota,
+  mis. `ag-0145`) sama dengan `SEED_DEMO_PASSWORD`.
+- Hanya menambah yang belum ada, jadi aman dijalankan ulang. Di akhir, isi basis data dibandingkan dengan CSV.
+- Folder CSV lain bisa dipakai lewat `SEED_DATA_DIR`.
+
+### Skema v2 (baseline baru, 23 November 2026)
+
+Riwayat migrasi lama diganti baseline baru (`20261123100000_init` + `20261123100001_aturan_tambahan`).
+Basis data lokal/dev yang dibuat dari migrasi lama perlu di-reset **sekali** (semua isinya terhapus):
+
+```bash
+npx prisma migrate reset   # hapus isi DB lalu terapkan migrasi baseline
+npm run db:seed
+```
+
+Perubahan utama: `VarianBarang` dihapus; baris tahun nonaktif (`NilaiAcuanModel.aktif = false`) berarti
+tahun itu tidak diterima, ditambah `JenisBarang.batas_umur_tahun`; riwayat harga memakai rujukan
+`merek_id` / `nilai_acuan_model_id`. Kolom status tetap teks, daftar nilainya dijaga CHECK constraint
+(`prisma/lengkapi-migrasi.mjs`), karena SQL Server tidak mendukung enum. Kontrak API tidak berubah.
 
 ## Variabel lingkungan
 

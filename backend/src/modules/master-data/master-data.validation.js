@@ -8,6 +8,7 @@ import Joi from 'joi';
 const id = Joi.number().integer().positive();
 const nama = (maks) => Joi.string().trim().min(1).max(maks);
 const harga = Joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER);
+// Kontrak lama: status_terima dipetakan ke kolom aktif (tidak_diterima = nonaktif). Opsional.
 const STATUS_TERIMA = ['diterima', 'perlu_dicek', 'tidak_diterima'];
 
 export const ENTITAS = ['merek', 'model', 'nilai-acuan'];
@@ -51,9 +52,8 @@ export const bodyBuat = {
       )
       .required(),
     nilai_acuan: harga.required(),
-    status_terima: Joi.string()
-      .valid(...STATUS_TERIMA)
-      .required(),
+    aktif: Joi.boolean(),
+    status_terima: Joi.string().valid(...STATUS_TERIMA),
     sumber_harga: nama(150).allow(null),
   }),
 };

@@ -30,9 +30,10 @@ export function hitungEstimasi({ nilaiAcuan, jumlah, persen, bungaPersen, faktor
 
 /**
  * Memilih nilai acuan model untuk tahun tertentu.
- * Status "tidak diterima" hanya berlaku untuk tahunnya sendiri (BR-29); tahun kosong tidak
- * mewarisinya, jadi baris tidak diterima dilewati saat mencari tahun terdekat (BR-28).
- * @param {Array<{ tahun: number, nilai_acuan: bigint|number, status_terima: string }>} baris baris aktif satu model
+ * Baris nonaktif (aktif = false) berarti tahun itu tidak diterima (BR-29). Statusnya hanya berlaku
+ * untuk tahunnya sendiri; tahun kosong tidak mewarisinya, jadi baris nonaktif dilewati saat
+ * mencari tahun terdekat (BR-28).
+ * @param {Array<{ tahun: number, nilai_acuan: bigint|number, aktif: boolean }>} baris semua baris tahun satu model
  * @param {number} tahun
  * @returns {{ baris: object, sumber: 'tepat'|'tahun_terdekat' } | null} null bila tidak ada tahun ≤ yang diminta
  */
@@ -40,7 +41,7 @@ export function pilihBarisTahun(baris, tahun) {
   const tepat = baris.find((b) => b.tahun === tahun);
   if (tepat) return { baris: tepat, sumber: 'tepat' };
   const terdekat = baris
-    .filter((b) => b.tahun < tahun && b.status_terima !== 'tidak_diterima')
+    .filter((b) => b.tahun < tahun && b.aktif)
     .reduce((a, b) => (!a || b.tahun > a.tahun ? b : a), null);
   return terdekat ? { baris: terdekat, sumber: 'tahun_terdekat' } : null;
 }
@@ -57,11 +58,11 @@ export async function daftarJenisBarang() {
     select: {
       id: true,
       nama: true,
-      kelompok: true,
       satuan: true,
       persen_pinjaman_maks: true,
       dokumen_wajib: true,
       pakai_tahun: true,
+      batas_umur_tahun: true,
       merek: {
         where: { aktif: true },
         orderBy: { nama: 'asc' },
@@ -76,9 +77,9 @@ export async function daftarJenisBarang() {
               id: true,
               nama: true,
               nilai_acuan: {
-                where: { aktif: true, varian_id: null, status_terima: { not: 'tidak_diterima' } },
+                where: { aktif: true },
                 orderBy: { tahun: 'desc' },
-                select: { tahun: true, nilai_acuan: true, status_terima: true },
+                select: { tahun: true, nilai_acuan: true },
               },
             },
           },
@@ -123,12 +124,15 @@ const ditolakTahun = (pesan) =>
     { field: 'tahun', message: pesan },
   ]);
 
+/** Tahun berjalan menurut WIB (UTC+7). */
+const tahunIni = () => new Date(Date.now() + 7 * 60 * 60 * 1000).getUTCFullYear();
+
 /**
  * Nilai acuan + hitungan BR-01 untuk satu barang, beserta data snapshot yang dipakai
  * pengajuan (BR-16). Dipakai GET /katalog/estimasi dan POST /pengajuan.
  * @param {{ merek_id: number, model_id?: number, tahun?: number, jumlah: number }} q
  * @returns {Promise<{ jenis: { id: number, nama: string, pakai_tahun: boolean }, persen: number,
- *   nama_barang: string, nilai_acuan_model_id: number|null, status_terima: string,
+ *   nama_barang: string, nilai_acuan_model_id: number|null,
  *   nilai_acuan: number, sumber_acuan: string, taksiran: number, pinjaman_maks: number,
  *   pinjaman_min: number, estimasi_bunga: number }>}
  * @throws {AppError} 404 merek/model tidak ada, 400 jumlah tidak bulat, 422 tahun ditolak
@@ -148,6 +152,7 @@ export async function acuanBarang({ merek_id, model_id, tahun, jumlah }) {
           satuan: true,
           pakai_tahun: true,
           persen_pinjaman_maks: true,
+          batas_umur_tahun: true,
         },
       },
     },
@@ -157,6 +162,11 @@ export async function acuanBarang({ merek_id, model_id, tahun, jumlah }) {
     throw AppError.badRequest('Data yang dikirim belum sesuai.', [
       { field: 'jumlah', message: 'Jumlah harus bilangan bulat untuk barang ini.' },
     ]);
+  }
+  // BR-29: barang yang lebih tua dari batas umur jenisnya tidak diterima, termasuk yang memakai nilai merek.
+  const batasUmur = merek.jenis_barang.batas_umur_tahun;
+  if (tahun && batasUmur && tahun < tahunIni() - batasUmur) {
+    throw ditolakTahun(`Barang ini hanya diterima maksimal ${batasUmur} tahun.`);
   }
 
   let nilaiAcuan = Number(merek.nilai_acuan);
@@ -171,15 +181,14 @@ export async function acuanBarang({ merek_id, model_id, tahun, jumlah }) {
       select: {
         nama: true,
         nilai_acuan: {
-          where: { aktif: true, varian_id: null },
-          select: { id: true, tahun: true, nilai_acuan: true, status_terima: true },
+          select: { id: true, tahun: true, nilai_acuan: true, aktif: true },
         },
       },
     });
     if (!model) throw AppError.notFound('Model tidak ditemukan.');
     if (model.nilai_acuan.length && tahun) {
       const pilihan = pilihBarisTahun(model.nilai_acuan, tahun);
-      if (pilihan?.baris.status_terima === 'tidak_diterima') {
+      if (pilihan && !pilihan.baris.aktif) {
         throw ditolakTahun('Barang dengan tahun ini tidak diterima koperasi.'); // BR-29
       }
       if (!pilihan) {
@@ -195,14 +204,17 @@ export async function acuanBarang({ merek_id, model_id, tahun, jumlah }) {
   const p = await bacaParameter(['bunga_persen', 'faktor_pinjaman_min']);
   const jenis = merek.jenis_barang;
   const persen = Number(jenis.persen_pinjaman_maks);
+  // Merek tidak diulang bila nama model sudah diawali merek (mis. "HP 240 G7", "iPhone 13").
+  const modelBermerek = model?.nama?.toLowerCase().startsWith(`${merek.nama.toLowerCase()} `);
 
   return {
     jenis: { id: jenis.id, nama: jenis.nama, pakai_tahun: jenis.pakai_tahun },
     persen,
-    nama_barang: [jenis.nama, merek.nama, model?.nama].filter(Boolean).join(' ').slice(0, 100),
+    nama_barang: [jenis.nama, modelBermerek ? null : merek.nama, model?.nama]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 100),
     nilai_acuan_model_id: baris?.id ?? null,
-    // Hanya baris tahun yang tepat membawa statusnya; tahun kosong & nilai merek "perlu dicek" (BR-28).
-    status_terima: sumber === 'tepat' ? baris.status_terima : 'perlu_dicek',
     nilai_acuan: nilaiAcuan,
     sumber_acuan: sumber,
     ...hitungEstimasi({
