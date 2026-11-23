@@ -6,7 +6,8 @@ import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu } from '../verifikasi/gaya';
 import { daftar } from './api';
-import { ModalForm, ModalRiwayat, STATUS } from './ModalMasterData';
+import { ModalForm, ModalRiwayat } from './ModalMasterData';
+import { STATUS } from './status';
 
 const HARI_TINJAU = 90;
 const jt = (n) =>
@@ -41,7 +42,9 @@ export function MasterDataPage() {
   const [jenisId, setJenisId] = useState('');
   const [merek, setMerek] = useState(null);
   const [merekId, setMerekId] = useState(null);
-  const [model, setModel] = useState(null);
+  // Hasil ditandai merekId agar data merek lama tidak tampil saat merek berganti.
+  const [hasilModel, setHasilModel] = useState({ merekId: null, data: null });
+  const [sekarang] = useState(() => Date.now());
   const [galat, setGalat] = useState('');
   const [pesan, setPesan] = useState('');
   const [cari, setCari] = useState('');
@@ -70,9 +73,13 @@ export function MasterDataPage() {
   }, [jenisId]);
   useEffect(muatMerek, [muatMerek]);
 
+  const model = hasilModel.merekId === merekId ? hasilModel.data : null;
   const muatModel = useCallback(() => {
-    setModel(null);
-    if (merekId) daftar('model', { merek_id: merekId }).then(setModel, (e) => setGalat(e.message));
+    if (merekId)
+      daftar('model', { merek_id: merekId }).then(
+        (data) => setHasilModel({ merekId, data }),
+        (e) => setGalat(e.message),
+      );
   }, [merekId]);
   useEffect(muatModel, [muatModel]);
 
@@ -271,7 +278,7 @@ export function MasterDataPage() {
                       {m.aktif && barisUsang && (
                         <p className="text-xs font-medium text-[#d97706]">
                           {barisUsang.ditinjau_pada
-                            ? `Harga ditinjau ${Math.floor((Date.now() - new Date(barisUsang.ditinjau_pada)) / 864e5)} hari lalu`
+                            ? `Harga ditinjau ${Math.floor((sekarang - new Date(barisUsang.ditinjau_pada)) / 864e5)} hari lalu`
                             : 'Harga belum pernah ditinjau'}
                         </p>
                       )}

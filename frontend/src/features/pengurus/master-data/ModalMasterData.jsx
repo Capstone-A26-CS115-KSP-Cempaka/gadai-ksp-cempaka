@@ -5,12 +5,7 @@ import { formatRupiah, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { pill, warna } from '../verifikasi/gaya';
 import { hapus, riwayatHarga, simpan } from './api';
-
-export const STATUS = {
-  diterima: ['Diterima', 'bg-[#e7f6ec] text-[#059638]'],
-  perlu_dicek: ['Perlu dicek', 'bg-[#fef4e2] text-[#d97706]'],
-  tidak_diterima: ['Tidak diterima', 'bg-[#f5f7f6] text-[#667085]'],
-};
+import { STATUS } from './status';
 
 const kolom =
   'w-full min-h-11 rounded-xl border-[1.5px] border-[#e4e7ec] bg-white px-3 text-base text-[#101828] outline-none focus:border-[#059638] disabled:bg-[#f5f7f6] sm:text-sm';
@@ -71,7 +66,7 @@ function Isian({ label, children }) {
  */
 export function ModalForm({ entitas, data, induk, sub, onTutup, onSelesai }) {
   const baru = !data;
-  const [isi, setIsi] = useState({
+  const [isi, setIsi] = useState(() => ({
     nama: data?.nama ?? '',
     tahun: data?.tahun ?? new Date().getFullYear(),
     nilai_acuan: data?.nilai_acuan ?? '',
@@ -79,7 +74,7 @@ export function ModalForm({ entitas, data, induk, sub, onTutup, onSelesai }) {
     sumber_harga: data?.sumber_harga ?? '',
     alasan: '',
     aktif: data?.aktif ?? true,
-  });
+  }));
   const [proses, setProses] = useState(null); // 'simpan' | 'hapus'
   const [yakinHapus, setYakinHapus] = useState(false); // hapus tidak bisa dibatalkan: dua langkah
   const [galat, setGalat] = useState('');
