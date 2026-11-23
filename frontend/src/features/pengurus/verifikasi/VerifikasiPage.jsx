@@ -29,25 +29,29 @@ export function VerifikasiPage() {
   const status = params.get('status') ?? 'menunggu';
   const [cari, setCari] = useState('');
 
-  const [daftar, setDaftar] = useState(null);
-  const [galatDaftar, setGalatDaftar] = useState('');
+  // Hasil muat ditandai kuncinya (status/id) agar data lama tidak tampil saat kunci berganti,
+  // tanpa perlu mengosongkan state di dalam effect.
+  const [hasilDaftar, setHasilDaftar] = useState({ status: null, data: null, galat: '' });
+  const daftar = hasilDaftar.status === status ? hasilDaftar.data : null;
+  const galatDaftar = hasilDaftar.status === status ? hasilDaftar.galat : '';
   const [jumlahMenunggu, setJumlahMenunggu] = useState(null);
 
-  const [anggota, setAnggota] = useState(null);
-  const [galatMuat, setGalatMuat] = useState('');
+  const [hasilAnggota, setHasilAnggota] = useState({ id: null, data: null, galat: '' });
+  const anggota = id && hasilAnggota.id === id ? hasilAnggota.data : null;
+  const galatMuat = id && hasilAnggota.id === id ? hasilAnggota.galat : '';
   const [proses, setProses] = useState(false);
-  const [galat, setGalat] = useState('');
+  const [galatAksi, setGalatAksi] = useState({ id: null, pesan: '' });
+  const galat = galatAksi.id === id ? galatAksi.pesan : '';
+  const setGalat = (pesan) => setGalatAksi({ id, pesan });
   const [modal, setModal] = useState(null); // 'tolak' | {diterima}
 
   const muatDaftar = useCallback(() => {
-    setDaftar(null);
-    setGalatDaftar('');
     getPendaftaran(status).then(
       (d) => {
-        setDaftar(d);
+        setHasilDaftar({ status, data: d, galat: '' });
         if (status === 'menunggu') setJumlahMenunggu(d.length);
       },
-      (e) => setGalatDaftar(e.message),
+      (e) => setHasilDaftar({ status, data: null, galat: e.message }),
     );
     if (status !== 'menunggu')
       getPendaftaran('menunggu').then(
@@ -59,10 +63,11 @@ export function VerifikasiPage() {
   useEffect(muatDaftar, [muatDaftar]);
 
   useEffect(() => {
-    setAnggota(null);
-    setGalatMuat('');
-    setGalat('');
-    if (id) getAnggota(id).then(setAnggota, (e) => setGalatMuat(e.message));
+    if (id)
+      getAnggota(id).then(
+        (data) => setHasilAnggota({ id, data, galat: '' }),
+        (e) => setHasilAnggota({ id, data: null, galat: e.message }),
+      );
   }, [id]);
 
   const keDaftar = (pesan) =>
