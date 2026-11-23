@@ -157,7 +157,7 @@ export async function buatPengajuan(penggunaId, data, berkas) {
   }
 }
 
-const PILIH = {
+export const PILIH = {
   id: true,
   kode: true,
   status: true,
@@ -187,7 +187,7 @@ const PILIH = {
 };
 
 /** Baris DB → JSON untuk anggota (BigInt & Decimal jadi angka). */
-const keJson = (p) => ({
+export const keJson = (p) => ({
   kode: p.kode,
   status: p.status,
   nama_barang: p.nama_barang_snap,

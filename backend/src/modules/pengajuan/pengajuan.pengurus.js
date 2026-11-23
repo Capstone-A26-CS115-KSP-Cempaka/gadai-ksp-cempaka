@@ -1,0 +1,102 @@
+import Joi from 'joi';
+import { prisma } from '../../lib/prisma.js';
+import { AppError } from '../../utils/AppError.js';
+import { PILIH, keJson } from './pengajuan.service.js';
+
+/**
+ * Pengajuan sisi pengurus: daftar, detail, review terima/tolak (FR-35, BR-11, BR-13).
+ * Penanggung jawab: Daniel.
+ */
+
+const STATUS = ['diajukan', 'diterima', 'ditolak', 'dibatalkan', 'kedaluwarsa', 'selesai'];
+const PILIH_PENGURUS = {
+  ...PILIH,
+  anggota: { select: { kode_anggota: true, nama_sesuai_ktp: true } },
+};
+const keJsonPengurus = (p) => ({ ...keJson(p), anggota: p.anggota });
+
+export const daftarQuery = Joi.object({ status: Joi.string().valid(...STATUS) });
+
+export const reviewBody = Joi.object({
+  aksi: Joi.string()
+    .valid('terima', 'tolak')
+    .required()
+    .messages({ '*': 'Pilih terima atau tolak.' }),
+  alasan: Joi.when('aksi', {
+    is: 'tolak',
+    then: Joi.string().trim().min(5).max(200).required(),
+    otherwise: Joi.forbidden(),
+  }).messages({ '*': 'Alasan penolakan wajib diisi (5–200 karakter).' }),
+});
+
+/** BR-13: batas kedatangan = hari ke-7 setelah diterima, pukul 23.59 WIB (16.59 UTC). */
+export function batasKedatangan(diterima, hari = 7) {
+  const wib = new Date(diterima.getTime() + 7 * 3600_000);
+  return new Date(
+    Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate() + hari, 16, 59, 59),
+  );
+}
+
+export async function daftarPengajuan({ status }) {
+  const baris = await prisma.pengajuanGadai.findMany({
+    where: status ? { status } : {},
+    orderBy: { diajukan_pada: 'desc' },
+    select: PILIH_PENGURUS,
+  });
+  return { pengajuan: baris.map(keJsonPengurus) };
+}
+
+export async function detailPengajuan(kode) {
+  const p = await prisma.pengajuanGadai.findUnique({ where: { kode }, select: PILIH_PENGURUS });
+  if (!p) throw AppError.notFound('Pengajuan tidak ditemukan.');
+  return keJsonPengurus(p);
+}
+
+/**
+ * Terima → Diterima + batas kedatangan; Tolak → Ditolak (tahap review) + alasan.
+ * @throws {AppError} 404 tidak ada, 409 status bukan Diajukan (sudah final/dibatalkan)
+ */
+export async function reviewPengajuan(penggunaId, kode, { aksi, alasan }) {
+  const sekarang = new Date();
+  const data =
+    aksi === 'terima'
+      ? { status: 'diterima', diterima_pada: sekarang, batas_kedatangan: batasKedatangan(sekarang) }
+      : { status: 'ditolak', alasan_tolak: alasan, tahap_tolak: 'review' };
+  // Syarat status di WHERE supaya tidak bertabrakan dengan pembatalan anggota.
+  const { count } = await prisma.pengajuanGadai.updateMany({
+    where: { kode, status: 'diajukan' },
+    data: { ...data, ditinjau_oleh: penggunaId, ditinjau_pada: sekarang },
+  });
+  if (count === 0) {
+    const ada = await prisma.pengajuanGadai.findUnique({
+      where: { kode },
+      select: { status: true },
+    });
+    if (!ada) throw AppError.notFound('Pengajuan tidak ditemukan.');
+    throw AppError.conflict(`Pengajuan sudah berstatus ${ada.status}, tidak bisa direview.`);
+  }
+  // TODO(Minggu 2): notifikasi ke anggota (FR-38).
+  return detailPengajuan(kode);
+}
+
+export const getDaftarPengurus = async (req, res, next) => {
+  try {
+    res.json(await daftarPengajuan(req.validated?.query ?? {}));
+  } catch (err) {
+    next(err);
+  }
+};
+export const getDetailPengurus = async (req, res, next) => {
+  try {
+    res.json(await detailPengajuan(req.validated.params.kode));
+  } catch (err) {
+    next(err);
+  }
+};
+export const patchReview = async (req, res, next) => {
+  try {
+    res.json(await reviewPengajuan(req.user.id, req.validated.params.kode, req.body));
+  } catch (err) {
+    next(err);
+  }
+};
