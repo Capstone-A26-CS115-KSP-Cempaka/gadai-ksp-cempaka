@@ -1,0 +1,55 @@
+jenis_barang,nama,nilai_acuan,aktif
+Laptop,Apple,12000000,true
+Laptop,Asus,5500000,true
+Laptop,Lenovo,5000000,true
+Laptop,HP,4500000,true
+Laptop,Acer,4000000,true
+Laptop,Axioo,2500000,true
+Smartphone,iPhone,9000000,true
+Smartphone,Samsung,5000000,true
+Smartphone,Xiaomi,3000000,true
+Smartphone,Oppo,3000000,true
+Smartphone,Vivo,2800000,true
+Smartphone,Realme,2200000,true
+Sepeda,Polygon,3500000,true
+Sepeda,United,1800000,true
+Sepeda,Pacific,1200000,true
+Sepeda,Wamcycle,900000,true
+Sepeda,Exotic,700000,true
+TV,Sony,4000000,true
+TV,Samsung,3500000,true
+TV,LG,3200000,true
+TV,Toshiba,2200000,true
+TV,Sharp,2000000,true
+TV,Polytron,1500000,true
+Kulkas,Samsung,3500000,true
+Kulkas,LG,3200000,true
+Kulkas,Panasonic,2800000,true
+Kulkas,Sharp,2300000,true
+Kulkas,Aqua,1800000,true
+Kulkas,Polytron,1500000,true
+Kompor Gas,Modena,1200000,true
+Kompor Gas,Rinnai,900000,true
+Kompor Gas,Winn Gas,600000,true
+Kompor Gas,Quantum,450000,true
+Kompor Gas,Compos,350000,true
+Kompor Gas,Miyako,300000,true
+Kipas Angin / AC,Panasonic,800000,true
+Kipas Angin / AC,Sekai,600000,true
+Kipas Angin / AC,Cosmos,450000,true
+Kipas Angin / AC,Nagoya,400000,true
+Kipas Angin / AC,Maspion,350000,true
+Kipas Angin / AC,Miyako,280000,true
+Rice Cooker,Philips,600000,true
+Rice Cooker,Panasonic,500000,true
+Rice Cooker,Cosmos,350000,true
+Rice Cooker,Yong Ma,300000,true
+Rice Cooker,Maspion,250000,true
+Rice Cooker,Miyako,220000,true
+Perhiasan Emas,Kalung,1050000,true
+Perhiasan Emas,Gelang,1020000,true
+Perhiasan Emas,Cincin,980000,true
+Perhiasan Emas,Liontin,950000,true
+Perhiasan Emas,Anting,900000,true
+Motor,Honda,11000000,true
+Motor,Yamaha,9000000,true

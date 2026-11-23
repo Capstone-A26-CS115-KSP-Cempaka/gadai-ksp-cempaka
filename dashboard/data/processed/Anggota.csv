@@ -1,0 +1,363 @@
+kode_anggota,nama_sesuai_ktp,alamat,nomor_telepon,status_akun,sumber_data,dibuat_pada
+AG-0001,Ayu Indrawati,"RT 02 RW 03, Desa Morang, Kec. Kare, Kab. Madiun",081272314478,aktif,sintetis,2016-01-05T00:00:00+07:00
+AG-0002,Siti Astuti,"RT 12 RW 02, Desa Kedungbanteng, Kec. Pilangkenceng, Kab. Madiun",085315680981,aktif,sintetis,2016-01-14T00:00:00+07:00
+AG-0003,Dwi Rohman,"RT 05 RW 03, Desa Sumbergandu, Kec. Pilangkenceng, Kab. Madiun",085826544060,aktif,sintetis,2016-01-19T00:00:00+07:00
+AG-0004,Desi Aminah,"RT 04 RW 02, Desa Klangon, Kec. Saradan, Kab. Madiun",089728037252,aktif,sintetis,2016-01-21T00:00:00+07:00
+AG-0005,Ngadimin Darmanto,"RT 07 RW 05, Desa Karangrejo, Kec. Wungu, Kab. Madiun",083101212023,aktif,sintetis,2016-01-22T00:00:00+07:00
+AG-0006,Suwarni Winarni,"RT 01 RW 05, Desa Pilangkenceng, Kec. Pilangkenceng, Kab. Madiun",08516525256,aktif,sintetis,2016-01-30T00:00:00+07:00
+AG-0007,Katiran Utomo,"RT 05 RW 03, Desa Blabakan, Kec. Mejayan, Kab. Madiun",081958427260,aktif,sintetis,2016-02-01T00:00:00+07:00
+AG-0008,Arif Saputro,"Desa Kepel, Kec. Kare, Kab. Madiun",089751119923,aktif,sintetis,2016-02-17T00:00:00+07:00
+AG-0009,Rini Sulistyowati,"RT 07 RW 01, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",085154959714,aktif,sintetis,2016-02-25T00:00:00+07:00
+AG-0010,Juliana Sitompul,"RT 07 RW 04, Desa Blabakan, Kec. Mejayan, Kab. Madiun",08131070911,aktif,sintetis,2016-03-09T00:00:00+07:00
+AG-0011,Ngadimin Santoso,"RT 01 RW 03, Desa Pilangkenceng, Kec. Pilangkenceng, Kab. Madiun",089532225514,aktif,sintetis,2016-03-09T00:00:00+07:00
+AG-0012,Novi Puspitasari,"RT 10 RW 02, Desa Darmorejo, Kec. Mejayan, Kab. Madiun",08219230595,aktif,sintetis,2016-03-18T00:00:00+07:00
+AG-0013,Sela Utami,"RT 08 RW 01, Desa Ngampel, Kec. Mejayan, Kab. Madiun",089643407090,aktif,sintetis,2016-03-18T00:00:00+07:00
+AG-0014,Darmaji Ansori,"Desa Sidodadi, Kec. Mejayan, Kab. Madiun",083803175161,aktif,sintetis,2016-04-04T00:00:00+07:00
+AG-0015,Mulyono Basuki,"RT 05 RW 03, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",081203083856,aktif,sintetis,2016-04-26T00:00:00+07:00
+AG-0016,Fajar Wicaksono,"RT 01 RW 03, Desa Sugihwaras, Kec. Saradan, Kab. Madiun",087770736995,aktif,sintetis,2016-04-30T00:00:00+07:00
+AG-0017,Tiurma Hutagalung,"RT 09 RW 04, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",08218874660,aktif,sintetis,2016-04-30T00:00:00+07:00
+AG-0018,Yulinar Sikumbang,"RT 12 RW 03, Desa Warurejo, Kec. Balerejo, Kab. Madiun",08572291132,aktif,sintetis,2016-05-02T00:00:00+07:00
+AG-0019,Umi Yuliana,"RT 10 RW 04, Desa Sumbergandu, Kec. Pilangkenceng, Kab. Madiun",08781937989,aktif,sintetis,2016-05-03T00:00:00+07:00
+AG-0020,Ngatini Ningsih,"RT 01 RW 04, Desa Gandul, Kec. Pilangkenceng, Kab. Madiun",083871006850,aktif,sintetis,2016-05-06T00:00:00+07:00
+AG-0021,Umi Mulyani,"RT 10 RW 03, Desa Krebet, Kec. Pilangkenceng, Kab. Madiun",08969362283,aktif,sintetis,2016-05-12T00:00:00+07:00
+AG-0022,Yuyun Purwanti,"RT 02 RW 03, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",088219474326,aktif,sintetis,2016-05-20T00:00:00+07:00
+AG-0023,Fitri Anggraini,"RT 05 RW 04, Desa Pulerejo, Kec. Pilangkenceng, Kab. Madiun",08782597400,aktif,sintetis,2016-05-30T00:00:00+07:00
+AG-0024,Dwi Pamungkas,"RT 04 RW 01, Kel. Pandean, Kec. Mejayan, Kab. Madiun",085257053412,aktif,sintetis,2016-06-07T00:00:00+07:00
+AG-0025,Anang Sutrisno,"RT 08 RW 04, Desa Sebayi, Kec. Gemarang, Kab. Madiun",082190073260,aktif,sintetis,2016-06-09T00:00:00+07:00
+AG-0026,Arif Supriyanto,"RT 03 RW 05, Desa Kebonagung, Kec. Mejayan, Kab. Madiun",08576052409,aktif,sintetis,2016-06-16T00:00:00+07:00
+AG-0027,Ngatini Susilowati,"RT 09 RW 03, Kel. Pandean, Kec. Mejayan, Kab. Madiun",085157575221,aktif,sintetis,2016-06-21T00:00:00+07:00
+AG-0028,Lina Yuliana,"RT 05 RW 01, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",080000000028,aktif,sintetis,2016-06-28T00:00:00+07:00
+AG-0029,Totok Widodo,"RT 10 RW 04, Desa Darmorejo, Kec. Mejayan, Kab. Madiun",08519789539,aktif,sintetis,2016-07-07T00:00:00+07:00
+AG-0030,Dian Maryati,"RT 07 RW 04, Desa Bulu, Kec. Pilangkenceng, Kab. Madiun",088208314349,aktif,sintetis,2016-07-08T00:00:00+07:00
+AG-0031,Sri Purwanti,"Desa Ngampel, Kec. Mejayan, Kab. Madiun",08388319987,aktif,sintetis,2016-08-02T00:00:00+07:00
+AG-0032,Titik Wijayanti,"Desa Sambirejo, Kec. Saradan, Kab. Madiun",085260161001,aktif,sintetis,2016-08-10T00:00:00+07:00
+AG-0033,Dwi Sulistyowati,"RT 05 RW 03, Desa Tawangrejo, Kec. Gemarang, Kab. Madiun",081945796671,aktif,sintetis,2016-08-15T00:00:00+07:00
+AG-0034,Aditya Saputro,"RT 10 RW 02, Desa Purworejo, Kec. Pilangkenceng, Kab. Madiun",08212232532,aktif,sintetis,2016-08-16T00:00:00+07:00
+AG-0035,Supriyadi Gunawan,"RT 07 RW 05, Desa Sidomulyo, Kec. Wonoasri, Kab. Madiun",082190717270,aktif,sintetis,2016-08-26T00:00:00+07:00
+AG-0036,Herman Nasution,"RT 03 RW 01, Desa Banyukambang, Kec. Wonoasri, Kab. Madiun",08227041075,aktif,sintetis,2016-08-26T00:00:00+07:00
+AG-0037,Agus Riyadi,"Desa Klitik, Kec. Wonoasri, Kab. Madiun",081991069745,aktif,sintetis,2016-08-27T00:00:00+07:00
+AG-0038,Rosita Sumarsih,"Desa Sidorejo, Kec. Saradan, Kab. Madiun",089679877074,aktif,sintetis,2016-09-07T00:00:00+07:00
+AG-0039,Wahyu Pamungkas,"RT 09 RW 05, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",083148037124,aktif,sintetis,2016-09-08T00:00:00+07:00
+AG-0040,Galih Sugiarto,"Desa Blabakan, Kec. Mejayan, Kab. Madiun",083859725888,aktif,sintetis,2016-09-23T00:00:00+07:00
+AG-0041,Tukimin Hariyadi,"RT 10 RW 03, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",08216654223,aktif,sintetis,2016-09-28T00:00:00+07:00
+AG-0042,Dimas Saputro,"RT 01 RW 01, Desa Ngampel, Kec. Mejayan, Kab. Madiun",08510517819,aktif,sintetis,2016-10-17T00:00:00+07:00
+AG-0043,Katmi Pratiwi,"RT 05 RW 04, Desa Nampu, Kec. Gemarang, Kab. Madiun",08781947302,aktif,sintetis,2016-10-19T00:00:00+07:00
+AG-0044,Yuyun Lestari,"RT 08 RW 04, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",085294814900,aktif,sintetis,2016-11-04T00:00:00+07:00
+AG-0045,Dodik Nugroho,"RT 05 RW 02, Desa Kuwiran, Kec. Kare, Kab. Madiun",08972797975,aktif,sintetis,2016-11-04T00:00:00+07:00
+AG-0046,Erna Silalahi,"RT 07 RW 05, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",082326060849,aktif,sintetis,2016-11-19T00:00:00+07:00
+AG-0047,Sulastri Anggraini,"RT 05 RW 02, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",087824699143,aktif,sintetis,2016-11-26T00:00:00+07:00
+AG-0048,Dodik Saputra,"RT 02 RW 01, Desa Mejayan, Kec. Mejayan, Kab. Madiun",08562283429,aktif,sintetis,2016-11-26T00:00:00+07:00
+AG-0049,Rahmi Tanjung,"RT 10 RW 04, Desa Mlilir, Kec. Dolopo, Kab. Madiun",089554901852,aktif,sintetis,2016-11-30T00:00:00+07:00
+AG-0050,Lutfi Rokhayati,"Desa Kenongorejo, Kec. Pilangkenceng, Kab. Madiun",085173349536,nonaktif,sintetis,2016-12-01T00:00:00+07:00
+AG-0051,Anang Haryanto,"RT 06 RW 05, Desa Gemarang, Kec. Gemarang, Kab. Madiun",081334866968,aktif,sintetis,2016-12-14T00:00:00+07:00
+AG-0052,Erna Sumarsih,"Desa Kebonagung, Kec. Mejayan, Kab. Madiun",089620151793,aktif,sintetis,2016-12-28T00:00:00+07:00
+AG-0053,Rudi Ansori,"RT 05 RW 05, Desa Kebonagung, Kec. Mejayan, Kab. Madiun",08319583423,aktif,sintetis,2016-12-30T00:00:00+07:00
+AG-0054,Anik Lestari,"RT 05 RW 04, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",081378911664,aktif,sintetis,2017-01-03T00:00:00+07:00
+AG-0055,Misnawati Sikumbang,"RT 02 RW 03, Desa Luworo, Kec. Pilangkenceng, Kab. Madiun",080000000055,aktif,sintetis,2017-01-06T00:00:00+07:00
+AG-0056,Sumarni Setyowati,"RT 12 RW 01, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",08955166894,aktif,sintetis,2017-02-10T00:00:00+07:00
+AG-0057,Robert Sitompul,"RT 06 RW 05, Desa Ngadirejo, Kec. Wonoasri, Kab. Madiun",085758134015,aktif,sintetis,2017-02-18T00:00:00+07:00
+AG-0058,Anisa Sundari,"RT 03 RW 03, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",089779904473,aktif,sintetis,2017-02-23T00:00:00+07:00
+AG-0059,Sriyani Susanti,"RT 02 RW 05, Desa Banyukambang, Kec. Wonoasri, Kab. Madiun",083810367745,aktif,sintetis,2017-04-21T00:00:00+07:00
+AG-0060,Rosita Ningsih,"RT 06 RW 02, Kel. Krajan, Kec. Mejayan, Kab. Madiun",083877988280,nonaktif,sintetis,2017-04-21T00:00:00+07:00
+AG-0061,Dodik Haryanto,"RT 11 RW 02, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",087704622256,aktif,sintetis,2017-04-24T00:00:00+07:00
+AG-0062,Sri Kusumawati,"Desa Wonorejo, Kec. Mejayan, Kab. Madiun",085670404961,aktif,sintetis,2017-05-10T00:00:00+07:00
+AG-0063,Rini Rokhayati,"RT 01 RW 02, Desa Bancong, Kec. Wonoasri, Kab. Madiun",08124394629,aktif,sintetis,2017-05-25T00:00:00+07:00
+AG-0064,Tri Nurhayati,"RT 03 RW 05, Desa Wonoasri, Kec. Wonoasri, Kab. Madiun",089576277653,aktif,sintetis,2017-05-26T00:00:00+07:00
+AG-0065,Syafrudin Sikumbang,"RT 06 RW 01, Desa Blabakan, Kec. Mejayan, Kab. Madiun",085821185152,aktif,sintetis,2017-05-27T00:00:00+07:00
+AG-0066,Ahmad Mujiono,"RT 11 RW 01, Desa Batok, Kec. Gemarang, Kab. Madiun",08535752375,aktif,sintetis,2017-05-29T00:00:00+07:00
+AG-0067,Sela Aminah,"RT 02 RW 02, Desa Kuncen, Kec. Mejayan, Kab. Madiun",080000000067,aktif,sintetis,2017-05-29T00:00:00+07:00
+AG-0068,Dani Haryanto,"RT 08 RW 01, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",08562310377,aktif,sintetis,2017-05-31T00:00:00+07:00
+AG-0069,Sigit Fauzi,"RT 09 RW 04, Desa Ngale, Kec. Pilangkenceng, Kab. Madiun",083890685066,aktif,sintetis,2017-06-02T00:00:00+07:00
+AG-0070,Sulastri Winarni,"RT 11 RW 03, Desa Klangon, Kec. Saradan, Kab. Madiun",081365627780,aktif,sintetis,2017-06-10T00:00:00+07:00
+AG-0071,Rini Anggraini,"RT 01 RW 04, Desa Ngampel, Kec. Mejayan, Kab. Madiun",085694093515,aktif,sintetis,2017-06-13T00:00:00+07:00
+AG-0072,Wahyu Hidayat,"RT 02 RW 01, Desa Banyukambang, Kec. Wonoasri, Kab. Madiun",08520379061,aktif,sintetis,2017-06-16T00:00:00+07:00
+AG-0073,Dwi Kurniawan,"RT 10 RW 04, Desa Kuncen, Kec. Mejayan, Kab. Madiun",087739108630,aktif,sintetis,2017-06-24T00:00:00+07:00
+AG-0074,Mulyono Hidayat,"RT 04 RW 03, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",08512138615,aktif,sintetis,2017-06-26T00:00:00+07:00
+AG-0075,Wiwik Susilowati,"RT 01 RW 03, Desa Darmorejo, Kec. Mejayan, Kab. Madiun",08586993301,aktif,sintetis,2017-06-27T00:00:00+07:00
+AG-0076,Totok Prabowo,"RT 02 RW 05, Desa Blabakan, Kec. Mejayan, Kab. Madiun",089562637866,aktif,sintetis,2017-06-28T00:00:00+07:00
+AG-0077,Sri Maryati,"RT 04 RW 03, Kel. Pandean, Kec. Mejayan, Kab. Madiun",089715932562,aktif,sintetis,2017-07-05T00:00:00+07:00
+AG-0078,Tri Aminah,"Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",08560845165,aktif,sintetis,2017-07-11T00:00:00+07:00
+AG-0079,Sutini Fitriani,"RT 12 RW 01, Desa Kare, Kec. Kare, Kab. Madiun",089708011864,aktif,sintetis,2017-07-13T00:00:00+07:00
+AG-0080,Purnomo Rohman,"Desa Kebonagung, Kec. Mejayan, Kab. Madiun",089558975766,aktif,sintetis,2017-07-20T00:00:00+07:00
+AG-0081,Hendra Simanjuntak,"RT 09 RW 05, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",085684058710,aktif,sintetis,2017-08-09T00:00:00+07:00
+AG-0082,Nur Marfuah,"RT 12 RW 05, Desa Purwosari, Kec. Wonoasri, Kab. Madiun",081375425613,aktif,sintetis,2017-08-10T00:00:00+07:00
+AG-0083,Tri Lestari,"Desa Kaligunting, Kec. Mejayan, Kab. Madiun",087880016933,aktif,sintetis,2017-08-14T00:00:00+07:00
+AG-0084,Tri Fitriani,"RT 10 RW 02, Desa Kuncen, Kec. Mejayan, Kab. Madiun",081328538131,aktif,sintetis,2017-08-19T00:00:00+07:00
+AG-0085,Suyono Utomo,"RT 01 RW 05, Desa Tawangrejo, Kec. Gemarang, Kab. Madiun",085687472018,aktif,sintetis,2017-08-23T00:00:00+07:00
+AG-0086,Wiwik Rahayu,"RT 12 RW 02, Desa Sumbergandu, Kec. Pilangkenceng, Kab. Madiun",088230330791,aktif,sintetis,2017-08-24T00:00:00+07:00
+AG-0087,Edi Purwanto,"RT 07 RW 05, Desa Nglambangan, Kec. Wungu, Kab. Madiun",082305664501,aktif,sintetis,2017-08-28T00:00:00+07:00
+AG-0088,Warsini Suprihatin,"RT 10 RW 05, Desa Luworo, Kec. Pilangkenceng, Kab. Madiun",08960276294,aktif,sintetis,2017-09-12T00:00:00+07:00
+AG-0089,Wulan Maryati,"RT 04 RW 04, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",08828208219,aktif,sintetis,2017-09-15T00:00:00+07:00
+AG-0090,Sri Yuliana,"Desa Kaliabu, Kec. Mejayan, Kab. Madiun",08192916386,aktif,sintetis,2017-09-19T00:00:00+07:00
+AG-0091,Erna Simanjuntak,"RT 04 RW 01, Desa Klitik, Kec. Wonoasri, Kab. Madiun",08576608521,aktif,sintetis,2017-09-21T00:00:00+07:00
+AG-0092,Juminten Rahmawati,"RT 03 RW 04, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",081969991622,aktif,sintetis,2017-09-25T00:00:00+07:00
+AG-0093,Nanda Rahayu,"Kel. Krajan, Kec. Mejayan, Kab. Madiun",08962520020,aktif,sintetis,2017-09-29T00:00:00+07:00
+AG-0094,Eni Khoiriyah,"RT 05 RW 04, Desa Warurejo, Kec. Balerejo, Kab. Madiun",085747841079,aktif,sintetis,2017-10-03T00:00:00+07:00
+AG-0095,Rotua Sitompul,"RT 08 RW 02, Desa Ngampel, Kec. Mejayan, Kab. Madiun",08128452094,aktif,sintetis,2017-10-13T00:00:00+07:00
+AG-0096,Kasmini Sulistyowati,"RT 07 RW 03, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",082259501910,aktif,sintetis,2017-10-23T00:00:00+07:00
+AG-0097,Lamhot Purba,"RT 12 RW 05, Desa Klumutan, Kec. Saradan, Kab. Madiun",083875383398,aktif,sintetis,2017-10-25T00:00:00+07:00
+AG-0098,Teguh Purwanto,"Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",08588257786,aktif,sintetis,2017-11-07T00:00:00+07:00
+AG-0099,Edi Mujiono,"RT 04 RW 05, Desa Ngampel, Kec. Mejayan, Kab. Madiun",082175461262,aktif,sintetis,2017-11-13T00:00:00+07:00
+AG-0100,Yeni Aminah,"Desa Gandul, Kec. Pilangkenceng, Kab. Madiun",08518460601,aktif,sintetis,2017-11-23T00:00:00+07:00
+AG-0101,Indah Sundari,"RT 03 RW 03, Desa Buduran, Kec. Wonoasri, Kab. Madiun",089793920829,aktif,sintetis,2017-11-27T00:00:00+07:00
+AG-0102,Jonny Harahap,"Desa Bancong, Kec. Wonoasri, Kab. Madiun",082221226490,aktif,sintetis,2017-11-29T00:00:00+07:00
+AG-0103,Nur Kusumawati,"Desa Bolo, Kec. Kare, Kab. Madiun",08565906870,aktif,sintetis,2017-12-20T00:00:00+07:00
+AG-0104,Sarmi Lestari,"Kel. Krajan, Kec. Mejayan, Kab. Madiun",085828341114,aktif,sintetis,2017-12-25T00:00:00+07:00
+AG-0105,Sukarti Purwanti,"RT 04 RW 01, Desa Sumbergandu, Kec. Pilangkenceng, Kab. Madiun",087873097391,nonaktif,sintetis,2017-12-28T00:00:00+07:00
+AG-0106,Syafrudin Hasan,"RT 05 RW 02, Desa Bulu, Kec. Pilangkenceng, Kab. Madiun",08120354696,aktif,sintetis,2018-01-16T00:00:00+07:00
+AG-0107,Angga Gunawan,"RT 07 RW 05, Desa Babadan Lor, Kec. Balerejo, Kab. Madiun",087834974655,aktif,sintetis,2018-01-26T00:00:00+07:00
+AG-0108,Warsini Wulandari,"RT 10 RW 04, Desa Banaran, Kec. Balerejo, Kab. Madiun",089780236768,aktif,sintetis,2018-01-31T00:00:00+07:00
+AG-0109,Darmi Indrawati,"RT 03 RW 01, Kel. Krajan, Kec. Mejayan, Kab. Madiun",08532961449,aktif,sintetis,2018-01-31T00:00:00+07:00
+AG-0110,Sumarno Saputra,"RT 05 RW 02, Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",08225828995,aktif,sintetis,2018-02-03T00:00:00+07:00
+AG-0111,Wulan Ningsih,"RT 08 RW 05, Desa Sebayi, Kec. Gemarang, Kab. Madiun",087796365486,aktif,sintetis,2018-02-15T00:00:00+07:00
+AG-0112,Retno Pratiwi,"RT 03 RW 05, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",08218823571,aktif,sintetis,2018-02-20T00:00:00+07:00
+AG-0113,Erna Sundari,"RT 02 RW 04, Desa Bolo, Kec. Kare, Kab. Madiun",081238627317,aktif,sintetis,2018-02-20T00:00:00+07:00
+AG-0114,Slamet Sugiarto,"RT 12 RW 02, Kel. Pandean, Kec. Mejayan, Kab. Madiun",08974406681,aktif,sintetis,2018-02-22T00:00:00+07:00
+AG-0115,Dwi Utami,"RT 07 RW 03, Desa Muneng, Kec. Pilangkenceng, Kab. Madiun",089721878822,aktif,sintetis,2018-02-26T00:00:00+07:00
+AG-0116,Rendy Hartono,"RT 12 RW 05, Desa Kare, Kec. Kare, Kab. Madiun",08139952589,aktif,sintetis,2018-03-08T00:00:00+07:00
+AG-0117,Slamet Cahyono,"RT 09 RW 03, Desa Kedungbanteng, Kec. Pilangkenceng, Kab. Madiun",087801641357,aktif,sintetis,2018-03-10T00:00:00+07:00
+AG-0118,Nurmala Pardede,"RT 11 RW 02, Desa Purwosari, Kec. Wonoasri, Kab. Madiun",083832489413,aktif,sintetis,2018-03-15T00:00:00+07:00
+AG-0119,Rosmawati Tambunan,"Kel. Pandean, Kec. Mejayan, Kab. Madiun",082303125655,aktif,sintetis,2018-03-26T00:00:00+07:00
+AG-0120,Partini Mulyani,"Desa Klecorejo, Kec. Mejayan, Kab. Madiun",083871036043,aktif,sintetis,2018-03-30T00:00:00+07:00
+AG-0121,Dewi Lubis,"Desa Blabakan, Kec. Mejayan, Kab. Madiun",087837414551,aktif,sintetis,2018-04-06T00:00:00+07:00
+AG-0122,Sela Suprihatin,"RT 08 RW 03, Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",08530215933,aktif,sintetis,2018-05-16T00:00:00+07:00
+AG-0123,Bagus Raharjo,"RT 05 RW 02, Desa Purwosari, Kec. Wonoasri, Kab. Madiun",08124987845,aktif,sintetis,2018-05-18T00:00:00+07:00
+AG-0124,Lilik Pujiastuti,"RT 03 RW 02, Desa Blabakan, Kec. Mejayan, Kab. Madiun",080000000124,nonaktif,sintetis,2018-05-26T00:00:00+07:00
+AG-0125,Eka Puspitasari,"RT 12 RW 02, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",081254123980,aktif,sintetis,2018-05-26T00:00:00+07:00
+AG-0126,Dina Winarni,"RT 01 RW 03, Desa Sidomulyo, Kec. Wonoasri, Kab. Madiun",081946257201,aktif,sintetis,2018-05-28T00:00:00+07:00
+AG-0127,Murni Nurhayati,"Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",085657014771,aktif,sintetis,2018-06-06T00:00:00+07:00
+AG-0128,Rahmat Haryanto,"RT 01 RW 03, Desa Buduran, Kec. Wonoasri, Kab. Madiun",085176371909,aktif,sintetis,2018-06-25T00:00:00+07:00
+AG-0129,Intan Fitriani,"RT 03 RW 03, Desa Buduran, Kec. Wonoasri, Kab. Madiun",083861489203,aktif,sintetis,2018-07-06T00:00:00+07:00
+AG-0130,Tika Widayati,"RT 11 RW 01, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",08382340867,aktif,sintetis,2018-07-16T00:00:00+07:00
+AG-0131,Tutik Khoiriyah,"RT 08 RW 04, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",081273849313,aktif,sintetis,2018-07-18T00:00:00+07:00
+AG-0132,Ahmad Sugiarto,"RT 08 RW 01, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",082291075742,aktif,sintetis,2018-07-27T00:00:00+07:00
+AG-0133,Supriyadi Widodo,"RT 02 RW 03, Kel. Krajan, Kec. Mejayan, Kab. Madiun",087744581443,aktif,sintetis,2018-08-03T00:00:00+07:00
+AG-0134,Didik Darmanto,"RT 04 RW 05, Desa Kuwu, Kec. Balerejo, Kab. Madiun",082354417609,aktif,sintetis,2018-08-04T00:00:00+07:00
+AG-0135,Purnomo Gunawan,"RT 09 RW 03, Desa Kuncen, Kec. Mejayan, Kab. Madiun",083878954224,aktif,sintetis,2018-08-08T00:00:00+07:00
+AG-0136,Wulan Purwanti,"RT 11 RW 02, Desa Mejayan, Kec. Mejayan, Kab. Madiun",08537269426,aktif,sintetis,2018-08-29T00:00:00+07:00
+AG-0137,Fikri Wahyudi,"RT 06 RW 04, Desa Muneng, Kec. Pilangkenceng, Kab. Madiun",085644402460,aktif,sintetis,2018-09-07T00:00:00+07:00
+AG-0138,Misnawati Piliang,"RT 03 RW 02, Desa Wonoayu, Kec. Pilangkenceng, Kab. Madiun",089738268664,aktif,sintetis,2018-09-17T00:00:00+07:00
+AG-0139,Puji Rahayu,"RT 06 RW 04, Desa Pajaran, Kec. Saradan, Kab. Madiun",08784343932,nonaktif,sintetis,2018-09-17T00:00:00+07:00
+AG-0140,Kasmini Winarni,"RT 10 RW 04, Desa Mejayan, Kec. Mejayan, Kab. Madiun",087897479194,aktif,sintetis,2018-09-28T00:00:00+07:00
+AG-0141,Eka Suprihatin,"RT 03 RW 04, Desa Ngadirejo, Kec. Wonoasri, Kab. Madiun",083154340307,aktif,sintetis,2018-09-29T00:00:00+07:00
+AG-0142,Asril Rahman,"RT 03 RW 04, Desa Ngampel, Kec. Mejayan, Kab. Madiun",081929551110,aktif,sintetis,2018-10-01T00:00:00+07:00
+AG-0143,Rini Indrawati,"RT 04 RW 02, Desa Sebayi, Kec. Gemarang, Kab. Madiun",08586470511,aktif,sintetis,2018-10-02T00:00:00+07:00
+AG-0144,Sumarsih Fatimah,"RT 01 RW 05, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",085760484239,aktif,sintetis,2018-10-16T00:00:00+07:00
+AG-0145,Anik Sulistyowati,"Desa Sumbersari, Kec. Saradan, Kab. Madiun",08192968516,aktif,sintetis,2018-10-19T00:00:00+07:00
+AG-0146,Siti Utami,"RT 11 RW 02, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",089701199350,aktif,sintetis,2018-10-19T00:00:00+07:00
+AG-0147,Bagus Hidayat,"Desa Duren, Kec. Pilangkenceng, Kab. Madiun",085787122180,aktif,sintetis,2018-10-22T00:00:00+07:00
+AG-0148,Totok Sugiarto,"RT 12 RW 02, Desa Banyukambang, Kec. Wonoasri, Kab. Madiun",08224545377,aktif,sintetis,2018-10-24T00:00:00+07:00
+AG-0149,Rusli Jambak,"Desa Kebonagung, Kec. Mejayan, Kab. Madiun",083831512230,aktif,sintetis,2018-10-29T00:00:00+07:00
+AG-0150,Nur Puspitasari,"Desa Sumberejo, Kec. Geger, Kab. Madiun",085891627762,aktif,sintetis,2018-10-31T00:00:00+07:00
+AG-0151,Totok Prasetyo,"RT 11 RW 05, Kel. Krajan, Kec. Mejayan, Kab. Madiun",08772005671,aktif,sintetis,2018-11-02T00:00:00+07:00
+AG-0152,Ngadimin Fauzi,"RT 02 RW 05, Desa Ngadirejo, Kec. Wonoasri, Kab. Madiun",080000000152,aktif,sintetis,2018-11-06T00:00:00+07:00
+AG-0153,Fajar Nugroho,"RT 05 RW 05, Desa Bulu, Kec. Pilangkenceng, Kab. Madiun",08126603182,nonaktif,sintetis,2018-11-12T00:00:00+07:00
+AG-0154,Retno Mulyani,"RT 06 RW 01, Desa Sidodadi, Kec. Mejayan, Kab. Madiun",085676102527,aktif,sintetis,2018-11-13T00:00:00+07:00
+AG-0155,Warsini Hartini,"Desa Banyukambang, Kec. Wonoasri, Kab. Madiun",085185374357,nonaktif,sintetis,2018-11-13T00:00:00+07:00
+AG-0156,Rahmi Syahputra,"RT 07 RW 04, Desa Jetis, Kec. Dagangan, Kab. Madiun",085233195191,aktif,sintetis,2018-11-19T00:00:00+07:00
+AG-0157,Reza Saputra,"RT 01 RW 05, Desa Klangon, Kec. Saradan, Kab. Madiun",082348322677,aktif,sintetis,2018-11-26T00:00:00+07:00
+AG-0158,Hendri Koto,"RT 06 RW 02, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",08563489516,aktif,sintetis,2018-11-27T00:00:00+07:00
+AG-0159,Sri Indrawati,"RT 04 RW 04, Desa Bulu, Kec. Pilangkenceng, Kab. Madiun",089511355934,aktif,sintetis,2018-12-05T00:00:00+07:00
+AG-0160,Sukarti Yuliana,"Desa Klumutan, Kec. Saradan, Kab. Madiun",085227650545,aktif,sintetis,2018-12-24T00:00:00+07:00
+AG-0161,Muhammad Saputro,"RT 10 RW 03, Desa Kenongorejo, Kec. Pilangkenceng, Kab. Madiun",08134888321,aktif,sintetis,2019-01-01T00:00:00+07:00
+AG-0162,Eni Indrawati,"RT 02 RW 05, Desa Tawangrejo, Kec. Gemarang, Kab. Madiun",085308399015,aktif,sintetis,2019-01-26T00:00:00+07:00
+AG-0163,Dimas Santoso,"RT 01 RW 03, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",085720424685,aktif,sintetis,2019-02-02T00:00:00+07:00
+AG-0164,Lutfi Winarni,"Desa Glonggong, Kec. Balerejo, Kab. Madiun",08381184109,aktif,sintetis,2019-02-12T00:00:00+07:00
+AG-0165,Rizky Wibowo,"RT 04 RW 05, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",08785684598,aktif,sintetis,2019-02-20T00:00:00+07:00
+AG-0166,Parjo Cahyono,"RT 10 RW 04, Desa Sambirejo, Kec. Geger, Kab. Madiun",089799157694,aktif,sintetis,2019-02-27T00:00:00+07:00
+AG-0167,Suparno Setiawan,"Desa Ngampel, Kec. Mejayan, Kab. Madiun",08781890170,aktif,sintetis,2019-03-01T00:00:00+07:00
+AG-0168,Aditya Darmanto,"RT 08 RW 01, Desa Luworo, Kec. Pilangkenceng, Kab. Madiun",08585703558,aktif,sintetis,2019-03-09T00:00:00+07:00
+AG-0169,Umi Kusumawati,"Desa Kaligunting, Kec. Mejayan, Kab. Madiun",085801111975,aktif,sintetis,2019-03-11T00:00:00+07:00
+AG-0170,Anik Ningsih,"RT 02 RW 02, Desa Ngranget, Kec. Dagangan, Kab. Madiun",080000000170,aktif,sintetis,2019-03-11T00:00:00+07:00
+AG-0171,Hendro Wibowo,"RT 05 RW 04, Desa Krebet, Kec. Pilangkenceng, Kab. Madiun",082325984467,aktif,sintetis,2019-04-03T00:00:00+07:00
+AG-0172,Ika Sundari,"Desa Sidorejo, Kec. Saradan, Kab. Madiun",08137270054,aktif,sintetis,2019-04-13T00:00:00+07:00
+AG-0173,Titik Aminah,"Desa Ngadirejo, Kec. Wonoasri, Kab. Madiun",08227435417,aktif,sintetis,2019-04-16T00:00:00+07:00
+AG-0174,Imam Prasetyo,"RT 03 RW 03, Kel. Krajan, Kec. Mejayan, Kab. Madiun",08979542532,aktif,sintetis,2019-04-22T00:00:00+07:00
+AG-0175,Juminten Suprihatin,"RT 05 RW 01, Desa Gandul, Kec. Pilangkenceng, Kab. Madiun",081319123985,aktif,sintetis,2019-04-27T00:00:00+07:00
+AG-0176,Paiman Purnomo,"RT 03 RW 03, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",08318402765,aktif,sintetis,2019-04-27T00:00:00+07:00
+AG-0177,Puji Purnomo,"RT 05 RW 01, Desa Nampu, Kec. Gemarang, Kab. Madiun",085373374015,aktif,sintetis,2019-05-18T00:00:00+07:00
+AG-0178,Sumadi Cahyono,"RT 08 RW 05, Desa Kedungrejo, Kec. Balerejo, Kab. Madiun",085278698506,aktif,sintetis,2019-05-18T00:00:00+07:00
+AG-0179,Ika Suprihatin,"RT 06 RW 02, Desa Ngampel, Kec. Mejayan, Kab. Madiun",08198178360,aktif,sintetis,2019-05-28T00:00:00+07:00
+AG-0180,Dewi Simanjuntak,"RT 10 RW 03, Desa Tawangrejo, Kec. Gemarang, Kab. Madiun",08777058979,aktif,sintetis,2019-06-24T00:00:00+07:00
+AG-0181,Galih Nugroho,"RT 07 RW 02, Desa Klitik, Kec. Wonoasri, Kab. Madiun",083879682992,aktif,sintetis,2019-06-28T00:00:00+07:00
+AG-0182,Suparno Hermawan,"RT 02 RW 05, Desa Luworo, Kec. Pilangkenceng, Kab. Madiun",08310322693,aktif,sintetis,2019-07-01T00:00:00+07:00
+AG-0183,Tri Saputro,"RT 01 RW 01, Desa Sumbersari, Kec. Saradan, Kab. Madiun",088238952858,aktif,sintetis,2019-07-13T00:00:00+07:00
+AG-0184,Wahyu Susilowati,"RT 10 RW 04, Desa Ngampel, Kec. Mejayan, Kab. Madiun",08198012100,aktif,sintetis,2019-07-15T00:00:00+07:00
+AG-0185,Rotua Hutagalung,"RT 12 RW 02, Desa Blabakan, Kec. Mejayan, Kab. Madiun",08821467650,aktif,sintetis,2019-07-22T00:00:00+07:00
+AG-0186,Warsini Ernawati,"RT 04 RW 02, Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",08782451891,aktif,sintetis,2019-07-23T00:00:00+07:00
+AG-0187,Mujiati Mulyani,"RT 10 RW 03, Desa Kebonagung, Kec. Mejayan, Kab. Madiun",082295653297,aktif,sintetis,2019-08-03T00:00:00+07:00
+AG-0188,Wawan Fauzi,"RT 10 RW 03, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",082127216594,aktif,sintetis,2019-08-05T00:00:00+07:00
+AG-0189,Dina Suprihatin,"RT 05 RW 02, Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",085743941415,aktif,sintetis,2019-08-09T00:00:00+07:00
+AG-0190,Tutik Astuti,"RT 11 RW 01, Desa Cermo, Kec. Kare, Kab. Madiun",082315525499,aktif,sintetis,2019-08-14T00:00:00+07:00
+AG-0191,Fajar Purwanto,"Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",085819720285,aktif,sintetis,2019-08-17T00:00:00+07:00
+AG-0192,Suyono Supriyanto,"RT 01 RW 02, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",085687279481,aktif,sintetis,2019-08-20T00:00:00+07:00
+AG-0193,Heru Fauzi,"RT 10 RW 04, Kel. Pandean, Kec. Mejayan, Kab. Madiun",085165339141,aktif,sintetis,2019-08-26T00:00:00+07:00
+AG-0194,Lilik Wulandari,"RT 10 RW 02, Desa Sebayi, Kec. Gemarang, Kab. Madiun",083885790310,aktif,sintetis,2019-08-30T00:00:00+07:00
+AG-0195,Rosmawati Lubis,"RT 08 RW 04, Desa Wonoasri, Kec. Wonoasri, Kab. Madiun",088277803007,aktif,sintetis,2019-09-07T00:00:00+07:00
+AG-0196,Tri Yuliana,"Desa Klangon, Kec. Saradan, Kab. Madiun",085878943112,aktif,sintetis,2019-09-24T00:00:00+07:00
+AG-0197,Tukini Sundari,"RT 12 RW 01, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",089752991859,aktif,sintetis,2019-10-02T00:00:00+07:00
+AG-0198,Yenni Rahman,"RT 02 RW 04, Desa Kebonagung, Kec. Mejayan, Kab. Madiun",081368560479,aktif,sintetis,2019-10-02T00:00:00+07:00
+AG-0199,Yuli Pratiwi,"Desa Kepel, Kec. Kare, Kab. Madiun",081218532939,aktif,sintetis,2019-10-16T00:00:00+07:00
+AG-0200,Katmi Sundari,"RT 07 RW 03, Desa Karangrejo, Kec. Wungu, Kab. Madiun",08537624352,aktif,sintetis,2019-11-13T00:00:00+07:00
+AG-0201,Andika Haryanto,"RT 11 RW 03, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",08951588962,aktif,sintetis,2019-12-04T00:00:00+07:00
+AG-0202,Dwi Kurniasih,"RT 01 RW 03, Desa Ngampel, Kec. Mejayan, Kab. Madiun",081298469058,aktif,sintetis,2019-12-06T00:00:00+07:00
+AG-0203,Siti Sumarsih,"RT 10 RW 03, Desa Sidodadi, Kec. Mejayan, Kab. Madiun",08516027039,aktif,sintetis,2019-12-12T00:00:00+07:00
+AG-0204,Nurmala Manurung,"RT 03 RW 02, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",08589530237,aktif,sintetis,2019-12-14T00:00:00+07:00
+AG-0205,Puji Rokhayati,"RT 07 RW 05, Desa Pajaran, Kec. Saradan, Kab. Madiun",089527231366,aktif,sintetis,2019-12-30T00:00:00+07:00
+AG-0206,Tri Mujiono,"Desa Kaliabu, Kec. Mejayan, Kab. Madiun",089540595927,aktif,sintetis,2019-12-31T00:00:00+07:00
+AG-0207,Nur Maryati,"RT 10 RW 03, Desa Blabakan, Kec. Mejayan, Kab. Madiun",08220750554,aktif,sintetis,2020-01-01T00:00:00+07:00
+AG-0208,Suyatmi Pratiwi,"RT 06 RW 05, Desa Sidodadi, Kec. Mejayan, Kab. Madiun",080000000208,aktif,sintetis,2020-01-08T00:00:00+07:00
+AG-0209,Suyatmi Widayati,"RT 04 RW 05, Desa Kebonagung, Kec. Mejayan, Kab. Madiun",085277133798,aktif,sintetis,2020-01-20T00:00:00+07:00
+AG-0210,Agus Purwanto,"RT 09 RW 02, Desa Dawuhan, Kec. Pilangkenceng, Kab. Madiun",08959212852,aktif,sintetis,2020-01-22T00:00:00+07:00
+AG-0211,Siti Pratiwi,"Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",08537331969,aktif,sintetis,2020-02-08T00:00:00+07:00
+AG-0212,Anang Saputro,"RT 03 RW 05, Desa Dawuhan, Kec. Pilangkenceng, Kab. Madiun",08975100464,aktif,sintetis,2020-02-11T00:00:00+07:00
+AG-0213,Totok Mujiono,"RT 10 RW 01, Desa Geger, Kec. Geger, Kab. Madiun",083193502690,aktif,sintetis,2020-02-27T00:00:00+07:00
+AG-0214,Retno Setyowati,"RT 01 RW 02, Desa Buduran, Kec. Wonoasri, Kab. Madiun",089776110126,aktif,sintetis,2020-03-03T00:00:00+07:00
+AG-0215,Bayu Utomo,"RT 02 RW 04, Desa Bandungan, Kec. Saradan, Kab. Madiun",088280221548,aktif,sintetis,2020-03-11T00:00:00+07:00
+AG-0216,Imam Cahyono,"RT 11 RW 03, Kel. Pandean, Kec. Mejayan, Kab. Madiun",08190365149,aktif,sintetis,2020-03-17T00:00:00+07:00
+AG-0217,Dwi Nurhayati,"RT 11 RW 04, Desa Duren, Kec. Pilangkenceng, Kab. Madiun",083846469309,aktif,sintetis,2020-03-23T00:00:00+07:00
+AG-0218,Darmi Kusumawati,"RT 09 RW 05, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",08788849462,aktif,sintetis,2020-04-14T00:00:00+07:00
+AG-0219,Sarmi Fatimah,"RT 11 RW 01, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",083138073386,aktif,sintetis,2020-05-13T00:00:00+07:00
+AG-0220,Suwarni Kurniasih,"RT 02 RW 04, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",083877225767,aktif,sintetis,2020-05-16T00:00:00+07:00
+AG-0221,Sutrisno Rohman,"RT 06 RW 03, Desa Banjarsari Kulon, Kec. Dagangan, Kab. Madiun",081982689409,aktif,sintetis,2020-05-23T00:00:00+07:00
+AG-0222,Warsini Rahayu,"RT 06 RW 01, Desa Blabakan, Kec. Mejayan, Kab. Madiun",083182891073,aktif,sintetis,2020-06-08T00:00:00+07:00
+AG-0223,Erna Rahayu,"RT 11 RW 02, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",085314998806,aktif,sintetis,2020-06-10T00:00:00+07:00
+AG-0224,Yeni Setyowati,"Desa Sidomulyo, Kec. Wonoasri, Kab. Madiun",087741763613,aktif,sintetis,2020-06-13T00:00:00+07:00
+AG-0225,Dedi Purnomo,"Desa Sidodadi, Kec. Mejayan, Kab. Madiun",081934327611,aktif,sintetis,2020-06-17T00:00:00+07:00
+AG-0226,Rahmi Rahman,"RT 11 RW 03, Desa Darmorejo, Kec. Mejayan, Kab. Madiun",083819030510,aktif,sintetis,2020-06-26T00:00:00+07:00
+AG-0227,Hendra Nainggolan,"RT 12 RW 01, Desa Sidorejo, Kec. Saradan, Kab. Madiun",08516912166,nonaktif,sintetis,2020-06-30T00:00:00+07:00
+AG-0228,Ahmad Saputra,"Kel. Krajan, Kec. Mejayan, Kab. Madiun",082284801987,aktif,sintetis,2020-06-30T00:00:00+07:00
+AG-0229,Anik Fatimah,"RT 08 RW 05, Desa Kuncen, Kec. Mejayan, Kab. Madiun",085149356359,aktif,sintetis,2020-07-07T00:00:00+07:00
+AG-0230,Rina Puspitasari,"RT 08 RW 04, Desa Bancong, Kec. Wonoasri, Kab. Madiun",083126298786,aktif,sintetis,2020-07-10T00:00:00+07:00
+AG-0231,Nila Anggraini,"RT 02 RW 01, Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",083862931335,aktif,sintetis,2020-07-11T00:00:00+07:00
+AG-0232,Suwarni Wahyuni,"RT 09 RW 04, Desa Buduran, Kec. Wonoasri, Kab. Madiun",08827627573,aktif,sintetis,2020-07-13T00:00:00+07:00
+AG-0233,Umi Marfuah,"RT 07 RW 05, Desa Ngampel, Kec. Mejayan, Kab. Madiun",087781633806,aktif,sintetis,2020-07-14T00:00:00+07:00
+AG-0234,Muhammad Hartono,"RT 10 RW 01, Desa Kuncen, Kec. Mejayan, Kab. Madiun",085180489688,nonaktif,sintetis,2020-07-28T00:00:00+07:00
+AG-0235,Supriyadi Purwanto,"RT 09 RW 05, Desa Sebayi, Kec. Gemarang, Kab. Madiun",083175457777,aktif,sintetis,2020-08-03T00:00:00+07:00
+AG-0236,Darmi Mulyani,"RT 01 RW 01, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",08129039233,aktif,sintetis,2020-08-10T00:00:00+07:00
+AG-0237,Rudi Wahyudi,"RT 08 RW 04, Desa Sidorejo, Kec. Wungu, Kab. Madiun",081276425929,aktif,sintetis,2020-08-28T00:00:00+07:00
+AG-0238,Mega Kusumawati,"RT 02 RW 03, Desa Kuncen, Kec. Mejayan, Kab. Madiun",087865042665,aktif,sintetis,2020-09-19T00:00:00+07:00
+AG-0239,Wahyu Winarni,"RT 08 RW 04, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",089559551111,aktif,sintetis,2020-09-21T00:00:00+07:00
+AG-0240,Erna Pardede,"RT 09 RW 03, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",081920157024,aktif,sintetis,2020-09-30T00:00:00+07:00
+AG-0241,Ratna Widayati,"RT 05 RW 01, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",089523753335,aktif,sintetis,2020-10-02T00:00:00+07:00
+AG-0242,Nur Astuti,"RT 12 RW 05, Desa Klitik, Kec. Wonoasri, Kab. Madiun",08579193821,aktif,sintetis,2020-10-05T00:00:00+07:00
+AG-0243,Anang Susanto,"RT 08 RW 02, Desa Bulu, Kec. Pilangkenceng, Kab. Madiun",08513246969,aktif,sintetis,2020-11-10T00:00:00+07:00
+AG-0244,Siti Hartini,"RT 01 RW 02, Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",085730562304,aktif,sintetis,2020-11-12T00:00:00+07:00
+AG-0245,Hadi Kurniawan,"RT 04 RW 02, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",080000000245,aktif,sintetis,2020-11-21T00:00:00+07:00
+AG-0246,Suwarni Susanti,"RT 02 RW 01, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",082151078317,aktif,sintetis,2020-11-25T00:00:00+07:00
+AG-0247,Erna Lubis,"RT 01 RW 02, Desa Wonoayu, Kec. Pilangkenceng, Kab. Madiun",08773632778,aktif,sintetis,2020-12-02T00:00:00+07:00
+AG-0248,Ngatini Hartini,"RT 12 RW 05, Desa Wungu, Kec. Wungu, Kab. Madiun",08319779809,aktif,sintetis,2020-12-04T00:00:00+07:00
+AG-0249,Sigit Ansori,"RT 06 RW 01, Kel. Pandean, Kec. Mejayan, Kab. Madiun",085215521450,nonaktif,sintetis,2020-12-08T00:00:00+07:00
+AG-0250,Sumadi Riyadi,"RT 12 RW 01, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",082162392527,aktif,sintetis,2020-12-17T00:00:00+07:00
+AG-0251,Siti Rokhayati,"RT 06 RW 03, Desa Ngampel, Kec. Mejayan, Kab. Madiun",08218306190,aktif,sintetis,2021-01-22T00:00:00+07:00
+AG-0252,Yenni Sikumbang,"RT 01 RW 02, Desa Ngampel, Kec. Mejayan, Kab. Madiun",085216446575,aktif,sintetis,2021-02-09T00:00:00+07:00
+AG-0253,Edi Cahyono,"RT 07 RW 01, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",085749389433,nonaktif,sintetis,2021-02-13T00:00:00+07:00
+AG-0254,Tutik Sundari,"Desa Darmorejo, Kec. Mejayan, Kab. Madiun",08226059004,aktif,sintetis,2021-02-17T00:00:00+07:00
+AG-0255,Wiwik Purwanti,"RT 07 RW 03, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",081250612721,aktif,sintetis,2021-02-23T00:00:00+07:00
+AG-0256,Heni Wulandari,"RT 01 RW 01, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",085286070021,nonaktif,sintetis,2021-03-01T00:00:00+07:00
+AG-0257,Sumiati Rahayu,"RT 12 RW 05, Desa Nglambangan, Kec. Wungu, Kab. Madiun",08223991553,aktif,sintetis,2021-03-03T00:00:00+07:00
+AG-0258,Dedi Pamungkas,"RT 05 RW 01, Desa Kuncen, Kec. Mejayan, Kab. Madiun",083835766820,aktif,sintetis,2021-03-17T00:00:00+07:00
+AG-0259,Sumadi Supriyanto,"RT 03 RW 02, Desa Wonoasri, Kec. Wonoasri, Kab. Madiun",08383446985,aktif,sintetis,2021-03-29T00:00:00+07:00
+AG-0260,Dian Nurhayati,"Desa Darmorejo, Kec. Mejayan, Kab. Madiun",08560409394,aktif,sintetis,2021-04-02T00:00:00+07:00
+AG-0261,Edi Sucipto,"RT 05 RW 02, Desa Kuncen, Kec. Mejayan, Kab. Madiun",089701003101,aktif,sintetis,2021-04-29T00:00:00+07:00
+AG-0262,Dimas Susanto,"RT 12 RW 01, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",087762048897,aktif,sintetis,2021-05-14T00:00:00+07:00
+AG-0263,Totok Susanto,"Desa Ngadirejo, Kec. Wonoasri, Kab. Madiun",085207632616,aktif,sintetis,2021-06-02T00:00:00+07:00
+AG-0264,Yulinar Effendi,"RT 05 RW 03, Desa Klitik, Kec. Wonoasri, Kab. Madiun",08569257037,aktif,sintetis,2021-06-09T00:00:00+07:00
+AG-0265,Herman Silalahi,"RT 09 RW 05, Desa Sidodadi, Kec. Mejayan, Kab. Madiun",085370567635,aktif,sintetis,2021-06-12T00:00:00+07:00
+AG-0266,Dodik Setiawan,"RT 07 RW 02, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",08976499039,aktif,sintetis,2021-06-17T00:00:00+07:00
+AG-0267,Ratna Fatimah,"RT 11 RW 02, Desa Randualas, Kec. Kare, Kab. Madiun",08216819969,aktif,sintetis,2021-06-21T00:00:00+07:00
+AG-0268,Yuyun Pujiastuti,"RT 09 RW 04, Desa Klecorejo, Kec. Mejayan, Kab. Madiun",08828697895,aktif,sintetis,2021-07-09T00:00:00+07:00
+AG-0269,Umi Maryati,"Kel. Krajan, Kec. Mejayan, Kab. Madiun",081273543260,aktif,sintetis,2021-07-21T00:00:00+07:00
+AG-0270,Sumarno Darmanto,"RT 12 RW 05, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",085826894215,aktif,sintetis,2021-07-21T00:00:00+07:00
+AG-0271,Endang Susanti,"RT 09 RW 01, Desa Bulu, Kec. Pilangkenceng, Kab. Madiun",085341872199,aktif,sintetis,2021-07-24T00:00:00+07:00
+AG-0272,Lina Nurhayati,"RT 03 RW 01, Desa Nampu, Kec. Gemarang, Kab. Madiun",089649529926,aktif,sintetis,2021-07-28T00:00:00+07:00
+AG-0273,Sriyani Wijayanti,"RT 04 RW 02, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",087859757590,aktif,sintetis,2021-08-06T00:00:00+07:00
+AG-0274,Suyatmi Rahayu,"RT 03 RW 02, Desa Sugihwaras, Kec. Saradan, Kab. Madiun",085833546975,aktif,sintetis,2021-08-09T00:00:00+07:00
+AG-0275,Rizka Nurhayati,"RT 11 RW 01, Desa Purwosari, Kec. Wonoasri, Kab. Madiun",087895878883,aktif,sintetis,2021-08-11T00:00:00+07:00
+AG-0276,Wahyu Kurniasih,"RT 03 RW 05, Desa Dawuhan, Kec. Pilangkenceng, Kab. Madiun",088251787756,aktif,sintetis,2021-08-13T00:00:00+07:00
+AG-0277,Partini Yuliana,"Desa Bener, Kec. Saradan, Kab. Madiun",080000000277,aktif,sintetis,2021-08-23T00:00:00+07:00
+AG-0278,Wulan Susilowati,"RT 07 RW 04, Desa Sidorejo, Kec. Saradan, Kab. Madiun",088247691179,aktif,sintetis,2021-09-01T00:00:00+07:00
+AG-0279,Jumadi Kurniawan,"RT 12 RW 05, Desa Purwosari, Kec. Wonoasri, Kab. Madiun",081200020714,aktif,sintetis,2021-09-28T00:00:00+07:00
+AG-0280,Sukarti Khoiriyah,"RT 06 RW 02, Desa Muneng, Kec. Pilangkenceng, Kab. Madiun",087736380231,aktif,sintetis,2021-10-09T00:00:00+07:00
+AG-0281,Edi Sutrisno,"RT 01 RW 04, Desa Bener, Kec. Saradan, Kab. Madiun",081329511692,aktif,sintetis,2021-10-13T00:00:00+07:00
+AG-0282,Kasno Purwanto,"RT 02 RW 02, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",088210567160,nonaktif,sintetis,2021-10-13T00:00:00+07:00
+AG-0283,Galih Setiawan,"RT 06 RW 02, Desa Bulu, Kec. Pilangkenceng, Kab. Madiun",080000000283,aktif,sintetis,2021-12-28T00:00:00+07:00
+AG-0284,Ratna Suprihatin,"RT 11 RW 05, Desa Wonoasri, Kec. Wonoasri, Kab. Madiun",083816510055,aktif,sintetis,2022-01-07T00:00:00+07:00
+AG-0285,Bagus Fauzi,"RT 06 RW 03, Desa Kedungrejo, Kec. Pilangkenceng, Kab. Madiun",085626943194,aktif,sintetis,2022-03-09T00:00:00+07:00
+AG-0286,Dewi Hartini,"RT 01 RW 04, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",085894147484,aktif,sintetis,2022-03-25T00:00:00+07:00
+AG-0287,Rosmaini Syahputra,"RT 11 RW 01, Desa Kuwiran, Kec. Kare, Kab. Madiun",08530594557,aktif,sintetis,2022-04-09T00:00:00+07:00
+AG-0288,Titik Suryani,"RT 12 RW 03, Desa Wonoasri, Kec. Wonoasri, Kab. Madiun",08771455991,aktif,sintetis,2022-04-12T00:00:00+07:00
+AG-0289,Partini Handayani,"RT 03 RW 02, Desa Sogo, Kec. Balerejo, Kab. Madiun",087822451024,aktif,sintetis,2022-05-18T00:00:00+07:00
+AG-0290,Afrizal Effendi,"RT 06 RW 01, Desa Ngadirejo, Kec. Wonoasri, Kab. Madiun",08523239813,aktif,sintetis,2022-05-25T00:00:00+07:00
+AG-0291,Eka Setyowati,"Desa Jogodayuh, Kec. Geger, Kab. Madiun",08786417834,aktif,sintetis,2022-05-30T00:00:00+07:00
+AG-0292,Rahmat Raharjo,"RT 09 RW 01, Desa Gading, Kec. Balerejo, Kab. Madiun",08787969162,aktif,sintetis,2022-09-12T00:00:00+07:00
+AG-0293,Sukarti Rokhayati,"RT 04 RW 05, Desa Darmorejo, Kec. Mejayan, Kab. Madiun",08386064272,aktif,sintetis,2022-11-29T00:00:00+07:00
+AG-0294,Ratna Ernawati,"RT 05 RW 04, Desa Bakur, Kec. Sawahan, Kab. Madiun",08821107601,aktif,sintetis,2022-12-06T00:00:00+07:00
+AG-0295,Hendro Setiawan,"RT 03 RW 02, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",082131540901,aktif,sintetis,2022-12-13T00:00:00+07:00
+AG-0296,Umi Kurniasih,"Desa Kuncen, Kec. Mejayan, Kab. Madiun",08960147505,aktif,sintetis,2023-03-08T00:00:00+07:00
+AG-0297,Yoga Wibowo,"RT 08 RW 04, Desa Kuwiran, Kec. Kare, Kab. Madiun",08233747516,aktif,sintetis,2023-04-01T00:00:00+07:00
+AG-0298,Hendro Cahyono,"Desa Kedungmaron, Kec. Pilangkenceng, Kab. Madiun",083169112774,aktif,sintetis,2023-05-25T00:00:00+07:00
+AG-0299,Benny Sinaga,"RT 03 RW 04, Desa Blabakan, Kec. Mejayan, Kab. Madiun",085384813336,aktif,sintetis,2023-06-03T00:00:00+07:00
+AG-0300,Rahmi Chaniago,"RT 06 RW 05, Desa Pajaran, Kec. Saradan, Kab. Madiun",081983274302,aktif,sintetis,2023-06-12T00:00:00+07:00
+AG-0301,Sutini Khoiriyah,"RT 03 RW 03, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",082135911492,aktif,sintetis,2023-07-12T00:00:00+07:00
+AG-0302,Lamhot Manurung,"Desa Sukorejo, Kec. Saradan, Kab. Madiun",085389599073,aktif,sintetis,2023-07-21T00:00:00+07:00
+AG-0303,Warsini Winarni,"RT 01 RW 05, Desa Ngadirejo, Kec. Wonoasri, Kab. Madiun",087798823185,aktif,sintetis,2023-09-18T00:00:00+07:00
+AG-0304,Ahmad Darmanto,"RT 10 RW 01, Desa Ngampel, Kec. Mejayan, Kab. Madiun",089559844682,aktif,sintetis,2023-10-04T00:00:00+07:00
+AG-0305,Fitri Sulistyowati,"Desa Jatirejo, Kec. Wonoasri, Kab. Madiun",081309624981,aktif,sintetis,2023-11-21T00:00:00+07:00
+AG-0306,Katmi Wulandari,"Desa Purwosari, Kec. Wonoasri, Kab. Madiun",08127654010,aktif,sintetis,2023-12-05T00:00:00+07:00
+AG-0307,Rusli Tanjung,"Desa Kebonagung, Kec. Mejayan, Kab. Madiun",085352375456,aktif,sintetis,2023-12-09T00:00:00+07:00
+AG-0308,Yanto Gunawan,"Desa Sidodadi, Kec. Mejayan, Kab. Madiun",081330068481,aktif,sintetis,2024-03-09T00:00:00+07:00
+AG-0309,Suprapti Winarni,"Kel. Pandean, Kec. Mejayan, Kab. Madiun",085317298114,aktif,sintetis,2024-04-30T00:00:00+07:00
+AG-0310,Fajar Hermawan,"RT 10 RW 03, Kel. Krajan, Kec. Mejayan, Kab. Madiun",08131652557,aktif,sintetis,2024-05-02T00:00:00+07:00
+AG-0311,Tri Hartini,"Desa Kenongorejo, Kec. Pilangkenceng, Kab. Madiun",081381742963,aktif,sintetis,2024-06-01T00:00:00+07:00
+AG-0312,Darmaji Haryanto,"RT 06 RW 05, Desa Nampu, Kec. Gemarang, Kab. Madiun",085798165601,aktif,sintetis,2024-06-19T00:00:00+07:00
+AG-0313,Elvi Chaniago,"RT 10 RW 05, Desa Bangunsari, Kec. Dolopo, Kab. Madiun",089639820644,aktif,sintetis,2024-06-20T00:00:00+07:00
+AG-0314,Murni Fatimah,"RT 12 RW 04, Desa Mejayan, Kec. Mejayan, Kab. Madiun",083867867071,aktif,sintetis,2024-07-03T00:00:00+07:00
+AG-0315,Juliana Manurung,"RT 09 RW 02, Desa Sumbersari, Kec. Saradan, Kab. Madiun",08975933876,aktif,sintetis,2024-07-08T00:00:00+07:00
+AG-0316,Puji Kurniawan,"RT 07 RW 03, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",08532685541,aktif,sintetis,2024-07-17T00:00:00+07:00
+AG-0317,Yuli Mulyani,"Desa Sidomulyo, Kec. Wonoasri, Kab. Madiun",08311477179,aktif,sintetis,2024-07-22T00:00:00+07:00
+AG-0318,Parjo Firmansyah,"RT 02 RW 01, Desa Winong, Kec. Gemarang, Kab. Madiun",08227836618,aktif,sintetis,2024-07-31T00:00:00+07:00
+AG-0319,Retno Suprihatin,"RT 06 RW 01, Desa Durenan, Kec. Gemarang, Kab. Madiun",089590285109,aktif,sintetis,2024-09-17T00:00:00+07:00
+AG-0320,Painem Pratiwi,"RT 03 RW 03, Desa Kaligunting, Kec. Mejayan, Kab. Madiun",08512611814,aktif,sintetis,2024-10-26T00:00:00+07:00
+AG-0321,Vivi Puspitasari,"Desa Klecorejo, Kec. Mejayan, Kab. Madiun",089772910515,aktif,sintetis,2024-10-28T00:00:00+07:00
+AG-0322,Eni Astuti,"RT 01 RW 04, Desa Krebet, Kec. Pilangkenceng, Kab. Madiun",08787597884,aktif,sintetis,2024-11-04T00:00:00+07:00
+AG-0323,Rahmi Piliang,"RT 09 RW 04, Desa Kebonagung, Kec. Mejayan, Kab. Madiun",088242600710,aktif,sintetis,2024-11-04T00:00:00+07:00
+AG-0324,Ronald Sitompul,"RT 02 RW 02, Kel. Krajan, Kec. Mejayan, Kab. Madiun",08214998949,aktif,sintetis,2024-11-11T00:00:00+07:00
+AG-0325,Yeni Widayati,"Desa Kaliabu, Kec. Mejayan, Kab. Madiun",088212339475,aktif,sintetis,2024-11-14T00:00:00+07:00
+AG-0326,Paiman Widodo,"RT 03 RW 01, Desa Bandungan, Kec. Saradan, Kab. Madiun",08978826192,aktif,sintetis,2024-11-18T00:00:00+07:00
+AG-0327,Rosmaini Tanjung,"RT 12 RW 05, Desa Pulerejo, Kec. Pilangkenceng, Kab. Madiun",089730603292,aktif,sintetis,2024-11-28T00:00:00+07:00
+AG-0328,Anik Rahayu,"RT 02 RW 01, Desa Kebonagung, Kec. Mejayan, Kab. Madiun",08829929908,aktif,sintetis,2024-12-07T00:00:00+07:00
+AG-0329,Mujiati Sundari,"RT 07 RW 01, Desa Wonoayu, Kec. Pilangkenceng, Kab. Madiun",08560898029,aktif,sintetis,2025-01-02T00:00:00+07:00
+AG-0330,Tri Khoiriyah,"RT 07 RW 04, Desa Wonorejo, Kec. Mejayan, Kab. Madiun",08212450426,aktif,sintetis,2025-01-06T00:00:00+07:00
+AG-0331,Rudi Silalahi,"Desa Blabakan, Kec. Mejayan, Kab. Madiun",082122160406,aktif,sintetis,2025-02-14T00:00:00+07:00
+AG-0332,Painem Handayani,"RT 11 RW 05, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",089788748128,aktif,sintetis,2025-03-24T00:00:00+07:00
+AG-0333,Bambang Purnomo,"RT 04 RW 03, Desa Darmorejo, Kec. Mejayan, Kab. Madiun",083136104597,aktif,sintetis,2025-03-26T00:00:00+07:00
+AG-0334,Tiurma Nasution,"Desa Wonoayu, Kec. Pilangkenceng, Kab. Madiun",081900313981,aktif,sintetis,2025-04-04T00:00:00+07:00
+AG-0335,Benny Simanjuntak,"RT 04 RW 03, Kel. Pandean, Kec. Mejayan, Kab. Madiun",081987277633,aktif,sintetis,2025-04-12T00:00:00+07:00
+AG-0336,Nila Susanti,"RT 03 RW 04, Desa Batok, Kec. Gemarang, Kab. Madiun",082323632559,aktif,sintetis,2025-04-17T00:00:00+07:00
+AG-0337,Ninik Fatimah,"Desa Brumbun, Kec. Wungu, Kab. Madiun",08319714292,aktif,sintetis,2025-05-12T00:00:00+07:00
+AG-0338,Mulyono Hartono,"RT 12 RW 05, Desa Sidodadi, Kec. Mejayan, Kab. Madiun",088234845502,aktif,sintetis,2025-06-18T00:00:00+07:00
+AG-0339,Ronald Simanjuntak,"RT 05 RW 01, Desa Plumpungrejo, Kec. Wonoasri, Kab. Madiun",08216413396,aktif,sintetis,2025-07-08T00:00:00+07:00
+AG-0340,Sutini Sundari,"RT 10 RW 05, Desa Banyukambang, Kec. Wonoasri, Kab. Madiun",081373995147,aktif,sintetis,2025-07-25T00:00:00+07:00
+AG-0341,Septi Puspitasari,"RT 11 RW 05, Desa Klumutan, Kec. Saradan, Kab. Madiun",08532709840,aktif,sintetis,2025-08-29T00:00:00+07:00
+AG-0342,Rahmi Lestari,"RT 04 RW 04, Kel. Krajan, Kec. Mejayan, Kab. Madiun",082173484304,aktif,sintetis,2025-09-03T00:00:00+07:00
+AG-0343,Dani Riyadi,"RT 10 RW 03, Desa Klitik, Kec. Wonoasri, Kab. Madiun",089506592078,aktif,sintetis,2025-09-13T00:00:00+07:00
+AG-0344,Hendro Sutrisno,"RT 07 RW 01, Desa Kuncen, Kec. Mejayan, Kab. Madiun",089590054797,aktif,sintetis,2025-10-15T00:00:00+07:00
+AG-0345,Sarno Purnomo,"RT 01 RW 01, Desa Glonggong, Kec. Dolopo, Kab. Madiun",081293007169,aktif,sintetis,2025-11-03T00:00:00+07:00
+AG-0346,Sumarni Fatimah,"RT 10 RW 05, Desa Wonoasri, Kec. Wonoasri, Kab. Madiun",08825189442,aktif,sintetis,2025-12-11T00:00:00+07:00
+AG-0347,Darmi Marfuah,"RT 08 RW 05, Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",083125677351,aktif,sintetis,2026-01-15T00:00:00+07:00
+AG-0348,Darmi Winarni,"RT 01 RW 04, Desa Duren, Kec. Pilangkenceng, Kab. Madiun",081380954614,aktif,sintetis,2026-01-26T00:00:00+07:00
+AG-0349,Juliana Silalahi,"RT 11 RW 01, Desa Sumberbening, Kec. Balerejo, Kab. Madiun",085344998444,aktif,sintetis,2026-02-05T00:00:00+07:00
+AG-0350,Suwarni Pujiastuti,"RT 06 RW 02, Desa Kebonagung, Kec. Mejayan, Kab. Madiun",08225991471,aktif,sintetis,2026-02-23T00:00:00+07:00
+AG-0351,Jufri Piliang,"RT 03 RW 01, Desa Banaran, Kec. Balerejo, Kab. Madiun",081339932618,aktif,sintetis,2026-03-27T00:00:00+07:00
+AG-0352,Titik Maryati,"RT 11 RW 03, Desa Kedungrejo, Kec. Pilangkenceng, Kab. Madiun",08975847324,aktif,sintetis,2026-03-31T00:00:00+07:00
+AG-0353,Fikri Sucipto,"RT 11 RW 01, Desa Wonoayu, Kec. Pilangkenceng, Kab. Madiun",08539076699,aktif,sintetis,2026-04-06T00:00:00+07:00
+AG-0354,Suparno Wibisono,"RT 03 RW 05, Desa Batok, Kec. Gemarang, Kab. Madiun",08538705681,aktif,sintetis,2026-05-04T00:00:00+07:00
+AG-0355,Dwi Wibowo,"Desa Wonorejo, Kec. Mejayan, Kab. Madiun",08193623512,aktif,sintetis,2026-06-01T00:00:00+07:00
+AG-0356,Intan Sundari,"RT 06 RW 04, Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",082245228354,aktif,sintetis,2026-06-29T00:00:00+07:00
+AG-0357,Yoga Widodo,"RT 02 RW 05, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",082356072168,aktif,sintetis,2026-07-09T00:00:00+07:00
+AG-0358,Desi Wulandari,"RT 02 RW 03, Desa Muneng, Kec. Pilangkenceng, Kab. Madiun",08974696899,aktif,sintetis,2026-07-16T00:00:00+07:00
+AG-0359,Rotua Sinaga,"RT 04 RW 05, Kel. Bangunsari, Kec. Mejayan, Kab. Madiun",082269166182,aktif,sintetis,2026-07-17T00:00:00+07:00
+AG-0360,Mujiati Suryani,"RT 12 RW 03, Desa Bandungan, Kec. Saradan, Kab. Madiun",080000000360,aktif,sintetis,2026-07-17T00:00:00+07:00
+AG-0361,Suyono Hariyadi,"Kel. Krajan, Kec. Mejayan, Kab. Madiun",08976901563,nonaktif,sintetis,2026-08-20T00:00:00+07:00
+AG-0362,Rudi Prabowo,"RT 01 RW 02, Desa Kaliabu, Kec. Mejayan, Kab. Madiun",081249011957,aktif,sintetis,2026-08-24T00:00:00+07:00
