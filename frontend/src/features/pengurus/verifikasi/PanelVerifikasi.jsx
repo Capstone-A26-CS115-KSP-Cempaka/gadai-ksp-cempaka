@@ -1,7 +1,8 @@
-import { IdCard, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { kartu, pill, warna } from './gaya';
+import { FotoKtp } from './FotoKtp';
 
 const TAG = {
   menunggu: ['Menunggu', 'bg-[#e8f0fe] text-[#2563eb]'],
@@ -53,12 +54,7 @@ export function PanelVerifikasi({ anggota, galatMuat, proses, galat, onTerima, o
         </span>
       </div>
 
-      {/* shortcut: placeholder sampai endpoint berkas privat Atfal tersedia; tombol Perbesar/Putar ditambah bersama fotonya. */}
-      <div className="flex h-[170px] flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#d1e5f7] to-[#e5f5eb] text-center">
-        <IdCard className="size-10 text-[#2563eb]" aria-hidden />
-        <p className="text-xs font-semibold text-[#101828]">Foto KTP</p>
-        <p className="px-4 text-xs text-[#667085]">Belum dapat ditampilkan</p>
-      </div>
+      <FotoKtp key={anggota.ktp_berkas_id} berkasId={anggota.ktp_berkas_id} />
 
       <dl className="space-y-3">
         <Baris label="Nama sesuai KTP">{anggota.nama_sesuai_ktp}</Baris>
