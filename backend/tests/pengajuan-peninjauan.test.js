@@ -26,8 +26,6 @@ const pengajuan = {
   anggota_id: 10,
   jenis_barang_id: 1,
   merek_id: 2,
-  model_id: null,
-  varian_id: null,
   jumlah: 1,
   deskripsi: 'Laptop mulus',
   nama_barang_snap: 'Laptop Asus',

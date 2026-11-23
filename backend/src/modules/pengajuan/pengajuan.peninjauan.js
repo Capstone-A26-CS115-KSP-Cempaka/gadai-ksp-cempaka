@@ -126,8 +126,6 @@ export async function tinjauPengajuan(penggunaId, kode, body, ip = '') {
           anggota_id: p.anggota_id,
           jenis_barang_id: p.jenis_barang_id,
           merek_id: p.merek_id,
-          model_id: p.model_id,
-          varian_id: p.varian_id,
           jumlah: p.jumlah,
           deskripsi: p.deskripsi,
           nama_barang_snap: p.nama_barang_snap,

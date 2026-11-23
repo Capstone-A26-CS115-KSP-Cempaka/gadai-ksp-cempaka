@@ -4,7 +4,10 @@ import { AppError } from '../../utils/AppError.js';
 /**
  * Master Data katalog untuk pengurus: merek, model, tahun & harga, riwayat harga
  * (FR-04 sisi ubah, FR-04a, FR-04b). Modul: master-data · Penanggung jawab: Daniel
- * Varian belum dikelola di sini (tidak termasuk tugas Minggu 1).
+ *
+ * Skema v2: baris tahun nonaktif (aktif = false) berarti tahun itu tidak diterima. Kontrak API lama
+ * tetap dilayani: respons baris tahun menyertakan `status_terima` turunan dari `aktif`, dan body
+ * yang masih mengirim `status_terima` dipetakan ke `aktif`.
  */
 
 // Satu konfigurasi per entitas supaya aturan CRUD-nya sama persis.
@@ -12,7 +15,7 @@ const KONFIG = {
   merek: {
     tabel: 'merekBarang',
     induk: 'jenis_barang_id',
-    riwayat: 'merek', // nilai RiwayatNilaiAcuan.entitas (kolom maks 12 karakter)
+    riwayat: 'merek_id', // kolom rujukan di RiwayatNilaiAcuan
     sertakan: { _count: { select: { model: true } } },
     terpakai: (tx, id) =>
       Promise.all([
@@ -24,29 +27,45 @@ const KONFIG = {
     tabel: 'modelBarang',
     induk: 'merek_id',
     // Baris tahun & harga ikut dimuat supaya halaman tidak memanggil API per model.
-    sertakan: { nilai_acuan: { where: { varian_id: null }, orderBy: { tahun: 'desc' } } },
+    sertakan: { nilai_acuan: { orderBy: { tahun: 'desc' } } },
     terpakai: (tx, id) =>
       Promise.all([
         tx.nilaiAcuanModel.count({ where: { model_id: id } }),
-        tx.pengajuanGadai.count({ where: { model_id: id } }),
+        tx.pengajuanGadai.count({ where: { nilai_acuan_model: { model_id: id } } }),
       ]),
   },
   'nilai-acuan': {
     tabel: 'nilaiAcuanModel',
     induk: 'model_id',
-    riwayat: 'model_tahun',
+    riwayat: 'nilai_acuan_model_id',
     urut: [{ tahun: 'desc' }],
-    filter: { varian_id: null },
     terpakai: (tx, id) =>
       Promise.all([tx.pengajuanGadai.count({ where: { nilai_acuan_model_id: id } })]),
   },
 };
 
-/** BigInt dari DB → number supaya bisa dikirim sebagai JSON (termasuk baris tahun di dalam model). */
+/** Kolom rujukan RiwayatNilaiAcuan untuk nilai `entitas` di API riwayat harga. */
+const KOLOM_RIWAYAT = { merek: 'merek_id', model_tahun: 'nilai_acuan_model_id' };
+
+/**
+ * BigInt dari DB → number supaya bisa dikirim sebagai JSON (termasuk baris tahun di dalam model).
+ * Baris tahun (punya `tahun`) diberi `status_terima` turunan dari `aktif` untuk kontrak API lama.
+ */
 const keJson = (b) => {
   if (Array.isArray(b.nilai_acuan)) return { ...b, nilai_acuan: b.nilai_acuan.map(keJson) };
-  return b.nilai_acuan != null ? { ...b, nilai_acuan: Number(b.nilai_acuan) } : b;
+  const hasil = b.nilai_acuan != null ? { ...b, nilai_acuan: Number(b.nilai_acuan) } : { ...b };
+  if (b.tahun != null) hasil.status_terima = b.aktif === false ? 'tidak_diterima' : 'diterima';
+  return hasil;
 };
+
+/**
+ * Body lama yang mengirim `status_terima` → kolom `aktif`. Baris nonaktif bila salah satu menyatakan
+ * begitu (`aktif: false` atau `tidak_diterima`); status lain dianggap diterima.
+ */
+const petakanStatus = ({ status_terima, ...data }) =>
+  status_terima === undefined
+    ? data
+    : { ...data, aktif: data.aktif !== false && status_terima !== 'tidak_diterima' };
 
 /** Galat Prisma yang dikenal → galat seragam. */
 function terjemahkan(err) {
@@ -62,7 +81,7 @@ function terjemahkan(err) {
  */
 export async function daftar(entitas, q) {
   const k = KONFIG[entitas];
-  const where = { ...k.filter };
+  const where = {};
   if (q[k.induk]) where[k.induk] = q[k.induk];
   const baris = await prisma[k.tabel].findMany({
     where,
@@ -73,8 +92,9 @@ export async function daftar(entitas, q) {
 }
 
 /** Tambah satu baris. @throws {AppError} 409 duplikat, 400 induk tidak ada */
-export async function buat(entitas, data) {
+export async function buat(entitas, body) {
   const k = KONFIG[entitas];
+  const data = petakanStatus(body);
   try {
     const baris = await prisma[k.tabel].create({
       data: {
@@ -93,8 +113,9 @@ export async function buat(entitas, data) {
  * Ubah satu baris. Bila harga berubah: alasan wajib dan riwayat dicatat di transaksi yang sama.
  * @throws {AppError} 404 tidak ada, 400 alasan kosong, 409 duplikat
  */
-export async function ubah(entitas, id, { alasan, ...data }, penggunaId) {
+export async function ubah(entitas, id, { alasan, ...body }, penggunaId) {
   const k = KONFIG[entitas];
+  const data = petakanStatus(body);
   try {
     return await prisma.$transaction(async (tx) => {
       const lama = await tx[k.tabel].findUnique({ where: { id } });
@@ -124,8 +145,7 @@ export async function ubah(entitas, id, { alasan, ...data }, penggunaId) {
       if (hargaBerubah) {
         await tx.riwayatNilaiAcuan.create({
           data: {
-            entitas: k.riwayat,
-            entitas_id: id,
+            [k.riwayat]: id,
             nilai_lama: BigInt(lama.nilai_acuan),
             nilai_baru: BigInt(data.nilai_acuan),
             alasan,
@@ -148,10 +168,7 @@ export async function hapus(entitas, id) {
     if (!ada) throw AppError.notFound();
     const jumlah = await k.terpakai(tx, id);
     // Baris yang sudah punya riwayat harga juga dianggap dipakai, agar riwayatnya tidak yatim.
-    if (k.riwayat)
-      jumlah.push(
-        await tx.riwayatNilaiAcuan.count({ where: { entitas: k.riwayat, entitas_id: id } }),
-      );
+    if (k.riwayat) jumlah.push(await tx.riwayatNilaiAcuan.count({ where: { [k.riwayat]: id } }));
     if (jumlah.some((n) => n > 0)) throw AppError.conflict('Data sudah dipakai, nonaktifkan saja.');
     await tx[k.tabel].delete({ where: { id } });
     return { id };
@@ -161,12 +178,15 @@ export async function hapus(entitas, id) {
 /** Riwayat perubahan harga satu merek / baris tahun, terbaru dulu (FR-04b). */
 export async function riwayat({ entitas, entitas_id }) {
   const baris = await prisma.riwayatNilaiAcuan.findMany({
-    where: { entitas, entitas_id },
+    where: { [KOLOM_RIWAYAT[entitas]]: entitas_id },
     orderBy: { diubah_pada: 'desc' },
     include: { pengubah: { select: { username: true } } },
   });
-  return baris.map(({ pengubah, ...r }) => ({
+  // Bentuk respons sama seperti sebelum skema v2: entitas + entitas_id.
+  return baris.map(({ pengubah, merek_id: _m, nilai_acuan_model_id: _n, ...r }) => ({
     ...r,
+    entitas,
+    entitas_id,
     nilai_lama: Number(r.nilai_lama),
     nilai_baru: Number(r.nilai_baru),
     diubah_oleh: pengubah.username,

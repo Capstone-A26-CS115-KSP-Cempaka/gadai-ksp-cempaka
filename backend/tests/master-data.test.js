@@ -63,14 +63,61 @@ describe('daftar & tambah', () => {
   });
   it('daftar model menyertakan baris tahun dengan harga berupa angka', async () => {
     db.modelBarang.findMany.mockResolvedValue([
-      { id: 1, nama: 'VivoBook 14', nilai_acuan: [{ id: 3, tahun: 2024, nilai_acuan: 6000000n }] },
+      {
+        id: 1,
+        nama: 'VivoBook 14',
+        nilai_acuan: [
+          { id: 3, tahun: 2024, nilai_acuan: 6000000n, aktif: true },
+          { id: 4, tahun: 2015, nilai_acuan: 900000n, aktif: false },
+        ],
+      },
     ]);
     const res = await kirim('get', '/model?merek_id=1');
     expect(res.status).toBe(200);
     expect(res.body.data[0].nilai_acuan[0].nilai_acuan).toBe(6000000);
+    // kontrak lama: status_terima diturunkan dari aktif
+    expect(res.body.data[0].nilai_acuan.map((t) => t.status_terima)).toEqual([
+      'diterima',
+      'tidak_diterima',
+    ]);
   });
-  it('tambah tahun tanpa status_terima → 400', async () => {
+  it('tambah tahun tanpa status_terima → tersimpan aktif bawaan', async () => {
+    db.nilaiAcuanModel.create.mockResolvedValue({
+      id: 5,
+      tahun: 2022,
+      nilai_acuan: 1n,
+      aktif: true,
+    });
     const res = await kirim('post', '/nilai-acuan', { model_id: 1, tahun: 2022, nilai_acuan: 1 });
+    expect(res.status).toBe(201);
+    expect(db.nilaiAcuanModel.create.mock.calls[0][0].data).not.toHaveProperty('status_terima');
+  });
+  it('status_terima lama "tidak_diterima" → disimpan sebagai aktif = false', async () => {
+    db.nilaiAcuanModel.create.mockResolvedValue({
+      id: 5,
+      tahun: 2022,
+      nilai_acuan: 1n,
+      aktif: false,
+    });
+    const res = await kirim('post', '/nilai-acuan', {
+      model_id: 1,
+      tahun: 2022,
+      nilai_acuan: 1,
+      status_terima: 'tidak_diterima',
+    });
+    expect(res.status).toBe(201);
+    const data = db.nilaiAcuanModel.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ aktif: false });
+    expect(data).not.toHaveProperty('status_terima');
+    expect(res.body.data.status_terima).toBe('tidak_diterima');
+  });
+  it('status_terima di luar daftar → 400', async () => {
+    const res = await kirim('post', '/nilai-acuan', {
+      model_id: 1,
+      tahun: 2022,
+      nilai_acuan: 1,
+      status_terima: 'acc',
+    });
     expect(res.status).toBe(400);
   });
   it('tambah model duplikat → 409', async () => {
@@ -100,8 +147,7 @@ describe('ubah harga (FR-04a)', () => {
     expect(res.status).toBe(200);
     expect(db.riwayatNilaiAcuan.create).toHaveBeenCalledWith({
       data: {
-        entitas: 'model_tahun',
-        entitas_id: 3,
+        nilai_acuan_model_id: 3,
         nilai_lama: 5000000n,
         nilai_baru: 5500000n,
         alasan: 'Harga pasar naik',
@@ -142,6 +188,7 @@ describe('hapus', () => {
     const res = await kirim('delete', '/nilai-acuan/3');
     expect(res.status).toBe(409);
     expect(db.nilaiAcuanModel.delete).not.toHaveBeenCalled();
+    expect(db.riwayatNilaiAcuan.count).toHaveBeenCalledWith({ where: { nilai_acuan_model_id: 3 } });
   });
   it('tambah tahun setelah tahun berjalan → 400', async () => {
     const res = await kirim('post', '/nilai-acuan', {
@@ -161,6 +208,21 @@ describe('riwayat harga (FR-04b)', () => {
     ]);
     const res = await kirim('get', '/riwayat-harga?entitas=merek&entitas_id=1');
     expect(res.status).toBe(200);
-    expect(res.body.data[0]).toMatchObject({ nilai_lama: 1, nilai_baru: 2, diubah_oleh: 'pengurus01' });
+    expect(db.riwayatNilaiAcuan.findMany.mock.calls[0][0].where).toEqual({ merek_id: 1 });
+    expect(res.body.data[0]).toMatchObject({
+      entitas: 'merek',
+      entitas_id: 1,
+      nilai_lama: 1,
+      nilai_baru: 2,
+      diubah_oleh: 'pengurus01',
+    });
+  });
+  it('riwayat baris tahun memakai rujukan nilai_acuan_model_id', async () => {
+    db.riwayatNilaiAcuan.findMany.mockResolvedValue([]);
+    const res = await kirim('get', '/riwayat-harga?entitas=model_tahun&entitas_id=3');
+    expect(res.status).toBe(200);
+    expect(db.riwayatNilaiAcuan.findMany.mock.calls[0][0].where).toEqual({
+      nilai_acuan_model_id: 3,
+    });
   });
 });
