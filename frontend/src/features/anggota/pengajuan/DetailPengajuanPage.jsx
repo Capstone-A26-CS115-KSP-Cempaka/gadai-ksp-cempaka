@@ -22,6 +22,12 @@ import { STATUS, tautanAjukanUlang } from './status';
 
 const juta = (n) => `${(n / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} jt`;
 
+/** Rentang pinjaman; di bawah 1 juta ditulis lengkap supaya tidak jadi "0,18 jt". */
+const rentang = (min, maks) =>
+  min < 1_000_000
+    ? `${formatRupiah(min)} – ${formatRupiah(maks)}`
+    : `Rp ${juta(min)} – ${juta(maks)}`;
+
 /** Linimasa: Diajukan → Diterima → Selesai, atau cabang akhir (ditolak/dibatalkan/kedaluwarsa). */
 function Linimasa({ p }) {
   const cabang = ['ditolak', 'dibatalkan', 'kedaluwarsa'].includes(p.status);
@@ -125,7 +131,7 @@ export function DetailPengajuanPage() {
       'Harga acuan saat diajukan',
       `${formatRupiah(p.nilai_acuan)}${satuan === 'gram' ? ' / gram' : ''}`,
     ],
-    ['Min – maks pinjaman', `Rp ${juta(p.pinjaman_min)} – ${juta(p.pinjaman_maks)}`],
+    ['Min – maks pinjaman', rentang(p.pinjaman_min, p.pinjaman_maks)],
     ['Pinjaman diminta', formatRupiah(p.pinjaman_diminta)],
   ];
 
