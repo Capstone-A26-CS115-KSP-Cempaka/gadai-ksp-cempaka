@@ -1,0 +1,181 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { LogOut, Menu, X } from 'lucide-react';
+import logo from '@/assets/logo-ksp-cempaka.png';
+import { api } from '@/api/axios';
+import { ambilProfil } from '@/api/auth';
+import { useAuth } from '@/features/auth/AuthContext';
+import { cn } from '@/lib/utils';
+import { getPendaftaran } from './verifikasi/api';
+
+// Jumlah yang perlu ditindaklanjuti (badge "Count" di Nav Item Pengurus).
+const HITUNG = {
+  pendaftaran: () => getPendaftaran('menunggu').then((d) => d.length),
+  pengajuan: () =>
+    api.get('/pengajuan', { params: { status: 'diajukan' } }).then((r) => r.data.pengajuan.length),
+};
+
+/**
+ * Kerangka halaman Pengurus: sidebar kiri + topbar (Figma "Komponen Halaman Pengurus" 58:67).
+ * Modul: pengurus · Penanggung jawab: Daniel. AppLayout (bersama Pemilik) tidak disentuh.
+ * Judul topbar diisi halaman lewat useJudul. Kotak cari & lonceng di Figma belum dipasang
+ * karena fiturnya (pencarian global, notifikasi) belum ada (NFR-13).
+ *
+ * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, hitung?: keyof HITUNG }[] }[] }} props
+ */
+export function PengurusLayout({ menu }) {
+  const { logout } = useAuth();
+  const { pathname } = useLocation();
+  const [terbuka, setTerbuka] = useState(false);
+  const [kepala, setKepala] = useState({ judul: '', sub: '' });
+  const [profil, setProfil] = useState(null);
+  const [jumlah, setJumlah] = useState({});
+
+  useEffect(() => {
+    ambilProfil()
+      .then(setProfil)
+      .catch(() => {}); // chip memakai teks cadangan bila profil gagal dimuat
+  }, []);
+
+  // Dimuat ulang tiap pindah halaman supaya badge ikut berkurang setelah verifikasi/review.
+  useEffect(() => {
+    for (const [kunci, ambil] of Object.entries(HITUNG))
+      ambil().then(
+        (n) => setJumlah((j) => ({ ...j, [kunci]: n })),
+        () => {}, // badge disembunyikan bila gagal; halaman tetap bisa dipakai
+      );
+  }, [pathname]);
+
+  const nama = profil?.username ?? 'Pengurus'; // pengurus belum punya kolom nama lengkap
+  const inisial = nama
+    .split(/[\s._-]+/)
+    .map((k) => k[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const isiSidebar = (
+    <>
+      <div className="flex items-center gap-3 pb-2 pl-1.5">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted p-1.5">
+          <img src={logo} alt="Logo KSP Cempaka" className="size-full object-contain" />
+        </span>
+        <span className="leading-tight">
+          <span className="block font-heading text-base font-bold">KSP Cempaka</span>
+          <span className="block text-xs font-medium text-[#0b5d2a]">Panel Pengurus</span>
+        </span>
+      </div>
+      <nav className="flex-1" aria-label="Menu pengurus">
+        {menu.map(({ grup, item }) => (
+          <div key={grup}>
+            <p className="pt-2.5 pb-1 pl-3.5 text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase">
+              {grup}
+            </p>
+            {item.map(({ to, label, ikon: Ikon, hitung }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/pengurus'}
+                onClick={() => setTerbuka(false)}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm',
+                    isActive
+                      ? 'bg-secondary font-semibold text-white'
+                      : 'font-medium hover:bg-muted',
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Ikon
+                      className={cn(
+                        'size-5 shrink-0',
+                        isActive ? 'text-[#99ff00]' : 'text-[#667085]',
+                      )}
+                      aria-hidden
+                    />
+                    <span className="flex-1">{label}</span>
+                    {hitung && jumlah[hitung] > 0 && (
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-xs font-semibold',
+                          isActive ? 'bg-[#99ff00] text-secondary' : 'bg-destructive text-white',
+                        )}
+                      >
+                        {jumlah[hitung]}
+                      </span>
+                    )}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <button
+        type="button"
+        onClick={logout}
+        className="mt-2 flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium text-destructive hover:bg-destructive/10"
+      >
+        <LogOut className="size-5" aria-hidden /> Keluar
+      </button>
+    </>
+  );
+
+  return (
+    <div className="min-h-dvh bg-muted lg:flex lg:gap-6 lg:p-6">
+      <aside className="sticky top-6 hidden h-[calc(100dvh-3rem)] w-58 shrink-0 flex-col gap-0.5 overflow-y-auto rounded-3xl bg-background px-3 py-4 lg:flex">
+        {isiSidebar}
+      </aside>
+
+      {terbuka && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setTerbuka(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col gap-0.5 overflow-y-auto bg-background px-3 py-4 shadow-xl">
+            <button
+              type="button"
+              onClick={() => setTerbuka(false)}
+              aria-label="Tutup menu"
+              className="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-full hover:bg-muted"
+            >
+              <X className="size-5" />
+            </button>
+            {isiSidebar}
+          </aside>
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-border bg-background px-4 lg:static lg:mb-5 lg:min-h-14 lg:border-0 lg:bg-transparent lg:px-0">
+          <button
+            type="button"
+            onClick={() => setTerbuka(true)}
+            aria-label="Buka menu"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted lg:hidden"
+          >
+            <Menu className="size-5" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-heading text-xl font-bold tracking-[-0.4px] lg:text-2xl">
+              {kepala.judul}
+            </h1>
+            {kepala.sub && <p className="truncate text-sm text-muted-foreground">{kepala.sub}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5 rounded-full bg-background p-1 sm:pr-4">
+            <span className="flex size-10 items-center justify-center rounded-full bg-[#e7f6ec] text-sm font-semibold text-[#0b5d2a]">
+              {inisial}
+            </span>
+            <span className="hidden leading-tight sm:block">
+              <span className="block text-sm font-semibold">{nama}</span>
+              <span className="block text-xs font-medium text-muted-foreground">Pengurus</span>
+            </span>
+          </div>
+        </header>
+        <main className="p-4 lg:p-0">
+          <Outlet context={setKepala} />
+        </main>
+      </div>
+    </div>
+  );
+}
