@@ -126,7 +126,10 @@ describe('POST /pengajuan', () => {
         persen_pinjaman_maks: '80',
       },
     });
-    db.modelBarang.findFirst.mockResolvedValue({ nama: 'HP 240 G7', nilai_acuan: [] });
+    db.modelBarang.findFirst.mockResolvedValue({
+      nama: 'HP 240 G7',
+      nilai_acuan: [{ id: 7, tahun: 2022, nilai_acuan: 4_500_000n, aktif: true }],
+    });
     const res = await kirim({
       ubah: { model_id: 9, tahun_barang: 2022, pinjaman_diminta: 3_500_000 },
     });
@@ -134,6 +137,15 @@ describe('POST /pengajuan', () => {
     expect(db.pengajuanGadai.create.mock.calls[0][0].data.nama_barang_snap).toBe(
       'Laptop HP 240 G7',
     );
+  });
+
+  it('merek punya model tetapi model tidak dikirim → 400, tidak tersimpan', async () => {
+    const merek = await db.merekBarang.findUnique();
+    db.merekBarang.findUnique.mockResolvedValue({ ...merek, _count: { model: 3 } });
+    const res = await kirim();
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].field).toBe('model_id');
+    expect(db.pengajuanGadai.create).not.toHaveBeenCalled();
   });
 
   it('akun belum aktif → 403', async () => {
