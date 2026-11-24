@@ -31,6 +31,7 @@ async function kodeBaru(db, jenis, kolom) {
   return kodeBerikutnya(awalan, terakhir?.[kolom] ?? null);
 }
 
+/** Mengisi jenis barang dan mereknya; baris yang sudah ada tidak diubah. */
 async function seedKatalog() {
   for (const jenis of JENIS_BARANG) {
     const { id } = await prisma.jenisBarang.upsert({
@@ -69,6 +70,7 @@ async function seedPengguna(passwordHash) {
   return idPengguna;
 }
 
+/** Mengisi parameter gadai bawaan (FR-05); nilai yang sudah diubah pengurus tidak ditimpa. */
 async function seedParameter(pengurusId) {
   for (const [kunci, nilai] of Object.entries(PARAMETER_GADAI)) {
     await prisma.parameterGadai.upsert({
@@ -79,6 +81,7 @@ async function seedParameter(pengurusId) {
   }
 }
 
+/** Membuat data anggota untuk akun demo beserta berkas KTP CONTOH; yang sudah ada dilewati. */
 async function seedAnggota(idPengguna, pengurusId) {
   for (const { username, anggota: a } of AKUN_DEMO.filter((akun) => akun.anggota)) {
     const penggunaId = idPengguna[username];
@@ -122,6 +125,7 @@ async function seedAnggota(idPengguna, pengurusId) {
   }
 }
 
+/** Menjalankan semua seed berurutan; berhenti bila SEED_DEMO_PASSWORD belum diisi. */
 async function main() {
   const password = process.env.SEED_DEMO_PASSWORD;
   if (!password || password.length < 8) {

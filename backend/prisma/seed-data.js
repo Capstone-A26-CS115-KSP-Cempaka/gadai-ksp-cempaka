@@ -10,7 +10,8 @@
 // TODO(konfirmasi tim): isi `dokumen_wajib` belum ada di daftar barang koperasi, sementara memakai
 // usulan ini. `batasUmur` (tahun) diturunkan dari daftar model koperasi: tahun termuda yang masih
 // diterima per jenis (Laptop 2019, Smartphone/Kompor/Kipas/Rice Cooker 2021, TV 2018, Motor 2011,
-// acuan 2026). null = tidak dibatasi (Kulkas selalu diterima; Sepeda dan Emas tanpa daftar model).
+// acuan 2026). Sepeda tanpa daftar model, batas 10 tahun dari tim data science (review PR #21).
+// null = tidak dibatasi (Kulkas selalu diterima; Emas tanpa tahun).
 const DOKUMEN_ELEKTRONIK = 'Nota pembelian atau kartu garansi';
 
 /** @type {Array<{ nama: string, satuan: 'unit'|'gram', persen: number, dokumen: string, pakaiTahun: boolean, batasUmur: number|null, merek: Array<[string, number]> }>} */
@@ -68,7 +69,7 @@ export const JENIS_BARANG = [
     persen: 75,
     dokumen: 'Nota pembelian',
     pakaiTahun: true,
-    batasUmur: null,
+    batasUmur: 10,
     merek: [
       ['Polygon', 3_500_000],
       ['United', 1_800_000],
