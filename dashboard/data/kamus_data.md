@@ -33,7 +33,7 @@ Ada 10 jenis barang yang diterima koperasi beserta ketentuannya.
 | `satuan` | `unit` / `gram` | `gram` hanya untuk emas |
 | `persen_pinjaman_maks` | desimal | Batas pinjaman dari taksiran: 80% (Laptop, Smartphone, Motor), 85% (Emas), 75% (Sepeda), 70% (lainnya) |
 | `pakai_tahun` | ya/tidak | Emas tidak memakai tahun barang |
-| `batas_umur_tahun` | angka, boleh kosong | Umur barang maksimal: Motor 15, TV 8, Laptop 7, Smartphone/Kompor/Kipas/Rice Cooker 5 tahun. Kosong berarti tanpa batas |
+| `batas_umur_tahun` | angka, boleh kosong | Umur barang maksimal: Motor 15, Sepeda 10, TV 8, Laptop 7, Smartphone/Kompor/Kipas/Rice Cooker 5 tahun. Kosong (Kulkas, Emas) berarti tanpa batas |
 | `dokumen_wajib` | teks | Dokumen yang harus dibawa, misalnya STNK dan BPKB |
 
 ### MerekBarang dan ModelBarang
