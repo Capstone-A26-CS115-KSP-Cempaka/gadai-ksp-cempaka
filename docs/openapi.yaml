@@ -279,7 +279,8 @@ paths:
       description: |
         Semua peran yang sudah masuk. Hanya jenis, merek, dan model aktif; baris tahun nonaktif
         (tidak diterima) tidak dikirim (BR-29). `batas_umur_tahun` = umur barang maksimal yang diterima
-        (null = tidak dibatasi). `ketentuan` diambil dari parameter gadai (FR-05).
+        (null = tidak dibatasi). `tahun_diterima` per model = tahun yang boleh diajukan, terbaru dulu;
+        kosong berarti model itu tidak bisa digadai. `ketentuan` diambil dari parameter gadai (FR-05).
       responses:
         '200':
           description: Katalog aktif
@@ -295,7 +296,11 @@ paths:
                     pakai_tahun: true
                     batas_umur_tahun: 7
                     merek:
-                      - { id: 2, nama: Asus, nilai_acuan: 5500000, model: [] }
+                      - id: 2
+                        nama: Asus
+                        nilai_acuan: 5500000
+                        model:
+                          - { id: 40, nama: VivoBook Go 14, nilai_acuan: [{ tahun: 2024, nilai_acuan: 4300000 }], tahun_diterima: [2026, 2025, 2024] }
                 ketentuan: { bunga_persen: 2, masa_gadai_bulan: 4 }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /katalog/estimasi:
@@ -307,8 +312,8 @@ paths:
         Taksiran = nilai acuan × jumlah. Maks = taksiran × persen jenis (bulat ke bawah);
         min = faktor_pinjaman_min × maks (bulat ke atas); estimasi_bunga = bunga_persen × maks.
         sumber_acuan: tepat (tahun ada), tahun_terdekat (tahun diterima terdekat di bawahnya),
-        merek (model tidak dipilih/belum ada). Tahun lebih tua dari semua baris sementara ditolak 422
-        sampai aturan tahun di luar tabel disepakati. Barang yang lebih tua dari batas_umur_tahun
+        merek (merek tanpa model, mis. emas). Model wajib bila merek punya model. Tahun lebih tua dari
+        semua baris dan model tanpa daftar harga ditolak 422. Barang yang lebih tua dari batas_umur_tahun
         jenisnya ditolak 422, termasuk yang memakai nilai merek (BR-29).
       parameters:
         - { in: query, name: merek_id, required: true, schema: { type: integer } }
@@ -325,7 +330,7 @@ paths:
           content:
             application/json:
               example: { nilai_acuan: 1800000, sumber_acuan: tepat, taksiran: 1800000, pinjaman_maks: 1440000, pinjaman_min: 1296000, estimasi_bunga: 28800 }
-        '400': { description: 'VALIDASI_GAGAL: merek/jumlah/tahun tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: 'VALIDASI_GAGAL: merek/jumlah/tahun tidak sesuai, atau model belum dipilih', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Merek atau model tidak ditemukan / nonaktif, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: 'VALIDASI_GAGAL (field tahun): baris tahun nonaktif/tidak diterima, melewati batas umur jenis (BR-29), atau di luar tabel', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }

@@ -30,9 +30,6 @@ const TIPE_DOKUMEN = [...TIPE_FOTO, 'application/pdf'];
 const MAKS_DOKUMEN = 5;
 const TAHUN_INI = new Date().getFullYear();
 const DAFTAR_TAHUN = Array.from({ length: TAHUN_INI - 1989 }, (_, i) => TAHUN_INI - i); // BR-21
-// shortcut: pilihan "Lainnya" memakai nilai merek selama data model belum diisi;
-// hapus setelah data model masuk, karena barang di luar daftar harga ditolak (keputusan tim).
-const MODEL_LAIN = 'lainnya';
 const angka = (teks = '') => Number(String(teks).replace(/\D/g, '')) || 0;
 
 /** Label + kolom + pesan galat di bawahnya. */
@@ -224,6 +221,7 @@ export function AjukanGadaiPage() {
     watch,
     setValue,
     getValues,
+    clearErrors,
     trigger,
     formState: { errors },
   } = useForm({
@@ -241,7 +239,18 @@ export function AjukanGadaiPage() {
 
   const jenis = katalog?.jenis_barang.find((j) => String(j.id) === jenisId);
   const merek = jenis?.merek.find((m) => String(m.id) === merekId);
-  const model = merek?.model.find((m) => String(m.id) === modelId);
+  // Barang di luar daftar harga ditolak (keputusan tim): model yang tidak bisa digadai disembunyikan,
+  // dan tahun mengikuti tahun_diterima dari server. Merek tanpa model (emas, sepeda) memakai nilai merek.
+  const punyaModel = !!merek?.model.length;
+  const daftarModel = (merek?.model ?? []).filter(
+    (m) => !jenis.pakai_tahun || m.tahun_diterima.length,
+  );
+  const model = daftarModel.find((m) => String(m.id) === modelId);
+  const batasUmur = jenis?.batas_umur_tahun;
+  const daftarTahun = punyaModel
+    ? (model?.tahun_diterima ?? [])
+    : DAFTAR_TAHUN.filter((t) => !batasUmur || t >= TAHUN_INI - batasUmur);
+  const tahunSah = daftarTahun.some((t) => String(t) === tahun);
   const gram = jenis?.satuan === 'gram';
   const jumlahValid = gram ? /^\d+([.,]\d)?$/.test(jumlah) : /^\d+$/.test(jumlah);
   const jumlahAngka = Number(String(jumlah).replace(',', '.'));
@@ -254,7 +263,7 @@ export function AjukanGadaiPage() {
         if (params.get('jenis')) {
           setValue('jenis_id', params.get('jenis'));
           setValue('merek_id', params.get('merek') ?? '');
-          setValue('model_id', params.get('model') ?? MODEL_LAIN);
+          setValue('model_id', params.get('model') ?? '');
           setValue('tahun', params.get('tahun') ?? '');
           setValue('jumlah', (params.get('jumlah') ?? '1').replace('.', ','));
         }
@@ -264,7 +273,11 @@ export function AjukanGadaiPage() {
 
   // Estimasi dihitung back-end setiap isian barang berubah (jeda 300 ms agar tidak membanjiri server).
   const siapHitung =
-    merek && jumlahValid && jumlahAngka > 0 && (!jenis.pakai_tahun || tahun) && modelId;
+    merek &&
+    jumlahValid &&
+    jumlahAngka > 0 &&
+    (!jenis.pakai_tahun || tahunSah) &&
+    (!punyaModel || model);
   useEffect(() => {
     setEstimasi(null);
     setGalatEstimasi(null);
@@ -288,6 +301,12 @@ export function AjukanGadaiPage() {
       ctrl.abort();
     };
   }, [siapHitung, merek, model, jenis, tahun, jumlahAngka]);
+
+  /** Mengosongkan isian turunan beserta pesan galat lamanya saat induknya diganti. */
+  const kosongkan = (...kolom) => {
+    kolom.forEach((k) => setValue(k, ''));
+    clearErrors(kolom);
+  };
 
   const lanjut = async () => {
     if (langkah === 1) {
@@ -384,10 +403,7 @@ export function AjukanGadaiPage() {
                 invalid={!!errors.jenis_id}
                 {...register('jenis_id', {
                   required: 'Pilih jenis barang.',
-                  onChange: () => {
-                    setValue('merek_id', '');
-                    setValue('model_id', '');
-                  },
+                  onChange: () => kosongkan('merek_id', 'model_id', 'tahun'),
                 })}
               >
                 <option value="">Pilih jenis barang</option>
@@ -408,7 +424,7 @@ export function AjukanGadaiPage() {
                   invalid={!!errors.merek_id}
                   {...register('merek_id', {
                     required: 'Pilih merek.',
-                    onChange: () => setValue('model_id', ''),
+                    onChange: () => kosongkan('model_id', 'tahun'),
                   })}
                 >
                   <option value="">Pilih merek</option>
@@ -457,36 +473,49 @@ export function AjukanGadaiPage() {
               </Kolom>
               <Kolom
                 id="model_id"
-                label="Model *"
+                label={merek && !punyaModel ? 'Model' : 'Model *'}
                 galat={errors.model_id}
-                petunjuk={merek && !merek.model.length ? 'Model belum terdaftar.' : undefined}
+                petunjuk={
+                  punyaModel && !daftarModel.length
+                    ? 'Belum ada model merek ini yang bisa digadai.'
+                    : undefined
+                }
               >
                 <Select
                   id="model_id"
-                  disabled={!merek}
+                  disabled={!punyaModel}
                   invalid={!!errors.model_id}
-                  {...register('model_id', { required: 'Pilih model.' })}
+                  {...register('model_id', {
+                    validate: (v) =>
+                      !punyaModel || daftarModel.some((m) => String(m.id) === v) || 'Pilih model.',
+                    onChange: () => kosongkan('tahun'),
+                  })}
                 >
-                  <option value="">Pilih model</option>
-                  {merek?.model.map((m) => (
+                  <option value="">
+                    {merek && !punyaModel ? 'Tidak perlu model' : 'Pilih model'}
+                  </option>
+                  {daftarModel.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.nama}
                     </option>
                   ))}
-                  <option value={MODEL_LAIN}>Lainnya / tidak ada di daftar</option>
                 </Select>
               </Kolom>
               {jenis?.pakai_tahun !== false ? (
                 <Kolom id="tahun" label="Tahun pembelian *" galat={errors.tahun}>
                   <Select
                     id="tahun"
+                    disabled={!merek || (punyaModel && !model)}
                     invalid={!!errors.tahun}
                     {...register('tahun', {
-                      validate: (v) => !jenis?.pakai_tahun || !!v || 'Pilih tahun pembelian.',
+                      validate: (v) =>
+                        !jenis?.pakai_tahun ||
+                        daftarTahun.some((t) => String(t) === v) ||
+                        'Pilih tahun pembelian.',
                     })}
                   >
                     <option value="">Pilih tahun</option>
-                    {DAFTAR_TAHUN.map((t) => (
+                    {daftarTahun.map((t) => (
                       <option key={t} value={t}>
                         {t}
                       </option>

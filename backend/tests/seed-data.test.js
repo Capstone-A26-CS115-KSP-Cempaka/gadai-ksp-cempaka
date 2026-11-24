@@ -52,7 +52,7 @@ describe('katalog seed', () => {
       Laptop: 7,
       Smartphone: 5,
       Motor: 15,
-      Sepeda: null,
+      Sepeda: 10,
       TV: 8,
       Kulkas: null,
       'Kompor Gas': 5,
