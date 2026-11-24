@@ -1,0 +1,208 @@
+/**
+ * Tes endpoint analitik (Prisma di-mock): hak akses, validasi query, periode bawaan,
+ * filter pengambilan data, dan bentuk respons.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import request from 'supertest';
+import jwt from 'jsonwebtoken';
+
+const db = vi.hoisted(() => ({}));
+vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+
+const { createApp } = await import('../src/app.js');
+const { env } = await import('../src/config/env.js');
+
+const app = createApp();
+const token = (peran) =>
+  `Bearer ${jwt.sign({ id: 9, peran, status_akun: 'aktif' }, env.jwtSecret)}`;
+const ambil = (url, peran = 'pemilik') =>
+  request(app).get(`/api/v1/analitik${url}`).set('Authorization', token(peran));
+
+const BAGIAN = [
+  'tunggakan',
+  'transaksi-harian',
+  'pendapatan-bunga',
+  'jenis-barang',
+  'penyelesaian',
+  'rfm',
+  'binning',
+  'wilayah',
+];
+
+// Dua gadai: G1 (Motor) ditebus 10 Okt, G2 (TV) masih aktif dan menunggak per 31 Okt 2026.
+const TRANSAKSI = [
+  {
+    id: 1,
+    kode: 'GD-2608-0001',
+    anggota_id: 5,
+    pinjaman_disetujui: 12_000_000n,
+    tanggal_gadai: new Date('2026-08-03T02:00:00Z'),
+    tanggal_tebus: new Date('2026-10-10T03:00:00Z'),
+    tanggal_lelang: null,
+    bunga_tebus: 240_000n,
+    jenis_barang: { nama: 'Motor' },
+  },
+  {
+    id: 2,
+    kode: 'GD-2609-0001',
+    anggota_id: 6,
+    pinjaman_disetujui: 800_000n,
+    tanggal_gadai: new Date('2026-09-01T02:00:00Z'),
+    tanggal_tebus: null,
+    tanggal_lelang: null,
+    bunga_tebus: null,
+    jenis_barang: { nama: 'TV' },
+  },
+];
+const PEMBAYARAN = [
+  {
+    transaksi_id: 1,
+    tanggal_bayar: new Date('2026-09-03T02:00:00Z'),
+    bulan_sampai: 1,
+    nominal: 240_000n,
+  },
+];
+const ANGGOTA = [
+  { id: 5, alamat: 'Desa A, Kec. Mejayan, Kab. Madiun' },
+  { id: 6, alamat: 'Desa B, Kec. Wonoasri, Kab. Madiun' },
+];
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-24T05:00:00Z')); // 24 Nov 2026 12.00 WIB
+  db.transaksiGadai = { findMany: vi.fn().mockResolvedValue(TRANSAKSI) };
+  db.pembayaranBunga = { findMany: vi.fn().mockResolvedValue(PEMBAYARAN) };
+  db.anggota = { findMany: vi.fn().mockResolvedValue(ANGGOTA) };
+});
+afterEach(() => vi.useRealTimers());
+
+describe('hak akses', () => {
+  it('tanpa token → 401', async () => {
+    const res = await request(app).get('/api/v1/analitik/tunggakan');
+    expect(res.status).toBe(401);
+  });
+
+  it.each(['pengurus', 'anggota'])('peran %s → 403', async (peran) => {
+    const res = await ambil('/tunggakan', peran);
+    expect(res.status).toBe(403);
+    expect(db.transaksiGadai.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('validasi query', () => {
+  it.each([
+    'bulan_akhir=2026-13',
+    'bulan_akhir=2026-1',
+    'bulan_akhir=1999-12',
+    'bulan_akhir=2026-12', // melewati bulan berjalan (Nov 2026)
+    'jumlah_bulan=0',
+    'jumlah_bulan=25',
+    'jumlah_bulan=1.5',
+    'jumlah_bulan=abc',
+  ])('%s → 400', async (q) => {
+    const res = await ambil(`/tunggakan?${q}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDASI_GAGAL');
+  });
+
+  it('bagian yang tidak dikenal → 404', async () => {
+    expect((await ambil('/tidak-ada')).status).toBe(404);
+  });
+});
+
+describe('periode', () => {
+  it('bawaan: 6 bulan sampai bulan lalu; data diambil sebelum 1 Nov 00.00 WIB', async () => {
+    const res = await ambil('/tunggakan');
+    expect(res.status).toBe(200);
+    expect(res.body.data.periode).toEqual({
+      dari: '2026-05',
+      sampai: '2026-10',
+      batas: '2026-10-31T23:59:59+07:00',
+      sementara: false,
+    });
+    const batasUtc = new Date('2026-10-31T17:00:00Z');
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].where).toEqual({
+      tanggal_gadai: { lt: batasUtc },
+    });
+    expect(db.pembayaranBunga.findMany.mock.calls[0][0].where).toEqual({
+      status: 'valid',
+      tanggal_bayar: { lt: batasUtc },
+    });
+  });
+
+  it('pendapatan bunga bawaan 12 bulan', async () => {
+    const res = await ambil('/pendapatan-bunga');
+    expect(res.body.data.periode.dari).toBe('2025-11');
+    expect(res.body.data.per_bulan).toHaveLength(12);
+  });
+
+  it('bulan_akhir & jumlah_bulan dari query', async () => {
+    const res = await ambil('/tunggakan?bulan_akhir=2026-09&jumlah_bulan=3');
+    expect(res.body.data.periode).toMatchObject({
+      dari: '2026-07',
+      sampai: '2026-09',
+      sementara: false,
+    });
+    expect(res.body.data.per_bulan.map((b) => b.bulan)).toEqual(['2026-07', '2026-08', '2026-09']);
+  });
+
+  it('bulan berjalan ditandai sementara, batas = sekarang', async () => {
+    const res = await ambil('/tunggakan?bulan_akhir=2026-11');
+    expect(res.body.data.periode).toMatchObject({
+      sampai: '2026-11',
+      batas: '2026-11-24T12:00:00+07:00',
+      sementara: true,
+    });
+  });
+});
+
+describe('data yang diambil', () => {
+  it('rfm, jenis-barang, penyelesaian tidak mengambil pembayaran', async () => {
+    for (const b of ['rfm', 'jenis-barang', 'penyelesaian']) await ambil(`/${b}`);
+    expect(db.pembayaranBunga.findMany).not.toHaveBeenCalled();
+    expect(db.anggota.findMany).not.toHaveBeenCalled();
+  });
+
+  it('wilayah mengambil alamat anggota yang punya transaksi', async () => {
+    await ambil('/wilayah');
+    expect(db.anggota.findMany.mock.calls[0][0].where).toEqual({
+      transaksi: { some: { tanggal_gadai: { lt: new Date('2026-10-31T17:00:00Z') } } },
+    });
+  });
+});
+
+describe('respons', () => {
+  it.each(BAGIAN)('%s → 200 dengan periode', async (b) => {
+    const res = await ambil(`/${b}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.periode.sampai).toBe('2026-10');
+  });
+
+  it('tunggakan per 31 Okt: G2 menunggak (jatuh tempo 1 Okt, belum bayar)', async () => {
+    const { data } = (await ambil('/tunggakan')).body;
+    expect(data.per_bulan.at(-1)).toEqual({
+      bulan: '2026-10',
+      gadai_aktif: 1,
+      menunggak: 1,
+      persen: 100,
+    });
+  });
+
+  it('nominal BigInt dikirim sebagai angka', async () => {
+    const { data } = (await ambil('/pendapatan-bunga')).body;
+    expect(data.per_bulan.find((b) => b.bulan === '2026-09').bayar_bunga).toBe(240_000);
+    expect(data.per_bulan.find((b) => b.bulan === '2026-10').bunga_tebus).toBe(240_000);
+    expect(data.total).toBe(480_000);
+  });
+
+  it('wilayah memakai kecamatan dari alamat', async () => {
+    const { data } = (await ambil('/wilayah')).body;
+    expect(data.rata_menunggak_persen).toBe(100);
+    expect(data.kecamatan).toEqual([]); // kedua kecamatan < 10 anggota
+  });
+
+  it('galat basis data diteruskan ke penangan galat', async () => {
+    db.transaksiGadai.findMany.mockRejectedValue(new Error('koneksi putus'));
+    expect((await ambil('/rfm')).status).toBe(500);
+  });
+});
