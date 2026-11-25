@@ -2,8 +2,20 @@ import { Router } from 'express';
 import { requireActiveMember, requireAuth, requireRole } from '../../middlewares/auth.js';
 import { upload } from '../../middlewares/upload.js';
 import { validate } from '../../middlewares/validate.js';
-import { kodeParams, pembayaranBody, tagihanQuery, tebusBody } from './transaksi.validation.js';
-import { getDetail, getTagihan, postPembayaran, postTebus } from './transaksi.controller.js';
+import {
+  kodeParams,
+  lelangBody,
+  pembayaranBody,
+  tagihanQuery,
+  tebusBody,
+} from './transaksi.validation.js';
+import {
+  getDetail,
+  getTagihan,
+  postLelang,
+  postPembayaran,
+  postTebus,
+} from './transaksi.controller.js';
 import { getDaftarSaya, getDetailSaya } from './transaksi.anggota.js';
 import {
   buktiBody,
@@ -24,6 +36,7 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *   GET  /api/v1/transaksi/:kode/tagihan     (pengurus) rincian biaya tebus per ?tanggal= (BR-05)
  *                                            (anggota pemilik) bunga/tebus per ?jenis=&jumlah_bulan=&tanggal= (FR-47)
  *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus (FR-15); 409 bila bukan Gadai Aktif
+ *   POST /api/v1/transaksi/:kode/lelang      (pengurus) tandai Dilelang bila Siap lelang + selisih (FR-21)
  *   POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik) unggah bukti transfer (FR-47)
  */
 const router = Router();
@@ -47,6 +60,13 @@ router.post(
   requireRole('pengurus'),
   validate({ params: kodeParams, body: pembayaranBody }),
   postPembayaran,
+);
+
+router.post(
+  '/:kode/lelang',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: lelangBody }),
+  postLelang,
 );
 
 // Query tiap peran berbeda, jadi skemanya juga dipilih per peran.

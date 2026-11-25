@@ -510,6 +510,36 @@ paths:
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: transaksi bukan Gadai Aktif (mis. Ditebus), dicatat bersamaan, atau masih ada bukti transfer Menunggu', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}/lelang:
+    post:
+      summary: Tandai barang Siap lelang sebagai Dilelang + selisih hasil lelang (pengurus, FR-21, BR-04)
+      tags: [Transaksi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Hanya Gadai Aktif yang pada tanggal_lelang tertunggak ≥ batas_lelang_bulan (4) dan tanpa bukti transfer
+        Menunggu (BR-25), sama dengan penanda siap_lelang di /pemantauan. kewajiban = pokok + bulan tertunggak ×
+        bunga per bulan; selisih = hasil_lelang − kewajiban (> 0 kelebihan untuk anggota, < 0 kekurangan).
+        Status, tanggal & hasil lelang, dan JejakAudit disimpan dalam satu transaksi basis data.
+        Rincian yang sama tersedia di `lelang` pada GET /transaksi/{kode} bila status dilelang.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tanggal_lelang, hasil_lelang]
+              properties:
+                tanggal_lelang: { type: string, format: date, description: 'Paling lambat hari ini (WIB), setelah jatuh tempo' }
+                hasil_lelang: { type: integer, minimum: 1 }
+            example: { tanggal_lelang: '2027-04-12', hasil_lelang: 4000000 }
+      responses:
+        '200': { description: Dilelang, content: { application/json: { example: { data: { kode: GD-2611-0005, status: dilelang, tanggal_lelang: '2027-04-12T00:00:00+07:00', hasil_lelang: 4000000, pokok: 3500000, bulan_tertunggak: 5, bunga_tertunggak: 350000, kewajiban: 3850000, selisih: 150000 } } } } }
+        '400': { description: 'Tanggal di masa depan / tidak setelah jatuh tempo, hasil tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Transaksi tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Bukan Gadai Aktif, belum siap lelang, ada bukti menunggu, atau bentrok', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/tagihan:
     get:
       summary: Tagihan per tanggal, bentuk query dan balasan mengikuti peran (FR-15, FR-47, BR-02, BR-05, BR-25)
