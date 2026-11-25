@@ -33,9 +33,17 @@ export const koreksiBody = Joi.object({
     .messages({ '*': 'Pinjaman disetujui bilangan bulat > 0.' }),
   tanggal_gadai: Joi.string()
     .pattern(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
-    .custom((v, h) => (v > iso(tanggalWib(new Date())) ? h.error('any.invalid') : v))
+    .custom((v, h) => {
+      // Tanggal harus benar-benar ada: 2026-02-31 tidak boleh bergulir jadi 3 Maret.
+      const t = Date.parse(`${v}T00:00:00Z`);
+      if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== v) {
+        return h.error('date.base');
+      }
+      return v > iso(tanggalWib(new Date())) ? h.error('any.invalid') : v;
+    })
     .messages({
       'string.pattern.base': 'Tanggal gadai harus berformat YYYY-MM-DD.',
+      'date.base': 'Tanggal gadai tidak ada di kalender.',
       'any.invalid': 'Tanggal gadai tidak boleh melewati hari ini.',
     }),
   deskripsi: Joi.string().trim().min(10).max(500).messages({ '*': 'Deskripsi 10–500 karakter.' }),
@@ -87,6 +95,7 @@ export async function koreksiTransaksi(pelaku, kode, body) {
       deskripsi: true,
       lokasi_barang: true,
       grade_kondisi: true,
+      pengajuan: { select: { diajukan_pada: true, diterima_pada: true } },
     },
   });
   if (!t) throw AppError.notFound('Transaksi tidak ditemukan.');
@@ -114,8 +123,12 @@ export async function koreksiTransaksi(pelaku, kode, body) {
     const p = body.pinjaman_disetujui;
     const diminta = Number(t.pinjaman_diminta);
     const maks = Number(t.pinjaman_maks_acuan);
-    // CHECK DB: pinjaman_disetujui ≤ pinjaman_diminta.
-    if (p > diminta) {
+    // Gadai langsung (FR-06) dibuat dengan diajukan = diterima pada saat yang sama, dan di sana
+    // yang diminta = yang disetujui; koreksinya ikut menggeser pinjaman_diminta.
+    const langsung =
+      t.pengajuan?.diterima_pada?.getTime() === t.pengajuan?.diajukan_pada?.getTime();
+    // CHECK DB: pinjaman_disetujui ≤ pinjaman_diminta (pengajuan online: yang diminta anggota).
+    if (p > diminta && !langsung) {
       throw salah(
         'pinjaman_disetujui',
         `Tidak boleh melebihi yang diminta anggota (${rupiah(diminta)}).`,
@@ -127,10 +140,24 @@ export async function koreksiTransaksi(pelaku, kode, body) {
         `Pinjaman melebihi maksimal ${rupiah(maks)}. Centang konfirmasi untuk melanjutkan.`,
       );
     }
+    const bunga = bungaBulanan(p, Number(t.bunga_persen));
+    // CHECK DB: bunga_per_bulan > 0.
+    if (bunga <= 0) {
+      throw salah('pinjaman_disetujui', 'Pinjaman terlalu kecil, bunga per bulan menjadi Rp0.');
+    }
     data.pinjaman_disetujui = BigInt(p);
-    data.bunga_per_bulan = BigInt(bungaBulanan(p, Number(t.bunga_persen)));
+    if (langsung) data.pinjaman_diminta = BigInt(p);
+    data.bunga_per_bulan = BigInt(bunga);
   }
   if (berubah.includes('tanggal_gadai')) {
+    // Tidak boleh sebelum pengajuannya diterima (gadai baru dibuat setelah barang diperiksa).
+    const awal = t.pengajuan?.diterima_pada ?? t.pengajuan?.diajukan_pada;
+    if (awal && body.tanggal_gadai < iso(tanggalWib(awal))) {
+      throw salah(
+        'tanggal_gadai',
+        `Tanggal gadai tidak boleh sebelum pengajuan diterima (${iso(tanggalWib(awal))}).`,
+      );
+    }
     // Jam gadai dipertahankan, hanya tanggal (WIB) yang dikoreksi. Belum ada pembayaran → jatuh tempo +1 bulan.
     const jamWib = (t.tanggal_gadai.getTime() + JAM_WIB) % HARI;
     data.tanggal_gadai = new Date(Date.parse(`${body.tanggal_gadai}T00:00:00Z`) - JAM_WIB + jamWib);
@@ -168,7 +195,12 @@ export async function koreksiTransaksi(pelaku, kode, body) {
     }
     // Syarat status & jatuh tempo lama di WHERE: bayar/tebus/koreksi bersamaan → hanya satu lolos.
     const { count } = await tx.transaksiGadai.updateMany({
-      where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+      where: {
+        id: t.id,
+        status: 'gadai_aktif',
+        jatuh_tempo: t.jatuh_tempo,
+        pinjaman_disetujui: t.pinjaman_disetujui, // dikoreksi bersamaan → bunga/pokok basi, tolak
+      },
       data,
     });
     if (count === 0) {

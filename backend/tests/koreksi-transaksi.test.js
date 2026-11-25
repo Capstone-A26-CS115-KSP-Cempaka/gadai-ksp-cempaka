@@ -45,6 +45,10 @@ const transaksi = (ubah = {}) => ({
   deskripsi: 'Laptop mulus, charger lengkap',
   lokasi_barang: 'Rak A1',
   grade_kondisi: 'A',
+  pengajuan: {
+    diajukan_pada: new Date('2026-11-01T03:00:00Z'),
+    diterima_pada: new Date('2026-11-02T03:00:00Z'),
+  },
   ...ubah,
 });
 
@@ -73,7 +77,12 @@ describe('PATCH /transaksi/:kode — nilai & tanggal', () => {
       bunga_per_bulan: 64_000,
     });
     expect(db.transaksiGadai.updateMany.mock.calls[0][0]).toEqual({
-      where: { id: 99, status: 'gadai_aktif', jatuh_tempo: new Date('2026-12-10T00:00:00Z') },
+      where: {
+        id: 99,
+        status: 'gadai_aktif',
+        jatuh_tempo: new Date('2026-12-10T00:00:00Z'),
+        pinjaman_disetujui: 3_500_000n,
+      },
       data: { pinjaman_disetujui: 3_200_000n, bunga_per_bulan: 64_000n },
     });
     expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
@@ -142,6 +151,51 @@ describe('PATCH /transaksi/:kode — nilai & tanggal', () => {
       alasan,
     });
     expect(dengan.status).toBe(200);
+  });
+});
+
+describe('PATCH /transaksi/:kode — perbaikan review #43', () => {
+  it('gadai langsung (diminta = disetujui) boleh dikoreksi naik; pinjaman_diminta ikut', async () => {
+    const saat = new Date('2026-11-10T03:00:00Z');
+    db.transaksiGadai.findUnique.mockResolvedValue(
+      transaksi({
+        pinjaman_disetujui: 100_000n,
+        pinjaman_diminta: 100_000n,
+        pengajuan: { diajukan_pada: saat, diterima_pada: saat },
+      }),
+    );
+    const res = await koreksi({ pinjaman_disetujui: 1_000_000, alasan });
+    expect(res.status).toBe(200);
+    expect(db.transaksiGadai.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { pinjaman_disetujui: 100_000n },
+      data: {
+        pinjaman_disetujui: 1_000_000n,
+        pinjaman_diminta: 1_000_000n,
+        bunga_per_bulan: 20_000n,
+      },
+    });
+  });
+
+  it('tanggal yang tidak ada di kalender (31 Feb) → 400', async () => {
+    const res = await koreksi({ tanggal_gadai: '2026-02-31', alasan });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0]).toMatchObject({
+      field: 'tanggal_gadai',
+      message: 'Tanggal gadai tidak ada di kalender.',
+    });
+  });
+
+  it('tanggal sebelum pengajuan diterima → 400', async () => {
+    const res = await koreksi({ tanggal_gadai: '1990-01-01', alasan });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].message).toMatch(/sebelum pengajuan diterima \(2026-11-02\)/);
+    expect(db.transaksiGadai.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('pinjaman sampai bunga Rp0 → 400, bukan 500', async () => {
+    const res = await koreksi({ pinjaman_disetujui: 1, alasan });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].message).toMatch(/bunga per bulan menjadi Rp0/);
   });
 });
 

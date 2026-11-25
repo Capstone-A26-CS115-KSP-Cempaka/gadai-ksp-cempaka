@@ -530,7 +530,9 @@ paths:
         - pinjaman_disetujui / tanggal_gadai: hanya selama belum ada pembayaran valid (batalkan dulu lewat
           PATCH /transaksi/{kode}/pembayaran/{id}/batal) dan tanpa bukti transfer Menunggu → bunga_per_bulan
           (BR-02) dan jatuh tempo +1 bulan dari tanggal baru (BR-03) dihitung ulang; jam gadai dipertahankan.
-          Pinjaman tidak boleh melebihi pinjaman_diminta (CHECK DB); di atas maks acuan wajib konfirmasi (BR-08).
+          Pinjaman tidak boleh melebihi pinjaman_diminta (CHECK DB), kecuali gadai langsung (FR-06) yang
+          pinjaman_diminta-nya ikut dikoreksi; di atas maks acuan wajib konfirmasi (BR-08); bunga Rp0 → 400.
+          tanggal_gadai harus tanggal yang ada di kalender dan tidak sebelum pengajuan diterima.
         - deskripsi / lokasi_barang / grade_kondisi: kapan saja; grade menghitung ulang pinjaman disarankan.
         Nilai lama & baru + alasan tercatat di JejakAudit (aksi koreksi).
       parameters:
