@@ -17,6 +17,7 @@ import { PembayaranPage } from './pembayaran/PembayaranPage';
 import { PemantauanPage } from './pemantauan/PemantauanPage';
 import { GadaiLangsungPage } from './gadai-langsung/GadaiLangsungPage';
 import { ParameterPage } from './parameter/ParameterPage';
+import { EskalasiPage } from './eskalasi/EskalasiPage';
 
 // Rute peran Pengurus (penanggung jawab: Daniel).
 // Grup & urutan mengikuti Sidebar Pengurus di Figma. Tambahkan item HANYA setelah halamannya
@@ -37,6 +38,8 @@ export const menuPengurus = [
     grup: 'Keanggotaan',
     item: [
       { to: '/pengurus/verifikasi', label: 'Pendaftaran', ikon: UserPlus, hitung: 'pendaftaran' },
+      // TODO(menunggu backend asisten): munculkan menu Eskalasi (/pengurus/eskalasi) beserta
+      // jumlah yang baru di PengurusLayout setelah keluhan anggota bisa masuk (NFR-13).
     ],
   },
   {
@@ -61,6 +64,7 @@ export const rutePengurus = {
     { path: 'pembayaran/:kode', element: <PembayaranPage /> },
     { path: 'gadai-langsung', element: <GadaiLangsungPage /> },
     { path: 'pemantauan', element: <PemantauanPage /> },
+    { path: 'eskalasi', element: <EskalasiPage /> },
     { path: 'master-data', element: <MasterDataPage /> },
     { path: 'parameter', element: <ParameterPage /> },
   ],
