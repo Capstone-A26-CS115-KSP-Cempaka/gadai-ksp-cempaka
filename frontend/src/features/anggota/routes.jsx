@@ -1,9 +1,11 @@
-import { CirclePlus, House, Inbox } from 'lucide-react';
+import { CirclePlus, Gem, House, Inbox } from 'lucide-react';
 import { AnggotaLayout } from './AnggotaLayout';
 import { AnggotaBeranda } from './AnggotaBeranda';
 import { AjukanGadaiPage } from './AjukanGadaiPage';
 import { PengajuanSayaPage } from './pengajuan/PengajuanSayaPage';
 import { DetailPengajuanPage } from './pengajuan/DetailPengajuanPage';
+import { GadaiSayaPage } from './gadai/GadaiSayaPage';
+import { DetailGadaiPage } from './gadai/DetailGadaiPage';
 
 // Rute peran Anggota (penanggung jawab: Hafizh).
 // Tambahkan item ke `menuAnggota` HANYA setelah halamannya berfungsi penuh (NFR-13).
@@ -15,6 +17,7 @@ export const menuAnggota = [
       // hanyaAktif: akun yang belum Aktif tidak melihat menu ini (BR-14); back-end tetap menolak 403.
       { to: '/anggota/ajukan', label: 'Ajukan Gadai', ikon: CirclePlus, hanyaAktif: true },
       { to: '/anggota/pengajuan', label: 'Pengajuan Saya', ikon: Inbox },
+      { to: '/anggota/gadai', label: 'Gadai Saya', ikon: Gem },
     ],
   },
 ];
@@ -27,5 +30,7 @@ export const ruteAnggota = {
     { path: 'ajukan', element: <AjukanGadaiPage /> },
     { path: 'pengajuan', element: <PengajuanSayaPage /> },
     { path: 'pengajuan/:kode', element: <DetailPengajuanPage /> },
+    { path: 'gadai', element: <GadaiSayaPage /> },
+    { path: 'gadai/:kode', element: <DetailGadaiPage /> },
   ],
 };

@@ -440,21 +440,40 @@ paths:
         '200': { description: Dibatalkan, content: { application/json: { example: { kode: PG-2611-0001, status: dibatalkan } } } }
         '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: status sudah bukan Diajukan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /transaksi/{kode}:
+  /transaksi:
     get:
-      summary: Detail transaksi gadai + riwayat pembayaran bunga (FR-14), sementara khusus pengurus
+      summary: Gadai Saya, daftar gadai milik anggota yang masuk (A10, FR-39, BR-05)
       tags: [Transaksi]
       security: [{ bearerAuth: [] }]
       description: |
-        Pembayaran berstatus batal tetap tampil tetapi tidak dihitung di ringkasan.
+        Versi pengurus/pemilik belum tersedia. Tagihan dihitung per hari ini (WIB).
+        bulan_belum_dibayar termasuk bulan berjalan; jatuh_tempo_terlewat hanya yang sudah lewat.
+      responses:
+        '200':
+          description: Terbaru dulu
+          content:
+            application/json:
+              example:
+                ambang_hari: 7
+                transaksi: [{ kode: GD-2609-0024, nama_barang: Laptop Asus, jenis: Laptop, satuan: unit, jumlah: 1, status: gadai_aktif, pinjaman: 3500000, bunga_persen: 2, bunga_per_bulan: 70000, tanggal_gadai: '2026-09-10', jatuh_tempo: '2026-10-10', bulan_terbayar: 0, hari_ke_jatuh_tempo: 5, jatuh_tempo_terlewat: 0, bulan_belum_dibayar: 1, tagihan_bunga: 70000, biaya_tebus: 3570000, tanggal_tebus: null, total_tebus: null, tanggal_lelang: null }]
+        '403': { description: 'AKSES_DITOLAK: bukan anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}:
+    get:
+      summary: Detail transaksi gadai + riwayat pembayaran bunga (FR-14, FR-39), bentuk balasan mengikuti peran
+      tags: [Transaksi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Anggota hanya bisa membuka gadai miliknya (selain itu 404). Balasannya sama dengan item daftar, ditambah
+        ambang_hari, jadwal bunga per bulan (status dibayar/terlewat/berikutnya/akan_datang), dan riwayat pembayaran sah.
+        Pengurus mendapat bentuk pada contoh. Pembayaran berstatus batal tetap tampil tetapi tidak dihitung di ringkasan.
         tebus = rincian penebusan tersimpan (tanggal_tebus, metode, pokok, bunga, biaya_tebus) bila status ditebus, selain itu null.
         bulan_tertunggak = bulan yang jatuh temponya sudah lewat tetapi belum dibayar (hari jatuh tempo belum terhitung).
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
       responses:
         '200': { description: 'Riwayat terbaru dulu; waktu bayar WIB', content: { application/json: { example: { data: { kode: GD-2611-0005, status: gadai_aktif, nama_barang: Laptop Asus, jenis_barang: Laptop, lokasi_barang: Rak A-03, anggota: { kode_anggota: AG-2611-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_persen: 2, bunga_per_bulan: 70000, tanggal_gadai: '2026-11-10', jatuh_tempo: '2027-01-10', tanggal_tebus: null, ringkasan: { bulan_terbayar: 1, total_bunga_terbayar: 70000, bulan_tertunggak: 0 }, pembayaran: [{ kuitansi: KW-261209-001, tanggal_bayar: '2026-12-09T09:00:00+07:00', bulan_dari: 1, bulan_sampai: 1, nominal: 70000, metode: tunai, status: valid, alasan_batal: null, dicatat_oleh: pengurus01 }] } } } } }
-        '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan pengurus atau anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Tidak ada atau bukan milik anggota ini, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/pembayaran:
     post:
       summary: Catat pembayaran bunga + kuitansi KW (FR-13, BR-02, BR-03)
