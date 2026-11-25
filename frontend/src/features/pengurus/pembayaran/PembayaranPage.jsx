@@ -374,7 +374,10 @@ export function PembayaranPage() {
   return (
     <div className="space-y-4">
       <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
-      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-3xl bg-white p-1 sm:flex sm:rounded-full">
+      <div
+        role="tablist"
+        className="grid grid-cols-2 gap-1 rounded-3xl bg-white p-1 sm:flex sm:rounded-full"
+      >
         {[
           ['catat', 'Catat bayar bunga'],
           ['tebus', 'Penebusan'],
