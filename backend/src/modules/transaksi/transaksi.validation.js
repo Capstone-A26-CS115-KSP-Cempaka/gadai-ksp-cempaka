@@ -54,3 +54,16 @@ export const tagihanQuery = Joi.object({ tanggal: tanggalLalu('Tanggal') });
 
 /** POST /transaksi/:kode/tebus (FR-15). */
 export const tebusBody = Joi.object({ tanggal_tebus: tanggalLalu('Tanggal tebus'), metode });
+
+/** PATCH /transaksi/:kode/pembayaran/:id/batal (FR-16). */
+export const pembayaranParams = kodeParams.keys({
+  id: Joi.number().integer().positive().required(),
+});
+export const batalBody = Joi.object({
+  alasan: Joi.string()
+    .trim()
+    .min(5)
+    .max(200)
+    .required()
+    .messages({ '*': 'Alasan pembatalan wajib diisi (5–200 karakter).' }),
+});
