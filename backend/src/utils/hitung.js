@@ -50,6 +50,10 @@ export function bulanBerjalan(tanggalGadai, hari) {
   return n;
 }
 
+/** Bulan yang jatuh temponya sudah lewat tetapi belum dibayar (dasar penanda tunggakan, FR-18). */
+export const bulanTertunggak = (tanggalGadai, bulanTerbayar, hari) =>
+  Math.max(0, bulanBerjalan(tanggalGadai, hari) - 1 - bulanTerbayar);
+
 /**
  * BR-05: pokok + bunga penuh semua bulan belum dibayar sampai bulan berjalan
  * (tanpa pro-rata, denda, atau admin). Bayar di muka → tidak ada bunga tersisa.

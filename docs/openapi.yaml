@@ -726,6 +726,23 @@ paths:
         '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Rekening tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'Rekening sudah dipakai (nonaktifkan saja) atau rekening aktif terakhir', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /pemantauan:
+    get:
+      summary: Gadai aktif + penanda jatuh tempo, tunggakan, lelang (pengurus, pemilik; FR-18, BR-04)
+      tags: [Pemantauan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Penanda: jatuh tempo ≤ ambang_jatuh_tempo_hari (7) → mendekati_jatuh_tempo; tertunggak 1 s.d.
+        batas_lelang_bulan − 2 → menunggak; batas − 1 (3) → mendekati_lelang; ≥ batas (4) → siap_lelang;
+        selain itu null. Urut paling parah dulu. `ringkasan` dihitung sebelum saringan `penanda`.
+        `prediksi` (FR-19) belum tersedia dan selalu null sampai layanan AI/DS siap.
+      parameters:
+        - { in: query, name: penanda, schema: { type: string, enum: [siap_lelang, mendekati_lelang, menunggak, mendekati_jatuh_tempo] } }
+        - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: Kode GD, nama barang, atau nama anggota }
+      responses:
+        '200': { description: OK, content: { application/json: { example: { ringkasan: { siap_lelang: 1, mendekati_lelang: 0, menunggak: 2, mendekati_jatuh_tempo: 3, total_aktif: 12 }, data: [{ kode: GD-2611-0005, nama_barang: Laptop Asus VivoBook 14, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_per_bulan: 70000, jatuh_tempo: '2026-12-10', sisa_hari: -91, bulan_tertunggak: 4, penanda: siap_lelang, prediksi: null }] } } } }
+        '400': { description: Penanda tidak dikenal, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus/pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /notifikasi:
     get:
       summary: Notifikasi milik akun yang masuk + jumlah belum dibaca (FR-38)

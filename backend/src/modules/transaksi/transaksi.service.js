@@ -1,6 +1,6 @@
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
-import { biayaTebus, bulanBerjalan, bungaBulanan, jatuhTempo } from '../../utils/hitung.js';
+import { biayaTebus, bulanTertunggak, bungaBulanan, jatuhTempo } from '../../utils/hitung.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
 
 /**
@@ -125,9 +125,8 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
   const valid = t.pembayaran_bunga.filter((p) => p.status === 'valid');
   const terbayar = Math.max(0, ...valid.map((p) => p.bulan_sampai));
   const aktif = t.status === 'gadai_aktif';
-  // Bulan yang jatuh temponya sudah lewat tetapi belum dibayar.
   const tertunggak = aktif
-    ? Math.max(0, bulanBerjalan(tanggalWib(t.tanggal_gadai), tanggalWib(sekarang)) - 1 - terbayar)
+    ? bulanTertunggak(tanggalWib(t.tanggal_gadai), terbayar, tanggalWib(sekarang))
     : 0;
 
   return {
