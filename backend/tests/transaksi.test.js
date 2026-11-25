@@ -74,7 +74,12 @@ describe('POST /transaksi/:kode/pembayaran', () => {
       dicatat_oleh: 7,
     });
     expect(db.transaksiGadai.updateMany.mock.calls[0][0]).toEqual({
-      where: { id: 99, status: 'gadai_aktif', jatuh_tempo: new Date('2026-12-10T00:00:00Z') },
+      where: {
+        id: 99,
+        status: 'gadai_aktif',
+        jatuh_tempo: new Date('2026-12-10T00:00:00Z'),
+        pinjaman_disetujui: 3_500_000n,
+      },
       data: { jatuh_tempo: new Date('2027-01-10T00:00:00Z') },
     });
   });
@@ -316,6 +321,7 @@ describe('Penebusan (FR-15, BR-05)', () => {
       id: 99,
       status: 'gadai_aktif',
       jatuh_tempo: new Date('2026-12-10T00:00:00Z'),
+      pinjaman_disetujui: 3_500_000n,
     });
     expect(arg.data).toMatchObject({
       status: 'ditebus',

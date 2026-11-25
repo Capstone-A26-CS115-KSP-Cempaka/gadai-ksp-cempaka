@@ -17,6 +17,9 @@ import {
 import { barisBayar, barisTebus } from './kuitansi';
 import { PratinjauKuitansi } from './KuitansiDokumen';
 import { TabBukti } from './TabBukti';
+import { KoreksiTransaksi } from './KoreksiTransaksi';
+import { RincianLelang } from '../pemantauan/Lelang';
+import { BatalPembayaran } from './BatalPembayaran';
 
 /**
  * FR-13, FR-14, FR-15, FR-48: cari transaksi GD, catat bunga / tebus tunai, lihat riwayat, cetak
@@ -455,6 +458,8 @@ export function PembayaranPage() {
             {t.ringkasan.bulan_tertunggak > 0 && (
               <Alert variant="error">Menunggak {t.ringkasan.bulan_tertunggak} bulan.</Alert>
             )}
+            {aktif && <KoreksiTransaksi t={t} onDikoreksi={muatDetail} />}
+            {t.lelang && <RincianLelang r={t.lelang} />}
           </section>
 
           {tab === 'catat' && (
@@ -573,7 +578,15 @@ export function PembayaranPage() {
                     );
                   })}
                 </ul>
-                <PratinjauKuitansi isi={barisBayar(t, dipilih)} />
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <BatalPembayaran
+                    key={dipilih.kuitansi}
+                    t={t}
+                    p={dipilih}
+                    onDibatalkan={muatDetail}
+                  />
+                  <PratinjauKuitansi isi={barisBayar(t, dipilih)} />
+                </div>
               </div>
             ))}
         </>
