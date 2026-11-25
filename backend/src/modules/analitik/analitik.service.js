@@ -67,8 +67,8 @@ async function ambilAnggota(sebelum) {
  * @param {Date} [sekarang]
  */
 export async function analitik(bagian, query = {}, sekarang = new Date()) {
-  const { hitung, butuh, bulan } = BAGIAN[bagian];
-  const p = periode(query.bulan_akhir, query.jumlah_bulan ?? bulan, sekarang);
+  const { hitung, butuh, bulan, snapshot } = BAGIAN[bagian];
+  const p = periode(query.bulan_akhir, snapshot ? bulan : (query.jumlah_bulan ?? bulan), sekarang);
   const sebelum = keUtc(p.sebelum);
 
   const [transaksi, anggota] = await Promise.all([

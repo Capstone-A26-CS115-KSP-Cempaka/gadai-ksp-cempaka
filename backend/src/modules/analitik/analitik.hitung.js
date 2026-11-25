@@ -514,14 +514,18 @@ export function wilayah({ transaksi, pembayaran, anggota }, p) {
   };
 }
 
-/** Daftar bagian analitik: fungsi hitung, data yang dibutuhkan, dan bawaan jumlah bulan. */
+/**
+ * Daftar bagian analitik: fungsi hitung, data yang dibutuhkan, dan bawaan jumlah bulan.
+ * snapshot = dihitung per batas (akhir bulan_akhir) saja, jadi jumlah_bulan tidak dipakai
+ * dan periodenya satu bulan (dari = sampai).
+ */
 export const BAGIAN = {
   tunggakan: { hitung: tunggakan, butuh: ['pembayaran'], bulan: 6 },
   'transaksi-harian': { hitung: transaksiHarian, butuh: ['pembayaran'], bulan: 6 },
   'pendapatan-bunga': { hitung: pendapatanBunga, butuh: ['pembayaran'], bulan: 12 },
-  'jenis-barang': { hitung: jenisBarang, butuh: [], bulan: 6 },
+  'jenis-barang': { hitung: jenisBarang, butuh: [], bulan: 1, snapshot: true },
   penyelesaian: { hitung: penyelesaian, butuh: [], bulan: 6 },
-  rfm: { hitung: rfm, butuh: [], bulan: 6 },
-  binning: { hitung: binning, butuh: ['pembayaran'], bulan: 6 },
-  wilayah: { hitung: wilayah, butuh: ['pembayaran', 'anggota'], bulan: 6 },
+  rfm: { hitung: rfm, butuh: [], bulan: 1, snapshot: true },
+  binning: { hitung: binning, butuh: ['pembayaran'], bulan: 1, snapshot: true },
+  wilayah: { hitung: wilayah, butuh: ['pembayaran', 'anggota'], bulan: 1, snapshot: true },
 };

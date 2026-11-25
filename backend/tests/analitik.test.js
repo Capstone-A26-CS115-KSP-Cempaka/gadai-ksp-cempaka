@@ -154,6 +154,19 @@ describe('periode', () => {
       sementara: true,
     });
   });
+
+  it.each(['jenis-barang', 'rfm', 'binning', 'wilayah'])(
+    '%s: snapshot satu bulan, jumlah_bulan diabaikan',
+    async (b) => {
+      for (const q of ['', '?jumlah_bulan=3', '?jumlah_bulan=abc']) {
+        const res = await ambil(`/${b}${q}`);
+        expect(res.status).toBe(200);
+        expect(res.body.data.periode).toMatchObject({ dari: '2026-10', sampai: '2026-10' });
+      }
+      const lalu = await ambil(`/${b}?bulan_akhir=2026-09&jumlah_bulan=6`);
+      expect(lalu.body.data.periode).toMatchObject({ dari: '2026-09', sampai: '2026-09' });
+    },
+  );
 });
 
 describe('data yang diambil', () => {

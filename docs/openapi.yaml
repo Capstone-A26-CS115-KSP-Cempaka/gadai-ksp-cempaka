@@ -22,7 +22,7 @@ components:
     JumlahBulan:
       in: query
       name: jumlah_bulan
-      description: Banyak bulan ke belakang termasuk bulan_akhir. Bawaan 6 (pendapatan-bunga 12).
+      description: Banyak bulan ke belakang termasuk bulan_akhir. Bawaan 6 (pendapatan-bunga 12). Tidak dipakai di jenis-barang, rfm, binning, dan wilayah (dihitung per akhir bulan_akhir).
       schema: { type: integer, minimum: 1, maximum: 24 }
   schemas:
     PeriodeAnalitik:
@@ -528,7 +528,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
       responses:
-        '200': { description: 'Terbanyak dulu; teratas = lima jenis terbanyak', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total_gadai_aktif: 616, total_pinjaman: 2032160000, lima_teratas_persen: 75.32, per_jenis: [{ jenis_barang: Motor, gadai_aktif: 113, persen: 18.34, pinjaman: 945650000, teratas: true }] } } } } }
+        '200': { description: 'Terbanyak dulu; teratas = lima jenis terbanyak', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total_gadai_aktif: 616, total_pinjaman: 2032160000, lima_teratas_persen: 75.32, per_jenis: [{ jenis_barang: Motor, gadai_aktif: 113, persen: 18.34, pinjaman: 945650000, teratas: true }] } } } } }
         '400': { description: Query tidak valid }
   /analitik/penyelesaian:
     get:
@@ -546,7 +546,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
       responses:
-        '200': { description: 'Semua riwayat sampai batas', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, anggota: 361, batas_recency_hari: 74, batas_monetary: 43320000, segmen: [{ segmen: Aktif Bernilai Tinggi, anggota: 104, persen_anggota: 28.81, rata_recency: 29.3, rata_frequency: 24.64, pinjaman: 7708850000, persen_pinjaman: 43.91 }] } } } } }
+        '200': { description: 'Semua riwayat sampai batas', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, anggota: 361, batas_recency_hari: 74, batas_monetary: 43320000, segmen: [{ segmen: Aktif Bernilai Tinggi, anggota: 104, persen_anggota: 28.81, rata_recency: 29.3, rata_frequency: 24.64, pinjaman: 7708850000, persen_pinjaman: 43.91 }] } } } } }
         '400': { description: Query tidak valid }
   /analitik/binning:
     get:
@@ -555,7 +555,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
       responses:
-        '200': { description: 'Lama telat 1–30 hari, 31–60 hari, > 60 hari', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, kelompok: [{ kelompok: '≤ 1 juta', transaksi: 2227, persen_transaksi: 34.82, pinjaman: 1159440000, persen_pinjaman: 6.6 }], total_menunggak: 75, lama_telat: [{ kelompok: 1–30 hari, gadai: 30 }] } } } } }
+        '200': { description: 'Lama telat 1–30 hari, 31–60 hari, > 60 hari', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, kelompok: [{ kelompok: '≤ 1 juta', transaksi: 2227, persen_transaksi: 34.82, pinjaman: 1159440000, persen_pinjaman: 6.6 }], total_menunggak: 75, lama_telat: [{ kelompok: 1–30 hari, gadai: 30 }] } } } } }
         '400': { description: Query tidak valid }
   /analitik/wilayah:
     get:
@@ -564,5 +564,5 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
       responses:
-        '200': { description: 'Transaksi terbanyak dulu; alamat tanpa "Kec." masuk "Tidak diketahui"', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, minimal_anggota: 10, porsi_ditampilkan_persen: 95.03, rata_menunggak_persen: 12.18, rata_dilelang_persen: 6.97, kecamatan: [{ kecamatan: Mejayan, anggota: 157, transaksi: 2675, persen_transaksi: 41.83, gadai_aktif: 276, menunggak: 34, persen_menunggak: 12.32, selesai: 2399, dilelang: 165, persen_dilelang: 6.88 }] } } } } }
+        '200': { description: 'Transaksi terbanyak dulu; alamat tanpa "Kec." masuk "Tidak diketahui"', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, minimal_anggota: 10, porsi_ditampilkan_persen: 95.03, rata_menunggak_persen: 12.18, rata_dilelang_persen: 6.97, kecamatan: [{ kecamatan: Mejayan, anggota: 157, transaksi: 2675, persen_transaksi: 41.83, gadai_aktif: 276, menunggak: 34, persen_menunggak: 12.32, selesai: 2399, dilelang: 165, persen_dilelang: 6.88 }] } } } } }
         '400': { description: Query tidak valid }

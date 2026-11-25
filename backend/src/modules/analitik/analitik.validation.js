@@ -5,20 +5,26 @@ import { keWib } from './analitik.hitung.js';
  * Skema Joi query periode analitik.
  * Modul: analitik · Penanggung jawab: Patrich
  *   bulan_akhir  : YYYY-MM (tahun 20xx), paling lambat bulan berjalan (WIB); bawaan bulan lalu
- *   jumlah_bulan : bilangan bulat 1..24; bawaan 6 (pendapatan-bunga: 12)
+ *   jumlah_bulan : bilangan bulat 1..24; bawaan 6 (pendapatan-bunga: 12).
+ *                  Bagian snapshot (jenis-barang, rfm, binning, wilayah) memakai snapshotQuery:
+ *                  jumlah_bulan diabaikan (dibuang oleh validate, tidak dianggap galat).
  */
 export const JUMLAH_BULAN_MAKS = 24;
 
 const bulanBerjalan = () => keWib(new Date()).toISOString().slice(0, 7);
 
+const bulanAkhir = Joi.string()
+  .pattern(/^20\d{2}-(0[1-9]|1[0-2])$/)
+  .custom((v, helpers) => (v > bulanBerjalan() ? helpers.error('any.invalid') : v))
+  .messages({
+    'string.pattern.base': 'bulan_akhir harus berformat YYYY-MM.',
+    'any.invalid': 'bulan_akhir tidak boleh melewati bulan berjalan.',
+  });
+
+export const snapshotQuery = Joi.object({ bulan_akhir: bulanAkhir });
+
 export const periodeQuery = Joi.object({
-  bulan_akhir: Joi.string()
-    .pattern(/^20\d{2}-(0[1-9]|1[0-2])$/)
-    .custom((v, helpers) => (v > bulanBerjalan() ? helpers.error('any.invalid') : v))
-    .messages({
-      'string.pattern.base': 'bulan_akhir harus berformat YYYY-MM.',
-      'any.invalid': 'bulan_akhir tidak boleh melewati bulan berjalan.',
-    }),
+  bulan_akhir: bulanAkhir,
   jumlah_bulan: Joi.number()
     .integer()
     .min(1)

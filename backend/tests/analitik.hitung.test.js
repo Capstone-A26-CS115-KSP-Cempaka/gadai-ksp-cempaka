@@ -255,6 +255,7 @@ describe.skipIf(!fs.existsSync(path.join(DIR_CSV, 'TransaksiGadai.csv')))(
   () => {
     const data = dataCsv();
     const enam = periode(undefined, 6, SEKARANG);
+    const satu = periode(undefined, 1, SEKARANG); // bagian snapshot, sama seperti service
 
     it('BQ1 tunggakan', () => {
       const h = tunggakan(data, enam);
@@ -316,7 +317,7 @@ describe.skipIf(!fs.existsSync(path.join(DIR_CSV, 'TransaksiGadai.csv')))(
     });
 
     it('BQ4 jenis barang per 31 Okt 2026', () => {
-      const h = jenisBarang(data, enam);
+      const h = jenisBarang(data, satu);
       expect([h.total_gadai_aktif, h.total_pinjaman, h.lima_teratas_persen]).toEqual([
         616, 2_032_160_000, 75.32,
       ]);
@@ -362,7 +363,7 @@ describe.skipIf(!fs.existsSync(path.join(DIR_CSV, 'TransaksiGadai.csv')))(
     });
 
     it('RFM', () => {
-      const h = rfm(data, enam);
+      const h = rfm(data, satu);
       expect([h.anggota, h.batas_recency_hari, h.batas_monetary]).toEqual([361, 74, 43_320_000]);
       expect(
         pilih(
@@ -383,7 +384,7 @@ describe.skipIf(!fs.existsSync(path.join(DIR_CSV, 'TransaksiGadai.csv')))(
     });
 
     it('Binning', () => {
-      const h = binning(data, enam);
+      const h = binning(data, satu);
       expect(
         pilih(h.kelompok, 'kelompok', 'transaksi', 'persen_transaksi', 'persen_pinjaman'),
       ).toEqual([
@@ -401,7 +402,7 @@ describe.skipIf(!fs.existsSync(path.join(DIR_CSV, 'TransaksiGadai.csv')))(
     });
 
     it('Wilayah', () => {
-      const h = wilayah(data, enam);
+      const h = wilayah(data, satu);
       expect([h.porsi_ditampilkan_persen, h.rata_menunggak_persen, h.rata_dilelang_persen]).toEqual(
         [95.03, 12.18, 6.97],
       );
@@ -428,7 +429,7 @@ describe.skipIf(!fs.existsSync(path.join(DIR_CSV, 'TransaksiGadai.csv')))(
 
     it('snapshot 31 Okt = status gadai_aktif dan jatuh_tempo di data', () => {
       const aktif = bacaCsv(DIR_CSV, 'TransaksiGadai').filter((r) => r.status === 'gadai_aktif');
-      const hitungan = gadaiAktifPada(data.transaksi, data.pembayaran, enam);
+      const hitungan = gadaiAktifPada(data.transaksi, data.pembayaran, satu);
       const tempo = (arr) => Object.fromEntries(arr.map(([k, t]) => [k, t]));
       expect(tempo(hitungan.map((t) => [t.kode, t.jatuhTempo.toISOString().slice(0, 10)]))).toEqual(
         tempo(aktif.map((r) => [r.kode, r.jatuh_tempo])),
