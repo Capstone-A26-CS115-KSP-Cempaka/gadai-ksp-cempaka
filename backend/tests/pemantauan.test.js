@@ -29,6 +29,7 @@ const gadai = (kode, jatuhTempo, terbayar = 0, ubah = {}) => ({
   bunga_per_bulan: 70_000n,
   anggota: { kode_anggota: 'AG-0001', nama_sesuai_ktp: 'Budi Contoh' },
   pembayaran_bunga: terbayar ? [{ bulan_sampai: terbayar }] : [],
+  _count: { bukti_pembayaran: 0 },
   ...ubah,
 });
 
@@ -64,6 +65,11 @@ describe('penanda', () => {
     [4, -90, 'siap_lelang'],
     [6, -150, 'siap_lelang'],
   ])('tertunggak %i, sisa %i hari → %s', (t, s, hasil) => expect(penanda(t, s, p)).toBe(hasil));
+
+  it('BR-25: ada bukti menunggu → paling tinggi mendekati lelang', () => {
+    expect(penanda(4, -90, p, true)).toBe('mendekati_lelang');
+    expect(penanda(1, -1, p, true)).toBe('menunggak');
+  });
 });
 
 describe('GET /pemantauan', () => {
@@ -93,6 +99,22 @@ describe('GET /pemantauan', () => {
     expect(db.transaksiGadai.findMany.mock.calls[0][0].where).toEqual({ status: 'gadai_aktif' });
   });
 
+  it('BR-25: siap lelang dengan bukti menunggu → mendekati lelang + tanda bukti', async () => {
+    db.transaksiGadai.findMany.mockResolvedValue([
+      gadai('GD-E-LELANG', '2026-12-10', 0, { _count: { bukti_pembayaran: 1 } }),
+    ]);
+    const res = await ambil();
+    expect(res.body.data[0]).toMatchObject({
+      penanda: 'mendekati_lelang',
+      bulan_tertunggak: 4,
+      ada_bukti_menunggu: true,
+    });
+    expect(res.body.ringkasan.siap_lelang).toBe(0);
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].select._count).toEqual({
+      select: { bukti_pembayaran: { where: { status: 'menunggu' } } },
+    });
+  });
+
   it('saring penanda: data tersaring, ringkasan tetap semua', async () => {
     const res = await ambil('?penanda=menunggak');
     expect(res.body.data.map((t) => t.kode)).toEqual(['GD-C-TUNGGAK']);
@@ -107,7 +129,15 @@ describe('GET /pemantauan', () => {
         { kode: { contains: 'budi' } },
         { nama_barang_snap: { contains: 'budi' } },
         { anggota: { nama_sesuai_ktp: { contains: 'budi' } } },
+        { anggota: { kode_anggota: { contains: 'budi' } } },
       ],
+    });
+  });
+
+  it('cari % atau _ dicari apa adanya, bukan wildcard', async () => {
+    await ambil('?cari=50%25_a');
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].where.OR[0]).toEqual({
+      kode: { contains: '50[%][_]a' },
     });
   });
 

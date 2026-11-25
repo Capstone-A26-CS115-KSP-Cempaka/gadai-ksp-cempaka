@@ -24,10 +24,11 @@ export const daftarQuery = Joi.object({
 /**
  * Penanda satu gadai aktif. ≥ batas lelang → Siap lelang, satu bulan sebelumnya → Mendekati
  * lelang, tertunggak lainnya → Menunggak, jatuh tempo ≤ ambang hari → Mendekati jatuh tempo.
- * @returns {string|null} null = normal
+ * BR-25: selama ada bukti transfer Menunggu, paling tinggi Mendekati lelang.
+ * @returns {string|null} null = lancar
  */
-export function penanda(tertunggak, sisaHari, { ambang, batasLelang }) {
-  if (tertunggak >= batasLelang) return 'siap_lelang';
+export function penanda(tertunggak, sisaHari, { ambang, batasLelang }, adaBukti = false) {
+  if (tertunggak >= batasLelang) return adaBukti ? 'mendekati_lelang' : 'siap_lelang';
   if (tertunggak === batasLelang - 1) return 'mendekati_lelang';
   if (tertunggak > 0) return 'menunggak';
   if (sisaHari <= ambang) return 'mendekati_jatuh_tempo';
@@ -43,7 +44,8 @@ export async function daftarPemantauan({ penanda: saring, cari }, sekarang = new
     'ambang_jatuh_tempo_hari',
     'batas_lelang_bulan',
   ]);
-  const kata = cari?.trim();
+  // SQL Server LIKE: % _ [ ditulis dalam [ ] supaya dicari apa adanya, bukan jadi wildcard.
+  const kata = cari?.trim().replace(/[%_[]/g, '[$&]');
   const baris = await prisma.transaksiGadai.findMany({
     where: {
       status: 'gadai_aktif',
@@ -52,6 +54,7 @@ export async function daftarPemantauan({ penanda: saring, cari }, sekarang = new
           { kode: { contains: kata } },
           { nama_barang_snap: { contains: kata } },
           { anggota: { nama_sesuai_ktp: { contains: kata } } },
+          { anggota: { kode_anggota: { contains: kata } } },
         ],
       }),
     },
@@ -69,6 +72,7 @@ export async function daftarPemantauan({ penanda: saring, cari }, sekarang = new
         take: 1,
         select: { bulan_sampai: true },
       },
+      _count: { select: { bukti_pembayaran: { where: { status: 'menunggu' } } } },
     },
   });
 
@@ -80,6 +84,7 @@ export async function daftarPemantauan({ penanda: saring, cari }, sekarang = new
       hari,
     );
     const sisaHari = Math.round((t.jatuh_tempo - hari) / HARI);
+    const adaBukti = t._count.bukti_pembayaran > 0;
     return {
       kode: t.kode,
       nama_barang: t.nama_barang_snap,
@@ -89,7 +94,8 @@ export async function daftarPemantauan({ penanda: saring, cari }, sekarang = new
       jatuh_tempo: t.jatuh_tempo.toISOString().slice(0, 10),
       sisa_hari: sisaHari,
       bulan_tertunggak: tertunggak,
-      penanda: penanda(tertunggak, sisaHari, { ambang, batasLelang }),
+      penanda: penanda(tertunggak, sisaHari, { ambang, batasLelang }, adaBukti),
+      ada_bukti_menunggu: adaBukti,
       prediksi: null, // BELUM: FR-19, lihat catatan di atas.
     };
   });

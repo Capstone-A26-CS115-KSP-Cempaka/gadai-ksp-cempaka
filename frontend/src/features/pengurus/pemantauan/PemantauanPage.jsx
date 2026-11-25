@@ -15,12 +15,13 @@ const PENANDA = {
   menunggak: ['Menunggak', 'bg-[#fef4e2] text-[#b45309]'],
   mendekati_jatuh_tempo: ['Mendekati jatuh tempo', 'bg-[#eef4ff] text-[#3538cd]'],
 };
-const NORMAL = ['Normal', 'bg-[#e7f6ec] text-[#059638]'];
+const LANCAR = ['Lancar', 'bg-[#e7f6ec] text-[#059638]'];
+const PER_HALAMAN = 20;
 
 const ambilPemantauan = (params) => api.get('/pemantauan', { params }).then((r) => r.data);
 
 function Lencana({ penanda }) {
-  const [label, gaya] = PENANDA[penanda] ?? NORMAL;
+  const [label, gaya] = PENANDA[penanda] ?? LANCAR;
   return (
     <span
       className={cn(
@@ -49,6 +50,9 @@ export function PemantauanPage() {
   const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
 
   const kunci = `${penanda}|${cari}`;
+  // Jumlah kartu yang tampil; kembali ke 20 setiap saringan berubah.
+  const [batas, setBatas] = useState({ kunci, n: PER_HALAMAN });
+  const tampil = batas.kunci === kunci ? batas.n : PER_HALAMAN;
   useEffect(() => {
     let usang = false;
     ambilPemantauan({ penanda: penanda || undefined, cari: cari || undefined }).then(
@@ -111,13 +115,13 @@ export function PemantauanPage() {
       >
         <label className="flex min-h-11 flex-1 items-center gap-2 rounded-full bg-white px-4">
           <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
-          <span className="sr-only">Cari kode, barang, atau nama anggota</span>
+          <span className="sr-only">Cari kode GD, barang, nama, atau kode anggota</span>
           <input
             type="search"
             value={kata}
             onChange={(e) => setKata(e.target.value)}
             maxLength={100}
-            placeholder="Cari kode GD, barang, atau nama anggota"
+            placeholder="Cari kode GD, barang, nama, atau kode anggota"
             className="w-full bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
           />
         </label>
@@ -138,7 +142,7 @@ export function PemantauanPage() {
       )}
 
       <ul className="grid grid-cols-1 gap-3">
-        {kini?.d?.data.map((t) => (
+        {kini?.d?.data.slice(0, tampil).map((t) => (
           <li key={t.kode}>
             <Link
               to={`/pengurus/pembayaran/${t.kode}`}
@@ -151,6 +155,11 @@ export function PemantauanPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-bold text-[#101828]">{t.kode}</span>
                   <Lencana penanda={t.penanda} />
+                  {t.ada_bukti_menunggu && (
+                    <span className="rounded-full bg-[#f5f7f6] px-2.5 py-1 text-xs font-semibold text-[#101828]">
+                      Ada bukti menunggu
+                    </span>
+                  )}
                 </div>
                 <p className="truncate text-sm text-[#101828]">{t.nama_barang}</p>
                 <p className="truncate text-xs text-[#667085]">
@@ -185,6 +194,15 @@ export function PemantauanPage() {
           </li>
         ))}
       </ul>
+
+      {kini?.d && kini.d.data.length > tampil && (
+        <button
+          onClick={() => setBatas({ kunci, n: tampil + PER_HALAMAN })}
+          className={cn(pill, warna.soft, 'w-full')}
+        >
+          Tampilkan lagi ({kini.d.data.length - tampil} tersisa)
+        </button>
+      )}
     </div>
   );
 }

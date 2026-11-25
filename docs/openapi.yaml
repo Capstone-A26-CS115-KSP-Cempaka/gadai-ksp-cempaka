@@ -734,13 +734,14 @@ paths:
       description: |
         Penanda: jatuh tempo ≤ ambang_jatuh_tempo_hari (7) → mendekati_jatuh_tempo; tertunggak 1 s.d.
         batas_lelang_bulan − 2 → menunggak; batas − 1 (3) → mendekati_lelang; ≥ batas (4) → siap_lelang;
-        selain itu null. Urut paling parah dulu. `ringkasan` dihitung sebelum saringan `penanda`.
+        selain itu null (lancar). BR-25: selama ada bukti transfer Menunggu (ada_bukti_menunggu), paling
+        tinggi mendekati_lelang. Urut paling parah dulu. `ringkasan` dihitung sebelum saringan `penanda`.
         `prediksi` (FR-19) belum tersedia dan selalu null sampai layanan AI/DS siap.
       parameters:
         - { in: query, name: penanda, schema: { type: string, enum: [siap_lelang, mendekati_lelang, menunggak, mendekati_jatuh_tempo] } }
-        - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: Kode GD, nama barang, atau nama anggota }
+        - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: 'Kode GD, nama barang, nama atau kode anggota; % dan _ dicari apa adanya' }
       responses:
-        '200': { description: OK, content: { application/json: { example: { ringkasan: { siap_lelang: 1, mendekati_lelang: 0, menunggak: 2, mendekati_jatuh_tempo: 3, total_aktif: 12 }, data: [{ kode: GD-2611-0005, nama_barang: Laptop Asus VivoBook 14, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_per_bulan: 70000, jatuh_tempo: '2026-12-10', sisa_hari: -91, bulan_tertunggak: 4, penanda: siap_lelang, prediksi: null }] } } } }
+        '200': { description: OK, content: { application/json: { example: { ringkasan: { siap_lelang: 1, mendekati_lelang: 0, menunggak: 2, mendekati_jatuh_tempo: 3, total_aktif: 12 }, data: [{ kode: GD-2611-0005, nama_barang: Laptop Asus VivoBook 14, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_per_bulan: 70000, jatuh_tempo: '2026-12-10', sisa_hari: -91, bulan_tertunggak: 4, penanda: siap_lelang, ada_bukti_menunggu: false, prediksi: null }] } } } }
         '400': { description: Penanda tidak dikenal, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus/pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /notifikasi:
