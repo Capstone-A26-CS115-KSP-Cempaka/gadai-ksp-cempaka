@@ -412,7 +412,22 @@ paths:
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: PG-2611-0001 } }
       responses:
-        '200': { description: 'Bentuk sama dengan item daftar, ditambah berkas: { foto, dokumen } (jumlah)' }
+        '200': { description: 'Bentuk sama dengan item daftar, ditambah berkas: { foto: [{ id, mime }], dokumen: [{ id, mime }] }' }
+        '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /pengajuan/{kode}/berkas/{id}:
+    get:
+      summary: Isi foto/dokumen barang dari pengajuan sendiri (FR-46, BR-26)
+      tags: [Pengajuan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Khusus anggota pemilik. KTP dan berkas pengajuan lain dibalas 404. Pengurus memakai /berkas/{id}.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: PG-2611-0001 } }
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: 'Isi berkas (image/jpeg, image/png, atau application/pdf), tidak disimpan peramban' }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pengajuan/{kode}/batal:
     patch:
