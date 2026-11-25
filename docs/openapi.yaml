@@ -637,6 +637,24 @@ paths:
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Bukti tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: bukti sudah diverifikasi (terima dua kali), transaksi bukan Gadai Aktif, nominal tidak sama tagihan (BR-23), atau tagihan berubah sejak diunggah. Pesan menyarankan menolak bukti.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}/dokumen/{jenis}:
+    get:
+      summary: Surat gadai atau kuitansi sebagai HTML siap cetak (pengurus, anggota pemilik; FR-17)
+      tags: [Transaksi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Tanpa URL publik dan tanpa cache; unduh lewat "Simpan sebagai PDF" di jendela cetak. Semua dokumen
+        berlabel DATA CONTOH. Kuitansi yang dibatalkan tetap bisa dibuka dengan tanda DIBATALKAN.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
+        - { in: path, name: jenis, required: true, schema: { type: string, enum: [surat-gadai, kuitansi-bayar, kuitansi-tebus] } }
+        - { in: query, name: kuitansi, schema: { type: string, example: KW-261210-002 }, description: wajib untuk kuitansi-bayar }
+      responses:
+        '200': { description: HTML siap cetak, content: { text/html: { schema: { type: string } } } }
+        '400': { description: 'Jenis tidak dikenal, atau kuitansi-bayar tanpa nomor kuitansi', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Gadai milik anggota lain, atau bukan pengurus/anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Gadai atau kuitansi tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: kuitansi-tebus diminta sebelum ditebus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/bukti-bayar:
     post:
       summary: Unggah bukti transfer (FR-47, BR-22 – BR-27)

@@ -18,6 +18,7 @@ import {
   postTebus,
 } from './transaksi.controller.js';
 import { getDaftarSaya, getDetailSaya } from './transaksi.anggota.js';
+import { dokumenParams, dokumenQuery, getDokumen } from './transaksi.dokumen.js';
 import {
   buktiBody,
   tagihanQuery as tagihanSayaQuery,
@@ -39,6 +40,8 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus (FR-15); 409 bila bukan Gadai Aktif
  *   PATCH /api/v1/transaksi/:kode/pembayaran/:id/batal (pengurus) batalkan pembayaran terakhir + alasan (FR-16)
  *   POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik) unggah bukti transfer (FR-47)
+ *   GET  /api/v1/transaksi/:kode/dokumen/:jenis (pengurus, anggota pemilik; anggota lain 403)
+ *        surat-gadai | kuitansi-bayar?kuitansi=KW-… | kuitansi-tebus, HTML siap cetak (FR-17)
  */
 const router = Router();
 
@@ -85,6 +88,12 @@ router.post(
   requireRole('pengurus'),
   validate({ params: kodeParams, body: tebusBody }),
   postTebus,
+);
+router.get(
+  '/:kode/dokumen/:jenis',
+  requireRole('anggota', 'pengurus'),
+  validate({ params: dokumenParams, query: dokumenQuery }),
+  getDokumen,
 );
 // Multer dijalankan dulu supaya field teks multipart terbaca sebelum divalidasi Joi.
 router.post(
