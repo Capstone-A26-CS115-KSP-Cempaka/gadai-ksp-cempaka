@@ -769,6 +769,36 @@ paths:
         '200': { description: OK, content: { application/json: { example: { ringkasan: { siap_lelang: 1, mendekati_lelang: 0, menunggak: 2, mendekati_jatuh_tempo: 3, total_aktif: 12 }, data: [{ kode: GD-2611-0005, nama_barang: Laptop Asus VivoBook 14, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_per_bulan: 70000, jatuh_tempo: '2026-12-10', sisa_hari: -91, bulan_tertunggak: 4, penanda: siap_lelang, ada_bukti_menunggu: false, prediksi: null }] } } } }
         '400': { description: Penanda tidak dikenal, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus/pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /eskalasi:
+    get:
+      summary: Keluhan anggota dari asisten (pengurus, FR-29)
+      tags: [Eskalasi]
+      security: [{ bearerAuth: [] }]
+      description: NIK/nomor KTP di teks disamarkan. Status baru diurutkan terlama dulu, paling banyak 100 baris.
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [baru, ditindaklanjuti], default: baru } }
+      responses:
+        '200': { description: Daftar, content: { application/json: { example: { data: [{ id: 5, ringkasan: Antrean kantor terlalu lama, status: baru, ditangani_pada: null, pertanyaan: Antrean kantor terlalu lama, jawaban: Keluhan Anda kami teruskan ke Pengurus., dibuat_pada: '2026-11-25T03:00:00.000Z', anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, ditangani_oleh: null }] } } } }
+        '400': { description: Status tidak dikenal, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /eskalasi/{id}:
+    patch:
+      summary: Tandai keluhan sudah ditindaklanjuti (pengurus, FR-29)
+      tags: [Eskalasi]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [status], properties: { status: { type: string, enum: [ditindaklanjuti] } } }
+      responses:
+        '200': { description: ditangani_oleh dan ditangani_pada terisi, content: { application/json: { example: { data: { id: 5, ringkasan: Antrean kantor terlalu lama, status: ditindaklanjuti, ditangani_pada: '2026-11-25T04:00:00.000Z', pertanyaan: Antrean kantor terlalu lama, jawaban: Keluhan Anda kami teruskan ke Pengurus., dibuat_pada: '2026-11-25T03:00:00.000Z', anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, ditangani_oleh: pengurus01 } } } } }
+        '400': { description: Isian tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Keluhan tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: Sudah ditindaklanjuti, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /notifikasi:
     get:
       summary: Notifikasi milik akun yang masuk + jumlah belum dibaca (FR-38)
