@@ -20,14 +20,15 @@ describe('BR-01 taksiran & rentang pinjaman', () => {
   it('maks = taksiran × 80% bulat ke bawah', () =>
     expect(pinjamanMaks(4_375_001, 80)).toBe(3_500_000));
   it('min = 90% × maks bulat ke atas, tanpa galat pecahan', () => {
-    expect(pinjamanMin(4_400_000)).toBe(3_960_000);
-    expect(pinjamanMin(3_500_001)).toBe(3_150_001);
+    expect(pinjamanMin(4_400_000, 0.9)).toBe(3_960_000);
+    expect(pinjamanMin(3_500_001, 0.9)).toBe(3_150_001);
   });
 });
 
 describe('BR-02 bunga', () => {
-  it('Rp3.500.000 → Rp70.000 per bulan', () => expect(bungaBulanan(3_500_000)).toBe(70_000));
-  it('"8%" = akumulasi 4 bulan', () => expect(bungaBulanan(3_500_000) * 4).toBe(280_000));
+  it('Rp3.500.000 → Rp70.000 per bulan', () => expect(bungaBulanan(3_500_000, 2)).toBe(70_000));
+  it('"8%" = akumulasi 4 bulan', () => expect(bungaBulanan(3_500_000, 2) * 4).toBe(280_000));
+  it('mengikuti persen yang dikirim', () => expect(bungaBulanan(3_500_000, 2.5)).toBe(87_500));
 });
 
 describe('BR-03 jatuh tempo', () => {
@@ -43,7 +44,7 @@ describe('BR-03 jatuh tempo', () => {
 });
 
 describe('BR-05 biaya tebus', () => {
-  const dasar = { pinjaman: 3_500_000, tanggalGadai: tgl('2026-11-10') };
+  const dasar = { pinjaman: 3_500_000, bungaPersen: 2, tanggalGadai: tgl('2026-11-10') };
   it('tebus bulan pertama Rp3.570.000 (tanpa pro-rata, hari yang sama)', () =>
     expect(biayaTebus({ ...dasar, hari: tgl('2026-11-10') })).toEqual({
       bulan_tertunggak: 1,

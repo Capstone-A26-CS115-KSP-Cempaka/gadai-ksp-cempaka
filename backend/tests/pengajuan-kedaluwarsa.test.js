@@ -14,7 +14,7 @@ const { batasKedatangan, daftarPengajuan } =
 const { tinjauPengajuan } = await import('../src/modules/pengajuan/pengajuan.peninjauan.js');
 
 // Diterima 2 Nov 2026 14.12 WIB → batas 9 Nov 23.59.59 WIB.
-const batas = batasKedatangan(new Date('2026-11-02T07:12:00Z'));
+const batas = batasKedatangan(new Date('2026-11-02T07:12:00Z'), 7);
 const sekarang = new Date('2026-11-10T01:00:00Z'); // 10 Nov 08.00 WIB
 
 beforeEach(() => {
