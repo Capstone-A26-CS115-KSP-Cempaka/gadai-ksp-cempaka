@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Loader2, Printer, Search } from 'lucide-react';
+import { Loader2, Printer, ReceiptText, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import { ambilTransaksi, catatPembayaran } from './api';
-import { cetakKuitansi } from './kuitansi';
+import { cetakElemen } from './kuitansi';
+import { KuitansiDokumen } from './KuitansiDokumen';
 
 /**
  * FR-13 & FR-14: cari transaksi GD, catat pembayaran bunga, lihat riwayat, cetak kuitansi KW.
@@ -160,6 +161,8 @@ export function PembayaranPage() {
   const [tab, setTab] = useState('catat');
   const [terakhir, setTerakhir] = useState(null);
   const [galatCetak, setGalatCetak] = useState('');
+  const [pilih, setPilih] = useState(null);
+  const dokumen = useRef(null);
 
   const muatDetail = useCallback(() => {
     if (!kode) return;
@@ -174,11 +177,21 @@ export function PembayaranPage() {
   useEffect(muatDetail, [muatDetail]);
 
   // Hasil kode sebelumnya diabaikan sampai data kode baru datang.
-  const t = data?.kode === kode ? data : null;
-  const galat = galatMuat?.kode === kode ? galatMuat.pesan : '';
+  // Tanpa :kode, `undefined === undefined` jangan sampai dianggap cocok.
+  const t = kode && data?.kode === kode ? data : null;
+  const galat = kode && galatMuat?.kode === kode ? galatMuat.pesan : '';
 
-  const cetak = (k) =>
-    setGalatCetak(cetakKuitansi(t, k) ? '' : 'Izinkan pop-up untuk mencetak kuitansi.');
+  const dipilih = t?.pembayaran.find((p) => p.kuitansi === pilih) ?? t?.pembayaran[0];
+  const lihatKuitansi = (kuitansi) => {
+    setPilih(kuitansi);
+    setTab('riwayat');
+  };
+  const cetak = () =>
+    setGalatCetak(
+      cetakElemen(dokumen.current, 'Kuitansi ' + dipilih.kuitansi)
+        ? ''
+        : 'Izinkan pop-up untuk mencetak kuitansi.',
+    );
   const aktif = t?.status === 'gadai_aktif';
   const [label, gayaStatus] = STATUS[t?.status] ?? [t?.status, ''];
 
@@ -265,10 +278,10 @@ export function PembayaranPage() {
                   </p>
                   <button
                     type="button"
-                    onClick={() => cetak(terakhir)}
+                    onClick={() => lihatKuitansi(terakhir.kuitansi)}
                     className={cn(pill, warna.gelap, 'mt-2 h-11')}
                   >
-                    <Printer className="size-4" aria-hidden /> Cetak kuitansi
+                    <ReceiptText className="size-4" aria-hidden /> Lihat & cetak kuitansi
                   </button>
                 </Alert>
               )}
@@ -288,46 +301,70 @@ export function PembayaranPage() {
             </section>
           )}
 
-          {tab === 'riwayat' && (
-            <section className={kartu}>
-              {t.pembayaran.length === 0 ? (
-                <p className="text-center text-sm text-[#667085]">Belum ada pembayaran.</p>
-              ) : (
-                <ul className="divide-y divide-[#eaecf0]">
-                  {t.pembayaran.map((p) => (
-                    <li key={p.kuitansi} className="flex items-center gap-3 py-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-[#101828]">
-                          {formatRupiah(p.nominal)}{' '}
-                          <span className="text-xs font-normal text-[#667085]">
-                            bulan ke-{teksBulan(p)} · {p.metode === 'tunai' ? 'Tunai' : 'Transfer'}
-                          </span>
-                        </p>
-                        <p className="truncate text-xs text-[#667085]">
-                          {p.kuitansi} · {formatTanggalJam(p.tanggal_bayar)} · {p.dicatat_oleh}
-                        </p>
-                        {p.status === 'batal' && (
-                          <p className="text-xs font-semibold text-[#b42318]">
-                            Dibatalkan: {p.alasan_batal}
-                          </p>
-                        )}
-                      </div>
-                      {p.status === 'valid' && (
+          {tab === 'riwayat' &&
+            (t.pembayaran.length === 0 ? (
+              <p className={cn(kartu, 'text-center text-sm text-[#667085]')}>
+                Belum ada pembayaran.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+                <ul
+                  className={cn(kartu, 'space-y-2.5 lg:w-90 lg:shrink-0')}
+                  aria-label="Daftar kuitansi"
+                >
+                  {t.pembayaran.map((p) => {
+                    const aktifKu = p.kuitansi === dipilih.kuitansi;
+                    return (
+                      <li key={p.kuitansi}>
                         <button
                           type="button"
-                          onClick={() => cetak(p)}
-                          aria-label={`Cetak kuitansi ${p.kuitansi}`}
-                          className={cn(pill, warna.soft, 'px-3')}
+                          onClick={() => setPilih(p.kuitansi)}
+                          aria-current={aktifKu}
+                          className={cn(
+                            'flex min-h-11 w-full items-center gap-2.5 rounded-2xl border-[1.5px] p-2.5 text-left text-xs leading-4',
+                            aktifKu
+                              ? 'border-[#059638] bg-[#e7f6ec]'
+                              : 'border-transparent bg-[#f5f7f6] hover:bg-[#eceeed]',
+                          )}
                         >
-                          <Printer className="size-4" aria-hidden />
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white">
+                            <ReceiptText className="size-4 text-[#059638]" aria-hidden />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold text-[#101828]">{p.kuitansi}</span>
+                            <span className="block truncate font-medium text-[#667085]">
+                              Bunga bulan {teksBulan(p)} · {formatTanggalJam(p.tanggal_bayar)}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="block font-semibold text-[#101828]">
+                              {formatRupiah(p.nominal)}
+                            </span>
+                            <span
+                              className={cn(
+                                'block font-medium',
+                                p.status === 'batal' ? 'text-[#dc2626]' : 'text-[#2563eb]',
+                              )}
+                            >
+                              {p.status === 'batal' ? 'Batal' : 'Bayar'}
+                            </span>
+                          </span>
                         </button>
-                      )}
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
-              )}
-            </section>
-          )}
+                <section
+                  aria-label="Pratinjau kuitansi"
+                  className="flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-[#e9edeb] px-3 py-4 sm:px-6"
+                >
+                  <KuitansiDokumen ref={dokumen} t={t} k={dipilih} />
+                  <button type="button" onClick={cetak} className={cn(pill, warna.lime)}>
+                    <Printer className="size-4" aria-hidden /> Cetak
+                  </button>
+                </section>
+              </div>
+            ))}
         </>
       )}
     </div>
