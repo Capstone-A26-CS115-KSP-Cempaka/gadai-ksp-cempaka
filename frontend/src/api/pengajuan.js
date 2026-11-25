@@ -25,6 +25,18 @@ export async function ambilDetailPengajuan(kode) {
   return data;
 }
 
+/**
+ * GET /api/v1/pengajuan/:kode/berkas/:id
+ * @returns {Promise<Blob>} isi foto atau dokumen; perlu token, jadi tidak bisa dipasang langsung di <img src>
+ */
+export async function ambilBerkasPengajuan(kode, id, signal) {
+  const { data } = await api.get(`/pengajuan/${kode}/berkas/${id}`, {
+    responseType: 'blob',
+    signal,
+  });
+  return data;
+}
+
 /** PATCH /api/v1/pengajuan/:kode/batal */
 export async function batalkanPengajuan(kode) {
   const { data } = await api.patch(`/pengajuan/${kode}/batal`);
