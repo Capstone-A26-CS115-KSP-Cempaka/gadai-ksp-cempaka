@@ -25,9 +25,9 @@ export async function tebusTransaksi(kode, body) {
   return data.data;
 }
 
-/** Bukti transfer berstatus Menunggu (FR-48). */
-export async function ambilBuktiMenunggu() {
-  const { data } = await api.get('/bukti-bayar', { params: { status: 'menunggu' } });
+/** Bukti transfer per status (FR-48). @param {'menunggu'|'diterima'|'ditolak'} status */
+export async function ambilBukti(status) {
+  const { data } = await api.get('/bukti-bayar', { params: { status } });
   return data.data;
 }
 

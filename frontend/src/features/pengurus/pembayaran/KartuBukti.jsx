@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { CircleAlert, CircleCheck, Inbox, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { CircleAlert, CircleCheck, Loader2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { FotoKtp } from '../verifikasi/FotoKtp';
-import { kartu, pill, warna } from '../verifikasi/gaya';
-import { ambilBuktiMenunggu, verifikasiBukti } from './api';
+import { pill, warna } from '../verifikasi/gaya';
+import { verifikasiBukti } from './api';
 
 /**
- * Verifikasi bukti transfer di formulir yang sama dengan pencatatan (FR-48).
+ * Kartu verifikasi satu bukti transfer (FR-48), dipakai di tab Bukti menunggu.
  * Terima = back-end langsung mencatat bunga / penebusan. Penanggung jawab: Daniel.
  */
 
@@ -150,61 +149,6 @@ export function KartuBukti({ b, onSelesai }) {
           </>
         )}
       </div>
-    </section>
-  );
-}
-
-/** Penanda "Bukti menunggu (n)" berisi tautan ke transaksinya. `segar` berubah → muat ulang. */
-export function DaftarBuktiMenunggu({ kodeAktif, segar }) {
-  const [hasil, setHasil] = useState(null);
-  useEffect(() => {
-    let usang = false;
-    ambilBuktiMenunggu().then(
-      (d) => !usang && setHasil({ d }),
-      (e) => !usang && setHasil({ galat: e.message }),
-    );
-    return () => {
-      usang = true;
-    };
-  }, [segar]);
-
-  if (!hasil?.d?.length && !hasil?.galat) return null;
-  return (
-    <section className={cn(kartu, 'space-y-2 py-4')} aria-label="Bukti transfer menunggu">
-      <p className="flex items-center gap-2 text-sm font-semibold text-[#101828]">
-        <Inbox className="size-4 text-[#2563eb]" aria-hidden /> Bukti menunggu
-        {hasil.d && (
-          <span className="rounded-full bg-[#dc2626] px-2 text-xs text-white">
-            {hasil.d.length}
-          </span>
-        )}
-      </p>
-      {hasil.galat && <p className="text-xs text-destructive">{hasil.galat}</p>}
-      {hasil.d && (
-        <ul className="flex gap-2 overflow-x-auto pb-1">
-          {hasil.d.map((b) => (
-            <li key={b.id} className="shrink-0">
-              <Link
-                to={`/pengurus/pembayaran/${b.transaksi.kode}`}
-                aria-current={b.transaksi.kode === kodeAktif}
-                className={cn(
-                  'flex min-h-11 flex-col justify-center rounded-2xl border-[1.5px] px-3 py-1.5 text-xs',
-                  b.transaksi.kode === kodeAktif
-                    ? 'border-[#059638] bg-[#e7f6ec]'
-                    : 'border-transparent bg-[#f5f7f6] hover:bg-[#eceeed]',
-                )}
-              >
-                <span className="font-semibold text-[#101828]">
-                  {b.transaksi.kode} · {b.jenis === 'tebus' ? 'Tebus' : 'Bunga'}
-                </span>
-                <span className="text-[#667085]">
-                  {b.transaksi.anggota} · {formatRupiah(b.nominal_transfer)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
