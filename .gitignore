@@ -18,7 +18,6 @@ __pycache__/
 .venv/
 venv/
 .ipynb_checkpoints/
-.streamlit/secrets.toml
 
 # Data & model besar / data asli koperasi
 data/private/

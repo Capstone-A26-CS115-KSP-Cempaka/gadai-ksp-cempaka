@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Loader2, Lock, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
+import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { getAnggota, getPendaftaran, verifikasiAnggota } from './api';
@@ -22,6 +23,7 @@ const TAB = [
  * (/pengurus/verifikasi dan /pengurus/verifikasi/:id).
  */
 export function VerifikasiPage() {
+  useJudul('Pendaftaran Anggota', 'Verifikasi calon anggota dengan unggah KTP');
   const { id } = useParams();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -104,13 +106,6 @@ export function VerifikasiPage() {
 
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#101828]">
-          Pendaftaran Anggota
-        </h1>
-        <p className="text-sm text-[#667085]">Verifikasi calon anggota dengan unggah KTP</p>
-      </header>
-
       {state?.pesan && <Alert variant="success">{state.pesan}</Alert>}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
