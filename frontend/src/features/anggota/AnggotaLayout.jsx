@@ -4,6 +4,7 @@ import { Clock, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ambilProfil } from '@/api/auth';
 import { Merek } from '@/components/layout/Merek';
+import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { StatusPendaftaran } from './StatusPendaftaran';
 
@@ -119,8 +120,7 @@ export function AnggotaLayout({ menu }) {
           <Clock className="size-4" aria-hidden /> Kantor koperasi
         </p>
         <p className="mt-1 text-white/85">
-          Jl. Cempaka No. 12 · Senin–Sabtu 08.00–15.00. Bayar bunga & tebus di kantor atau via
-          transfer.
+          {ALAMAT_KANTOR} · {JAM_KANTOR}. Bayar bunga & tebus di kantor atau via transfer.
         </p>
       </div>
       <button
