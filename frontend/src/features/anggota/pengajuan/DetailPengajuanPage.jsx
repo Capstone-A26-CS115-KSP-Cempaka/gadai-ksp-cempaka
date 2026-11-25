@@ -149,7 +149,7 @@ export function DetailPengajuanPage() {
             <ChevronLeft className="size-4" aria-hidden /> Kembali
           </Button>
           <div className="flex-1">
-            <p className="font-heading font-bold">{p.kode}</p>
+            <p className="font-heading font-bold whitespace-nowrap">{p.kode}</p>
             <p className="text-xs text-muted-foreground">
               Diajukan {formatTanggalJam(p.diajukan_pada)}
             </p>
@@ -164,7 +164,7 @@ export function DetailPengajuanPage() {
             {baris.map((b, i) =>
               b ? (
                 <div key={b[0]} className="flex justify-between gap-6">
-                  <dt className="shrink-0 text-muted-foreground">{b[0]}</dt>
+                  <dt className="text-muted-foreground">{b[0]}</dt>
                   <dd className="text-right font-semibold">{b[1]}</dd>
                 </div>
               ) : (

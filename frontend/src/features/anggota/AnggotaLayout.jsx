@@ -168,7 +168,9 @@ export function AnggotaLayout({ menu }) {
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-bold lg:text-2xl">{kepala.judul}</h1>
-            {kepala.sub && <p className="truncate text-sm text-muted-foreground">{kepala.sub}</p>}
+            {kepala.sub && (
+              <p className="text-xs text-muted-foreground lg:truncate lg:text-sm">{kepala.sub}</p>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-3 rounded-full bg-background p-1 lg:pr-4">
             <span className="flex size-10 items-center justify-center rounded-full bg-success/10 font-heading text-sm font-bold text-success">

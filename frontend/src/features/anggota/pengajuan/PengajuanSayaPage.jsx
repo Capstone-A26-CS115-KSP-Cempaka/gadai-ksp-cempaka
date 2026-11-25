@@ -80,7 +80,7 @@ export function PengajuanSayaPage() {
         <div
           role="tablist"
           aria-label="Saring status"
-          className="flex flex-wrap gap-1 rounded-full bg-background p-1"
+          className="flex flex-wrap gap-1 rounded-3xl bg-background p-1"
         >
           {TAB.map(([k, label, isi]) => (
             <button
@@ -137,16 +137,18 @@ export function PengajuanSayaPage() {
                   <Ikon className="size-5 text-success" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">
+                  <span className="block font-semibold">
                     {p.nama_barang}{' '}
-                    <span className="text-sm font-medium text-success">{p.kode}</span>
+                    <span className="text-sm font-medium whitespace-nowrap text-success">
+                      {p.kode}
+                    </span>
                   </span>
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className="block text-xs text-muted-foreground">
                     {p.jenis} · {p.merek} · diminta {formatRupiah(p.pinjaman_diminta)}
                   </span>
                 </span>
               </Link>
-              <div className="w-56 space-y-1">
+              <div className="w-full space-y-1 sm:w-56">
                 <Progres status={p.status} />
                 <p className={cn('text-xs text-muted-foreground', ket.kelas)}>{ket.teks}</p>
               </div>
@@ -172,7 +174,7 @@ export function PengajuanSayaPage() {
               <Link
                 to={`/anggota/pengajuan/${p.kode}`}
                 aria-label={`Lihat detail ${p.kode}`}
-                className="inline-flex size-9 items-center justify-center rounded-full hover:bg-background"
+                className="ml-auto inline-flex size-9 items-center justify-center rounded-full hover:bg-background sm:ml-0"
               >
                 <ChevronRight className="size-4" aria-hidden />
               </Link>

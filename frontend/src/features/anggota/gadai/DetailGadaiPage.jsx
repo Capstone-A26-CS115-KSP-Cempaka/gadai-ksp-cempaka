@@ -1,0 +1,174 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { ambilDetailGadai } from '@/api/gadai';
+import { formatRupiah, formatTanggal } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { useJudul } from '../useJudul';
+import { LencanaGadai } from './GadaiSayaPage';
+import { WARNA_BULAN, rincianTebus } from './status';
+
+/**
+ * A11 Detail Gadai: data pinjaman, biaya tebus, jadwal bunga, riwayat bayar (FR-39, FR-14, BR-05).
+ * Modul: anggota · Penanggung jawab: Hafizh
+ * TODO(konfirmasi tim): tanggal "Batas lelang" di Figma menunggu kepastian aturannya.
+ */
+
+function keteranganJadwal(j, g) {
+  if (j.status === 'dibayar') return `Dibayar · ${j.kode_kuitansi}`;
+  if (j.status === 'terlewat') return 'Belum dibayar · jatuh tempo terlewat';
+  if (j.status === 'akan_datang') return 'Akan datang';
+  // Saat ada bulan terlewat, hari_ke_jatuh_tempo menunjuk bulan terlewat itu, bukan bulan ini.
+  if (g.jatuh_tempo_terlewat) return 'Belum dibayar · bulan berjalan';
+  return g.hari_ke_jatuh_tempo
+    ? `Belum dibayar · ${g.hari_ke_jatuh_tempo} hari lagi`
+    : 'Belum dibayar · jatuh tempo hari ini';
+}
+
+const teksBulan = (b) =>
+  b.bulan_dari === b.bulan_sampai ? `${b.bulan_dari}` : `${b.bulan_dari}–${b.bulan_sampai}`;
+
+export function DetailGadaiPage() {
+  const { kode } = useParams();
+  const navigate = useNavigate();
+  const [g, setG] = useState(null);
+  const [galat, setGalat] = useState(null);
+  useJudul('Detail Gadai', g ? `${g.kode} · ${g.nama_barang}` : kode);
+
+  useEffect(() => {
+    ambilDetailGadai(kode)
+      .then(setG)
+      .catch((err) => setGalat(err.message));
+  }, [kode]);
+
+  if (galat) return <Alert variant="error">{galat}</Alert>;
+  if (!g) return <p className="text-muted-foreground">Memuat gadai…</p>;
+
+  const aktif = g.status === 'gadai_aktif';
+  const baris = [
+    ['Barang', `${g.nama_barang} (${g.jenis})`],
+    ['Nomor gadai', g.kode],
+    ['Jumlah', `${g.jumlah.toLocaleString('id-ID')} ${g.satuan}`],
+    ['Pokok pinjaman', formatRupiah(g.pinjaman)],
+    [
+      `Bunga per bulan (${g.bunga_persen.toLocaleString('id-ID')}%)`,
+      formatRupiah(g.bunga_per_bulan),
+    ],
+    aktif && ['Jatuh tempo', formatTanggal(g.jatuh_tempo)],
+    aktif && ['Bunga belum dibayar', formatRupiah(g.tagihan_bunga)],
+    g.tanggal_tebus && ['Ditebus', formatTanggal(g.tanggal_tebus)],
+    g.tanggal_tebus && ['Total tebus', formatRupiah(g.total_tebus)],
+    g.tanggal_lelang && ['Dilelang', formatTanggal(g.tanggal_lelang)],
+  ].filter(Boolean);
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-background p-4">
+        <Button
+          variant="outline"
+          className="min-h-9 rounded-full px-3"
+          onClick={() => navigate('/anggota/gadai')}
+        >
+          <ChevronLeft className="size-4" aria-hidden /> Kembali
+        </Button>
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="font-heading font-bold">{g.nama_barang}</p>
+          <p className="text-xs text-muted-foreground">
+            {g.kode} · digadaikan {formatTanggal(g.tanggal_gadai)}
+          </p>
+        </div>
+        <LencanaGadai gadai={g} ambang={g.ambang_hari} />
+      </div>
+
+      <div className={cn('grid gap-4', aktif && 'lg:grid-cols-[1fr_340px]')}>
+        <div className="rounded-3xl bg-background p-5">
+          <h2 className="font-bold">Barang & pinjaman</h2>
+          <dl className="mt-4 space-y-3 text-sm">
+            {baris.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-6">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="text-right font-semibold">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        {aktif && (
+          <aside className="rounded-3xl bg-secondary p-5 text-white">
+            <p className="text-sm text-white/70">Biaya tebus hari ini</p>
+            <p className="font-heading text-2xl font-bold text-primary">
+              {formatRupiah(g.biaya_tebus)}
+            </p>
+            <p className="text-xs text-white/70">{rincianTebus(g)}</p>
+            <p className="mt-5 text-sm font-bold">Cara menebus</p>
+            <ol className="mt-2 list-decimal space-y-2 pl-4 text-sm text-white/85">
+              <li>Datang sendiri ke kantor koperasi, tidak bisa diwakilkan</li>
+              <li>Sebutkan nomor {g.kode} dan bayar sekaligus sebesar biaya tebus</li>
+              <li>Barang bisa diambil di hari yang sama</li>
+            </ol>
+          </aside>
+        )}
+      </div>
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="rounded-3xl bg-background p-5">
+          <h2 className="font-bold">Jadwal bunga per bulan</h2>
+          {!g.jadwal.length && (
+            <p className="mt-4 text-sm text-muted-foreground">Tidak ada bunga yang tercatat.</p>
+          )}
+          <ol className="mt-4 space-y-2 text-sm">
+            {g.jadwal.map((j) => (
+              <li
+                key={j.bulan}
+                className={cn(
+                  'flex items-center gap-3 rounded-xl px-3 py-2',
+                  j.status === 'berikutnya' && 'bg-warning/10',
+                  j.status === 'terlewat' && 'bg-destructive/10',
+                )}
+              >
+                <span
+                  className={cn('size-2 shrink-0 rounded-full', WARNA_BULAN[j.status].ruas)}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">
+                    Bulan {j.bulan} · {formatTanggal(j.jatuh_tempo)}
+                  </span>
+                  <span className={cn('block text-xs', WARNA_BULAN[j.status].teks)}>
+                    {keteranganJadwal(j, g)}
+                  </span>
+                </span>
+                <span className="font-semibold whitespace-nowrap">
+                  {formatRupiah(g.bunga_per_bulan)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="rounded-3xl bg-background p-5">
+          <h2 className="font-bold">Riwayat pembayaran</h2>
+          {!g.riwayat.length && (
+            <p className="mt-4 text-sm text-muted-foreground">Belum ada pembayaran bunga.</p>
+          )}
+          <ul className="mt-2 divide-y divide-border text-sm">
+            {g.riwayat.map((b) => (
+              <li key={b.kode_kuitansi} className="flex justify-between gap-4 py-3">
+                <span className="min-w-0">
+                  <span className="block font-semibold">Bunga bulan ke-{teksBulan(b)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {formatTanggal(b.tanggal_bayar)} · {b.kode_kuitansi} ·{' '}
+                    {b.metode === 'tunai' ? 'Tunai' : 'Transfer'}
+                  </span>
+                </span>
+                <span className="font-semibold whitespace-nowrap">{formatRupiah(b.nominal)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
