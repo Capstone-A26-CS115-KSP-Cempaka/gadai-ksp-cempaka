@@ -41,3 +41,5 @@ export const kodeParams = Joi.object({
     .required()
     .messages({ '*': 'Kode pengajuan tidak valid.' }),
 });
+
+export const berkasParams = kodeParams.keys({ id: id('Berkas tidak valid.').required() });
