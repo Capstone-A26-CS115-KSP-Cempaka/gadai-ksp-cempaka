@@ -114,9 +114,7 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
     <div className="min-h-dvh bg-muted p-4 md:p-6">
       <header className="flex items-center gap-3 rounded-full bg-background p-2 pl-4">
         <img src={logo} alt="" className="size-8 shrink-0 object-contain" />
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-          KSP Cempaka · Portal Anggota
-        </span>
+        <span className="min-w-0 flex-1 text-sm font-semibold">KSP Cempaka · Portal Anggota</span>
         <span className="hidden truncate text-sm sm:block">{anggota?.nama_sesuai_ktp}</span>
         <Button variant="ghost" className="rounded-full bg-muted" onClick={onKeluar}>
           <LogOut className="size-4" aria-hidden /> Keluar

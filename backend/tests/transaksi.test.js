@@ -248,12 +248,12 @@ describe('GET /transaksi/:kode', () => {
     expect((await lihat()).body.data.ringkasan.bulan_tertunggak).toBe(0);
   });
 
-  it('kode tidak ada → 404; anggota → 403', async () => {
+  it('kode tidak ada → 404; pemilik → 403', async () => {
     db.transaksiGadai.findUnique.mockResolvedValue(null);
     expect((await lihat()).status).toBe(404);
     const res = await request(app)
       .get(`/api/v1/transaksi/${KODE}`)
-      .set('Authorization', token('anggota'));
+      .set('Authorization', token('pemilik'));
     expect(res.status).toBe(403);
   });
 });
