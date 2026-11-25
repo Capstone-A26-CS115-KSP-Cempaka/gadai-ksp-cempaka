@@ -1,6 +1,7 @@
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { biayaTebus, bulanTertunggak, bungaBulanan, jatuhTempo } from '../../utils/hitung.js';
+import { bacaParameter } from '../katalog/katalog.service.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
 
 /**
@@ -92,6 +93,8 @@ const PILIH = {
   pokok_tebus: true,
   bunga_tebus: true,
   kode_verifikasi: true,
+  tanggal_lelang: true,
+  hasil_lelang: true,
   jenis_barang: { select: { nama: true } },
   anggota: { select: { kode_anggota: true, nama_sesuai_ktp: true } },
   pembayaran_bunga: {
@@ -155,6 +158,10 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
             bunga: Number(t.bunga_tebus),
             biaya_tebus: Number(t.pokok_tebus) + Number(t.bunga_tebus),
           }
+        : null,
+    lelang:
+      t.status === 'dilelang'
+        ? rincianLelang(t, terbayar, t.tanggal_lelang, Number(t.hasil_lelang))
         : null,
     bukti_menunggu: t.bukti_pembayaran?.[0] ? keJsonBukti(t.bukti_pembayaran[0]) : null,
     ringkasan: {
@@ -404,6 +411,75 @@ export async function simpanBayar(
     metode,
     jatuh_tempo: iso(tempo),
   };
+}
+
+/**
+ * FR-21: kewajiban saat lelang = pokok + bunga bulan tertunggak (jatuh tempo yang sudah lewat)
+ * per tanggal lelang; selisih > 0 = kelebihan untuk anggota, < 0 = kekurangan.
+ */
+export function rincianLelang(t, terbayar, waktu, hasil) {
+  const pokok = Number(t.pinjaman_disetujui);
+  const tertunggak = bulanTertunggak(tanggalWib(t.tanggal_gadai), terbayar, tanggalWib(waktu));
+  const bunga = tertunggak * bungaBulanan(pokok, Number(t.bunga_persen));
+  return {
+    tanggal_lelang: isoWib(waktu),
+    hasil_lelang: hasil,
+    pokok,
+    bulan_tertunggak: tertunggak,
+    bunga_tertunggak: bunga,
+    kewajiban: pokok + bunga,
+    selisih: hasil - (pokok + bunga),
+  };
+}
+
+/**
+ * Tandai barang dilelang (FR-21, BR-04). Hanya Gadai Aktif yang Siap lelang pada tanggal lelang:
+ * tertunggak ≥ batas_lelang_bulan dan tidak ada bukti transfer Menunggu (BR-25).
+ * Status, tanggal & hasil lelang, dan jejak audit disimpan dalam satu transaksi basis data.
+ * @param {{ id: number, ip: string }} pelaku pengurus
+ * @param {{ tanggal_lelang: string, hasil_lelang: number }} body
+ * @throws {AppError} 404; 400 tanggal tidak setelah jatuh tempo; 409 belum siap lelang / bukti menunggu / bentrok
+ */
+export async function lelangTransaksi(pelaku, kode, { tanggal_lelang, hasil_lelang }) {
+  const t = await transaksiAktif(kode, 'tidak bisa dilelang');
+  if (tanggal_lelang <= iso(t.jatuh_tempo)) {
+    throw AppError.badRequest('Data yang dikirim belum sesuai.', [
+      {
+        field: 'tanggal_lelang',
+        message: `Tanggal lelang harus setelah jatuh tempo ${iso(t.jatuh_tempo)}.`,
+      },
+    ]);
+  }
+  const { batas_lelang_bulan: batas } = await bacaParameter(['batas_lelang_bulan']);
+  const waktu = waktuBayar(tanggal_lelang, new Date());
+
+  return prisma.$transaction(async (tx) => {
+    await tanpaBuktiMenunggu(tx, t);
+    const rincian = rincianLelang(t, await bulanTerbayar(tx, t.id), waktu, hasil_lelang);
+    if (rincian.bulan_tertunggak < batas) {
+      throw AppError.conflict(
+        `Belum siap lelang: tertunggak ${rincian.bulan_tertunggak} bulan per ${tanggal_lelang}, minimal ${batas} bulan.`,
+      );
+    }
+    // Syarat status & jatuh tempo lama di WHERE: bayar/tebus/lelang bersamaan → hanya satu lolos.
+    const { count } = await tx.transaksiGadai.updateMany({
+      where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+      data: { status: 'dilelang', tanggal_lelang: waktu, hasil_lelang: BigInt(hasil_lelang) },
+    });
+    if (count === 0) throw berubah();
+    await tx.jejakAudit.create({
+      data: {
+        entitas: 'TransaksiGadai',
+        entitas_id: t.id,
+        aksi: 'lelang',
+        nilai_lama: JSON.stringify({ status: 'gadai_aktif' }),
+        nilai_baru: JSON.stringify({ status: 'dilelang', ...rincian }),
+        pelaku_id: pelaku.id,
+        ip: pelaku.ip,
+      },
+    });
+    return { kode: t.kode, status: 'dilelang', ...rincian };
+  });
 }
 
 /**

@@ -5,6 +5,7 @@ import { validate } from '../../middlewares/validate.js';
 import {
   batalBody,
   kodeParams,
+  lelangBody,
   pembayaranBody,
   pembayaranParams,
   tagihanQuery,
@@ -14,6 +15,7 @@ import {
   getDetail,
   getTagihan,
   patchBatalPembayaran,
+  postLelang,
   postPembayaran,
   postTebus,
 } from './transaksi.controller.js';
@@ -37,6 +39,7 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *   GET  /api/v1/transaksi/:kode/tagihan     (pengurus) rincian biaya tebus per ?tanggal= (BR-05)
  *                                            (anggota pemilik) bunga/tebus per ?jenis=&jumlah_bulan=&tanggal= (FR-47)
  *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus (FR-15); 409 bila bukan Gadai Aktif
+ *   POST /api/v1/transaksi/:kode/lelang      (pengurus) tandai Dilelang bila Siap lelang + selisih (FR-21)
  *   PATCH /api/v1/transaksi/:kode/pembayaran/:id/batal (pengurus) batalkan pembayaran terakhir + alasan (FR-16)
  *   POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik) unggah bukti transfer (FR-47)
  */
@@ -63,6 +66,12 @@ router.post(
   postPembayaran,
 );
 
+router.post(
+  '/:kode/lelang',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: lelangBody }),
+  postLelang,
+);
 router.patch(
   '/:kode/pembayaran/:id/batal',
   requireRole('pengurus'),
