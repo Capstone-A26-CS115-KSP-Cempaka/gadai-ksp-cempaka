@@ -1,19 +1,22 @@
 import { Router } from 'express';
+import { requireAuth, requireRole } from '../../middlewares/auth.js';
+import { AppError } from '../../utils/AppError.js';
+import { getRingkasan, getTransaksiPemantauan } from './ringkasan.controller.js';
 
-/**
- * Modul: ringkasan
- * Penanggung jawab (Project Plan): Atfal
- *
- * Endpoint menurut DRAF kontrak API (PRD v2.3):
- *   Dasbor ringkasan Pemilik, rekap bulanan, ekspor, jejak audit (lihat Dokumen Kebutuhan)
- *
- * Pola file di folder ini:
- *   ringkasan.routes.js      -> daftar alamat + middleware (requireAuth, requireRole, validate)
- *   ringkasan.validation.js  -> skema Joi untuk body/params/query
- *   ringkasan.controller.js  -> membaca req, memanggil service, mengirim res
- *   ringkasan.service.js     -> logika bisnis + akses database (Prisma)
- * Lihat modul "health" sebagai contoh lengkap.
- */
 const router = Router();
+
+router.use(requireAuth);
+
+// Endpoint baca saja untuk Pemilik & Pengurus
+router.get('/', requireRole('pemilik', 'pengurus'), getRingkasan);
+router.get('/transaksi-pemantauan', requireRole('pemilik', 'pengurus'), getTransaksiPemantauan);
+
+// Tolak semua permintaan ubah data dari Pemilik dengan 403 Forbidden
+router.use((req, _res, next) => {
+  if (req.user?.peran === 'pemilik' || req.method !== 'GET') {
+    return next(AppError.forbidden('Peran Pemilik hanya memiliki akses baca (read-only).'));
+  }
+  return next();
+});
 
 export default router;
