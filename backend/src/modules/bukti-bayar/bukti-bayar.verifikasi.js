@@ -75,11 +75,16 @@ const sudahDiproses = () => AppError.conflict('Bukti ini sudah diverifikasi. Mua
 const tolakSaja = (pesan) => AppError.conflict(`${pesan} Tolak bukti ini dengan alasan.`);
 
 /** Notifikasi ke anggota pemilik transaksi; dilewati bila anggota belum punya akun. */
-function notifikasi(tx, penggunaId, judul, pesan) {
+function notifikasi(tx, penggunaId, kode, judul, pesan) {
   if (!penggunaId) return null;
-  // shortcut: tautan kosong sampai halaman Gadai Saya anggota ada; isi alamatnya setelah rutenya dibuat.
   return tx.notifikasi.create({
-    data: { pengguna_id: penggunaId, jenis: 'bukti_transfer', judul, pesan, tautan: null },
+    data: {
+      pengguna_id: penggunaId,
+      jenis: 'bukti_transfer',
+      judul,
+      pesan,
+      tautan: `/anggota/gadai/${kode}`,
+    },
   });
 }
 
@@ -122,6 +127,7 @@ export async function verifikasiBukti(penggunaId, id, body) {
       await notifikasi(
         tx,
         pemilik,
+        t.kode,
         'Bukti transfer ditolak',
         `Bukti ${b.kode} untuk ${t.kode} ditolak: ${body.alasan}`,
       );
@@ -168,6 +174,7 @@ export async function verifikasiBukti(penggunaId, id, body) {
       await notifikasi(
         tx,
         pemilik,
+        t.kode,
         'Bukti transfer diterima',
         b.jenis === 'bunga'
           ? `Pembayaran bunga ${t.kode} tercatat, kuitansi ${hasil.kuitansi}.`

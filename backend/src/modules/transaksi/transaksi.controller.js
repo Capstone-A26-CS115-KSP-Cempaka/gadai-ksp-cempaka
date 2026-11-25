@@ -1,3 +1,4 @@
+import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 import {
   catatPembayaran,
   detailTransaksi,
@@ -17,9 +18,9 @@ export async function getDetail(req, res, next) {
 /** POST /api/v1/transaksi/:kode/pembayaran (pengurus) */
 export async function postPembayaran(req, res, next) {
   try {
-    res
-      .status(201)
-      .json({ data: await catatPembayaran(req.user.id, req.validated.params.kode, req.body) });
+    const data = await catatPembayaran(req.user.id, req.validated.params.kode, req.body);
+    await kirimNotifikasi('pembayaran_tercatat', data.kuitansi);
+    res.status(201).json({ data });
   } catch (err) {
     next(err);
   }
@@ -39,7 +40,9 @@ export async function getTagihan(req, res, next) {
 /** POST /api/v1/transaksi/:kode/tebus (pengurus) */
 export async function postTebus(req, res, next) {
   try {
-    res.json({ data: await tebusTransaksi(req.validated.params.kode, req.body) });
+    const data = await tebusTransaksi(req.validated.params.kode, req.body);
+    await kirimNotifikasi('gadai_ditebus', data.kode);
+    res.json({ data });
   } catch (err) {
     next(err);
   }

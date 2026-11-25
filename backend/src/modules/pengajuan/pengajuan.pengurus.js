@@ -1,6 +1,7 @@
 import Joi from 'joi';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
+import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 import { PILIH, keJson } from './pengajuan.service.js';
 
 /**
@@ -75,7 +76,7 @@ export async function reviewPengajuan(penggunaId, kode, { aksi, alasan }) {
     if (!ada) throw AppError.notFound('Pengajuan tidak ditemukan.');
     throw AppError.conflict(`Pengajuan sudah berstatus ${ada.status}, tidak bisa direview.`);
   }
-  // TODO(Minggu 2): notifikasi ke anggota (FR-38).
+  await kirimNotifikasi(aksi === 'terima' ? 'pengajuan_diterima' : 'pengajuan_ditolak', kode);
   return detailPengajuan(kode);
 }
 

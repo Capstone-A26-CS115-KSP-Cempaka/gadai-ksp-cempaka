@@ -100,6 +100,7 @@ describe('PATCH /bukti-bayar/:id — terima', () => {
       tanggal_bayar: new Date('2026-12-07T17:00:00Z'),
     });
     expect(db.notifikasi.create.mock.calls[0][0].data).toMatchObject({
+      tautan: '/anggota/gadai/GD-2611-0005',
       pengguna_id: 40,
       judul: 'Bukti transfer diterima',
     });
