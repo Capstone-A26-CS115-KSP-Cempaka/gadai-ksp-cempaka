@@ -72,7 +72,7 @@ function CariTransaksi({ awal }) {
   );
 }
 
-function FormBayar({ t, onTercatat }) {
+function FormBayar({ t, onTercatat, onGagal }) {
   const [bulan, setBulan] = useState(1);
   const [tanggal, setTanggal] = useState(hariIniWib);
   const [metode, setMetode] = useState('tunai');
@@ -90,6 +90,7 @@ function FormBayar({ t, onTercatat }) {
       setBulan(1);
     } catch (err) {
       setGalat(err.message);
+      onGagal();
     } finally {
       setProses(false);
     }
@@ -162,9 +163,8 @@ function FormBayar({ t, onTercatat }) {
   );
 }
 
-/** Pratinjau kuitansi di latar abu-abu + tombol Cetak (Figma "22 Kuitansi" → Viewer). */
 /** FR-15: rincian biaya tebus per tanggal (dari back-end) → konfirmasi → Ditebus. */
-function FormTebus({ t, onDitebus }) {
+function FormTebus({ t, onDitebus, onGagal }) {
   const [tanggal, setTanggal] = useState(hariIniWib);
   const [metode, setMetode] = useState('tunai');
   const [hasil, setHasil] = useState(null);
@@ -194,6 +194,7 @@ function FormTebus({ t, onDitebus }) {
     } catch (err) {
       setGalat(err.message);
       setProses(false);
+      onGagal();
     }
   };
 
@@ -321,6 +322,11 @@ export function PembayaranPage() {
     );
   }, [kode]);
   useEffect(muatDetail, [muatDetail]);
+  // Gagal simpan (mis. 409 karena bukti baru masuk): muat ulang detail & angka tab Bukti menunggu.
+  const segarkan = () => {
+    muatDetail();
+    setSegar((s) => s + 1);
+  };
 
   // Daftar bukti Menunggu untuk tab Bukti menunggu (dan angkanya); `segar` berubah → muat ulang.
   useEffect(() => {
@@ -368,7 +374,7 @@ export function PembayaranPage() {
   return (
     <div className="space-y-4">
       <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
-      <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full bg-white p-1">
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-3xl bg-white p-1 sm:flex sm:rounded-full">
         {[
           ['catat', 'Catat bayar bunga'],
           ['tebus', 'Penebusan'],
@@ -381,7 +387,7 @@ export function PembayaranPage() {
             aria-selected={tab === nilai}
             onClick={() => setTab(nilai)}
             className={cn(
-              'min-h-11 flex-1 rounded-full px-4 text-sm font-semibold whitespace-nowrap',
+              'min-h-11 flex-1 rounded-full px-2 text-sm font-semibold whitespace-nowrap sm:px-4',
               tab === nilai ? warna.gelap : 'text-[#667085]',
             )}
           >
@@ -462,6 +468,7 @@ export function PembayaranPage() {
                   (aktif ? (
                     <FormBayar
                       t={t}
+                      onGagal={segarkan}
                       onTercatat={(k) => {
                         setTerakhir(k);
                         muatDetail();
@@ -488,6 +495,7 @@ export function PembayaranPage() {
                 {pesanBukti || (
                   <FormTebus
                     t={t}
+                    onGagal={segarkan}
                     onDitebus={(h) => {
                       setHasilTebus(h);
                       muatDetail();

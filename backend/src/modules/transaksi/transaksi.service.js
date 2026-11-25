@@ -205,6 +205,8 @@ async function transaksiAktif(kode, akibat) {
  * basi dan pembayaran bisa tercatat dua kali. Dicek di dalam `tx`, bersama simpanannya.
  */
 async function tanpaBuktiMenunggu(tx, t) {
+  // Kunci baris gadai dulu: unggah bukti juga mengunci baris ini, jadi keduanya bergantian.
+  await tx.$queryRaw`SELECT id FROM TransaksiGadai WITH (UPDLOCK, ROWLOCK) WHERE id = ${t.id}`;
   const b = await tx.buktiPembayaran.findFirst({
     where: { transaksi_id: t.id, status: 'menunggu' },
     select: { kode: true },
