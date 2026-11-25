@@ -503,6 +503,33 @@ paths:
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: transaksi bukan Gadai Aktif (mis. Ditebus), atau dicatat bersamaan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /notifikasi:
+    get:
+      summary: Notifikasi milik akun yang masuk + jumlah belum dibaca (FR-38)
+      tags: [Notifikasi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Maksimal 100 terbaru. Untuk anggota, pengingat jatuh tempo (≤ ambang_jatuh_tempo_hari) dibuat saat ini dipanggil, satu kali per jatuh tempo.
+      responses:
+        '200': { description: Terbaru dulu, content: { application/json: { example: { belum_dibaca: 1, data: [{ id: 5, jenis: pengajuan_diterima, judul: Pengajuan diterima, pesan: Silakan datang ke koperasi paling lambat 9 Nov 2026 dengan membawa barang dan dokumen. Sebutkan nomor PG-2611-0020., tautan: /anggota/pengajuan/PG-2611-0020, dibaca: false, dibuat_pada: '2026-11-02T07:12:00.000Z' }] } } } }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /notifikasi/dibaca:
+    patch:
+      summary: Tandai semua notifikasi sendiri sudah dibaca (A05)
+      tags: [Notifikasi]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { example: { ditandai: 4 } } } }
+  /notifikasi/{id}/dibaca:
+    patch:
+      summary: Tandai satu notifikasi sendiri sudah dibaca (FR-38)
+      tags: [Notifikasi]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: OK, content: { application/json: { example: { id: 5, dibaca: true } } } }
+        '404': { description: Tidak ada atau milik akun lain, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /master-data/{entitas}:
     parameters:
       - { in: path, name: entitas, required: true, schema: { type: string, enum: [merek, model, nilai-acuan] } }

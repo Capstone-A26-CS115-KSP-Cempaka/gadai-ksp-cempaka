@@ -1,4 +1,5 @@
 import { daftarAnggota, detailAnggota, verifikasiAnggota } from './anggota.service.js';
+import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 
 export async function getDaftar(req, res, next) {
   try {
@@ -18,7 +19,13 @@ export async function getDetail(req, res, next) {
 
 export async function patchVerifikasi(req, res, next) {
   try {
-    res.json({ data: await verifikasiAnggota(req.validated.params.id, req.body, req.user.id) });
+    const { id } = req.validated.params;
+    const data = await verifikasiAnggota(id, req.body, req.user.id);
+    await kirimNotifikasi(
+      req.body.aksi === 'terima' ? 'pendaftaran_diterima' : 'pendaftaran_ditolak',
+      id,
+    );
+    res.json({ data });
   } catch (err) {
     next(err);
   }

@@ -1,3 +1,4 @@
+import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 import { catatPembayaran, detailTransaksi } from './transaksi.service.js';
 
 /** GET /api/v1/transaksi/:kode (pengurus) */
@@ -12,9 +13,9 @@ export async function getDetail(req, res, next) {
 /** POST /api/v1/transaksi/:kode/pembayaran (pengurus) */
 export async function postPembayaran(req, res, next) {
   try {
-    res
-      .status(201)
-      .json({ data: await catatPembayaran(req.user.id, req.validated.params.kode, req.body) });
+    const data = await catatPembayaran(req.user.id, req.validated.params.kode, req.body);
+    await kirimNotifikasi('pembayaran_tercatat', data.kuitansi);
+    res.status(201).json({ data });
   } catch (err) {
     next(err);
   }
