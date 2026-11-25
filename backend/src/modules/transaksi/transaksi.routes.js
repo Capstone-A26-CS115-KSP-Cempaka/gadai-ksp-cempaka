@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.js';
 import { validate } from '../../middlewares/validate.js';
-import { kodeParams, pembayaranBody } from './transaksi.validation.js';
-import { getDetail, postPembayaran } from './transaksi.controller.js';
+import { kodeParams, pembayaranBody, tagihanQuery, tebusBody } from './transaksi.validation.js';
+import { getDetail, getTagihan, postPembayaran, postTebus } from './transaksi.controller.js';
 
 /**
  * Modul: transaksi
@@ -12,10 +12,11 @@ import { getDetail, postPembayaran } from './transaksi.controller.js';
  *   GET  /api/v1/transaksi/:kode             (pengurus) detail + riwayat pembayaran (FR-14)
  *   POST /api/v1/transaksi/:kode/pembayaran  (pengurus) catat bayar bunga + kuitansi KW (FR-13)
  *        400 VALIDASI_GAGAL, 404 TIDAK_DITEMUKAN, 409 KONFLIK (bukan Gadai Aktif / bentrok)
+ *   GET  /api/v1/transaksi/:kode/tagihan     (pengurus) rincian biaya tebus per ?tanggal= (BR-05)
+ *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus (FR-15); 409 bila bukan Gadai Aktif
  *
  * Menurut DRAF kontrak API (PRD v2.3), menyusul:
- *   POST /api/v1/transaksi/:kode/tebus  (pengurus)
- *   GET  /api/v1/transaksi/:kode/tagihan  (anggota pemilik transaksi)
+ *   GET  /api/v1/transaksi/:kode/tagihan  versi anggota pemilik transaksi
  */
 const router = Router();
 
@@ -27,5 +28,8 @@ router.post(
   validate({ params: kodeParams, body: pembayaranBody }),
   postPembayaran,
 );
+
+router.get('/:kode/tagihan', validate({ params: kodeParams, query: tagihanQuery }), getTagihan);
+router.post('/:kode/tebus', validate({ params: kodeParams, body: tebusBody }), postTebus);
 
 export default router;
