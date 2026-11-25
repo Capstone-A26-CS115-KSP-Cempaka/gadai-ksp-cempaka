@@ -362,6 +362,8 @@ paths:
         Hanya anggota berstatus aktif (dibaca dari database). Estimasi dihitung ulang di server
         dan disimpan sebagai snapshot. Maksimal pengajuan Diajukan/Diterima sekaligus mengikuti
         parameter maks_pengajuan_aktif (3). Isi berkas dicek dari byte awalnya.
+        Pengajuan Diterima yang lewat batas_kedatangan diubah jadi Kedaluwarsa sebelum dihitung,
+        jadi tidak mengurangi kuota (BR-13).
       requestBody:
         required: true
         content:
@@ -395,7 +397,10 @@ paths:
       summary: Daftar pengajuan milik anggota yang masuk (A08)
       tags: [Pengajuan]
       security: [{ bearerAuth: [] }]
-      description: Daftar untuk pengurus/pemilik belum tersedia.
+      description: |
+        Pengajuan Diterima yang lewat batas_kedatangan (hari ke-7, 23.59 WIB) diubah jadi
+        kedaluwarsa saat daftar/detail dibuka, sekali beserta notifikasi pengajuan_kedaluwarsa.
+        Berlaku juga untuk daftar, detail, dan peninjauan oleh pengurus (peninjauan → 409).
       responses:
         '200':
           description: Terbaru dulu

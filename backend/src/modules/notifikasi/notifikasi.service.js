@@ -108,7 +108,6 @@ const JENIS = {
       kePengajuan(p),
     ],
   ],
-  // TODO(menunggu Daniel): dipanggil saat kedaluwarsa otomatis (FR-40) dibuat.
   pengajuan_kedaluwarsa: [
     'pengajuan',
     (p) => [
