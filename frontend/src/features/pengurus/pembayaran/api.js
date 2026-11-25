@@ -12,3 +12,15 @@ export async function catatPembayaran(kode, body) {
   const { data } = await api.post(`/transaksi/${kode}/pembayaran`, body);
   return data.data;
 }
+
+/** Rincian biaya tebus pada tanggal itu (BR-05). @param {string} tanggal 'YYYY-MM-DD' */
+export async function ambilTagihanTebus(kode, tanggal) {
+  const { data } = await api.get(`/transaksi/${kode}/tagihan`, { params: { tanggal } });
+  return data.data;
+}
+
+/** @param {{ tanggal_tebus: string, metode: 'tunai'|'transfer' }} body */
+export async function tebusTransaksi(kode, body) {
+  const { data } = await api.post(`/transaksi/${kode}/tebus`, body);
+  return data.data;
+}
