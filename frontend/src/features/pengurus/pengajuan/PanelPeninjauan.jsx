@@ -12,8 +12,11 @@ const masukan =
 /**
  * FR-36: cek fisik di kantor (pengajuan Diterima) → Simpan membuat transaksi GD, atau Tolak.
  * Setelah tersimpan menampilkan ringkasan siap cetak.
+ * Gadai langsung (FR-06) memakai panel yang sama dengan `simpan` sendiri dan tanpa Tolak.
+ * @param {{ pengajuan: { kode?: string, pinjaman_diminta: number, pinjaman_min: number, pinjaman_maks: number },
+ *   onSelesai: Function, simpan?: (body: object) => Promise<{ transaksi: object|null }>, bisaTolak?: boolean }} p
  */
-export function PanelPeninjauan({ pengajuan, onSelesai }) {
+export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true }) {
   const [pinjaman, setPinjaman] = useState(String(pengajuan.pinjaman_diminta));
   const [lokasi, setLokasi] = useState('');
   const [grade, setGrade] = useState('A');
@@ -32,7 +35,9 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
     setProses(true);
     setGalat('');
     try {
-      const { data } = await api.post(`/pengajuan/${pengajuan.kode}/peninjauan`, body);
+      const data = simpan
+        ? await simpan(body)
+        : (await api.post(`/pengajuan/${pengajuan.kode}/peninjauan`, body)).data;
       if (data.transaksi) setHasil(data.transaksi);
       onSelesai(data);
     } catch (e) {
@@ -160,10 +165,16 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
 
       {galat && <Alert variant="error">{galat}</Alert>}
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <button onClick={() => setTolak(!tolak)} disabled={proses} className={cn(pill, warna.soft)}>
-          {tolak ? 'Batal' : 'Tolak'}
-        </button>
+      <div className={cn('grid gap-2.5', bisaTolak && 'grid-cols-2')}>
+        {bisaTolak && (
+          <button
+            onClick={() => setTolak(!tolak)}
+            disabled={proses}
+            className={cn(pill, warna.soft)}
+          >
+            {tolak ? 'Batal' : 'Tolak'}
+          </button>
+        )}
         {tolak ? (
           <button
             onClick={() => kirim({ aksi: 'tolak', alasan: alasan.trim() })}
