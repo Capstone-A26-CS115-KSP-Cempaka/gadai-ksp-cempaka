@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Loader2, ReceiptText, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Modal } from '@/components/ui/modal';
+import { TombolDokumen } from '@/features/anggota/TombolDokumen';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -435,6 +436,13 @@ export function PembayaranPage() {
                 {label}
               </span>
             </div>
+            <TombolDokumen
+              kode={t.kode}
+              jenis="surat-gadai"
+              className={cn(pill, warna.soft, 'px-4')}
+            >
+              Cetak / Unduh surat gadai
+            </TombolDokumen>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
               {[
                 ['Pinjaman', formatRupiah(t.pinjaman)],

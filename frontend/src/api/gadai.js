@@ -23,6 +23,17 @@ export async function ambilTagihan(kode, params) {
   return data;
 }
 
+/**
+ * GET /api/v1/transaksi/:kode/dokumen/:jenis
+ * @param {'surat-gadai'|'kuitansi-bayar'|'kuitansi-tebus'} jenis
+ * @param {string} [kuitansi] nomor KW, wajib untuk kuitansi-bayar
+ * @returns {Promise<string>} HTML siap cetak
+ */
+export async function ambilDokumen(kode, jenis, kuitansi) {
+  const { data } = await api.get(`/transaksi/${kode}/dokumen/${jenis}`, { params: { kuitansi } });
+  return data;
+}
+
 /** GET /api/v1/rekening-koperasi: rekening tujuan yang aktif. */
 export async function ambilRekening() {
   const { data } = await api.get('/rekening-koperasi');

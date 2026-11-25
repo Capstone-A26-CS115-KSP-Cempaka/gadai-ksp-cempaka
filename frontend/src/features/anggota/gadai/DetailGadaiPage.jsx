@@ -6,10 +6,14 @@ import { Button } from '@/components/ui/button';
 import { ambilBuktiSaya, ambilDetailGadai } from '@/api/gadai';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { TombolDokumen } from '../TombolDokumen';
 import { useJudul } from '../useJudul';
 import { LencanaGadai, TombolBayar } from './GadaiSayaPage';
 import { RiwayatBukti } from './RiwayatBukti';
 import { WARNA_BULAN, rincianTebus, teksBulan } from './status';
+
+const TOMBOL_DOKUMEN =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60';
 
 /**
  * A11 Detail Gadai: data pinjaman, biaya tebus, jadwal bunga, riwayat bayar & bukti (FR-39, FR-14, FR-49, BR-05).
@@ -96,6 +100,16 @@ export function DetailGadaiPage() {
               </div>
             ))}
           </dl>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <TombolDokumen kode={g.kode} jenis="surat-gadai" className={TOMBOL_DOKUMEN}>
+              Surat gadai
+            </TombolDokumen>
+            {g.tanggal_tebus && (
+              <TombolDokumen kode={g.kode} jenis="kuitansi-tebus" className={TOMBOL_DOKUMEN}>
+                Kuitansi tebus
+              </TombolDokumen>
+            )}
+          </div>
         </div>
 
         {aktif && (
@@ -161,8 +175,8 @@ export function DetailGadaiPage() {
           )}
           <ul className="mt-2 divide-y divide-border text-sm">
             {g.riwayat.map((b) => (
-              <li key={b.kode_kuitansi} className="flex justify-between gap-4 py-3">
-                <span className="min-w-0">
+              <li key={b.kode_kuitansi} className="flex items-center justify-between gap-3 py-3">
+                <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Bunga bulan ke-{teksBulan(b)}</span>
                   <span className="block text-xs text-muted-foreground">
                     {formatTanggal(b.tanggal_bayar)} · {b.kode_kuitansi} ·{' '}
@@ -170,6 +184,13 @@ export function DetailGadaiPage() {
                   </span>
                 </span>
                 <span className="font-semibold whitespace-nowrap">{formatRupiah(b.nominal)}</span>
+                <TombolDokumen
+                  kode={g.kode}
+                  jenis="kuitansi-bayar"
+                  kuitansi={b.kode_kuitansi}
+                  label={`Cetak / Unduh kuitansi ${b.kode_kuitansi}`}
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+                />
               </li>
             ))}
           </ul>
