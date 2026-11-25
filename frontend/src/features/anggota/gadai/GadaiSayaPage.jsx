@@ -82,6 +82,10 @@ function RincianAktif({ g }) {
         </span>
         <span className="font-semibold">{formatTanggal(g.jatuh_tempo)}</span>
       </p>
+      <p className="flex justify-between gap-3 text-sm">
+        <span className="text-muted-foreground">Tagihan bunga</span>
+        <span className="font-semibold">{formatRupiah(g.tagihan_bunga)}</span>
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary p-4 text-white">
         <div>
           <p className="text-xs text-white/70">Biaya tebus hari ini</p>
