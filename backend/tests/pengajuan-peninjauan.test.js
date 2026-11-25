@@ -11,6 +11,10 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+// Kedaluwarsa otomatis dites terpisah di pengajuan-kedaluwarsa.test.js.
+vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', () => ({
+  tandaiKedaluwarsa: vi.fn(),
+}));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');

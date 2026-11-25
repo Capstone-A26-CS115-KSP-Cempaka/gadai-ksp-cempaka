@@ -1,7 +1,9 @@
 import Joi from 'joi';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
+import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 import { PILIH, keJson } from './pengajuan.service.js';
+import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
 
 /**
  * Pengajuan sisi pengurus: daftar, detail, review terima/tolak (FR-35, BR-11, BR-13).
@@ -38,6 +40,7 @@ export function batasKedatangan(diterima, hari = 7) {
 }
 
 export async function daftarPengajuan({ status }) {
+  await tandaiKedaluwarsa();
   const baris = await prisma.pengajuanGadai.findMany({
     where: status ? { status } : {},
     orderBy: { diajukan_pada: 'desc' },
@@ -47,6 +50,7 @@ export async function daftarPengajuan({ status }) {
 }
 
 export async function detailPengajuan(kode) {
+  await tandaiKedaluwarsa({ kode });
   const p = await prisma.pengajuanGadai.findUnique({ where: { kode }, select: PILIH_PENGURUS });
   if (!p) throw AppError.notFound('Pengajuan tidak ditemukan.');
   return keJsonPengurus(p);
@@ -75,7 +79,7 @@ export async function reviewPengajuan(penggunaId, kode, { aksi, alasan }) {
     if (!ada) throw AppError.notFound('Pengajuan tidak ditemukan.');
     throw AppError.conflict(`Pengajuan sudah berstatus ${ada.status}, tidak bisa direview.`);
   }
-  // TODO(Minggu 2): notifikasi ke anggota (FR-38).
+  await kirimNotifikasi(aksi === 'terima' ? 'pengajuan_diterima' : 'pengajuan_ditolak', kode);
   return detailPengajuan(kode);
 }
 

@@ -6,6 +6,7 @@ import { jenisBerkas } from '../../utils/jenisBerkas.js';
 import { awalanKode, kodeBerikutnya } from '../../utils/kodeDokumen.js';
 import { ambilBerkasPrivat } from '../berkas/berkas.service.js';
 import { acuanBarang, bacaParameter } from '../katalog/katalog.service.js';
+import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
 
 /**
  * Logika pengajuan gadai sisi anggota: buat, daftar, detail, batal (FR-34, FR-35, BR-11 – BR-16).
@@ -74,6 +75,7 @@ export async function buatPengajuan(penggunaId, data, berkas) {
   }
 
   const { maks_pengajuan_aktif: maksAktif } = await bacaParameter(['maks_pengajuan_aktif']);
+  await tandaiKedaluwarsa({ anggota_id: anggota.id }); // yang kedaluwarsa tidak dihitung kuota
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -226,6 +228,7 @@ export const keJson = (p) => ({
  */
 export async function daftarPengajuanSaya(penggunaId) {
   const anggota = await anggotaDari(penggunaId);
+  await tandaiKedaluwarsa({ anggota_id: anggota.id });
   const baris = await prisma.pengajuanGadai.findMany({
     where: { anggota_id: anggota.id },
     orderBy: { diajukan_pada: 'desc' },
@@ -244,6 +247,7 @@ export async function daftarPengajuanSaya(penggunaId) {
  */
 export async function detailPengajuanSaya(penggunaId, kode) {
   const anggota = await anggotaDari(penggunaId);
+  await tandaiKedaluwarsa({ kode, anggota_id: anggota.id });
   const p = await prisma.pengajuanGadai.findFirst({
     where: { kode, anggota_id: anggota.id },
     select: PILIH,

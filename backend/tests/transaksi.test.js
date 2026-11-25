@@ -6,6 +6,8 @@ import jwt from 'jsonwebtoken';
 const db = vi.hoisted(() => ({
   transaksiGadai: { findUnique: vi.fn(), updateMany: vi.fn() },
   pembayaranBunga: { aggregate: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+  buktiPembayaran: { findFirst: vi.fn() },
+  $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
@@ -23,6 +25,7 @@ const KODE = 'GD-2611-0005';
 // Digadai 10 Nov 2026 10.00 WIB, pinjaman Rp3.500.000, bunga 2%.
 const transaksi = (ubah = {}) => ({
   id: 99,
+  kode: KODE,
   status: 'gadai_aktif',
   tanggal_gadai: new Date('2026-11-10T03:00:00Z'),
   jatuh_tempo: new Date('2026-12-10T00:00:00Z'),
@@ -46,6 +49,7 @@ beforeEach(() => {
   db.pembayaranBunga.aggregate.mockResolvedValue({ _max: { bulan_sampai: null } });
   db.pembayaranBunga.findFirst.mockResolvedValue(null);
   db.pembayaranBunga.create.mockResolvedValue({});
+  db.buktiPembayaran.findFirst.mockResolvedValue(null);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -123,6 +127,15 @@ describe('POST /transaksi/:kode/pembayaran', () => {
     db.transaksiGadai.updateMany.mockResolvedValue({ count: 0 });
     const res = await bayar({ jumlah_bulan: 1 });
     expect(res.status).toBe(409);
+    expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
+  });
+
+  it('masih ada bukti transfer Menunggu → 409, tunai tidak dicatat', async () => {
+    db.buktiPembayaran.findFirst.mockResolvedValue({ kode: 'BP-2612-0001' });
+    const res = await bayar({ jumlah_bulan: 1 });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toContain('BP-2612-0001');
+    expect(db.transaksiGadai.updateMany).not.toHaveBeenCalled();
     expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
   });
 
@@ -364,6 +377,14 @@ describe('Penebusan (FR-15, BR-05)', () => {
     expect((await tebus()).status).toBe(409);
   });
 
+  it('masih ada bukti transfer Menunggu → 409, tidak ditebus', async () => {
+    db.buktiPembayaran.findFirst.mockResolvedValue({ kode: 'BP-2612-0001' });
+    const res = await tebus({ metode: 'tunai' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toContain('BP-2612-0001');
+    expect(db.transaksiGadai.updateMany).not.toHaveBeenCalled();
+  });
+
   it.each([
     [{ tanggal_tebus: '2026-11-09' }, 'tanggal_tebus'],
     [{ tanggal_tebus: '2026-12-10' }, 'tanggal_tebus'],
@@ -377,7 +398,7 @@ describe('Penebusan (FR-15, BR-05)', () => {
 
   it('anggota → 403; kode tidak ada → 404', async () => {
     expect((await tebus({}, 'anggota')).status).toBe(403);
-    expect((await tagihan('', 'anggota')).status).toBe(403);
+    expect((await tagihan('', 'pemilik')).status).toBe(403);
     db.transaksiGadai.findUnique.mockResolvedValue(null);
     expect((await tebus()).status).toBe(404);
   });
