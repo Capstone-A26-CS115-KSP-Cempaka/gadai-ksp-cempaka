@@ -63,7 +63,10 @@ beforeEach(() => {
   db.notifikasi.findMany.mockResolvedValue([]);
   db.notifikasi.count.mockResolvedValue(0);
   db.transaksiGadai.findMany.mockResolvedValue([]);
-  db.parameterGadai.findMany.mockResolvedValue([{ kunci: 'ambang_jatuh_tempo_hari', nilai: '7' }]);
+  db.parameterGadai.findMany.mockResolvedValue([
+    { kunci: 'ambang_jatuh_tempo_hari', nilai: '7' },
+    { kunci: 'batas_kedatangan_hari', nilai: '7' },
+  ]);
 });
 afterEach(() => {
   vi.useRealTimers();

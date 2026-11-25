@@ -22,7 +22,8 @@ export function ringkas(teks) {
 /**
  * Membuat eskalasi dari satu percakapan ber-intent keluhan. Aman dipanggil ulang: satu percakapan
  * hanya punya satu eskalasi, dan yang sudah ditindaklanjuti tidak kembali menjadi baru.
- * TODO(menunggu Danillah): dipanggil POST /asisten/chat setelah intent keluhan dari layanan AI tersedia.
+ * TODO(menunggu Danillah): dipanggil POST /asisten/chat setelah anggota menekan "Teruskan ke Pengurus",
+ * bukan otomatis (keputusan PR #47).
  * @param {import('@prisma/client').Prisma.TransactionClient} tx transaksi yang menyimpan percakapannya
  * @param {number} percakapanId
  * @param {string} keluhan teks keluhan anggota

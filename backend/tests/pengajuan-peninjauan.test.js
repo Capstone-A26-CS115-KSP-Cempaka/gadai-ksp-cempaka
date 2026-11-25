@@ -112,23 +112,29 @@ describe('POST /pengajuan/:kode/peninjauan — simpan', () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
-  it('di atas maks tanpa konfirmasi → 400 berisi peringatan', async () => {
-    const res = await simpan({ pinjaman_disetujui: 4_500_000 });
-    expect(res.status).toBe(400);
-    expect(res.body.error.details[0].field).toBe('konfirmasi_di_atas_maks');
+  // Pengajuan online: diminta ≤ maks (CHECK pengajuan) dan disetujui ≤ diminta (CHECK transaksi),
+  // jadi di atas maks tidak mungkin di sini; jalur BR-08 dites di gadai-langsung.test.js.
+  it('melebihi pinjaman yang diminta → 400, walau dengan konfirmasi', async () => {
+    for (const ubah of [
+      { pinjaman_disetujui: 3_600_000 },
+      { pinjaman_disetujui: 4_500_000, konfirmasi_di_atas_maks: true },
+    ]) {
+      const res = await simpan(ubah);
+      expect(res.status).toBe(400);
+      expect(res.body.error.details[0]).toMatchObject({
+        field: 'pinjaman_disetujui',
+        message: expect.stringMatching(
+          /tidak boleh melebihi yang diminta anggota \(Rp3\.500\.000\)/,
+        ),
+      });
+    }
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
-  it('di atas maks dengan konfirmasi → 201 + jejak audit', async () => {
-    const res = await simpan({ pinjaman_disetujui: 4_500_000, konfirmasi_di_atas_maks: true });
+  it('di bawah yang diminta boleh → 201', async () => {
+    const res = await simpan({ pinjaman_disetujui: 3_000_000 });
     expect(res.status).toBe(201);
-    expect(res.body.transaksi.di_atas_maks).toBe(true);
-    expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
-      entitas: 'TransaksiGadai',
-      entitas_id: 99,
-      aksi: 'pinjaman_di_atas_maks',
-      pelaku_id: 7,
-    });
+    expect(res.body.transaksi.pinjaman_disetujui).toBe(3_000_000);
   });
 
   it('status bukan Diterima → 409', async () => {

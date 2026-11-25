@@ -4,7 +4,6 @@ import { LogOut, Menu, X } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { api } from '@/api/axios';
 import { ambilProfil } from '@/api/auth';
-import { ambilEskalasi } from '@/api/eskalasi';
 import { useAuth } from '@/features/auth/AuthContext';
 import { cn } from '@/lib/utils';
 import { getPendaftaran } from './verifikasi/api';
@@ -14,7 +13,6 @@ const HITUNG = {
   pendaftaran: () => getPendaftaran('menunggu').then((d) => d.length),
   pengajuan: () =>
     api.get('/pengajuan', { params: { status: 'diajukan' } }).then((r) => r.data.pengajuan.length),
-  eskalasi: () => ambilEskalasi('baru').then((d) => d.length),
 };
 
 /**

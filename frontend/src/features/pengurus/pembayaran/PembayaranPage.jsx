@@ -4,7 +4,7 @@ import { Loader2, ReceiptText, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Modal } from '@/components/ui/modal';
 import { useJudul } from '@/features/anggota/useJudul';
-import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
+import { formatPersen, formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import {
@@ -17,6 +17,8 @@ import {
 import { barisBayar, barisTebus } from './kuitansi';
 import { PratinjauKuitansi } from './KuitansiDokumen';
 import { TabBukti } from './TabBukti';
+import { KoreksiTransaksi } from './KoreksiTransaksi';
+import { RincianLelang } from '../pemantauan/Lelang';
 import { BatalPembayaran } from './BatalPembayaran';
 
 /**
@@ -438,7 +440,7 @@ export function PembayaranPage() {
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
               {[
                 ['Pinjaman', formatRupiah(t.pinjaman)],
-                [`Bunga ${t.bunga_persen}%/bulan`, formatRupiah(t.bunga_per_bulan)],
+                [`Bunga ${formatPersen(t.bunga_persen)}/bulan`, formatRupiah(t.bunga_per_bulan)],
                 ['Tanggal gadai', formatTanggal(t.tanggal_gadai)],
                 [
                   aktif ? 'Jatuh tempo' : 'Tanggal tebus',
@@ -456,6 +458,8 @@ export function PembayaranPage() {
             {t.ringkasan.bulan_tertunggak > 0 && (
               <Alert variant="error">Menunggak {t.ringkasan.bulan_tertunggak} bulan.</Alert>
             )}
+            {aktif && <KoreksiTransaksi t={t} onDikoreksi={muatDetail} />}
+            {t.lelang && <RincianLelang r={t.lelang} />}
           </section>
 
           {tab === 'catat' && (
