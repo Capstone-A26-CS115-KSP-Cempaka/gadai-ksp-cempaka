@@ -11,7 +11,6 @@ import { WARNA_BULAN, lencanaGadai, rincianTebus, ruasBulan } from './status';
 /**
  * A10 Gadai Saya: daftar gadai milik anggota per status (FR-39, BR-05).
  * Modul: anggota · Penanggung jawab: Hafizh
- * Tombol "Bayar via transfer" (FR-47) menyusul bersama fiturnya.
  */
 
 const TAB = [
@@ -42,6 +41,21 @@ function Kotak({ judul, nilai }) {
       <p className="text-xs text-muted-foreground">{judul}</p>
       <p className="font-heading font-bold">{nilai}</p>
     </div>
+  );
+}
+
+/** Tombol menuju A15; berubah jadi penanda saat bukti masih menunggu (BR-24). */
+export function TombolBayar({ gadai: g }) {
+  return (
+    <Link
+      to={`/anggota/gadai/${g.kode}/bayar`}
+      className={cn(
+        'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold',
+        g.bukti_menunggu ? 'bg-warning/20 text-white' : 'bg-primary text-primary-foreground',
+      )}
+    >
+      {g.bukti_menunggu ? 'Bukti menunggu verifikasi' : 'Bayar via transfer'}
+    </Link>
   );
 }
 
@@ -94,7 +108,10 @@ function RincianAktif({ g }) {
           </p>
           <p className="text-xs text-white/70">{rincianTebus(g)}</p>
         </div>
-        <TautanDetail kode={g.kode} kelas="bg-white/10 hover:bg-white/20" />
+        <div className="flex flex-wrap gap-2">
+          <TombolBayar gadai={g} />
+          <TautanDetail kode={g.kode} kelas="bg-white/10 hover:bg-white/20" />
+        </div>
       </div>
     </>
   );
@@ -197,8 +214,8 @@ export function GadaiSayaPage() {
 
       <p className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-sm">
         <Lock className="size-4 shrink-0 text-blue-600" aria-hidden />
-        Bayar bunga atau tebus tunai di kantor koperasi. Pembayaran tampil di sini setelah dicatat
-        Pengurus.
+        Bayar bunga atau tebus tunai di kantor, atau transfer ke rekening koperasi lalu unggah bukti
+        di aplikasi. Pembayaran transfer tercatat setelah diverifikasi Pengurus.
       </p>
     </section>
   );

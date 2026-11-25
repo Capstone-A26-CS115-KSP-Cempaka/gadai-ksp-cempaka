@@ -1,0 +1,60 @@
+import { useCallback } from 'react';
+import { ambilGambarBukti } from '@/api/gadai';
+import { formatRupiah, formatTanggal } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { Gambar } from '../Gambar';
+import { teksBulan } from './status';
+
+/**
+ * Riwayat bukti transfer satu gadai: status, alasan tolak, kuitansi (FR-49), dipakai A11 & A15.
+ * Modul: anggota · Penanggung jawab: Hafizh
+ */
+
+const STATUS = {
+  menunggu: { label: 'Menunggu', kelas: 'bg-warning/10 text-warning' },
+  diterima: { label: 'Diterima', kelas: 'bg-success/10 text-success' },
+  ditolak: { label: 'Ditolak', kelas: 'bg-destructive/10 text-destructive' },
+};
+
+const keterangan = (b) => (b.jenis === 'tebus' ? 'Tebus' : `Bunga bulan ke-${teksBulan(b)}`);
+
+function GambarBukti({ id, kode }) {
+  const ambil = useCallback((signal) => ambilGambarBukti(id, signal), [id]);
+  return <Gambar ambil={ambil} alt={`Bukti ${kode}`} className="h-36 w-full bg-background" pas />;
+}
+
+/** @param {{ bukti: object[] }} props item dari GET /bukti-bayar, terbaru dulu */
+export function RiwayatBukti({ bukti }) {
+  if (!bukti.length) {
+    return <p className="mt-3 text-sm text-muted-foreground">Belum ada bukti transfer.</p>;
+  }
+  return (
+    <ul className="mt-3 space-y-2">
+      {bukti.map((b) => (
+        <li key={b.id} className="space-y-1 rounded-xl bg-muted p-3 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-success">{b.kode}</span>
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                STATUS[b.status].kelas,
+              )}
+            >
+              <span className="size-1.5 rounded-full bg-current" aria-hidden />
+              {STATUS[b.status].label}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {formatTanggal(b.tanggal_transfer)} · {keterangan(b)} ·{' '}
+            {formatRupiah(b.nominal_transfer)}
+          </p>
+          {b.status === 'ditolak' && b.alasan_tolak && (
+            <p className="text-xs break-words text-destructive">Alasan: {b.alasan_tolak}</p>
+          )}
+          {b.kode_kuitansi && <p className="text-xs">Kuitansi {b.kode_kuitansi}</p>}
+          <GambarBukti id={b.id} kode={b.kode} />
+        </li>
+      ))}
+    </ul>
+  );
+}

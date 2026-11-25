@@ -42,6 +42,7 @@ const gadai = (ubah = {}) => ({
   bunga_tebus: null,
   tanggal_lelang: null,
   jenis_barang: { nama: 'Laptop', satuan: 'unit' },
+  _count: { bukti_pembayaran: 0 },
   pembayaran_bunga: [],
   ...ubah,
 });

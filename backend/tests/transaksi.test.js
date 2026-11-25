@@ -378,7 +378,7 @@ describe('Penebusan (FR-15, BR-05)', () => {
 
   it('anggota → 403; kode tidak ada → 404', async () => {
     expect((await tebus({}, 'anggota')).status).toBe(403);
-    expect((await tagihan('', 'anggota')).status).toBe(403);
+    expect((await tagihan('', 'pemilik')).status).toBe(403);
     db.transaksiGadai.findUnique.mockResolvedValue(null);
     expect((await tebus()).status).toBe(404);
   });

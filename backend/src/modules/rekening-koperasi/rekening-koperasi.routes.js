@@ -1,11 +1,13 @@
 import { Router } from 'express';
+import { requireAuth } from '../../middlewares/auth.js';
+import { getDaftar } from './rekening-koperasi.controller.js';
 
 /**
  * Modul: rekening-koperasi
- * Penanggung jawab (Project Plan): Daniel
+ * Penanggung jawab (Project Plan): Daniel; Hafizh (GET daftar)
  *
  * Endpoint menurut DRAF kontrak API (PRD v2.3):
- *   GET /api/v1/rekening-koperasi  (semua)
+ *   GET /api/v1/rekening-koperasi  (semua; anggota: aktif saja) sudah dibuat
  *   POST|PUT|DELETE /api/v1/rekening-koperasi/:id  (pengurus)
  *
  * Pola file di folder ini:
@@ -16,5 +18,7 @@ import { Router } from 'express';
  * Lihat modul "health" sebagai contoh lengkap.
  */
 const router = Router();
+
+router.get('/', requireAuth, getDaftar);
 
 export default router;

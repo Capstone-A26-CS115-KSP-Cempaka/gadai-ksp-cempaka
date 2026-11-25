@@ -6,6 +6,7 @@ import { PengajuanSayaPage } from './pengajuan/PengajuanSayaPage';
 import { DetailPengajuanPage } from './pengajuan/DetailPengajuanPage';
 import { GadaiSayaPage } from './gadai/GadaiSayaPage';
 import { DetailGadaiPage } from './gadai/DetailGadaiPage';
+import { BayarTransferPage } from './gadai/BayarTransferPage';
 
 // Rute peran Anggota (penanggung jawab: Hafizh).
 // Tambahkan item ke `menuAnggota` HANYA setelah halamannya berfungsi penuh (NFR-13).
@@ -32,5 +33,6 @@ export const ruteAnggota = {
     { path: 'pengajuan/:kode', element: <DetailPengajuanPage /> },
     { path: 'gadai', element: <GadaiSayaPage /> },
     { path: 'gadai/:kode', element: <DetailGadaiPage /> },
+    { path: 'gadai/:kode/bayar', element: <BayarTransferPage /> },
   ],
 };
