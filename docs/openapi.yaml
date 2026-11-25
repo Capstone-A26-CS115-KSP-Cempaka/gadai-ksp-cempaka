@@ -467,6 +467,7 @@ paths:
         ambang_hari, jadwal bunga per bulan (status dibayar/terlewat/berikutnya/akan_datang), dan riwayat pembayaran sah.
         Pengurus mendapat bentuk pada contoh. Pembayaran berstatus batal tetap tampil tetapi tidak dihitung di ringkasan.
         tebus = rincian penebusan tersimpan (tanggal_tebus, metode, pokok, bunga, biaya_tebus) bila status ditebus, selain itu null.
+        bukti_menunggu = bukti transfer berstatus menunggu (bentuk sama dengan item GET /bukti-bayar tanpa transaksi), atau null.
         bulan_tertunggak = bulan yang jatuh temponya sudah lewat tetapi belum dibayar (hari jatuh tempo belum terhitung).
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
@@ -545,6 +546,51 @@ paths:
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: sudah Ditebus/Dilelang, atau dibayar/ditebus bersamaan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /bukti-bayar:
+    get:
+      summary: Daftar bukti transfer per status untuk diverifikasi (FR-48), pengurus
+      tags: [Bukti Bayar]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Bawaan status=menunggu (terlama dulu), maksimal 100. Gambar bukti dibuka lewat GET /berkas/{berkas_id}.
+        cocok = nominal_transfer sama dengan nominal_tagihan (BR-23). Rekening pengirim tidak disimpan (BR-26).
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [menunggu, diterima, ditolak], default: menunggu } }
+      responses:
+        '200': { description: Daftar, content: { application/json: { example: { data: [{ id: 5, kode: BP-2612-0001, jenis: bunga, status: menunggu, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1, nominal_tagihan: 70000, nominal_transfer: 70000, cocok: true, tanggal_transfer: '2026-12-08', catatan: null, berkas_id: 12, diunggah_pada: '2026-12-08T12:00:00+07:00', rekening_tujuan: { bank: Bank Contoh, nomor: '1234567890', atas_nama: KSP Cempaka }, transaksi: { kode: GD-2611-0005, nama_barang: Laptop Asus, anggota: Budi Contoh } }] } } } }
+        '400': { description: 'VALIDASI_GAGAL: status tidak dikenal', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /bukti-bayar/{id}:
+    patch:
+      summary: Terima atau tolak bukti transfer (FR-48); terima langsung mencatat bunga (FR-13) atau penebusan (FR-15)
+      tags: [Bukti Bayar]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Terima, dalam satu transaksi basis data: bukti → diterima, lalu
+        - jenis bunga: pembayaran bunga metode transfer bertanggal transfer (BR-25) + kuitansi KW, jatuh tempo maju;
+        - jenis tebus: transaksi → ditebus (biaya dihitung pada tanggal transfer).
+        Notifikasi dikirim ke anggota. Tolak wajib alasan; transaksi tidak berubah.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aksi]
+              properties:
+                aksi: { type: string, enum: [terima, tolak] }
+                alasan: { type: string, minLength: 5, maxLength: 200, description: 'Wajib bila tolak; dilarang bila terima' }
+            examples:
+              terima: { value: { aksi: terima } }
+              tolak: { value: { aksi: tolak, alasan: Foto bukti buram } }
+      responses:
+        '200': { description: 'Terima: hasil = respons POST /transaksi/{kode}/pembayaran atau /tebus. Tolak: status ditolak + alasan_tolak', content: { application/json: { example: { data: { id: 5, kode: BP-2612-0001, status: diterima, jenis: bunga, hasil: { kuitansi: KW-261208-001, kode: GD-2611-0005, tanggal_bayar: '2026-12-08T00:00:00+07:00', bulan_dari: 1, bulan_sampai: 1, nominal: 70000, metode: transfer, jatuh_tempo: '2027-01-10' } } } } } }
+        '400': { description: 'VALIDASI_GAGAL: aksi tidak dikenal, atau tolak tanpa alasan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Bukti tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: bukti sudah diverifikasi (terima dua kali), transaksi bukan Gadai Aktif, nominal tidak sama tagihan (BR-23), atau tagihan berubah sejak diunggah. Pesan menyarankan menolak bukti.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /master-data/{entitas}:
     parameters:
       - { in: path, name: entitas, required: true, schema: { type: string, enum: [merek, model, nilai-acuan] } }
