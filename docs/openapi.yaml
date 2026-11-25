@@ -440,6 +440,23 @@ paths:
         '200': { description: Dibatalkan, content: { application/json: { example: { kode: PG-2611-0001, status: dibatalkan } } } }
         '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: status sudah bukan Diajukan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi:
+    get:
+      summary: Gadai Saya, daftar gadai milik anggota yang masuk (A10, FR-39, BR-05)
+      tags: [Transaksi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Versi pengurus/pemilik belum tersedia. Tagihan dihitung per hari ini (WIB).
+        bulan_tertunggak termasuk bulan berjalan; jatuh_tempo_terlewat hanya yang sudah lewat.
+      responses:
+        '200':
+          description: Terbaru dulu
+          content:
+            application/json:
+              example:
+                ambang_hari: 7
+                transaksi: [{ kode: GD-2609-0024, nama_barang: Laptop Asus, jenis: Laptop, satuan: unit, jumlah: 1, status: gadai_aktif, pinjaman: 3500000, bunga_persen: 2, bunga_per_bulan: 70000, tanggal_gadai: '2026-09-10', jatuh_tempo: '2026-10-10', bulan_terbayar: 0, hari_ke_jatuh_tempo: 5, jatuh_tempo_terlewat: 0, bulan_tertunggak: 1, tagihan_bunga: 70000, biaya_tebus: 3570000, tanggal_tebus: null, total_tebus: null, tanggal_lelang: null }]
+        '403': { description: 'AKSES_DITOLAK: bukan anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /master-data/{entitas}:
     parameters:
       - { in: path, name: entitas, required: true, schema: { type: string, enum: [merek, model, nilai-acuan] } }
