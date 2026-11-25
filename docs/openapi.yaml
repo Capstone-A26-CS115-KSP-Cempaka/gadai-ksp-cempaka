@@ -688,7 +688,10 @@ paths:
       summary: Ubah rekening, boleh sebagian kolom; { aktif false } untuk menonaktifkan (pengurus, FR-50)
       tags: [Rekening Koperasi]
       security: [{ bearerAuth: [] }]
-      description: Rekening nonaktif tidak tampil di formulir bukti transfer anggota.
+      description: |
+        Rekening nonaktif tidak tampil di formulir bukti transfer anggota. Kolom yang nilainya sama
+        dengan nilai lama diabaikan. Rekening yang sudah dipakai bukti hanya boleh diubah aktifnya.
+        Minimal satu rekening harus aktif (BR-27). Setiap perubahan tercatat di JejakAudit.
       requestBody:
         required: true
         content:
@@ -707,16 +710,17 @@ paths:
         '400': { description: Isian tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Rekening tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: Bank + nomor rekening sudah terdaftar, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Bank + nomor sudah terdaftar, rekening sudah dipakai bukti (ubah identitas), atau rekening aktif terakhir dinonaktifkan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     delete:
       summary: Hapus rekening yang belum dipakai bukti transfer (pengurus, FR-50)
       tags: [Rekening Koperasi]
       security: [{ bearerAuth: [] }]
+      description: Rekening aktif terakhir tidak bisa dihapus (BR-27). Tercatat di JejakAudit.
       responses:
         '200': { description: Terhapus, content: { application/json: { example: { data: { id: 3 } } } } }
         '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Rekening tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'Rekening sudah dipakai, nonaktifkan saja.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Rekening sudah dipakai (nonaktifkan saja) atau rekening aktif terakhir', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /notifikasi:
     get:
       summary: Notifikasi milik akun yang masuk + jumlah belum dibaca (FR-38)

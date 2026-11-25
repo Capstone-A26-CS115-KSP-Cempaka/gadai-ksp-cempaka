@@ -12,6 +12,8 @@ const db = vi.hoisted(() => ({
     delete: vi.fn(),
   },
   buktiPembayaran: { count: vi.fn() },
+  jejakAudit: { create: vi.fn() },
+  $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
@@ -47,10 +49,13 @@ beforeEach(() => {
   db.$transaction.mockImplementation((fn) => fn(db));
   db.rekeningKoperasi.create.mockResolvedValue(rekening);
   db.rekeningKoperasi.update.mockResolvedValue(rekening);
-  db.rekeningKoperasi.findUnique.mockResolvedValue({ id: 3 });
+  db.rekeningKoperasi.findUnique.mockResolvedValue(rekening);
   db.rekeningKoperasi.delete.mockResolvedValue({});
   db.buktiPembayaran.count.mockResolvedValue(0);
+  db.jejakAudit.create.mockResolvedValue({});
+  db.$queryRaw.mockResolvedValue([{ id: 3 }, { id: 4 }]); // rekening aktif (terkunci)
 });
+const jejak = () => db.jejakAudit.create.mock.calls.map(([a]) => a.data);
 
 describe('POST /rekening-koperasi', () => {
   it('tambah → 201, isian dirapikan', async () => {
@@ -58,6 +63,17 @@ describe('POST /rekening-koperasi', () => {
     expect(res.status).toBe(201);
     expect(res.body.data).toEqual(rekening);
     expect(db.rekeningKoperasi.create.mock.calls[0][0].data).toEqual(isian);
+    expect(jejak()).toEqual([
+      {
+        entitas: 'RekeningKoperasi',
+        entitas_id: 3,
+        aksi: 'tambah',
+        nilai_lama: null,
+        nilai_baru: JSON.stringify(rekening),
+        pelaku_id: 7,
+        ip: expect.any(String),
+      },
+    ]);
   });
 
   it('bank + nomor sudah ada → 409', async () => {
@@ -96,11 +112,43 @@ describe('PUT /rekening-koperasi/:id', () => {
     expect(arg.where).toEqual({ id: 3 });
     expect(arg.data).toMatchObject({ aktif: false });
     expect(arg.data.diubah_pada).toBeInstanceOf(Date);
+    expect(jejak()).toMatchObject([
+      { aksi: 'ubah', nilai_lama: '{"aktif":true}', nilai_baru: '{"aktif":false}' },
+    ]);
+  });
+
+  it('BR-27: rekening aktif terakhir tidak bisa dinonaktifkan → 409', async () => {
+    db.$queryRaw.mockResolvedValue([{ id: 3 }]);
+    const res = await kirim('put', '/3', { aktif: false });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/Minimal satu rekening harus aktif/);
+    expect(db.$queryRaw.mock.calls[0][0].join('?')).toMatch(/UPDLOCK, HOLDLOCK\) WHERE aktif = 1/);
+    expect(db.rekeningKoperasi.update).not.toHaveBeenCalled();
+  });
+
+  it('sudah dipakai bukti: nomor tidak boleh diganti (409), status aktif boleh', async () => {
+    db.buktiPembayaran.count.mockResolvedValue(1);
+    const res = await kirim('put', '/3', { ...isian, nomor_rekening: '8800112233' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/hanya status aktif/);
+    expect(db.rekeningKoperasi.update).not.toHaveBeenCalled();
+    // Formulir mengirim semua kolom; yang sama dengan nilai lama tidak dianggap berubah.
+    expect((await kirim('put', '/3', { ...isian, aktif: false })).status).toBe(200);
+    expect(db.rekeningKoperasi.update.mock.calls[0][0].data).toEqual({
+      aktif: false,
+      diubah_pada: expect.any(Date),
+    });
+  });
+
+  it('tidak ada yang berubah → 200 tanpa simpan & tanpa jejak', async () => {
+    expect((await kirim('put', '/3', { ...isian, aktif: true })).status).toBe(200);
+    expect(db.rekeningKoperasi.update).not.toHaveBeenCalled();
+    expect(db.jejakAudit.create).not.toHaveBeenCalled();
   });
 
   it('body kosong → 400; id tidak ada → 404; jadi ganda → 409; anggota → 403', async () => {
     expect((await kirim('put', '/3', {})).status).toBe(400);
-    db.rekeningKoperasi.update.mockRejectedValueOnce(galatPrisma('P2025'));
+    db.rekeningKoperasi.findUnique.mockResolvedValueOnce(null);
     expect((await kirim('put', '/99', { aktif: true })).status).toBe(404);
     db.rekeningKoperasi.update.mockRejectedValueOnce(galatPrisma('P2002'));
     expect((await kirim('put', '/3', { nomor_rekening: '8800112233' })).status).toBe(409);
@@ -115,6 +163,18 @@ describe('DELETE /rekening-koperasi/:id', () => {
     expect(res.body.data).toEqual({ id: 3 });
     expect(db.buktiPembayaran.count.mock.calls[0][0].where).toEqual({ rekening_tujuan_id: 3 });
     expect(db.rekeningKoperasi.delete).toHaveBeenCalledWith({ where: { id: 3 } });
+    expect(jejak()).toMatchObject([
+      { aksi: 'hapus', nilai_lama: JSON.stringify(rekening), nilai_baru: null },
+    ]);
+  });
+
+  it('BR-27: rekening aktif terakhir tidak bisa dihapus; yang nonaktif boleh', async () => {
+    db.$queryRaw.mockResolvedValue([{ id: 3 }]);
+    expect((await kirim('delete', '/3')).status).toBe(409);
+    expect(db.rekeningKoperasi.delete).not.toHaveBeenCalled();
+    db.rekeningKoperasi.findUnique.mockResolvedValue({ ...rekening, aktif: false });
+    db.$queryRaw.mockResolvedValue([{ id: 4 }]);
+    expect((await kirim('delete', '/3')).status).toBe(200);
   });
 
   it('sudah dipakai bukti transfer → 409, tidak dihapus', async () => {

@@ -190,15 +190,17 @@ export function RekeningTujuan() {
         <p className={cn(kartu, 'text-sm text-[#667085]')}>Belum ada rekening tujuan.</p>
       )}
 
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {rekening?.map((r) => (
           <li key={r.id} className={cn(kartu, 'flex items-start gap-3', !r.aktif && 'opacity-70')}>
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#f5f7f6]">
               <Landmark className="size-5 text-[#0e2a1a]" aria-hidden />
             </span>
             <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-sm font-semibold text-[#101828]">{r.nama_bank}</p>
-              <p className="font-mono text-base tracking-wide text-[#101828]">{r.nomor_rekening}</p>
+              <p className="text-sm font-semibold break-words text-[#101828]">{r.nama_bank}</p>
+              <p className="font-mono text-base tracking-wide break-all text-[#101828]">
+                {r.nomor_rekening}
+              </p>
               <p className="truncate text-xs text-[#667085]">a.n. {r.atas_nama}</p>
               <span
                 className={cn(
