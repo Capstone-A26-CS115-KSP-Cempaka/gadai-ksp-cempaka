@@ -6,6 +6,7 @@ import { awalanKode, kodeBerikutnya } from '../../utils/kodeDokumen.js';
 import { bungaBulanan, jatuhTempo, pinjamanDisarankan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
+import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
 
 /**
  * Peninjauan barang di kantor lalu pembuatan transaksi gadai (FR-36, BR-02, BR-03, BR-08, BR-11).
@@ -57,6 +58,8 @@ const berubah = () => AppError.conflict('Status pengajuan sudah berubah. Muat ul
  * @throws {AppError} 404, 409 status bukan Diterima, 400 di atas maks tanpa konfirmasi (BR-08)
  */
 export async function tinjauPengajuan(penggunaId, kode, body, ip = '') {
+  // Lewat batas kedatangan → Kedaluwarsa dulu, lalu ditolak 409 di bawah.
+  await tandaiKedaluwarsa({ kode });
   const p = await prisma.pengajuanGadai.findUnique({ where: { kode } });
   if (!p) throw AppError.notFound('Pengajuan tidak ditemukan.');
   if (p.status !== 'diterima') {
