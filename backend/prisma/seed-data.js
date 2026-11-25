@@ -191,6 +191,12 @@ export const PARAMETER_GADAI = {
   hari_tinjau_harga: '90', // BR-30
 };
 
+/** Rekening koperasi untuk demo (FR-50): fiktif, jangan diganti nomor rekening asli. */
+export const REKENING_KOPERASI = [
+  { nama_bank: 'BRI', nomor_rekening: '0123456789', atas_nama: 'KSP Cempaka (CONTOH)' },
+  { nama_bank: 'BCA', nomor_rekening: '8800112233', atas_nama: 'KSP Cempaka (CONTOH)' },
+];
+
 /**
  * Akun demo (semua fiktif). Kata sandi TIDAK ditulis di sini: diambil dari
  * variabel SEED_DEMO_PASSWORD di .env lokal masing-masing.
