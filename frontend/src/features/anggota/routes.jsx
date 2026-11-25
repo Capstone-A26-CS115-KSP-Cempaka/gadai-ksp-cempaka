@@ -1,4 +1,4 @@
-import { CirclePlus, Gem, House, Inbox } from 'lucide-react';
+import { CirclePlus, Gem, House, Inbox, MessageSquareText } from 'lucide-react';
 import { AnggotaLayout } from './AnggotaLayout';
 import { AnggotaBeranda } from './AnggotaBeranda';
 import { AjukanGadaiPage } from './AjukanGadaiPage';
@@ -6,6 +6,7 @@ import { PengajuanSayaPage } from './pengajuan/PengajuanSayaPage';
 import { DetailPengajuanPage } from './pengajuan/DetailPengajuanPage';
 import { GadaiSayaPage } from './gadai/GadaiSayaPage';
 import { DetailGadaiPage } from './gadai/DetailGadaiPage';
+import { AsistenPage } from './asisten/AsistenPage';
 
 // Rute peran Anggota (penanggung jawab: Hafizh).
 // Tambahkan item ke `menuAnggota` HANYA setelah halamannya berfungsi penuh (NFR-13).
@@ -20,6 +21,13 @@ export const menuAnggota = [
       { to: '/anggota/gadai', label: 'Gadai Saya', ikon: Gem },
     ],
   },
+  {
+    grup: 'Bantuan',
+    item: [
+      // TODO(menunggu back-end asisten): jangan di-merge sebelum POST /asisten/chat berfungsi (NFR-13).
+      { to: '/anggota/asisten', label: 'Asisten', ikon: MessageSquareText, hanyaAktif: true },
+    ],
+  },
 ];
 
 export const ruteAnggota = {
@@ -32,5 +40,6 @@ export const ruteAnggota = {
     { path: 'pengajuan/:kode', element: <DetailPengajuanPage /> },
     { path: 'gadai', element: <GadaiSayaPage /> },
     { path: 'gadai/:kode', element: <DetailGadaiPage /> },
+    { path: 'asisten', element: <AsistenPage /> },
   ],
 };
