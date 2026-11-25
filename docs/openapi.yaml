@@ -466,7 +466,7 @@ paths:
         Anggota hanya bisa membuka gadai miliknya (selain itu 404). Balasannya sama dengan item daftar, ditambah
         ambang_hari, jadwal bunga per bulan (status dibayar/terlewat/berikutnya/akan_datang), dan riwayat pembayaran sah.
         Pengurus mendapat bentuk pada contoh. Pembayaran berstatus batal tetap tampil tetapi tidak dihitung di ringkasan.
-        tebus = rincian penebusan tersimpan (tanggal_tebus, metode, pokok, bunga, biaya_tebus) bila status ditebus, selain itu null.
+        Khusus pengurus: tebus = rincian penebusan tersimpan (tanggal_tebus, metode, pokok, bunga, biaya_tebus) bila status ditebus, selain itu null.
         bukti_menunggu = bukti transfer berstatus menunggu (bentuk sama dengan item GET /bukti-bayar tanpa transaksi), atau null.
         bulan_tertunggak = bulan yang jatuh temponya sudah lewat tetapi belum dibayar (hari jatuh tempo belum terhitung).
       parameters:
