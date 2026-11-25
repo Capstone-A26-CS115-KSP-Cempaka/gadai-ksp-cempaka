@@ -38,7 +38,7 @@ function gaya({ jenis }) {
   if (jenis === 'pengajuan_kedaluwarsa') return [CircleAlert, 'text-muted-foreground'];
   if (jenis === 'jatuh_tempo') return [Clock, 'text-warning'];
   if (jenis === 'pengajuan_diterima') return [Inbox, 'text-violet-600'];
-  if (['pembayaran_tercatat', 'bukti_diterima'].includes(jenis))
+  if (['pembayaran_tercatat', 'bukti_transfer'].includes(jenis))
     return [ReceiptText, 'text-blue-600'];
   if (['gadai_aktif', 'gadai_ditebus', 'pendaftaran_diterima'].includes(jenis))
     return [CircleCheck, 'text-success'];

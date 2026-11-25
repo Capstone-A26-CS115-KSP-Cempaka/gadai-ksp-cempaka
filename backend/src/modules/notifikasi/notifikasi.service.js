@@ -27,7 +27,7 @@ const bulan = (b) =>
 const ANGGOTA = { select: { pengguna_id: true } };
 const TRANSAKSI = { select: { kode: true, nama_barang_snap: true, anggota: ANGGOTA } };
 
-/** Cara membaca data kejadian dari kuncinya (id anggota, kode PG/GD/BP, atau kode kuitansi). */
+/** Cara membaca data kejadian dari kuncinya (id anggota, kode PG/GD, atau kode kuitansi). */
 const MUAT = {
   anggota: (id) =>
     prisma.anggota.findUnique({
@@ -67,11 +67,6 @@ const MUAT = {
         nominal: true,
         transaksi: TRANSAKSI,
       },
-    }),
-  bukti: (kode) =>
-    prisma.buktiPembayaran.findUnique({
-      where: { kode },
-      select: { kode: true, nominal_transfer: true, alasan_tolak: true, transaksi: TRANSAKSI },
     }),
 };
 
@@ -138,26 +133,9 @@ const JENIS = {
       keGadai(b.transaksi),
     ],
   ],
-  // TODO(menunggu Daniel): dipanggil setelah penebusan & verifikasi bukti ada di main.
   gadai_ditebus: [
     'transaksi',
     (t) => ['Barang ditebus', `${t.kode} · ${t.nama_barang_snap} sudah ditebus.`, keGadai(t)],
-  ],
-  bukti_diterima: [
-    'bukti',
-    (b) => [
-      'Bukti transfer diterima',
-      `${b.kode} untuk ${b.transaksi.kode} sebesar ${rupiah(b.nominal_transfer)} sudah diterima.`,
-      keGadai(b.transaksi),
-    ],
-  ],
-  bukti_ditolak: [
-    'bukti',
-    (b) => [
-      'Bukti transfer ditolak',
-      `${b.kode} untuk ${b.transaksi.kode} ditolak.${alasan(b)}`,
-      keGadai(b.transaksi),
-    ],
   ],
   jatuh_tempo: [
     'transaksi',
@@ -180,7 +158,7 @@ function barisBaru(penggunaId, jenis, data, ambang) {
  * Tidak pernah melempar galat: kegagalan notifikasi tidak boleh membatalkan aksi pengurus.
  * Anggota tanpa akun dilewati.
  * @param {keyof JENIS} jenis
- * @param {number|string} kunci id anggota, kode PG/GD/BP, atau kode kuitansi sesuai jenisnya
+ * @param {number|string} kunci id anggota, kode PG/GD, atau kode kuitansi sesuai jenisnya
  */
 export async function kirimNotifikasi(jenis, kunci) {
   try {
@@ -228,7 +206,7 @@ async function buatPengingat(penggunaId) {
 
   // Baris akun dikunci: dua permintaan bersamaan tidak membuat pengingat ganda.
   await prisma.$transaction(async (tx) => {
-    await tx.pengguna.updateMany({ where: { id: penggunaId }, data: { peran: 'anggota' } });
+    await tx.$queryRaw`SELECT id FROM Pengguna WITH (UPDLOCK, ROWLOCK) WHERE id = ${penggunaId}`;
     const data = await yangBelum(tx);
     if (data.length) await tx.notifikasi.createMany({ data });
   });

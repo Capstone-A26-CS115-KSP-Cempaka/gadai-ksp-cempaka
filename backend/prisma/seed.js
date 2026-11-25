@@ -12,7 +12,7 @@ import { prisma } from '../src/lib/prisma.js';
 import { encryptBuffer, hashNik } from '../src/utils/crypto.js';
 import { awalanKode, kodeBerikutnya } from '../src/utils/kodeDokumen.js';
 import { samarkanNik } from '../src/modules/pendaftaran/pendaftaran.service.js';
-import { AKUN_DEMO, JENIS_BARANG, PARAMETER_GADAI } from './seed-data.js';
+import { AKUN_DEMO, JENIS_BARANG, PARAMETER_GADAI, REKENING_KOPERASI } from './seed-data.js';
 
 // Gambar PNG 1×1 piksel sebagai pengganti foto KTP akun demo (bukan KTP asli).
 const KTP_CONTOH = Buffer.from(
@@ -81,6 +81,17 @@ async function seedParameter(pengurusId) {
   }
 }
 
+/** Mengisi rekening tujuan transfer CONTOH; yang sudah ada (termasuk yang dinonaktifkan) tidak ditimpa. */
+async function seedRekening() {
+  for (const { nama_bank, nomor_rekening, atas_nama } of REKENING_KOPERASI) {
+    await prisma.rekeningKoperasi.upsert({
+      where: { nama_bank_nomor_rekening: { nama_bank, nomor_rekening } },
+      update: {},
+      create: { nama_bank, nomor_rekening, atas_nama },
+    });
+  }
+}
+
 /** Membuat data anggota untuk akun demo beserta berkas KTP CONTOH; yang sudah ada dilewati. */
 async function seedAnggota(idPengguna, pengurusId) {
   for (const { username, anggota: a } of AKUN_DEMO.filter((akun) => akun.anggota)) {
@@ -135,6 +146,7 @@ async function main() {
   await seedKatalog();
   const idPengguna = await seedPengguna(await bcrypt.hash(password, 10));
   await seedParameter(idPengguna.pengurus01);
+  await seedRekening();
   await seedAnggota(idPengguna, idPengguna.pengurus01);
 
   const [jenis, merek, akun] = await Promise.all([

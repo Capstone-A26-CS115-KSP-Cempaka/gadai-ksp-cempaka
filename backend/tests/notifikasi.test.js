@@ -17,9 +17,8 @@ const db = vi.hoisted(() => ({
   pengajuanGadai: { findUnique: vi.fn(), updateMany: vi.fn() },
   transaksiGadai: { findUnique: vi.fn(), findMany: vi.fn() },
   pembayaranBunga: { findUnique: vi.fn() },
-  buktiPembayaran: { findUnique: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
-  pengguna: { updateMany: vi.fn() },
+  $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
@@ -91,7 +90,7 @@ describe('kirimNotifikasi', () => {
     expect(dibuat()[0].pesan).toHaveLength(300);
   });
 
-  it('transaksi aktif, pembayaran, bukti ditolak, pendaftaran', async () => {
+  it('transaksi aktif, pembayaran, ditebus, pendaftaran', async () => {
     db.transaksiGadai.findUnique.mockResolvedValue(gadai);
     await kirimNotifikasi('gadai_aktif', gadai.kode);
     db.pembayaranBunga.findUnique.mockResolvedValue({
@@ -102,20 +101,13 @@ describe('kirimNotifikasi', () => {
       transaksi: gadai,
     });
     await kirimNotifikasi('pembayaran_tercatat', 'KW-261125-001');
-    db.buktiPembayaran.findUnique.mockResolvedValue({
-      kode: 'BP-2611-0001',
-      nominal_transfer: 190_000n,
-      alasan_tolak: 'Gambar tidak terbaca.',
-      transaksi: gadai,
-    });
-    await kirimNotifikasi('bukti_ditolak', 'BP-2611-0001');
+    await kirimNotifikasi('gadai_ditebus', gadai.kode);
     db.anggota.findUnique.mockResolvedValue({ ...anggota, kode_anggota: 'AG-2611-0001' });
     await kirimNotifikasi('pendaftaran_diterima', 10);
-    const [aktif, bayar, bukti, daftar] = dibuat();
+    const [aktif, bayar, ditebus, daftar] = dibuat();
     expect(aktif.pesan).toContain('pinjaman Rp 9.500.000, bunga Rp 190.000/bulan');
     expect(bayar.pesan).toContain('Bunga bulan 2–3 GD-2611-0042 sebesar Rp 380.000');
-    expect(bukti).toMatchObject({ pengguna_id: 3, tautan: '/anggota/gadai/GD-2611-0042' });
-    expect(bukti.pesan).toContain('Gambar tidak terbaca.');
+    expect(ditebus).toMatchObject({ pengguna_id: 3, tautan: '/anggota/gadai/GD-2611-0042' });
     expect(daftar.pesan).toContain('AG-2611-0001');
   });
 
@@ -204,6 +196,10 @@ describe('GET /notifikasi', () => {
     });
     const [baru] = db.notifikasi.createMany.mock.calls[0][0].data;
     expect(baru).toMatchObject({ jenis: 'jatuh_tempo', judul: 'Jatuh tempo dalam 7 hari' });
+    // Baris akun hanya dikunci, tidak ditulis.
+    expect(db.$queryRaw.mock.calls[0][0].join('?')).toMatch(
+      /^SELECT id FROM Pengguna WITH \(UPDLOCK/,
+    );
 
     db.notifikasi.createMany.mockClear();
     db.notifikasi.findMany.mockResolvedValue([{ pesan: baru.pesan }]);

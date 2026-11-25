@@ -455,7 +455,7 @@ paths:
             application/json:
               example:
                 ambang_hari: 7
-                transaksi: [{ kode: GD-2609-0024, nama_barang: Laptop Asus, jenis: Laptop, satuan: unit, jumlah: 1, status: gadai_aktif, pinjaman: 3500000, bunga_persen: 2, bunga_per_bulan: 70000, tanggal_gadai: '2026-09-10', jatuh_tempo: '2026-10-10', bulan_terbayar: 0, hari_ke_jatuh_tempo: 5, jatuh_tempo_terlewat: 0, bulan_belum_dibayar: 1, tagihan_bunga: 70000, biaya_tebus: 3570000, tanggal_tebus: null, total_tebus: null, tanggal_lelang: null }]
+                transaksi: [{ kode: GD-2609-0024, nama_barang: Laptop Asus, jenis: Laptop, satuan: unit, jumlah: 1, status: gadai_aktif, pinjaman: 3500000, bunga_persen: 2, bunga_per_bulan: 70000, tanggal_gadai: '2026-09-10', jatuh_tempo: '2026-10-10', bulan_terbayar: 0, hari_ke_jatuh_tempo: 5, jatuh_tempo_terlewat: 0, bulan_belum_dibayar: 1, tagihan_bunga: 70000, biaya_tebus: 3570000, tanggal_tebus: null, total_tebus: null, tanggal_lelang: null, bukti_menunggu: false }]
         '403': { description: 'AKSES_DITOLAK: bukan anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}:
     get:
@@ -466,6 +466,8 @@ paths:
         Anggota hanya bisa membuka gadai miliknya (selain itu 404). Balasannya sama dengan item daftar, ditambah
         ambang_hari, jadwal bunga per bulan (status dibayar/terlewat/berikutnya/akan_datang), dan riwayat pembayaran sah.
         Pengurus mendapat bentuk pada contoh. Pembayaran berstatus batal tetap tampil tetapi tidak dihitung di ringkasan.
+        Khusus pengurus: tebus = rincian penebusan tersimpan (tanggal_tebus, metode, pokok, bunga, biaya_tebus) bila status ditebus, selain itu null.
+        bukti_menunggu = bukti transfer berstatus menunggu (bentuk sama dengan item GET /bukti-bayar tanpa transaksi), atau null.
         bulan_tertunggak = bulan yang jatuh temponya sudah lewat tetapi belum dibayar (hari jatuh tempo belum terhitung).
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
@@ -503,6 +505,160 @@ paths:
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: transaksi bukan Gadai Aktif (mis. Ditebus), atau dicatat bersamaan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}/tagihan:
+    get:
+      summary: Tagihan per tanggal, bentuk query dan balasan mengikuti peran (FR-15, FR-47, BR-02, BR-05, BR-25)
+      tags: [Transaksi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Pengurus: rincian biaya tebus sebelum konfirmasi, hanya memakai ?tanggal=.
+        Anggota pemilik: tagihan bunga atau tebus untuk bukti transfer, memakai ?jenis=, ?jumlah_bulan=, dan ?tanggal=.
+        biaya tebus = pokok + bunga penuh semua bulan belum dibayar sampai bulan berjalan pada tanggal itu;
+        tanpa pro-rata, denda, atau admin. Tepat di hari jatuh tempo masih dihitung bulan itu.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
+        - { in: query, name: tanggal, schema: { type: string, format: date }, description: 'Bawaan hari ini (WIB); tidak boleh melewati hari ini atau sebelum tanggal gadai' }
+        - { in: query, name: jenis, schema: { type: string, enum: [bunga, tebus] }, description: 'anggota saja, wajib' }
+        - { in: query, name: jumlah_bulan, schema: { type: integer, minimum: 1, maximum: 12 }, description: 'anggota saja, wajib untuk jenis bunga' }
+      responses:
+        '200':
+          description: Rincian sesuai peran
+          content:
+            application/json:
+              examples:
+                pengurus: { value: { data: { kode: GD-2611-0005, jenis: tebus, tanggal: '2026-12-09', pokok: 3500000, bulan_terbayar: 0, bulan_belum_dibayar: 1, bunga_per_bulan: 70000, bunga: 70000, biaya_tebus: 3570000 } } }
+                anggota: { value: { kode: GD-2611-0005, jenis: bunga, tanggal: '2026-12-09', pokok: 0, bunga: 70000, nominal: 70000, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1 } }
+        '400': { description: 'VALIDASI_GAGAL: jenis, jumlah bulan, atau tanggal tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan pengurus atau anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'Tidak ada, atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: transaksi bukan Gadai Aktif', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}/tebus:
+    post:
+      summary: Tandai Ditebus dan kembalikan biaya tebus (FR-15, BR-05)
+      tags: [Transaksi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Biaya dihitung ulang di back-end. Bunga bulan yang belum dibayar disimpan di bunga_tebus (tidak membuat
+        baris pembayaran bunga). Setelah Ditebus, pembayaran bunga dan tebus berikutnya dibalas 409.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tanggal_tebus: { type: string, format: date, description: 'Bawaan sekarang; paling lambat hari ini, tidak sebelum tanggal gadai' }
+                metode: { type: string, enum: [tunai, transfer], default: tunai }
+            example: { tanggal_tebus: '2026-12-05', metode: tunai }
+      responses:
+        '200': { description: Ditebus, content: { application/json: { example: { data: { kode: GD-2611-0005, status: ditebus, tanggal_tebus: '2026-12-05T00:00:00+07:00', metode: tunai, kode_verifikasi: K7P2QA, pokok: 3500000, bulan_terbayar: 0, bulan_belum_dibayar: 1, bunga_per_bulan: 70000, bunga: 70000, biaya_tebus: 3570000 } } } } }
+        '400': { description: 'VALIDASI_GAGAL: tanggal atau metode tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: sudah Ditebus/Dilelang, atau dibayar/ditebus bersamaan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /bukti-bayar:
+    get:
+      summary: Daftar bukti transfer, bentuk query dan balasan mengikuti peran (FR-48, FR-49)
+      tags: [Bukti Bayar]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Pengurus: daftar per ?status= untuk diverifikasi (bentuk pada contoh). Bawaan status=menunggu (terlama dulu), maksimal 100.
+        Gambar bukti dibuka lewat GET /bukti-bayar/{id}/gambar atau GET /berkas/{berkas_id}.
+        cocok = nominal_transfer sama dengan nominal_tagihan (BR-23). Rekening pengirim tidak disimpan (BR-26).
+        Anggota: bukti miliknya sendiri, terbaru dulu, ?transaksi= untuk satu gadai. Item anggota: id, kode, jenis, jumlah_bulan,
+        bulan_dari, bulan_sampai, nominal_transfer, tanggal_transfer, catatan, status, alasan_tolak, diverifikasi_pada, dibuat_pada,
+        kode_gadai, nama_barang, rekening ("BRI · 0123456789"), kode_kuitansi.
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [menunggu, diterima, ditolak], default: menunggu }, description: pengurus saja }
+        - { in: query, name: transaksi, schema: { type: string, example: GD-2611-0005 }, description: 'anggota saja, hanya untuk satu gadai' }
+      responses:
+        '200': { description: Daftar, content: { application/json: { example: { data: [{ id: 5, kode: BP-2612-0001, jenis: bunga, status: menunggu, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1, nominal_tagihan: 70000, nominal_transfer: 70000, cocok: true, tanggal_transfer: '2026-12-08', catatan: null, berkas_id: 12, diunggah_pada: '2026-12-08T12:00:00+07:00', rekening_tujuan: { bank: Bank Contoh, nomor: '1234567890', atas_nama: KSP Cempaka }, transaksi: { kode: GD-2611-0005, nama_barang: Laptop Asus, anggota: Budi Contoh } }] } } } }
+        '400': { description: 'VALIDASI_GAGAL: status atau kode transaksi tidak dikenal', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan pengurus atau anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /bukti-bayar/{id}:
+    patch:
+      summary: Terima atau tolak bukti transfer (FR-48); terima langsung mencatat bunga (FR-13) atau penebusan (FR-15)
+      tags: [Bukti Bayar]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Terima, dalam satu transaksi basis data: bukti → diterima, lalu
+        - jenis bunga: pembayaran bunga metode transfer bertanggal transfer (BR-25) + kuitansi KW, jatuh tempo maju;
+        - jenis tebus: transaksi → ditebus (biaya dihitung pada tanggal transfer).
+        Notifikasi dikirim ke anggota. Tolak wajib alasan; transaksi tidak berubah.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aksi]
+              properties:
+                aksi: { type: string, enum: [terima, tolak] }
+                alasan: { type: string, minLength: 5, maxLength: 200, description: 'Wajib bila tolak; dilarang bila terima' }
+            examples:
+              terima: { value: { aksi: terima } }
+              tolak: { value: { aksi: tolak, alasan: Foto bukti buram } }
+      responses:
+        '200': { description: 'Terima: hasil = respons POST /transaksi/{kode}/pembayaran atau /tebus. Tolak: status ditolak + alasan_tolak', content: { application/json: { example: { data: { id: 5, kode: BP-2612-0001, status: diterima, jenis: bunga, hasil: { kuitansi: KW-261208-001, kode: GD-2611-0005, tanggal_bayar: '2026-12-08T00:00:00+07:00', bulan_dari: 1, bulan_sampai: 1, nominal: 70000, metode: transfer, jatuh_tempo: '2027-01-10' } } } } } }
+        '400': { description: 'VALIDASI_GAGAL: aksi tidak dikenal, atau tolak tanpa alasan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Bukti tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: bukti sudah diverifikasi (terima dua kali), transaksi bukan Gadai Aktif, nominal tidak sama tagihan (BR-23), atau tagihan berubah sejak diunggah. Pesan menyarankan menolak bukti.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}/bukti-bayar:
+    post:
+      summary: Unggah bukti transfer (FR-47, BR-22 – BR-27)
+      tags: [Bukti Bayar]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Anggota aktif pemilik gadai. Tagihan dihitung ulang di server dan disimpan sebagai snapshot; nominal harus sama persis.
+        Bukti berstatus menunggu: jatuh tempo dan pembayaran belum berubah. Satu gadai hanya satu bukti menunggu.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [jenis, rekening_tujuan_id, nominal_transfer, tanggal_transfer, gambar]
+              properties:
+                jenis: { type: string, enum: [bunga, tebus] }
+                jumlah_bulan: { type: integer, minimum: 1, maximum: 12, description: wajib untuk bunga }
+                rekening_tujuan_id: { type: integer }
+                nominal_transfer: { type: integer }
+                tanggal_transfer: { type: string, format: date, description: 'Paling lambat hari ini, tidak sebelum tanggal gadai' }
+                catatan: { type: string, maxLength: 200 }
+                gambar: { type: string, format: binary, description: JPG/PNG maks. 2 MB }
+      responses:
+        '201': { description: Tersimpan, content: { application/json: { example: { kode: BP-2612-0001, status: menunggu, nominal_tagihan: 70000 } } } }
+        '400': { description: 'VALIDASI_GAGAL (mis. nominal kurang) atau BERKAS_TIDAK_VALID (lebih dari 2 MB)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan anggota atau akun belum aktif', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Tidak ada atau bukan milik anggota ini, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: masih ada bukti menunggu, atau gadai sudah selesai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '415': { description: 'BERKAS_TIDAK_VALID: isi berkas bukan JPG/PNG', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /bukti-bayar/{id}/gambar:
+    get:
+      summary: Gambar bukti transfer, untuk pengurus dan anggota pengunggah (FR-48, BR-26)
+      tags: [Bukti Bayar]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: 'Isi gambar (image/jpeg atau image/png), tidak disimpan peramban' }
+        '403': { description: 'AKSES_DITOLAK: bukti milik anggota lain', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Bukti tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /rekening-koperasi:
+    get:
+      summary: Rekening tujuan transfer; anggota hanya melihat yang aktif (FR-50, BR-27)
+      tags: [Rekening Koperasi]
+      security: [{ bearerAuth: [] }]
+      description: Tambah, ubah, dan hapus rekening belum tersedia.
+      responses:
+        '200': { description: OK, content: { application/json: { example: { data: [{ id: 1, nama_bank: BRI, nomor_rekening: '0123456789', atas_nama: KSP Cempaka (CONTOH), aktif: true }] } } } }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /notifikasi:
     get:
       summary: Notifikasi milik akun yang masuk + jumlah belum dibaca (FR-38)

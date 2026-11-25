@@ -23,6 +23,7 @@ const KODE = 'GD-2611-0005';
 // Digadai 10 Nov 2026 10.00 WIB, pinjaman Rp3.500.000, bunga 2%.
 const transaksi = (ubah = {}) => ({
   id: 99,
+  kode: KODE,
   status: 'gadai_aktif',
   tanggal_gadai: new Date('2026-11-10T03:00:00Z'),
   jatuh_tempo: new Date('2026-12-10T00:00:00Z'),
@@ -270,5 +271,147 @@ describe('kode kuitansi & waktu bayar', () => {
     const kini = new Date('2026-12-09T02:00:00Z');
     expect(waktuBayar(undefined, kini)).toBe(kini);
     expect(waktuBayar('2026-12-09', kini)).toBe(kini);
+  });
+});
+
+describe('Penebusan (FR-15, BR-05)', () => {
+  const tagihan = (q = '', peran = 'pengurus') =>
+    request(app).get(`/api/v1/transaksi/${KODE}/tagihan${q}`).set('Authorization', token(peran));
+  const tebus = (body = {}, peran = 'pengurus') =>
+    request(app)
+      .post(`/api/v1/transaksi/${KODE}/tebus`)
+      .set('Authorization', token(peran))
+      .send(body);
+  beforeEach(() => {
+    db.transaksiGadai.findUnique.mockResolvedValue(transaksi({ kode_verifikasi: 'K7P2QA' }));
+  });
+
+  it('tebus di bulan pertama = Rp3.570.000; tersimpan di bunga_tebus tanpa baris pembayaran', async () => {
+    const res = await tebus({ metode: 'tunai' });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      kode: KODE,
+      status: 'ditebus',
+      kode_verifikasi: 'K7P2QA',
+      pokok: 3_500_000,
+      bulan_belum_dibayar: 1,
+      bunga: 70_000,
+      biaya_tebus: 3_570_000,
+      tanggal_tebus: '2026-12-09T09:00:00+07:00',
+    });
+    const arg = db.transaksiGadai.updateMany.mock.calls[0][0];
+    expect(arg.where).toEqual({
+      id: 99,
+      status: 'gadai_aktif',
+      jatuh_tempo: new Date('2026-12-10T00:00:00Z'),
+    });
+    expect(arg.data).toMatchObject({
+      status: 'ditebus',
+      metode_tebus: 'tunai',
+      pokok_tebus: 3_500_000n,
+      bunga_tebus: 70_000n,
+    });
+    expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
+  });
+
+  it('0 bulan tertunggak (sudah bayar di muka) → hanya pokok', async () => {
+    db.pembayaranBunga.aggregate.mockResolvedValue({ _max: { bulan_sampai: 3 } });
+    const res = await tagihan();
+    expect(res.body.data).toMatchObject({
+      bulan_terbayar: 3,
+      bulan_belum_dibayar: 0,
+      bunga: 0,
+      biaya_tebus: 3_500_000,
+    });
+  });
+
+  it('4 bulan belum dibayar → pokok + 4 × Rp70.000', async () => {
+    vi.setSystemTime(new Date('2027-03-09T02:00:00Z'));
+    const res = await tagihan();
+    expect(res.body.data).toMatchObject({
+      bulan_belum_dibayar: 4,
+      bunga: 280_000,
+      biaya_tebus: 3_780_000,
+    });
+  });
+
+  it('tepat di hari jatuh tempo masih bulan itu; sehari setelahnya bulan berikutnya ikut', async () => {
+    vi.setSystemTime(new Date('2026-12-15T02:00:00Z'));
+    expect((await tagihan('?tanggal=2026-12-10')).body.data).toMatchObject({
+      tanggal: '2026-12-10',
+      biaya_tebus: 3_570_000,
+    });
+    expect((await tagihan('?tanggal=2026-12-11')).body.data.biaya_tebus).toBe(3_640_000);
+  });
+
+  it('tebus bertanggal sama dengan tanggal gadai tidak lebih awal dari jam gadai (CHECK DB)', async () => {
+    const res = await tebus({ tanggal_tebus: '2026-11-10' });
+    expect(res.status).toBe(200);
+    expect(db.transaksiGadai.updateMany.mock.calls[0][0].data.tanggal_tebus).toEqual(
+      new Date('2026-11-10T03:00:00Z'),
+    );
+  });
+
+  it('sudah Ditebus → 409 untuk tagihan dan tebus', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue(transaksi({ status: 'ditebus' }));
+    expect((await tagihan()).status).toBe(409);
+    const res = await tebus();
+    expect(res.status).toBe(409);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('ditebus/dibayar bersamaan (jatuh tempo berubah) → 409', async () => {
+    db.transaksiGadai.updateMany.mockResolvedValue({ count: 0 });
+    expect((await tebus()).status).toBe(409);
+  });
+
+  it.each([
+    [{ tanggal_tebus: '2026-11-09' }, 'tanggal_tebus'],
+    [{ tanggal_tebus: '2026-12-10' }, 'tanggal_tebus'],
+    [{ tanggal_tebus: '9/12/2026' }, 'tanggal_tebus'],
+    [{ metode: 'cicil' }, 'metode'],
+  ])('body %j → 400 di %s', async (body, field) => {
+    const res = await tebus(body);
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.map((d) => d.field)).toContain(field);
+  });
+
+  it('anggota → 403; kode tidak ada → 404', async () => {
+    expect((await tebus({}, 'anggota')).status).toBe(403);
+    expect((await tagihan('', 'pemilik')).status).toBe(403);
+    db.transaksiGadai.findUnique.mockResolvedValue(null);
+    expect((await tebus()).status).toBe(404);
+  });
+
+  it('detail transaksi Ditebus memuat rincian tebus untuk kuitansi', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue({
+      ...transaksi({ status: 'ditebus', kode_verifikasi: 'K7P2QA' }),
+      kode: KODE,
+      nama_barang_snap: 'Laptop Asus',
+      deskripsi: 'Mulus',
+      lokasi_barang: 'Rak A-03',
+      bunga_per_bulan: 70_000n,
+      tanggal_tebus: new Date('2026-12-09T02:00:00Z'),
+      metode_tebus: 'tunai',
+      pokok_tebus: 3_500_000n,
+      bunga_tebus: 70_000n,
+      jenis_barang: { nama: 'Laptop' },
+      anggota: { kode_anggota: 'AG-2611-0001', nama_sesuai_ktp: 'Budi Contoh' },
+      pembayaran_bunga: [],
+    });
+    const res = await request(app)
+      .get(`/api/v1/transaksi/${KODE}`)
+      .set('Authorization', token('pengurus'));
+    expect(res.body.data).toMatchObject({
+      status: 'ditebus',
+      kode_verifikasi: 'K7P2QA',
+      tebus: {
+        tanggal_tebus: '2026-12-09T09:00:00+07:00',
+        metode: 'tunai',
+        pokok: 3_500_000,
+        bunga: 70_000,
+        biaya_tebus: 3_570_000,
+      },
+    });
   });
 });
