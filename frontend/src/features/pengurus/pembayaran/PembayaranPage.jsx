@@ -2,16 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Loader2, Printer, ReceiptText, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
+import { Modal } from '@/components/ui/modal';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu, pill, warna } from '../verifikasi/gaya';
-import { ambilTransaksi, catatPembayaran } from './api';
-import { cetakElemen } from './kuitansi';
+import { ambilTagihanTebus, ambilTransaksi, catatPembayaran, tebusTransaksi } from './api';
+import { barisBayar, barisTebus, cetakElemen } from './kuitansi';
 import { KuitansiDokumen } from './KuitansiDokumen';
 
 /**
- * FR-13 & FR-14: cari transaksi GD, catat pembayaran bunga, lihat riwayat, cetak kuitansi KW.
+ * FR-13, FR-14, FR-15: cari transaksi GD, catat pembayaran bunga, tebus, lihat riwayat, cetak kuitansi.
  * Penanggung jawab: Daniel.
  */
 
@@ -153,16 +154,176 @@ function FormBayar({ t, onTercatat }) {
   );
 }
 
+/** Pratinjau kuitansi di latar abu-abu + tombol Cetak (Figma "22 Kuitansi" → Viewer). */
+function PratinjauKuitansi({ isi }) {
+  const ref = useRef(null);
+  const [galat, setGalat] = useState('');
+  return (
+    <section
+      aria-label="Pratinjau kuitansi"
+      className="flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-[#e9edeb] px-3 py-4 sm:px-6"
+    >
+      <KuitansiDokumen ref={ref} isi={isi} />
+      {galat && <Alert variant="error">{galat}</Alert>}
+      <button
+        type="button"
+        onClick={() =>
+          setGalat(
+            cetakElemen(ref.current, isi.judul) ? '' : 'Izinkan pop-up untuk mencetak kuitansi.',
+          )
+        }
+        className={cn(pill, warna.lime)}
+      >
+        <Printer className="size-4" aria-hidden /> Cetak
+      </button>
+    </section>
+  );
+}
+
+/** FR-15: rincian biaya tebus per tanggal (dari back-end) → konfirmasi → Ditebus. */
+function FormTebus({ t, onDitebus }) {
+  const [tanggal, setTanggal] = useState(hariIniWib);
+  const [metode, setMetode] = useState('tunai');
+  const [hasil, setHasil] = useState(null);
+  const [konfirmasi, setKonfirmasi] = useState(false);
+  const [proses, setProses] = useState(false);
+  const [galat, setGalat] = useState('');
+
+  useEffect(() => {
+    if (!tanggal) return;
+    let usang = false;
+    ambilTagihanTebus(t.kode, tanggal).then(
+      (d) => !usang && setHasil({ tanggal, d }),
+      (e) => !usang && setHasil({ tanggal, galat: e.message }),
+    );
+    return () => {
+      usang = true;
+    };
+  }, [t.kode, tanggal]);
+  // Rincian tanggal lama diabaikan sampai rincian tanggal baru datang.
+  const r = hasil?.tanggal === tanggal ? hasil : null;
+
+  const tebus = async () => {
+    setProses(true);
+    setGalat('');
+    try {
+      onDitebus(await tebusTransaksi(t.kode, { tanggal_tebus: tanggal, metode }));
+    } catch (err) {
+      setGalat(err.message);
+      setProses(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="tanggal-tebus" className="block text-xs font-semibold text-[#101828]">
+            Tanggal tebus
+          </label>
+          <input
+            id="tanggal-tebus"
+            type="date"
+            required
+            value={tanggal}
+            min={t.tanggal_gadai}
+            max={hariIniWib()}
+            onChange={(e) => setTanggal(e.target.value)}
+            className={masukan}
+          />
+        </div>
+        <div>
+          <label htmlFor="metode-tebus" className="block text-xs font-semibold text-[#101828]">
+            Metode
+          </label>
+          <select
+            id="metode-tebus"
+            value={metode}
+            onChange={(e) => setMetode(e.target.value)}
+            className={masukan}
+          >
+            <option value="tunai">Tunai</option>
+            <option value="transfer">Transfer</option>
+          </select>
+        </div>
+      </div>
+
+      {!r && tanggal && <div className="py-3">{muat}</div>}
+      {r?.galat && <Alert variant="error">{r.galat}</Alert>}
+      {r?.d && (
+        <dl className="space-y-2 rounded-2xl bg-[#f5f7f6] px-4 py-3 text-sm">
+          <div className="flex justify-between gap-2">
+            <dt className="text-[#667085]">Pokok pinjaman</dt>
+            <dd className="font-medium text-[#101828]">{formatRupiah(r.d.pokok)}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-[#667085]">
+              Bunga belum dibayar ({r.d.bulan_belum_dibayar} × {formatRupiah(r.d.bunga_per_bulan)})
+            </dt>
+            <dd className="font-medium text-[#101828]">{formatRupiah(r.d.bunga)}</dd>
+          </div>
+          <div className="flex justify-between gap-2 border-t border-[#e4e7ec] pt-2">
+            <dt className="font-semibold text-[#101828]">Biaya tebus</dt>
+            <dd className="text-base font-bold text-[#101828]">{formatRupiah(r.d.biaya_tebus)}</dd>
+          </div>
+          <p className="text-xs text-[#667085]">Tanpa denda atau biaya admin (BR-05).</p>
+        </dl>
+      )}
+      <button
+        type="button"
+        disabled={!r?.d}
+        onClick={() => setKonfirmasi(true)}
+        className={cn(pill, warna.lime, 'w-full')}
+      >
+        Tebus barang
+      </button>
+
+      {konfirmasi && r?.d && (
+        <Modal judul="Tebus barang ini?" onTutup={proses ? undefined : () => setKonfirmasi(false)}>
+          <p className="mt-2 text-sm text-[#667085]">
+            {t.nama_barang} diserahkan ke {t.anggota.nama} setelah membayar{' '}
+            <strong className="text-[#101828]">{formatRupiah(r.d.biaya_tebus)}</strong> (
+            {metode === 'tunai' ? 'tunai' : 'transfer'}). Transaksi menjadi Ditebus dan tidak bisa
+            dibayar lagi.
+          </p>
+          {galat && (
+            <Alert variant="error" className="mt-3 text-left">
+              {galat}
+            </Alert>
+          )}
+          <div className="mt-5 grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={proses}
+              onClick={() => setKonfirmasi(false)}
+              className={cn(pill, warna.soft)}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={proses}
+              onClick={tebus}
+              className={cn(pill, warna.lime)}
+            >
+              {proses && <Loader2 className="size-4 animate-spin" aria-hidden />} Ya, tebus
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 export function PembayaranPage() {
-  useJudul('Pembayaran', 'Catat pembayaran bunga dan lihat riwayatnya');
+  useJudul('Pembayaran & Tebus', 'Catat pembayaran bunga, penebusan, dan kuitansinya');
   const { kode } = useParams();
   const [data, setData] = useState(null);
   const [galatMuat, setGalatMuat] = useState(null);
   const [tab, setTab] = useState('catat');
   const [terakhir, setTerakhir] = useState(null);
-  const [galatCetak, setGalatCetak] = useState('');
   const [pilih, setPilih] = useState(null);
-  const dokumen = useRef(null);
+  const [hasilTebus, setHasilTebus] = useState(null);
 
   const muatDetail = useCallback(() => {
     if (!kode) return;
@@ -182,16 +343,11 @@ export function PembayaranPage() {
   const galat = kode && galatMuat?.kode === kode ? galatMuat.pesan : '';
 
   const dipilih = t?.pembayaran.find((p) => p.kuitansi === pilih) ?? t?.pembayaran[0];
-  const lihatKuitansi = (kuitansi) => {
-    setPilih(kuitansi);
-    setTab('riwayat');
-  };
-  const cetak = () =>
-    setGalatCetak(
-      cetakElemen(dokumen.current, 'Kuitansi ' + dipilih.kuitansi)
-        ? ''
-        : 'Izinkan pop-up untuk mencetak kuitansi.',
-    );
+  // Kuitansi pembayaran yang baru dicatat, tampil di tab yang sama setelah detail dimuat ulang.
+  const kuitansiBaru =
+    terakhir?.kode === kode ? t?.pembayaran.find((p) => p.kuitansi === terakhir.kuitansi) : null;
+  // Respons tebus memuat rincian bulan; setelah dimuat ulang cukup rincian tersimpan di detail.
+  const rincianTebus = hasilTebus?.kode === kode ? hasilTebus : t?.tebus;
   const aktif = t?.status === 'gadai_aktif';
   const [label, gayaStatus] = STATUS[t?.status] ?? [t?.status, ''];
 
@@ -247,7 +403,8 @@ export function PembayaranPage() {
 
           <div role="tablist" className="flex gap-1 rounded-full bg-white p-1">
             {[
-              ['catat', 'Catat pembayaran'],
+              ['catat', 'Catat bayar bunga'],
+              ['tebus', 'Penebusan'],
               ['riwayat', `Riwayat (${t.pembayaran.length})`],
             ].map(([nilai, teks]) => (
               <button
@@ -265,41 +422,63 @@ export function PembayaranPage() {
             ))}
           </div>
 
-          {galatCetak && <Alert variant="error">{galatCetak}</Alert>}
-
           {tab === 'catat' && (
-            <section className={cn(kartu, 'space-y-3')}>
-              {terakhir?.kode === kode && (
-                <Alert variant="success">
-                  <p>
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+              <section className={cn(kartu, 'space-y-3', kuitansiBaru && 'lg:w-105 lg:shrink-0')}>
+                {terakhir?.kode === kode && (
+                  <Alert variant="success">
                     Pembayaran tercatat: {formatRupiah(terakhir.nominal)}, kuitansi{' '}
                     {terakhir.kuitansi}. Jatuh tempo berikutnya{' '}
                     {formatTanggal(terakhir.jatuh_tempo)}.
+                  </Alert>
+                )}
+                {aktif ? (
+                  <FormBayar
+                    t={t}
+                    onTercatat={(k) => {
+                      setTerakhir(k);
+                      muatDetail();
+                    }}
+                  />
+                ) : (
+                  <p className="text-sm text-[#667085]">
+                    Transaksi berstatus {label}, pembayaran bunga tidak bisa dicatat lagi.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => lihatKuitansi(terakhir.kuitansi)}
-                    className={cn(pill, warna.gelap, 'mt-2 h-11')}
-                  >
-                    <ReceiptText className="size-4" aria-hidden /> Lihat & cetak kuitansi
-                  </button>
-                </Alert>
+                )}
+              </section>
+              {/* Ponsel: kuitansi di atas formulir supaya langsung terlihat setelah menyimpan. */}
+              {kuitansiBaru && (
+                <div className="order-first flex lg:order-none lg:flex-1">
+                  <PratinjauKuitansi isi={barisBayar(t, kuitansiBaru)} />
+                </div>
               )}
-              {aktif ? (
-                <FormBayar
+            </div>
+          )}
+
+          {tab === 'tebus' &&
+            (aktif ? (
+              <section className={kartu}>
+                <FormTebus
                   t={t}
-                  onTercatat={(k) => {
-                    setTerakhir(k);
+                  onDitebus={(h) => {
+                    setHasilTebus(h);
                     muatDetail();
                   }}
                 />
-              ) : (
-                <p className="text-sm text-[#667085]">
-                  Transaksi berstatus {label}, pembayaran bunga tidak bisa dicatat lagi.
-                </p>
-              )}
-            </section>
-          )}
+              </section>
+            ) : rincianTebus && t.status === 'ditebus' ? (
+              <div className="space-y-3">
+                <Alert variant="success">
+                  Barang sudah ditebus {formatTanggalJam(rincianTebus.tanggal_tebus)} sebesar{' '}
+                  {formatRupiah(rincianTebus.biaya_tebus)}.
+                </Alert>
+                <PratinjauKuitansi isi={barisTebus(t, rincianTebus)} />
+              </div>
+            ) : (
+              <p className={cn(kartu, 'text-sm text-[#667085]')}>
+                Transaksi berstatus {label}, tidak bisa ditebus.
+              </p>
+            ))}
 
           {tab === 'riwayat' &&
             (t.pembayaran.length === 0 ? (
@@ -354,15 +533,7 @@ export function PembayaranPage() {
                     );
                   })}
                 </ul>
-                <section
-                  aria-label="Pratinjau kuitansi"
-                  className="flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-[#e9edeb] px-3 py-4 sm:px-6"
-                >
-                  <KuitansiDokumen ref={dokumen} t={t} k={dipilih} />
-                  <button type="button" onClick={cetak} className={cn(pill, warna.lime)}>
-                    <Printer className="size-4" aria-hidden /> Cetak
-                  </button>
-                </section>
+                <PratinjauKuitansi isi={barisBayar(t, dipilih)} />
               </div>
             ))}
         </>

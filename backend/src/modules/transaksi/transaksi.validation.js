@@ -16,6 +16,21 @@ export const kodeParams = Joi.object({
 
 const hariIni = () => tanggalWib(new Date()).toISOString().slice(0, 10);
 
+/** Tanggal YYYY-MM-DD, paling lambat hari ini (WIB). Kosong = sekarang. */
+const tanggalLalu = (label) =>
+  Joi.string()
+    .pattern(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+    .custom((v, h) => (v > hariIni() ? h.error('any.invalid') : v))
+    .messages({
+      'string.pattern.base': `${label} harus berformat YYYY-MM-DD.`,
+      'any.invalid': `${label} tidak boleh melewati hari ini.`,
+    });
+
+const metode = Joi.string()
+  .valid('tunai', 'transfer')
+  .default('tunai')
+  .messages({ '*': 'Metode tunai atau transfer.' });
+
 /** POST /transaksi/:kode/pembayaran (FR-13). */
 export const pembayaranBody = Joi.object({
   jumlah_bulan: Joi.number()
@@ -24,17 +39,8 @@ export const pembayaranBody = Joi.object({
     .max(JUMLAH_BULAN_MAKS)
     .required()
     .messages({ '*': `Jumlah bulan dibayar 1–${JUMLAH_BULAN_MAKS}.` }),
-  tanggal_bayar: Joi.string()
-    .pattern(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
-    .custom((v, h) => (v > hariIni() ? h.error('any.invalid') : v))
-    .messages({
-      'string.pattern.base': 'Tanggal bayar harus berformat YYYY-MM-DD.',
-      'any.invalid': 'Tanggal bayar tidak boleh melewati hari ini.',
-    }),
-  metode: Joi.string()
-    .valid('tunai', 'transfer')
-    .default('tunai')
-    .messages({ '*': 'Metode tunai atau transfer.' }),
+  tanggal_bayar: tanggalLalu('Tanggal bayar'),
+  metode,
   // shortcut: kolom catatan belum ada di PembayaranBunga; diterima tapi belum disimpan sampai skema ditambah.
   catatan: Joi.string()
     .trim()
@@ -42,3 +48,9 @@ export const pembayaranBody = Joi.object({
     .max(200)
     .messages({ '*': 'Catatan maksimal 200 karakter.' }),
 });
+
+/** GET /transaksi/:kode/tagihan (rincian tebus sebelum konfirmasi, BR-05). */
+export const tagihanQuery = Joi.object({ tanggal: tanggalLalu('Tanggal') });
+
+/** POST /transaksi/:kode/tebus (FR-15). */
+export const tebusBody = Joi.object({ tanggal_tebus: tanggalLalu('Tanggal tebus'), metode });

@@ -8,7 +8,7 @@ import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
   anggota: { findUnique: vi.fn() },
-  transaksiGadai: { findFirst: vi.fn(), updateMany: vi.fn() },
+  transaksiGadai: { findFirst: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
   buktiPembayaran: {
     count: vi.fn(),
     findFirst: vi.fn(),
@@ -18,7 +18,7 @@ const db = vi.hoisted(() => ({
   },
   rekeningKoperasi: { findFirst: vi.fn(), findMany: vi.fn() },
   berkas: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn() },
-  pembayaranBunga: { create: vi.fn() },
+  pembayaranBunga: { create: vi.fn(), aggregate: vi.fn() },
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
@@ -141,7 +141,7 @@ describe('GET /transaksi/:kode/tagihan', () => {
     });
   });
 
-  it('bukan miliknya → 404; sudah ditebus → 409; isian salah → 400; pengurus → 403', async () => {
+  it('bukan miliknya → 404; sudah ditebus → 409; isian salah → 400; pemilik → 403', async () => {
     db.transaksiGadai.findFirst.mockResolvedValueOnce(null);
     expect((await get(`/transaksi/${KODE}/tagihan?jenis=tebus`)).status).toBe(404);
     db.transaksiGadai.findFirst.mockResolvedValueOnce(gadai({ status: 'ditebus' }));
@@ -149,9 +149,22 @@ describe('GET /transaksi/:kode/tagihan', () => {
     for (const q of ['', '?jenis=bunga', '?jenis=bunga&jumlah_bulan=0', '?jenis=lain']) {
       expect((await get(`/transaksi/${KODE}/tagihan${q}`)).status).toBe(400);
     }
-    expect((await get(`/transaksi/${KODE}/tagihan?jenis=tebus`, token('pengurus'))).status).toBe(
+    expect((await get(`/transaksi/${KODE}/tagihan?jenis=tebus`, token('pemilik'))).status).toBe(
       403,
     );
+  });
+
+  it('alamat yang sama dipakai pengurus dengan query ?tanggal= saja (versi loket)', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue(gadai());
+    db.pembayaranBunga.aggregate.mockResolvedValue({ _max: { bulan_sampai: null } });
+    const res = await get(`/transaksi/${KODE}/tagihan?tanggal=2026-12-09`, token('pengurus'));
+    expect(res.status).toBe(200);
+    expect(res.body.data.biaya_tebus).toBe(3_570_000);
+    expect(db.transaksiGadai.findFirst).not.toHaveBeenCalled();
+    // Anggota tidak bisa memakai query pengurus, dan tidak pernah sampai ke versi loket.
+    db.transaksiGadai.findUnique.mockClear();
+    expect((await get(`/transaksi/${KODE}/tagihan?tanggal=2026-12-09`)).status).toBe(400);
+    expect(db.transaksiGadai.findUnique).not.toHaveBeenCalled();
   });
 });
 
