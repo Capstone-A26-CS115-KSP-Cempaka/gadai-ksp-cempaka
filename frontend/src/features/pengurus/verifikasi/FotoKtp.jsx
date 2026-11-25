@@ -8,7 +8,12 @@ import { pill, warna } from './gaya';
  * Foto KTP dari endpoint berkas privat (GET /berkas/:id, khusus pengurus).
  * Diambil dengan token lalu ditampilkan sebagai blob URL lokal: tidak ada URL publik (BR-26).
  */
-export function FotoKtp({ berkasId }) {
+/** @param {{ berkasId: number, label?: string, kosong?: string }} props label mis. 'Foto bukti transfer' */
+export function FotoKtp({
+  berkasId,
+  label = 'Foto KTP',
+  kosong = 'Foto KTP tidak ada pada pendaftaran ini.',
+}) {
   const [url, setUrl] = useState(null);
   const [galat, setGalat] = useState('');
   const [putar, setPutar] = useState(0);
@@ -43,14 +48,15 @@ export function FotoKtp({ berkasId }) {
     return (
       <div className="flex h-[170px] flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#d1e5f7] to-[#e5f5eb] text-center">
         {berkasId && !galat ? (
-          <Loader2 className="size-6 animate-spin text-[#2563eb]" aria-label="Memuat foto KTP" />
+          <Loader2
+            className="size-6 animate-spin text-[#2563eb]"
+            aria-label={`Memuat ${label.toLowerCase()}`}
+          />
         ) : (
           <>
             <IdCard className="size-10 text-[#2563eb]" aria-hidden />
-            <p className="text-xs font-semibold text-[#101828]">Foto KTP</p>
-            <p className="px-4 text-xs text-[#dc2626]">
-              {galat || 'Foto KTP tidak ada pada pendaftaran ini.'}
-            </p>
+            <p className="text-xs font-semibold text-[#101828]">{label}</p>
+            <p className="px-4 text-xs text-[#dc2626]">{galat || kosong}</p>
           </>
         )}
       </div>
@@ -60,7 +66,7 @@ export function FotoKtp({ berkasId }) {
   const gambar = (kelas) => (
     <img
       src={url}
-      alt="Foto KTP calon anggota"
+      alt={label}
       style={{ transform: `rotate(${putar}deg)` }}
       className={cn('object-contain transition-transform', kelas)}
     />
@@ -87,7 +93,7 @@ export function FotoKtp({ berkasId }) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Foto KTP diperbesar"
+          aria-label={`${label} diperbesar`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
           onClick={() => setBesar(false)}
         >

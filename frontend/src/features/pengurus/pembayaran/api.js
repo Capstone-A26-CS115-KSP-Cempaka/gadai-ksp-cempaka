@@ -24,3 +24,15 @@ export async function tebusTransaksi(kode, body) {
   const { data } = await api.post(`/transaksi/${kode}/tebus`, body);
   return data.data;
 }
+
+/** Bukti transfer berstatus Menunggu (FR-48). */
+export async function ambilBuktiMenunggu() {
+  const { data } = await api.get('/bukti-bayar', { params: { status: 'menunggu' } });
+  return data.data;
+}
+
+/** @param {{ aksi: 'terima'|'tolak', alasan?: string }} body */
+export async function verifikasiBukti(id, body) {
+  const { data } = await api.patch(`/bukti-bayar/${id}`, body);
+  return data.data;
+}
