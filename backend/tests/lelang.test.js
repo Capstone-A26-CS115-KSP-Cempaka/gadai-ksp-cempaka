@@ -70,7 +70,12 @@ describe('POST /transaksi/:kode/lelang', () => {
       selisih: 150_000,
     });
     expect(db.transaksiGadai.updateMany.mock.calls[0][0]).toEqual({
-      where: { id: 99, status: 'gadai_aktif', jatuh_tempo: transaksi.jatuh_tempo },
+      where: {
+        id: 99,
+        status: 'gadai_aktif',
+        jatuh_tempo: transaksi.jatuh_tempo,
+        pinjaman_disetujui: 3_500_000n,
+      },
       data: {
         status: 'dilelang',
         tanggal_lelang: new Date('2027-04-11T17:00:00Z'),

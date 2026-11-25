@@ -20,6 +20,7 @@ import {
   postTebus,
 } from './transaksi.controller.js';
 import { getDaftarSaya, getDetailSaya } from './transaksi.anggota.js';
+import { koreksiBody, patchKoreksi } from './transaksi.koreksi.js';
 import { gadaiLangsungBody, postGadaiLangsung } from './transaksi.langsung.js';
 import {
   buktiBody,
@@ -36,6 +37,7 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *   POST /api/v1/transaksi                   (pengurus) gadai langsung di kantor (FR-06)
  *   GET  /api/v1/transaksi/:kode             (pengurus) detail + riwayat pembayaran (FR-14)
  *                                            (anggota pemilik; selain itu 404) detail Gadai Saya
+ *   PATCH /api/v1/transaksi/:kode            (pengurus) koreksi data salah input + alasan (FR-12)
  *   POST /api/v1/transaksi/:kode/pembayaran  (pengurus) catat bayar bunga + kuitansi KW (FR-13)
  *        400 VALIDASI_GAGAL, 404 TIDAK_DITEMUKAN, 409 KONFLIK (bukan Gadai Aktif / bentrok)
  *   GET  /api/v1/transaksi/:kode/tagihan     (pengurus) rincian biaya tebus per ?tanggal= (BR-05)
@@ -61,6 +63,12 @@ router.get(
   requireRole('anggota', 'pengurus'),
   validate({ params: kodeParams }),
   perPeran(getDetail, getDetailSaya),
+);
+router.patch(
+  '/:kode',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: koreksiBody }),
+  patchKoreksi,
 );
 router.post(
   '/:kode/pembayaran',

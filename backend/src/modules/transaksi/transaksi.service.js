@@ -83,6 +83,7 @@ const PILIH = {
   nama_barang_snap: true,
   deskripsi: true,
   lokasi_barang: true,
+  grade_kondisi: true,
   pinjaman_disetujui: true,
   bunga_persen: true,
   bunga_per_bulan: true,
@@ -140,6 +141,7 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
     jenis_barang: t.jenis_barang.nama,
     deskripsi: t.deskripsi,
     lokasi_barang: t.lokasi_barang,
+    grade_kondisi: t.grade_kondisi,
     anggota: { kode_anggota: t.anggota.kode_anggota, nama: t.anggota.nama_sesuai_ktp },
     pinjaman: Number(t.pinjaman_disetujui),
     bunga_persen: Number(t.bunga_persen),
@@ -212,7 +214,7 @@ async function transaksiAktif(kode, akibat) {
  * Pencatatan tunai ditolak selama ada bukti transfer Menunggu: kalau tidak, tagihan di bukti jadi
  * basi dan pembayaran bisa tercatat dua kali. Dicek di dalam `tx`, bersama simpanannya.
  */
-async function tanpaBuktiMenunggu(tx, t) {
+export async function tanpaBuktiMenunggu(tx, t) {
   // Kunci baris gadai dulu: unggah bukti juga mengunci baris ini, jadi keduanya bergantian.
   await tx.$queryRaw`SELECT id FROM TransaksiGadai WITH (UPDLOCK, ROWLOCK) WHERE id = ${t.id}`;
   const b = await tx.buktiPembayaran.findFirst({
@@ -314,7 +316,12 @@ export async function simpanTebus(tx, t, { waktu, metode, biayaDiharapkan }) {
   if (biayaDiharapkan != null && biayaDiharapkan !== rincian.biaya_tebus) throw berubah();
   // Syarat status & jatuh tempo lama: tebus/bayar bersamaan → hanya satu yang lolos.
   const { count } = await tx.transaksiGadai.updateMany({
-    where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+    where: {
+      id: t.id,
+      status: 'gadai_aktif',
+      jatuh_tempo: t.jatuh_tempo,
+      pinjaman_disetujui: t.pinjaman_disetujui, // dikoreksi bersamaan → bunga/pokok basi, tolak
+    },
     data: {
       status: 'ditebus',
       tanggal_tebus: waktu,
@@ -370,7 +377,12 @@ export async function simpanBayar(
 
   // Syarat jatuh tempo lama di WHERE: dua pengurus mencatat bersamaan → hanya satu yang lolos.
   const { count } = await tx.transaksiGadai.updateMany({
-    where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+    where: {
+      id: t.id,
+      status: 'gadai_aktif',
+      jatuh_tempo: t.jatuh_tempo,
+      pinjaman_disetujui: t.pinjaman_disetujui, // dikoreksi bersamaan → bunga/pokok basi, tolak
+    },
     data: { jatuh_tempo: tempo },
   });
   if (count === 0) throw berubah();
@@ -463,7 +475,12 @@ export async function lelangTransaksi(pelaku, kode, { tanggal_lelang, hasil_lela
     }
     // Syarat status & jatuh tempo lama di WHERE: bayar/tebus/lelang bersamaan → hanya satu lolos.
     const { count } = await tx.transaksiGadai.updateMany({
-      where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+      where: {
+        id: t.id,
+        status: 'gadai_aktif',
+        jatuh_tempo: t.jatuh_tempo,
+        pinjaman_disetujui: t.pinjaman_disetujui, // dikoreksi bersamaan → bunga/pokok basi, tolak
+      },
       data: { status: 'dilelang', tanggal_lelang: waktu, hasil_lelang: BigInt(hasil_lelang) },
     });
     if (count === 0) throw berubah();
@@ -516,7 +533,12 @@ export async function batalkanPembayaran(pelaku, kode, id, alasan) {
       data: { status: 'batal', alasan_batal: alasan },
     });
     const mundur = await tx.transaksiGadai.updateMany({
-      where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+      where: {
+        id: t.id,
+        status: 'gadai_aktif',
+        jatuh_tempo: t.jatuh_tempo,
+        pinjaman_disetujui: t.pinjaman_disetujui, // dikoreksi bersamaan → bunga/pokok basi, tolak
+      },
       data: { jatuh_tempo: tempo },
     });
     if (batal.count === 0 || mundur.count === 0) throw berubah();

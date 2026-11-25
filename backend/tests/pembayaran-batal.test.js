@@ -75,7 +75,12 @@ describe('PATCH /transaksi/:kode/pembayaran/:id/batal', () => {
       data: { status: 'batal', alasan_batal: 'Salah pilih jumlah bulan' },
     });
     expect(db.transaksiGadai.updateMany.mock.calls[0][0]).toEqual({
-      where: { id: 99, status: 'gadai_aktif', jatuh_tempo: transaksi.jatuh_tempo },
+      where: {
+        id: 99,
+        status: 'gadai_aktif',
+        jatuh_tempo: transaksi.jatuh_tempo,
+        pinjaman_disetujui: 3_500_000n,
+      },
       data: { jatuh_tempo: new Date('2027-01-10T00:00:00Z') },
     });
     expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
