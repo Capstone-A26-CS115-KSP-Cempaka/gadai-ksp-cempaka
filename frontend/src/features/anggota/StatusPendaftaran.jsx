@@ -3,6 +3,7 @@ import logo from '@/assets/logo-ksp-cempaka.png';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { formatTanggalJam } from '@/lib/format';
+import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { clearSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
 
@@ -140,7 +141,7 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
         {status === 'menunggu' ? (
           <p className="flex w-full gap-3 rounded-xl bg-blue-50 p-4 text-left text-sm">
             <Info className="size-4 shrink-0 text-blue-600" aria-hidden />
-            Butuh bantuan? Datang ke kantor koperasi, Jl. Cempaka No. 12 · Senin–Sabtu 08.00–15.00.
+            Butuh bantuan? Datang ke kantor koperasi, {ALAMAT_KANTOR} · {JAM_KANTOR}.
           </p>
         ) : (
           anggota?.alasan_tolak && (

@@ -1,4 +1,3 @@
-import Joi from 'joi';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { biayaTebus, jatuhTempo } from '../../utils/hitung.js';
@@ -14,13 +13,6 @@ import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
 
 const HARI = 86_400_000;
 const iso = (d) => d?.toISOString().slice(0, 10) ?? null;
-
-export const kodeGadaiParams = Joi.object({
-  kode: Joi.string()
-    .pattern(/^GD-\d{4}-\d{4}$/)
-    .required()
-    .messages({ '*': 'Kode gadai tidak valid.' }),
-});
 
 const PILIH = {
   kode: true,
@@ -88,7 +80,7 @@ export function ringkasGadai(t, hari) {
     bulan_terbayar: terbayar,
     hari_ke_jatuh_tempo: aktif ? Math.round((t.jatuh_tempo - hari) / HARI) : null,
     jatuh_tempo_terlewat: terlewat,
-    bulan_tertunggak: tagihan?.bulan_tertunggak ?? null,
+    bulan_belum_dibayar: tagihan?.bulan_tertunggak ?? null, // termasuk bulan berjalan
     tagihan_bunga: tagihan ? tagihan.biaya - pinjaman : null,
     biaya_tebus: tagihan?.biaya ?? null,
     tanggal_tebus: t.tanggal_tebus,

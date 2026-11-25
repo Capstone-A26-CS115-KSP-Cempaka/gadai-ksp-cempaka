@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ambilDetailPengajuan } from '@/api/pengajuan';
 import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
+import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
 import { BerkasBarang } from './BerkasBarang';
@@ -200,7 +201,9 @@ export function DetailPengajuanPage() {
             <ol className="mt-4 list-decimal space-y-2 pl-4 text-sm text-white/85">
               <li>Bawa {p.jenis.toLowerCase()} beserta dokumen & KTP asli</li>
               <li>Sebutkan nomor {p.kode} ke petugas</li>
-              <li>Jl. Cempaka No. 12 · Senin–Sabtu 08.00–15.00</li>
+              <li>
+                {ALAMAT_KANTOR} · {JAM_KANTOR}
+              </li>
             </ol>
           </div>
         )}

@@ -61,7 +61,7 @@ describe('ringkasGadai', () => {
         gadai({ pinjaman_disetujui: 5_000_000n, bunga_per_bulan: 100_000n }),
         tgl('2026-11-25'),
       ),
-    ).toMatchObject({ biaya_tebus: 5_300_000, bulan_tertunggak: 3, jatuh_tempo_terlewat: 2 }));
+    ).toMatchObject({ biaya_tebus: 5_300_000, bulan_belum_dibayar: 3, jatuh_tempo_terlewat: 2 }));
 
   it('pinjaman 3 juta, bulan 1–2 dibayar, tebus bulan ke-4 → 3.120.000', () =>
     expect(
