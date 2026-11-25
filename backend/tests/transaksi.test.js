@@ -23,6 +23,7 @@ const KODE = 'GD-2611-0005';
 // Digadai 10 Nov 2026 10.00 WIB, pinjaman Rp3.500.000, bunga 2%.
 const transaksi = (ubah = {}) => ({
   id: 99,
+  kode: KODE,
   status: 'gadai_aktif',
   tanggal_gadai: new Date('2026-11-10T03:00:00Z'),
   jatuh_tempo: new Date('2026-12-10T00:00:00Z'),

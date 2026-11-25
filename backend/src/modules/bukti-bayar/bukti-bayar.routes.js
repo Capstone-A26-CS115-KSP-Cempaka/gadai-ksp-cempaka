@@ -1,7 +1,14 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.js';
 import { validate } from '../../middlewares/validate.js';
-import { daftarQuery, idParams } from './bukti-bayar.validation.js';
+import {
+  daftarQuery,
+  getDaftarBukti,
+  idParams,
+  patchVerifikasi,
+  verifikasiBody,
+} from './bukti-bayar.verifikasi.js';
+import { daftarQuery as daftarSayaQuery } from './bukti-bayar.validation.js';
 import { getDaftarSaya, getGambar } from './bukti-bayar.controller.js';
 
 /**
@@ -9,28 +16,44 @@ import { getDaftarSaya, getGambar } from './bukti-bayar.controller.js';
  * Penanggung jawab (Project Plan): Hafizh (tagihan, unggah, status & gambar) & Daniel (verifikasi)
  *
  * Sudah dibuat:
- *   GET  /api/v1/transaksi/:kode/tagihan      (anggota pemilik) ada di modul transaksi
- *   POST /api/v1/transaksi/:kode/bukti-bayar  (anggota pemilik, multipart) ada di modul transaksi
+ *   GET   /api/v1/transaksi/:kode/tagihan      (anggota pemilik) ada di modul transaksi
+ *   POST  /api/v1/transaksi/:kode/bukti-bayar  (anggota pemilik, multipart) ada di modul transaksi
  *     -> 201 { kode: 'BP-YYMM-NNNN', status: 'menunggu', nominal_tagihan }
  *     -> 400 VALIDASI_GAGAL, 404, 409 (gadai selesai / masih ada bukti menunggu), 415
- *   GET  /api/v1/bukti-bayar?transaksi=GD-…   (anggota: miliknya)
- *   GET  /api/v1/bukti-bayar/:id/gambar       (pengurus, anggota pengunggah; anggota lain 403)
+ *   GET   /api/v1/bukti-bayar?status=menunggu  (pengurus) daftar bukti (Daniel)
+ *         /api/v1/bukti-bayar?transaksi=GD-…   (anggota: miliknya) (Hafizh)
+ *   GET   /api/v1/bukti-bayar/:id/gambar       (pengurus, anggota pengunggah; anggota lain 403)
+ *   PATCH /api/v1/bukti-bayar/:id              (pengurus) terima → catat bunga / tebus; tolak wajib alasan (Daniel)
  *
- * Menurut DRAF kontrak API (PRD v2.3), menyusul:
- *   GET   /api/v1/bukti-bayar?status=menunggu  (pengurus)
- *   PATCH /api/v1/bukti-bayar/:id  (pengurus)
+ * Pola file di folder ini:
+ *   bukti-bayar.verifikasi.js  -> verifikasi pengurus: skema Joi + logika + handler (Daniel)
+ *   bukti-bayar.validation.js / .controller.js / .service.js -> unggah & status anggota (Hafizh)
  */
 const router = Router();
 
 router.use(requireAuth);
 
-// TODO(Daniel): daftar versi pengurus di alamat yang sama, dipilih per peran seperti /pengajuan.
-router.get('/', requireRole('anggota'), validate({ query: daftarQuery }), getDaftarSaya);
+// Satu path dua peran: pengurus melihat semua bukti, anggota hanya miliknya.
+const perPeran = (pengurus, anggota) => (req, res, next) =>
+  (req.user.peran === 'pengurus' ? pengurus : anggota)(req, res, next);
+
+router.get(
+  '/',
+  requireRole('anggota', 'pengurus'),
+  perPeran(validate({ query: daftarQuery }), validate({ query: daftarSayaQuery })),
+  perPeran(getDaftarBukti, getDaftarSaya),
+);
 router.get(
   '/:id/gambar',
   requireRole('anggota', 'pengurus'),
   validate({ params: idParams }),
   getGambar,
+);
+router.patch(
+  '/:id',
+  requireRole('pengurus'),
+  validate({ params: idParams, body: verifikasiBody }),
+  patchVerifikasi,
 );
 
 export default router;

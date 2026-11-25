@@ -9,10 +9,12 @@ import { cn } from '@/lib/utils';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import { ambilTagihanTebus, ambilTransaksi, catatPembayaran, tebusTransaksi } from './api';
 import { barisBayar, barisTebus, cetakElemen } from './kuitansi';
+import { DaftarBuktiMenunggu, KartuBukti } from './KartuBukti';
 import { KuitansiDokumen } from './KuitansiDokumen';
 
 /**
- * FR-13, FR-14, FR-15: cari transaksi GD, catat pembayaran bunga, tebus, lihat riwayat, cetak kuitansi.
+ * FR-13, FR-14, FR-15, FR-48: cari transaksi GD, catat bunga / tebus (tunai atau verifikasi bukti
+ * transfer di formulir yang sama), lihat riwayat, cetak kuitansi.
  * Penanggung jawab: Daniel.
  */
 
@@ -324,6 +326,8 @@ export function PembayaranPage() {
   const [terakhir, setTerakhir] = useState(null);
   const [pilih, setPilih] = useState(null);
   const [hasilTebus, setHasilTebus] = useState(null);
+  const [ditolak, setDitolak] = useState(null);
+  const [segar, setSegar] = useState(0);
 
   const muatDetail = useCallback(() => {
     if (!kode) return;
@@ -337,23 +341,41 @@ export function PembayaranPage() {
   }, [kode]);
   useEffect(muatDetail, [muatDetail]);
 
-  // Hasil kode sebelumnya diabaikan sampai data kode baru datang.
-  // Tanpa :kode, `undefined === undefined` jangan sampai dianggap cocok.
-  const t = kode && data?.kode === kode ? data : null;
-  const galat = kode && galatMuat?.kode === kode ? galatMuat.pesan : '';
+  // Hasil milik kode lain diabaikan. Tanpa :kode selalu false: `undefined === undefined`
+  // pernah membuat halaman crash dua kali, jadi semua pencocokan kode lewat sini.
+  const untukKodeIni = (x) => Boolean(kode) && x?.kode === kode;
+  const t = untukKodeIni(data) ? data : null;
+  const galat = untukKodeIni(galatMuat) ? galatMuat.pesan : '';
 
   const dipilih = t?.pembayaran.find((p) => p.kuitansi === pilih) ?? t?.pembayaran[0];
   // Kuitansi pembayaran yang baru dicatat, tampil di tab yang sama setelah detail dimuat ulang.
-  const kuitansiBaru =
-    terakhir?.kode === kode ? t?.pembayaran.find((p) => p.kuitansi === terakhir.kuitansi) : null;
+  const kuitansiBaru = untukKodeIni(terakhir)
+    ? t?.pembayaran.find((p) => p.kuitansi === terakhir.kuitansi)
+    : null;
   // Respons tebus memuat rincian bulan; setelah dimuat ulang cukup rincian tersimpan di detail.
-  const rincianTebus = hasilTebus?.kode === kode ? hasilTebus : t?.tebus;
+  const rincianTebus = untukKodeIni(hasilTebus) ? hasilTebus : t?.tebus;
   const aktif = t?.status === 'gadai_aktif';
+  // BR-24: paling banyak satu bukti Menunggu per transaksi, jenis bunga atau tebus.
+  const buktiBunga = t?.bukti_menunggu?.jenis === 'bunga' ? t.bukti_menunggu : null;
+  const buktiTebus = t?.bukti_menunggu?.jenis === 'tebus' ? t.bukti_menunggu : null;
+  const selesaiBukti = (r) => {
+    if (r.status === 'ditolak') setDitolak({ kode, bukti: r.kode });
+    else if (r.jenis === 'bunga') setTerakhir(r.hasil);
+    else setHasilTebus(r.hasil);
+    muatDetail();
+    setSegar((n) => n + 1);
+  };
+  const pesanDitolak = untukKodeIni(ditolak) && (
+    <Alert variant="success">
+      Bukti {ditolak.bukti} ditolak. Anggota mendapat notifikasi beserta alasannya.
+    </Alert>
+  );
   const [label, gayaStatus] = STATUS[t?.status] ?? [t?.status, ''];
 
   return (
     <div className="space-y-4">
       <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
+      <DaftarBuktiMenunggu kodeAktif={kode} segar={segar} />
       <CariTransaksi key={kode} awal={kode} />
 
       {kode && !t && !galat && <div className={kartu}>{muat}</div>}
@@ -403,8 +425,8 @@ export function PembayaranPage() {
 
           <div role="tablist" className="flex gap-1 rounded-full bg-white p-1">
             {[
-              ['catat', 'Catat bayar bunga'],
-              ['tebus', 'Penebusan'],
+              ['catat', buktiBunga ? 'Catat bayar bunga •' : 'Catat bayar bunga'],
+              ['tebus', buktiTebus ? 'Penebusan •' : 'Penebusan'],
               ['riwayat', `Riwayat (${t.pembayaran.length})`],
             ].map(([nilai, teks]) => (
               <button
@@ -425,14 +447,27 @@ export function PembayaranPage() {
           {tab === 'catat' && (
             <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
               <section className={cn(kartu, 'space-y-3', kuitansiBaru && 'lg:w-105 lg:shrink-0')}>
-                {terakhir?.kode === kode && (
+                {untukKodeIni(terakhir) && (
                   <Alert variant="success">
                     Pembayaran tercatat: {formatRupiah(terakhir.nominal)}, kuitansi{' '}
                     {terakhir.kuitansi}. Jatuh tempo berikutnya{' '}
                     {formatTanggal(terakhir.jatuh_tempo)}.
                   </Alert>
                 )}
-                {aktif ? (
+                {pesanDitolak}
+                {buktiTebus && aktif && (
+                  <Alert variant="info">
+                    Ada bukti transfer penebusan menunggu di tab Penebusan.
+                  </Alert>
+                )}
+                {aktif && buktiBunga ? (
+                  <>
+                    <KartuBukti key={buktiBunga.id} b={buktiBunga} onSelesai={selesaiBukti} />
+                    <p className="text-xs text-[#667085]">
+                      Pencatatan tunai muncul lagi setelah bukti ini diterima atau ditolak.
+                    </p>
+                  </>
+                ) : aktif ? (
                   <FormBayar
                     t={t}
                     onTercatat={(k) => {
@@ -457,14 +492,32 @@ export function PembayaranPage() {
 
           {tab === 'tebus' &&
             (aktif ? (
-              <section className={kartu}>
-                <FormTebus
-                  t={t}
-                  onDitebus={(h) => {
-                    setHasilTebus(h);
-                    muatDetail();
-                  }}
-                />
+              <section className={cn(kartu, 'space-y-3')}>
+                {pesanDitolak}
+                {buktiTebus ? (
+                  <>
+                    <KartuBukti key={buktiTebus.id} b={buktiTebus} onSelesai={selesaiBukti} />
+                    <p className="text-xs text-[#667085]">
+                      Penebusan tunai muncul lagi setelah bukti ini diterima atau ditolak.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    {buktiBunga && (
+                      <Alert variant="info">
+                        Ada bukti transfer bunga menunggu di tab Catat bayar bunga. Selesaikan dulu
+                        supaya tagihannya tidak berubah.
+                      </Alert>
+                    )}
+                    <FormTebus
+                      t={t}
+                      onDitebus={(h) => {
+                        setHasilTebus(h);
+                        muatDetail();
+                      }}
+                    />
+                  </>
+                )}
               </section>
             ) : rincianTebus && t.status === 'ditebus' ? (
               <div className="space-y-3">

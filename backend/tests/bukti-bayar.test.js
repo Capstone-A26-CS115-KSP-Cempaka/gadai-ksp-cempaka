@@ -308,7 +308,8 @@ describe('GET /bukti-bayar & gambar', () => {
     expect(db.buktiPembayaran.findMany.mock.calls[0][0].where).toEqual({
       transaksi: { anggota: { pengguna_id: 3 }, kode: KODE },
     });
-    expect((await get('/bukti-bayar', token('pengurus'))).status).toBe(403);
+    // Pengurus mendapat daftar verifikasi di alamat yang sama (bukti-bayar.verifikasi.test.js).
+    expect((await get('/bukti-bayar', token('pemilik'))).status).toBe(403);
   });
 
   it('gambar: pemilik & pengurus 200, anggota lain 403, tidak ada 404', async () => {
