@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Loader2, Printer } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
-import { formatRupiah, formatTanggal } from '@/lib/format';
+import { formatPersen, formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { pill, warna } from '../verifikasi/gaya';
 
@@ -50,7 +50,7 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
       ['Grade kondisi', hasil.grade_kondisi],
       ['Lokasi barang', hasil.lokasi_barang],
       ['Pinjaman disetujui', formatRupiah(hasil.pinjaman_disetujui)],
-      [`Bunga ${hasil.bunga_persen}% / bulan`, formatRupiah(hasil.bunga_per_bulan)],
+      [`Bunga ${formatPersen(hasil.bunga_persen)} / bulan`, formatRupiah(hasil.bunga_per_bulan)],
       ['Tanggal gadai', formatTanggal(hasil.tanggal_gadai)],
       ['Jatuh tempo pertama', formatTanggal(hasil.jatuh_tempo)],
     ];

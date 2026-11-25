@@ -4,7 +4,7 @@ import { ChevronLeft } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ambilBuktiSaya, ambilDetailGadai } from '@/api/gadai';
-import { formatRupiah, formatTanggal } from '@/lib/format';
+import { formatPersen, formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
 import { LencanaGadai, TombolBayar } from './GadaiSayaPage';
@@ -55,10 +55,7 @@ export function DetailGadaiPage() {
     ['Nomor gadai', g.kode],
     ['Jumlah', `${g.jumlah.toLocaleString('id-ID')} ${g.satuan}`],
     ['Pokok pinjaman', formatRupiah(g.pinjaman)],
-    [
-      `Bunga per bulan (${g.bunga_persen.toLocaleString('id-ID')}%)`,
-      formatRupiah(g.bunga_per_bulan),
-    ],
+    [`Bunga per bulan (${formatPersen(g.bunga_persen)})`, formatRupiah(g.bunga_per_bulan)],
     aktif && ['Jatuh tempo', formatTanggal(g.jatuh_tempo)],
     aktif && ['Bunga belum dibayar', formatRupiah(g.tagihan_bunga)],
     g.tanggal_tebus && ['Ditebus', formatTanggal(g.tanggal_tebus)],

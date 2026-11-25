@@ -4,7 +4,7 @@ import { Loader2, ReceiptText, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Modal } from '@/components/ui/modal';
 import { useJudul } from '@/features/anggota/useJudul';
-import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
+import { formatPersen, formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import {
@@ -437,7 +437,7 @@ export function PembayaranPage() {
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-3">
               {[
                 ['Pinjaman', formatRupiah(t.pinjaman)],
-                [`Bunga ${t.bunga_persen}%/bulan`, formatRupiah(t.bunga_per_bulan)],
+                [`Bunga ${formatPersen(t.bunga_persen)}/bulan`, formatRupiah(t.bunga_per_bulan)],
                 ['Tanggal gadai', formatTanggal(t.tanggal_gadai)],
                 [
                   aktif ? 'Jatuh tempo' : 'Tanggal tebus',
