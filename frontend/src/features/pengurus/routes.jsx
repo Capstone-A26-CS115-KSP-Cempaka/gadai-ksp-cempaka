@@ -1,13 +1,14 @@
-import { Database, House, Inbox, UserPlus } from 'lucide-react';
+import { Banknote, Database, House, Inbox, UserPlus } from 'lucide-react';
 import { PengurusLayout } from './PengurusLayout';
 import { PengurusBeranda } from './PengurusBeranda';
 import { VerifikasiPage } from './verifikasi/VerifikasiPage';
 import { MasterDataPage } from './master-data/MasterDataPage';
 import { PengajuanPage } from './pengajuan/PengajuanPage';
+import { PembayaranPage } from './pembayaran/PembayaranPage';
 
 // Rute peran Pengurus (penanggung jawab: Daniel).
 // Grup & urutan mengikuti Sidebar Pengurus di Figma. Tambahkan item HANYA setelah halamannya
-// berfungsi (NFR-13): Gadai Langsung, Transaksi, Pembayaran, Pemantauan, Anggota, Laporan,
+// berfungsi (NFR-13): Gadai Langsung, Transaksi, Pemantauan, Anggota, Laporan,
 // Asisten, Akun menyusul bersama fiturnya.
 export const menuPengurus = [
   { grup: 'Utama', item: [{ to: '/pengurus', label: 'Beranda', ikon: House }] },
@@ -15,6 +16,7 @@ export const menuPengurus = [
     grup: 'Layanan Gadai',
     item: [
       { to: '/pengurus/pengajuan', label: 'Pengajuan Masuk', ikon: Inbox, hitung: 'pengajuan' },
+      { to: '/pengurus/pembayaran', label: 'Pembayaran', ikon: Banknote },
     ],
   },
   {
@@ -38,6 +40,8 @@ export const rutePengurus = {
     { path: 'verifikasi/:id', element: <VerifikasiPage /> },
     { path: 'pengajuan', element: <PengajuanPage /> },
     { path: 'pengajuan/:kode', element: <PengajuanPage /> },
+    { path: 'pembayaran', element: <PembayaranPage /> },
+    { path: 'pembayaran/:kode', element: <PembayaranPage /> },
     { path: 'master-data', element: <MasterDataPage /> },
   ],
 };
