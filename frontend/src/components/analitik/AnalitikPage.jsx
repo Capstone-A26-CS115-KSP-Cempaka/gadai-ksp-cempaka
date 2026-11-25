@@ -2,23 +2,27 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
-  ExternalLink,
+  BarChart3,
   FileCheck2,
-  Loader2,
   TrendingUp,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { ambilRingkasanDasbor } from '@/api/ringkasan';
-import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { formatRupiah } from '@/lib/format';
 
-const DASHBOARD_URL = (import.meta.env.VITE_DASHBOARD_URL ?? '').trim();
-
 export function AnalitikPage() {
-  const [statusIframe, setStatusIframe] = useState(DASHBOARD_URL ? 'memuat' : 'kosong');
   const [ringkasan, setRingkasan] = useState(null);
-  const [memuatRingkasan, setMemuatRingkasan] = useState(true);
+  const [memuat, setMemuat] = useState(true);
 
   useEffect(() => {
     let aktif = true;
@@ -27,10 +31,10 @@ export function AnalitikPage() {
         if (aktif) setRingkasan(res);
       })
       .catch(() => {
-        // Jika gagal memuat ringkasan cadangan, biarkan nilai default 0
+        // Tetap tampilkan nilai default 0 jika gagal memuat ringkasan
       })
       .finally(() => {
-        if (aktif) setMemuatRingkasan(false);
+        if (aktif) setMemuat(false);
       });
 
     return () => {
@@ -38,37 +42,28 @@ export function AnalitikPage() {
     };
   }, []);
 
-  // Timeout cadangan 12 detik jika iframe diblokir header X-Frame-Options / CSP
-  useEffect(() => {
-    if (statusIframe !== 'memuat') return undefined;
-    const timer = setTimeout(() => {
-      setStatusIframe('gagal');
-    }, 12000);
-    return () => clearTimeout(timer);
-  }, [statusIframe]);
-
-  const kartuCadangan = [
+  const kartuRingkasan = [
     {
       judul: 'Jumlah Gadai Aktif',
-      nilai: memuatRingkasan ? '...' : `${ringkasan?.jumlah_gadai_aktif ?? 0} Transaksi`,
+      nilai: memuat ? '...' : `${ringkasan?.jumlah_gadai_aktif ?? 0} Transaksi`,
       ikon: FileCheck2,
       warna: 'bg-emerald-100 text-emerald-700',
     },
     {
       judul: 'Total Pinjaman Beredar',
-      nilai: memuatRingkasan ? '...' : formatRupiah(ringkasan?.total_pinjaman_beredar ?? 0),
+      nilai: memuat ? '...' : formatRupiah(ringkasan?.total_pinjaman_beredar ?? 0),
       ikon: Banknote,
       warna: 'bg-sky-100 text-sky-700',
     },
     {
       judul: 'Bunga Diterima Bulan Ini',
-      nilai: memuatRingkasan ? '...' : formatRupiah(ringkasan?.bunga_diterima_bulan_ini ?? 0),
+      nilai: memuat ? '...' : formatRupiah(ringkasan?.bunga_diterima_bulan_ini ?? 0),
       ikon: TrendingUp,
       warna: 'bg-amber-100 text-amber-700',
     },
     {
       judul: 'Jumlah Menunggak',
-      nilai: memuatRingkasan ? '...' : `${ringkasan?.jumlah_menunggak ?? 0} Transaksi`,
+      nilai: memuat ? '...' : `${ringkasan?.jumlah_menunggak ?? 0} Transaksi`,
       ikon: AlertTriangle,
       warna: 'bg-rose-100 text-rose-700',
     },
@@ -77,89 +72,81 @@ export function AnalitikPage() {
   return (
     <section className="space-y-6">
       {/* Header Halaman */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Analitik Koperasi</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Visualisasi analitik lanjutan dari tim Data Science beserta ringkasan kinerja koperasi.
+            Visualisasi analitik kinerja gadai dan arus kas KSP Cempaka.
           </p>
         </div>
 
-        {DASHBOARD_URL && (
-          <Button asChild variant="outline" size="sm" className="w-fit">
-            <a href={DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="mr-2 h-4 w-4" />
-              Buka di tab baru
-            </a>
-          </Button>
-        )}
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-800">
+          <BarChart3 className="h-3.5 w-3.5" />
+          Modul Analitik React
+        </span>
       </div>
 
-      {/* Kontainer Iframe Dasbor Streamlit Responsif (aman di layar 360px hingga desktop) */}
-      <Card className="overflow-hidden">
-        {statusIframe === 'kosong' && (
-          <div className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
-            <AlertTriangle className="h-8 w-8 text-amber-600" />
-            <div className="max-w-md space-y-1">
-              <h2 className="font-semibold">URL Dasbor Analitik Belum Dikonfigurasi</h2>
-              <p className="text-xs text-muted-foreground">
-                Variabel <code className="rounded bg-muted px-1 py-0.5">VITE_DASHBOARD_URL</code> masih
-                kosong. Sementara ini, silakan pantau kartu ringkasan data aplikasi di bawah.
-              </p>
+      {/* Wadah Utama Komponen React Dasbor Analitik (Tim DS: Patrich & Dennis) */}
+      <Card className="p-4 sm:p-6">
+        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Visualisasi Tren Pinjaman & Bunga (6 Bulan)</h2>
+            <p className="text-xs text-muted-foreground">
+              Area integrasi komponen analitik React tim Data Science.
+            </p>
+          </div>
+        </div>
+
+        <div className="h-72 w-full">
+          {memuat ? (
+            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+              Memuat visualisasi analitik...
             </div>
-          </div>
-        )}
-
-        {statusIframe === 'gagal' && (
-          <div className="flex flex-col items-center justify-center gap-4 px-4 py-12 text-center">
-            <Alert variant="destructive" className="max-w-lg text-left">
-              Dasbor analitik gagal dimuat di dalam halaman ini (kemungkinan koneksi terputus atau
-              penyematan iframe diblokir).
-            </Alert>
-            {DASHBOARD_URL && (
-              <Button asChild>
-                <a href={DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  Buka di tab baru
-                </a>
-              </Button>
-            )}
-          </div>
-        )}
-
-        {(statusIframe === 'memuat' || statusIframe === 'siap') && (
-          <div className="relative w-full min-h-[520px] sm:min-h-[680px]">
-            {statusIframe === 'memuat' && (
-              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/90 text-sm text-muted-foreground">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <span>Memuat dasbor...</span>
-              </div>
-            )}
-
-            <iframe
-              src={DASHBOARD_URL}
-              title="Dasbor Analitik KSP Cempaka"
-              className="block h-[72vh] min-h-[520px] w-full border-0 sm:min-h-[680px]"
-              loading="lazy"
-              allowFullScreen
-              onLoad={() => setStatusIframe('siap')}
-              onError={() => setStatusIframe('gagal')}
-            />
-          </div>
-        )}
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={ringkasan?.grafik_bulanan ?? []}
+                margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="periode" tick={{ fontSize: 12 }} />
+                <YAxis
+                  tick={{ fontSize: 12 }}
+                  tickFormatter={(val) =>
+                    val >= 1_000_000 ? `${(val / 1_000_000).toFixed(1)} Jt` : `${val / 1000} rb`
+                  }
+                />
+                <Tooltip formatter={(value) => formatRupiah(value)} />
+                <Legend />
+                <Bar
+                  dataKey="pinjaman_cair"
+                  name="Pinjaman Cair"
+                  fill="#0284c7"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  dataKey="bunga_diterima"
+                  name="Bunga Diterima"
+                  fill="#10b981"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
       </Card>
 
-      {/* Kartu Ringkasan Data Aplikasi sebagai Cadangan */}
+      {/* Kartu Ringkasan Data Aplikasi */}
       <div className="space-y-3">
         <div>
-          <h2 className="text-base font-semibold">Ringkasan Data Aplikasi (Cadangan)</h2>
+          <h2 className="text-base font-semibold">Ringkasan Data Aplikasi</h2>
           <p className="text-xs text-muted-foreground">
-            Data langsung dari basis data transaksi KSP Cempaka.
+            Metrik operasional langsung dari basis data KSP Cempaka.
           </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {kartuCadangan.map((item) => {
+          {kartuRingkasan.map((item) => {
             const Ikon = item.ikon;
             return (
               <Card key={item.judul} className="p-4">
