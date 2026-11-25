@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
+import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { STATUS } from '@/features/anggota/pengajuan/status';
@@ -24,6 +25,7 @@ const muat = <Loader2 className="mx-auto size-6 animate-spin text-[#667085]" ari
 
 /** FR-35 sisi pengurus: daftar pengajuan + review terima/tolak. Ponsel: daftar dan detail dua layar. */
 export function PengajuanPage() {
+  useJudul('Pengajuan Masuk', 'Review pengajuan dari anggota: terima atau tolak');
   const { kode } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -104,13 +106,6 @@ export function PengajuanPage() {
 
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#101828]">
-          Pengajuan Gadai
-        </h1>
-        <p className="text-sm text-[#667085]">Review pengajuan dari anggota: terima atau tolak</p>
-      </header>
-
       {pesan && <Alert variant="success">{pesan}</Alert>}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

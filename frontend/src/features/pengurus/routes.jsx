@@ -1,21 +1,37 @@
-import { AppLayout } from '@/components/layout/AppLayout';
+import { Database, House, Inbox, UserPlus } from 'lucide-react';
+import { PengurusLayout } from './PengurusLayout';
 import { PengurusBeranda } from './PengurusBeranda';
 import { VerifikasiPage } from './verifikasi/VerifikasiPage';
 import { MasterDataPage } from './master-data/MasterDataPage';
 import { PengajuanPage } from './pengajuan/PengajuanPage';
 
 // Rute peran Pengurus (penanggung jawab: Daniel).
-// Tambahkan halaman baru ke `children` dan ke `menu` setelah fiturnya berfungsi.
+// Grup & urutan mengikuti Sidebar Pengurus di Figma. Tambahkan item HANYA setelah halamannya
+// berfungsi (NFR-13): Gadai Langsung, Transaksi, Pembayaran, Pemantauan, Anggota, Laporan,
+// Asisten, Akun menyusul bersama fiturnya.
 export const menuPengurus = [
-  { to: '/pengurus', label: 'Beranda' },
-  { to: '/pengurus/verifikasi', label: 'Pendaftaran' },
-  { to: '/pengurus/pengajuan', label: 'Pengajuan' },
-  { to: '/pengurus/master-data', label: 'Master Data' },
+  { grup: 'Utama', item: [{ to: '/pengurus', label: 'Beranda', ikon: House }] },
+  {
+    grup: 'Layanan Gadai',
+    item: [
+      { to: '/pengurus/pengajuan', label: 'Pengajuan Masuk', ikon: Inbox, hitung: 'pengajuan' },
+    ],
+  },
+  {
+    grup: 'Keanggotaan',
+    item: [
+      { to: '/pengurus/verifikasi', label: 'Pendaftaran', ikon: UserPlus, hitung: 'pendaftaran' },
+    ],
+  },
+  {
+    grup: 'Pengaturan',
+    item: [{ to: '/pengurus/master-data', label: 'Master Data', ikon: Database }],
+  },
 ];
 
 export const rutePengurus = {
   path: '/pengurus',
-  element: <AppLayout judulPeran="Pengurus" menu={menuPengurus} />,
+  element: <PengurusLayout menu={menuPengurus} />,
   children: [
     { index: true, element: <PengurusBeranda /> },
     { path: 'verifikasi', element: <VerifikasiPage /> },
