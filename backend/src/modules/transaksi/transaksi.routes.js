@@ -3,15 +3,18 @@ import { requireActiveMember, requireAuth, requireRole } from '../../middlewares
 import { upload } from '../../middlewares/upload.js';
 import { validate } from '../../middlewares/validate.js';
 import {
+  batalBody,
   kodeParams,
   lelangBody,
   pembayaranBody,
+  pembayaranParams,
   tagihanQuery,
   tebusBody,
 } from './transaksi.validation.js';
 import {
   getDetail,
   getTagihan,
+  patchBatalPembayaran,
   postLelang,
   postPembayaran,
   postTebus,
@@ -37,6 +40,7 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *                                            (anggota pemilik) bunga/tebus per ?jenis=&jumlah_bulan=&tanggal= (FR-47)
  *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus (FR-15); 409 bila bukan Gadai Aktif
  *   POST /api/v1/transaksi/:kode/lelang      (pengurus) tandai Dilelang bila Siap lelang + selisih (FR-21)
+ *   PATCH /api/v1/transaksi/:kode/pembayaran/:id/batal (pengurus) batalkan pembayaran terakhir + alasan (FR-16)
  *   POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik) unggah bukti transfer (FR-47)
  */
 const router = Router();
@@ -67,6 +71,12 @@ router.post(
   requireRole('pengurus'),
   validate({ params: kodeParams, body: lelangBody }),
   postLelang,
+);
+router.patch(
+  '/:kode/pembayaran/:id/batal',
+  requireRole('pengurus'),
+  validate({ params: pembayaranParams, body: batalBody }),
+  patchBatalPembayaran,
 );
 
 // Query tiap peran berbeda, jadi skemanya juga dipilih per peran.

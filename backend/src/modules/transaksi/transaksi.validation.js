@@ -65,3 +65,16 @@ export const lelangBody = Joi.object({
     .required()
     .messages({ '*': 'Hasil lelang wajib diisi, bilangan bulat rupiah lebih dari 0.' }),
 });
+
+/** PATCH /transaksi/:kode/pembayaran/:id/batal (FR-16). */
+export const pembayaranParams = kodeParams.keys({
+  id: Joi.number().integer().positive().required(),
+});
+export const batalBody = Joi.object({
+  alasan: Joi.string()
+    .trim()
+    .min(5)
+    .max(200)
+    .required()
+    .messages({ '*': 'Alasan pembatalan wajib diisi (5–200 karakter).' }),
+});

@@ -540,6 +540,31 @@ paths:
         '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'Bukan Gadai Aktif, belum siap lelang, ada bukti menunggu, atau bentrok', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}/pembayaran/{id}/batal:
+    patch:
+      summary: Batalkan pembayaran bunga yang salah dicatat (pengurus, FR-16)
+      tags: [Transaksi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Hanya pembayaran valid terakhir pada Gadai Aktif. Baris tidak dihapus: status → batal + alasan_batal,
+        jatuh tempo mundur (jatuhTempo dengan bulan terbayar = bulan_dari − 1), dan tercatat di JejakAudit,
+        dalam satu transaksi basis data. Ditolak selama ada bukti transfer Menunggu.
+        `id` pembayaran ada di `pembayaran[].id` pada GET /transaksi/{kode}.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [alasan], properties: { alasan: { type: string, minLength: 5, maxLength: 200 } } }
+            example: { alasan: Salah pilih jumlah bulan }
+      responses:
+        '200': { description: Dibatalkan, content: { application/json: { example: { data: { id: 21, kuitansi: KW-261210-002, status: batal, alasan_batal: Salah pilih jumlah bulan, bulan_dari: 2, bulan_sampai: 3, jatuh_tempo: '2027-01-10' } } } } }
+        '400': { description: Alasan kosong / kurang dari 5 karakter, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Transaksi atau pembayaran tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Bukan Gadai Aktif, sudah batal, bukan pembayaran terakhir, ada bukti menunggu, atau bentrok', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/tagihan:
     get:
       summary: Tagihan per tanggal, bentuk query dan balasan mengikuti peran (FR-15, FR-47, BR-02, BR-05, BR-25)
