@@ -1,6 +1,7 @@
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { biayaTebus, bulanTertunggak, bungaBulanan, jatuhTempo } from '../../utils/hitung.js';
+import { bacaParameter } from '../katalog/katalog.service.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
 
 /**
@@ -93,11 +94,14 @@ const PILIH = {
   pokok_tebus: true,
   bunga_tebus: true,
   kode_verifikasi: true,
+  tanggal_lelang: true,
+  hasil_lelang: true,
   jenis_barang: { select: { nama: true } },
   anggota: { select: { kode_anggota: true, nama_sesuai_ktp: true } },
   pembayaran_bunga: {
     orderBy: [{ tanggal_bayar: 'desc' }, { id: 'desc' }],
     select: {
+      id: true,
       kode_kuitansi: true,
       tanggal_bayar: true,
       bulan_dari: true,
@@ -157,6 +161,10 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
             biaya_tebus: Number(t.pokok_tebus) + Number(t.bunga_tebus),
           }
         : null,
+    lelang:
+      t.status === 'dilelang'
+        ? rincianLelang(t, terbayar, t.tanggal_lelang, Number(t.hasil_lelang))
+        : null,
     bukti_menunggu: t.bukti_pembayaran?.[0] ? keJsonBukti(t.bukti_pembayaran[0]) : null,
     ringkasan: {
       bulan_terbayar: terbayar,
@@ -164,6 +172,7 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
       bulan_tertunggak: tertunggak,
     },
     pembayaran: t.pembayaran_bunga.map((p) => ({
+      id: p.id,
       kuitansi: p.kode_kuitansi,
       tanggal_bayar: isoWib(p.tanggal_bayar),
       bulan_dari: p.bulan_dari,
@@ -404,4 +413,139 @@ export async function simpanBayar(
     metode,
     jatuh_tempo: iso(tempo),
   };
+}
+
+/**
+ * FR-21: kewajiban saat lelang = pokok + bunga bulan tertunggak (jatuh tempo yang sudah lewat)
+ * per tanggal lelang; selisih > 0 = kelebihan untuk anggota, < 0 = kekurangan.
+ */
+export function rincianLelang(t, terbayar, waktu, hasil) {
+  const pokok = Number(t.pinjaman_disetujui);
+  const tertunggak = bulanTertunggak(tanggalWib(t.tanggal_gadai), terbayar, tanggalWib(waktu));
+  const bunga = tertunggak * bungaBulanan(pokok, Number(t.bunga_persen));
+  return {
+    tanggal_lelang: isoWib(waktu),
+    hasil_lelang: hasil,
+    pokok,
+    bulan_tertunggak: tertunggak,
+    bunga_tertunggak: bunga,
+    kewajiban: pokok + bunga,
+    selisih: hasil - (pokok + bunga),
+  };
+}
+
+/**
+ * Tandai barang dilelang (FR-21, BR-04). Hanya Gadai Aktif yang Siap lelang pada tanggal lelang:
+ * tertunggak ≥ batas_lelang_bulan dan tidak ada bukti transfer Menunggu (BR-25).
+ * Status, tanggal & hasil lelang, dan jejak audit disimpan dalam satu transaksi basis data.
+ * @param {{ id: number, ip: string }} pelaku pengurus
+ * @param {{ tanggal_lelang: string, hasil_lelang: number }} body
+ * @throws {AppError} 404; 400 tanggal tidak setelah jatuh tempo; 409 belum siap lelang / bukti menunggu / bentrok
+ */
+export async function lelangTransaksi(pelaku, kode, { tanggal_lelang, hasil_lelang }) {
+  const t = await transaksiAktif(kode, 'tidak bisa dilelang');
+  if (tanggal_lelang <= iso(t.jatuh_tempo)) {
+    throw AppError.badRequest('Data yang dikirim belum sesuai.', [
+      {
+        field: 'tanggal_lelang',
+        message: `Tanggal lelang harus setelah jatuh tempo ${iso(t.jatuh_tempo)}.`,
+      },
+    ]);
+  }
+  const { batas_lelang_bulan: batas } = await bacaParameter(['batas_lelang_bulan']);
+  const waktu = waktuBayar(tanggal_lelang, new Date());
+
+  return prisma.$transaction(async (tx) => {
+    await tanpaBuktiMenunggu(tx, t);
+    const rincian = rincianLelang(t, await bulanTerbayar(tx, t.id), waktu, hasil_lelang);
+    if (rincian.bulan_tertunggak < batas) {
+      throw AppError.conflict(
+        `Belum siap lelang: tertunggak ${rincian.bulan_tertunggak} bulan per ${tanggal_lelang}, minimal ${batas} bulan.`,
+      );
+    }
+    // Syarat status & jatuh tempo lama di WHERE: bayar/tebus/lelang bersamaan → hanya satu lolos.
+    const { count } = await tx.transaksiGadai.updateMany({
+      where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+      data: { status: 'dilelang', tanggal_lelang: waktu, hasil_lelang: BigInt(hasil_lelang) },
+    });
+    if (count === 0) throw berubah();
+    await tx.jejakAudit.create({
+      data: {
+        entitas: 'TransaksiGadai',
+        entitas_id: t.id,
+        aksi: 'lelang',
+        nilai_lama: JSON.stringify({ status: 'gadai_aktif' }),
+        nilai_baru: JSON.stringify({ status: 'dilelang', ...rincian }),
+        pelaku_id: pelaku.id,
+        ip: pelaku.ip,
+      },
+    });
+    return { kode: t.kode, status: 'dilelang', ...rincian };
+  });
+}
+
+/**
+ * Batalkan pembayaran bunga yang salah dicatat (FR-16). Baris tidak dihapus: status → batal +
+ * alasan, jatuh tempo mundur, dan tercatat di jejak audit, semua dalam satu transaksi basis data.
+ * Hanya pembayaran valid terakhir: bulan terbayar = bulan_sampai terbesar, jadi membatalkan yang
+ * di tengah akan meninggalkan bulan kosong dan jatuh tempo jadi salah.
+ * @param {{ id: number, ip: string }} pelaku pengurus
+ * @throws {AppError} 404; 409 bukan Gadai Aktif, sudah batal, bukan yang terakhir, bukti menunggu, bentrok
+ */
+export async function batalkanPembayaran(pelaku, kode, id, alasan) {
+  const t = await transaksiAktif(kode, 'pembayaran tidak bisa dibatalkan');
+  return prisma.$transaction(async (tx) => {
+    await tanpaBuktiMenunggu(tx, t);
+    const p = await tx.pembayaranBunga.findFirst({
+      where: { id, transaksi_id: t.id },
+      select: { id: true, kode_kuitansi: true, bulan_dari: true, bulan_sampai: true, status: true },
+    });
+    if (!p) throw AppError.notFound('Pembayaran tidak ditemukan di transaksi ini.');
+    if (p.status === 'batal') throw AppError.conflict('Pembayaran ini sudah dibatalkan.');
+    const terakhir = await tx.pembayaranBunga.findFirst({
+      where: { transaksi_id: t.id, status: 'valid' },
+      orderBy: { bulan_sampai: 'desc' },
+      select: { id: true, kode_kuitansi: true },
+    });
+    if (terakhir.id !== p.id) {
+      throw AppError.conflict(`Batalkan pembayaran terbaru dulu (${terakhir.kode_kuitansi}).`);
+    }
+
+    const tempo = jatuhTempo(tanggalWib(t.tanggal_gadai), p.bulan_dari - 1);
+    // Syarat status & jatuh tempo lama di WHERE: batal ganda / bayar bersamaan → hanya satu lolos.
+    const batal = await tx.pembayaranBunga.updateMany({
+      where: { id, status: 'valid' },
+      data: { status: 'batal', alasan_batal: alasan },
+    });
+    const mundur = await tx.transaksiGadai.updateMany({
+      where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+      data: { jatuh_tempo: tempo },
+    });
+    if (batal.count === 0 || mundur.count === 0) throw berubah();
+
+    await tx.jejakAudit.create({
+      data: {
+        entitas: 'PembayaranBunga',
+        entitas_id: id,
+        aksi: 'batal',
+        nilai_lama: JSON.stringify({ status: 'valid', jatuh_tempo: iso(t.jatuh_tempo) }),
+        nilai_baru: JSON.stringify({
+          status: 'batal',
+          alasan_batal: alasan,
+          jatuh_tempo: iso(tempo),
+        }),
+        pelaku_id: pelaku.id,
+        ip: pelaku.ip,
+      },
+    });
+    return {
+      id,
+      kuitansi: p.kode_kuitansi,
+      status: 'batal',
+      alasan_batal: alasan,
+      bulan_dari: p.bulan_dari,
+      bulan_sampai: p.bulan_sampai,
+      jatuh_tempo: iso(tempo),
+    };
+  });
 }

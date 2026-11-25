@@ -2,10 +2,26 @@ import { Router } from 'express';
 import { requireActiveMember, requireAuth, requireRole } from '../../middlewares/auth.js';
 import { upload } from '../../middlewares/upload.js';
 import { validate } from '../../middlewares/validate.js';
-import { kodeParams, pembayaranBody, tagihanQuery, tebusBody } from './transaksi.validation.js';
-import { getDetail, getTagihan, postPembayaran, postTebus } from './transaksi.controller.js';
+import {
+  batalBody,
+  kodeParams,
+  lelangBody,
+  pembayaranBody,
+  pembayaranParams,
+  tagihanQuery,
+  tebusBody,
+} from './transaksi.validation.js';
+import {
+  getDetail,
+  getTagihan,
+  patchBatalPembayaran,
+  postLelang,
+  postPembayaran,
+  postTebus,
+} from './transaksi.controller.js';
 import { getDaftarSaya, getDetailSaya } from './transaksi.anggota.js';
 import { koreksiBody, patchKoreksi } from './transaksi.koreksi.js';
+import { gadaiLangsungBody, postGadaiLangsung } from './transaksi.langsung.js';
 import {
   buktiBody,
   tagihanQuery as tagihanSayaQuery,
@@ -18,6 +34,7 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *
  * Sudah dibuat:
  *   GET  /api/v1/transaksi                   (anggota: miliknya) Gadai Saya (FR-39)
+ *   POST /api/v1/transaksi                   (pengurus) gadai langsung di kantor (FR-06)
  *   GET  /api/v1/transaksi/:kode             (pengurus) detail + riwayat pembayaran (FR-14)
  *                                            (anggota pemilik; selain itu 404) detail Gadai Saya
  *   PATCH /api/v1/transaksi/:kode            (pengurus) koreksi data salah input + alasan (FR-12)
@@ -26,6 +43,8 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *   GET  /api/v1/transaksi/:kode/tagihan     (pengurus) rincian biaya tebus per ?tanggal= (BR-05)
  *                                            (anggota pemilik) bunga/tebus per ?jenis=&jumlah_bulan=&tanggal= (FR-47)
  *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus (FR-15); 409 bila bukan Gadai Aktif
+ *   POST /api/v1/transaksi/:kode/lelang      (pengurus) tandai Dilelang bila Siap lelang + selisih (FR-21)
+ *   PATCH /api/v1/transaksi/:kode/pembayaran/:id/batal (pengurus) batalkan pembayaran terakhir + alasan (FR-16)
  *   POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik) unggah bukti transfer (FR-47)
  */
 const router = Router();
@@ -38,6 +57,7 @@ const perPeran = (pengurus, anggota) => (req, res, next) =>
 
 // TODO(Daniel): daftar versi pengurus/pemilik di alamat yang sama.
 router.get('/', requireRole('anggota'), getDaftarSaya);
+router.post('/', requireRole('pengurus'), validate({ body: gadaiLangsungBody }), postGadaiLangsung);
 router.get(
   '/:kode',
   requireRole('anggota', 'pengurus'),
@@ -55,6 +75,19 @@ router.post(
   requireRole('pengurus'),
   validate({ params: kodeParams, body: pembayaranBody }),
   postPembayaran,
+);
+
+router.post(
+  '/:kode/lelang',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: lelangBody }),
+  postLelang,
+);
+router.patch(
+  '/:kode/pembayaran/:id/batal',
+  requireRole('pengurus'),
+  validate({ params: pembayaranParams, body: batalBody }),
+  patchBatalPembayaran,
 );
 
 // Query tiap peran berbeda, jadi skemanya juga dipilih per peran.

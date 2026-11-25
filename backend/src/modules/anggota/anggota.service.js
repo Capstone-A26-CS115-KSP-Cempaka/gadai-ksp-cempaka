@@ -24,10 +24,10 @@ const kolomDetail = {
   diverifikasi_pada: true,
 };
 
-export function daftarAnggota({ status_akun }) {
+export function daftarAnggota({ status_akun, kode }) {
   return prisma.anggota.findMany({
-    where: { status_akun },
-    select: kolomDaftar,
+    where: kode ? { kode_anggota: kode } : { status_akun },
+    select: { ...kolomDaftar, kode_anggota: true },
     orderBy: { dibuat_pada: 'asc' },
   });
 }
