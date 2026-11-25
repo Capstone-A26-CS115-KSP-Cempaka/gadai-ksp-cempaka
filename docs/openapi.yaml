@@ -13,7 +13,25 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  parameters:
+    BulanAkhir:
+      in: query
+      name: bulan_akhir
+      description: Bulan terakhir periode (WIB), paling lambat bulan berjalan. Bawaan bulan lalu. Bulan berjalan dihitung sampai sekarang dan ditandai sementara.
+      schema: { type: string, pattern: '^20\d{2}-(0[1-9]|1[0-2])$', example: '2026-10' }
+    JumlahBulan:
+      in: query
+      name: jumlah_bulan
+      description: Banyak bulan ke belakang termasuk bulan_akhir. Bawaan 6 (pendapatan-bunga 12). Tidak dipakai di jenis-barang, rfm, binning, dan wilayah (dihitung per akhir bulan_akhir).
+      schema: { type: integer, minimum: 1, maximum: 24 }
   schemas:
+    PeriodeAnalitik:
+      type: object
+      properties:
+        dari: { type: string, example: '2026-05' }
+        sampai: { type: string, example: '2026-10' }
+        batas: { type: string, description: Waktu data terakhir yang dihitung (WIB), example: '2026-10-31T23:59:59+07:00' }
+        sementara: { type: boolean, description: true bila bulan_akhir = bulan berjalan }
     Error:
       type: object
       properties:
@@ -394,7 +412,22 @@ paths:
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: PG-2611-0001 } }
       responses:
-        '200': { description: 'Bentuk sama dengan item daftar, ditambah berkas: { foto, dokumen } (jumlah)' }
+        '200': { description: 'Bentuk sama dengan item daftar, ditambah berkas: { foto: [{ id, mime }], dokumen: [{ id, mime }] }' }
+        '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /pengajuan/{kode}/berkas/{id}:
+    get:
+      summary: Isi foto/dokumen barang dari pengajuan sendiri (FR-46, BR-26)
+      tags: [Pengajuan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Khusus anggota pemilik. KTP dan berkas pengajuan lain dibalas 404. Pengurus memakai /berkas/{id}.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: PG-2611-0001 } }
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: 'Isi berkas (image/jpeg, image/png, atau application/pdf), tidak disimpan peramban' }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pengajuan/{kode}/batal:
     patch:
@@ -473,3 +506,78 @@ paths:
         - { in: query, name: entitas_id, required: true, schema: { type: integer } }
       responses:
         '200': { description: Terbaru dulu, content: { application/json: { example: { data: [{ id: 1, entitas: model_tahun, entitas_id: 3, nilai_lama: 5000000, nilai_baru: 5500000, alasan: Harga pasar naik, diubah_oleh: pengurus01, diubah_pada: '2026-11-20T08:00:00.000Z' }] } } } }
+  # Analitik peran Pemilik (hanya baca). Rumus mengikuti dashboard/notebooks/explanatory-analysis.ipynb;
+  # contoh di bawah = hasil data seeder untuk Mei–Okt 2026 (larik dipotong). Persen 2 desimal, null bila pembagi 0.
+  /analitik/tunggakan:
+    get:
+      summary: BQ1 — persentase gadai aktif yang menunggak per akhir bulan dan per jenis barang
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }, { $ref: '#/components/parameters/JumlahBulan' }]
+      responses:
+        '200': { description: 'per_jenis = gabungan semua akhir bulan, persen tertinggi dulu', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, rata_rata_persen: 14.7, per_bulan: [{ bulan: '2026-05', gadai_aktif: 616, menunggak: 80, persen: 12.99 }], per_jenis: [{ jenis_barang: Rice Cooker, gadai_aktif: 144, menunggak: 37, persen: 25.69 }] } } } } }
+        '400': { description: 'Query tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pemilik }
+  /analitik/transaksi-harian:
+    get:
+      summary: BQ2 — rata-rata transaksi (gadai baru, bayar bunga, tebus) per hari loket buka
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }, { $ref: '#/components/parameters/JumlahBulan' }]
+      responses:
+        '200': { description: 'Senin–Sabtu; Minggu hanya muncul bila pernah buka', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total_transaksi: 3944, hari_buka: 157, per_hari: [{ hari: Senin, hari_buka: 25, bayar_bunga: 22.24, gadai_baru: 6.2, tebus: 5.8, total: 34.24 }], tersibuk: Senin, tersepi: Jumat } } } } }
+        '400': { description: Query tidak valid }
+  /analitik/pendapatan-bunga:
+    get:
+      summary: BQ3 — pendapatan bunga per bulan (bayar bunga valid + bunga saat tebus), bawaan 12 bulan
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }, { $ref: '#/components/parameters/JumlahBulan' }]
+      responses:
+        '200': { description: 'Rupiah berupa bilangan bulat', content: { application/json: { example: { data: { periode: { dari: '2025-11', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total: 469701800, rata_rata: 39141816.67, porsi_bayar_bunga_persen: 81.29, tertinggi: { bulan: '2026-04', total: 45870000 }, terendah: { bulan: '2026-07', total: 35178200 }, selisih_persen: 30.39, per_bulan: [{ bulan: '2025-11', bayar_bunga: 28249800, bunga_tebus: 7724600, total: 35974400, pertumbuhan_persen: null }] } } } } }
+        '400': { description: Query tidak valid }
+  /analitik/jenis-barang:
+    get:
+      summary: BQ4 — komposisi gadai aktif per jenis barang pada akhir bulan_akhir
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
+      responses:
+        '200': { description: 'Terbanyak dulu; teratas = lima jenis terbanyak', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total_gadai_aktif: 616, total_pinjaman: 2032160000, lima_teratas_persen: 75.32, per_jenis: [{ jenis_barang: Motor, gadai_aktif: 113, persen: 18.34, pinjaman: 945650000, teratas: true }] } } } } }
+        '400': { description: Query tidak valid }
+  /analitik/penyelesaian:
+    get:
+      summary: BQ5 — gadai selesai dalam periode, ditebus vs dilelang, per jenis barang dan besar pinjaman
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }, { $ref: '#/components/parameters/JumlahBulan' }]
+      responses:
+        '200': { description: 'Kelompok pinjaman ≤ 1 juta, 1–5 juta, 5–10 juta, > 10 juta', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, selesai: 706, ditebus: 647, dilelang: 59, persen_ditebus: 91.64, persen_dilelang: 8.36, per_jenis: [{ jenis_barang: Kipas Angin / AC, selesai: 30, ditebus: 25, dilelang: 5, persen_dilelang: 16.67 }], per_kelompok: [{ kelompok: '> 10 juta', selesai: 40, dilelang: 8, persen_dilelang: 20 }] } } } } }
+        '400': { description: Query tidak valid }
+  /analitik/rfm:
+    get:
+      summary: Segmen anggota RFM (recency ≤ median = Aktif, total pinjaman ≥ median = Bernilai Tinggi)
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
+      responses:
+        '200': { description: 'Semua riwayat sampai batas', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, anggota: 361, batas_recency_hari: 74, batas_monetary: 43320000, segmen: [{ segmen: Aktif Bernilai Tinggi, anggota: 104, persen_anggota: 28.81, rata_recency: 29.3, rata_frequency: 24.64, pinjaman: 7708850000, persen_pinjaman: 43.91 }] } } } } }
+        '400': { description: Query tidak valid }
+  /analitik/binning:
+    get:
+      summary: Kelompok besar pinjaman (semua transaksi) dan lama telat gadai yang menunggak pada batas
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
+      responses:
+        '200': { description: 'Lama telat 1–30 hari, 31–60 hari, > 60 hari', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, kelompok: [{ kelompok: '≤ 1 juta', transaksi: 2227, persen_transaksi: 34.82, pinjaman: 1159440000, persen_pinjaman: 6.6 }], total_menunggak: 75, lama_telat: [{ kelompok: 1–30 hari, gadai: 30 }] } } } } }
+        '400': { description: Query tidak valid }
+  /analitik/wilayah:
+    get:
+      summary: Tunggakan dan lelang per kecamatan (dari alamat "Kec. …"), hanya kecamatan dengan ≥ 10 anggota
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
+      responses:
+        '200': { description: 'Transaksi terbanyak dulu; alamat tanpa "Kec." masuk "Tidak diketahui"', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, minimal_anggota: 10, porsi_ditampilkan_persen: 95.03, rata_menunggak_persen: 12.18, rata_dilelang_persen: 6.97, kecamatan: [{ kecamatan: Mejayan, anggota: 157, transaksi: 2675, persen_transaksi: 41.83, gadai_aktif: 276, menunggak: 34, persen_menunggak: 12.32, selesai: 2399, dilelang: 165, persen_dilelang: 6.88 }] } } } } }
+        '400': { description: Query tidak valid }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Check, ChevronLeft, FileText, Image } from 'lucide-react';
+import { Check, ChevronLeft } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ambilDetailPengajuan } from '@/api/pengajuan';
@@ -8,6 +8,7 @@ import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
+import { BerkasBarang } from './BerkasBarang';
 import { ModalBatalkan } from './ModalBatalkan';
 import { LencanaStatus } from './PengajuanSayaPage';
 import { STATUS, tautanAjukanUlang } from './status';
@@ -158,22 +159,7 @@ export function DetailPengajuanPage() {
 
         <div className="rounded-3xl bg-background p-5">
           <h2 className="font-bold">Data & foto barang</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {Array.from({ length: p.berkas.foto }, (_, i) => (
-              <span
-                key={i}
-                className="flex size-20 flex-col items-center justify-center gap-1 rounded-xl bg-success/10 text-xs"
-              >
-                <Image className="size-5 text-success" aria-hidden /> Foto {i + 1}
-              </span>
-            ))}
-            {p.berkas.dokumen > 0 && (
-              <span className="flex size-20 flex-col items-center justify-center gap-1 rounded-xl bg-success/10 text-xs">
-                <FileText className="size-5 text-success" aria-hidden /> Dokumen
-                {p.berkas.dokumen > 1 ? ` (${p.berkas.dokumen})` : ''}
-              </span>
-            )}
-          </div>
+          <BerkasBarang kode={p.kode} foto={p.berkas.foto} dokumen={p.berkas.dokumen} />
           <dl className="mt-4 space-y-3 text-sm">
             {baris.map((b, i) =>
               b ? (

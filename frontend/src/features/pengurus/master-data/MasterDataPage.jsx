@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Clock, Loader2, Lock, Plus, Search, Settings } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
+import { useJudul } from '@/features/anggota/useJudul';
 import { ambilJenisBarang } from '@/api/katalog';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -38,6 +39,7 @@ function Tag({ status, nonaktif }) {
  * Ponsel: kedua kartu bertumpuk.
  */
 export function MasterDataPage() {
+  useJudul('Master Data', 'Merek, model & nilai acuan katalog barang');
   const [jenis, setJenis] = useState(null);
   const [jenisId, setJenisId] = useState('');
   const [merek, setMerek] = useState(null);
@@ -109,17 +111,9 @@ export function MasterDataPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-[#101828]">
-            Master Data
-          </h1>
-          <p className="text-sm text-[#667085]">Merek, model &amp; nilai acuan katalog barang</p>
-        </div>
-        <p className="flex items-center gap-1.5 text-xs font-medium text-[#667085]">
-          <Clock className="size-3.5" aria-hidden /> Setiap perubahan harga tercatat di riwayat
-        </p>
-      </header>
+      <p className="flex items-center gap-1.5 text-xs font-medium text-[#667085]">
+        <Clock className="size-3.5" aria-hidden /> Setiap perubahan harga tercatat di riwayat
+      </p>
 
       {pesan && <Alert variant="success">{pesan}</Alert>}
       {galat && <Alert variant="error">{galat}</Alert>}

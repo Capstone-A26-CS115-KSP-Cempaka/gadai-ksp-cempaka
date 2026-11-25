@@ -2,6 +2,7 @@ import { AppError } from '../../utils/AppError.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
 import {
   batalkanPengajuan,
+  berkasPengajuanSaya,
   buatPengajuan,
   daftarPengajuanSaya,
   detailPengajuanSaya,
@@ -55,6 +56,23 @@ export async function getDaftar(req, res, next) {
 export async function getDetail(req, res, next) {
   try {
     res.json(await detailPengajuanSaya(req.user.id, req.validated.params.kode));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /api/v1/pengajuan/:kode/berkas/:id: isi foto/dokumen milik anggota, tanpa disimpan peramban. */
+export async function getBerkas(req, res, next) {
+  try {
+    const { kode, id } = req.validated.params;
+    const berkas = await berkasPengajuanSaya(req.user.id, kode, id);
+    res.set({
+      'Content-Type': berkas.mime,
+      'Content-Disposition': `inline; filename="berkas-${berkas.id}"`,
+      'Cache-Control': 'no-store, private',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(berkas.buffer);
   } catch (err) {
     next(err);
   }

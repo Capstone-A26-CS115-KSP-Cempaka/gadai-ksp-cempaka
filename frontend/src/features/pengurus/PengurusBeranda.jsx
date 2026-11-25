@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Loader2, UserPlus } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
+import { useJudul } from '@/features/anggota/useJudul';
 import { getPendaftaran } from './verifikasi/api';
 import { kartu } from './verifikasi/gaya';
 
@@ -22,6 +23,7 @@ export function PengurusBeranda() {
   const [jumlah, setJumlah] = useState(null);
   const [galat, setGalat] = useState('');
   const [tanggal] = useState(() => hariIni.format(new Date()));
+  useJudul('Beranda', tanggal);
 
   useEffect(() => {
     getPendaftaran('menunggu').then(
@@ -32,13 +34,6 @@ export function PengurusBeranda() {
 
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#101828]">
-          Halo, Pengurus
-        </h1>
-        <p className="text-sm text-[#667085]">{tanggal} · ringkasan operasional hari ini</p>
-      </header>
-
       <section className={`${kartu} space-y-3`} aria-labelledby="judul-tindak">
         <h2 id="judul-tindak" className="font-heading text-base font-bold text-[#101828]">
           Perlu Tindak Lanjut
