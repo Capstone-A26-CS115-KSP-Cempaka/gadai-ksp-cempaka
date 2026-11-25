@@ -18,7 +18,22 @@ const PILIH_PENGURUS = {
 };
 const keJsonPengurus = (p) => ({ ...keJson(p), anggota: p.anggota });
 
-export const daftarQuery = Joi.object({ status: Joi.string().valid(...STATUS) });
+// akan_kedaluwarsa bukan status tersimpan: Diterima yang batas kedatangannya ≤ 1 hari lagi (FR-20).
+export const daftarQuery = Joi.object({
+  status: Joi.string().valid(...STATUS, 'akan_kedaluwarsa'),
+});
+
+/**
+ * Syarat daftar pengajuan per status; dipakai juga oleh peringatan beranda supaya angkanya sama.
+ * @param {string} [status] salah satu STATUS atau 'akan_kedaluwarsa'; kosong = semua
+ */
+export function saringanDaftar(status) {
+  if (status === 'akan_kedaluwarsa') {
+    const besok = new Date(Date.now() + 86_400_000);
+    return { status: 'diterima', batas_kedatangan: { lte: besok } };
+  }
+  return status ? { status } : {};
+}
 
 export const reviewBody = Joi.object({
   aksi: Joi.string()
@@ -43,7 +58,7 @@ export function batasKedatangan(diterima, hari) {
 export async function daftarPengajuan({ status }) {
   await tandaiKedaluwarsa();
   const baris = await prisma.pengajuanGadai.findMany({
-    where: status ? { status } : {},
+    where: saringanDaftar(status),
     orderBy: { diajukan_pada: 'desc' },
     select: PILIH_PENGURUS,
   });

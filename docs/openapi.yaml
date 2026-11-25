@@ -405,6 +405,8 @@ paths:
         Pengajuan Diterima yang lewat batas_kedatangan (hari ke-7, 23.59 WIB) diubah jadi
         kedaluwarsa saat daftar/detail dibuka, sekali beserta notifikasi pengajuan_kedaluwarsa.
         Berlaku juga untuk daftar, detail, dan peninjauan oleh pengurus (peninjauan → 409).
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [diajukan, diterima, ditolak, dibatalkan, kedaluwarsa, selesai, akan_kedaluwarsa] }, description: 'pengurus saja; akan_kedaluwarsa = Diterima yang batas kedatangannya ≤ 1 hari lagi' }
       responses:
         '200':
           description: Terbaru dulu
@@ -861,6 +863,17 @@ paths:
         '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Rekening tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'Rekening sudah dipakai (nonaktifkan saja) atau rekening aktif terakhir', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /ringkasan:
+    get:
+      summary: Peringatan beranda pengurus, jumlah yang perlu ditindaklanjuti (pengurus, pemilik; FR-20)
+      tags: [Ringkasan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Syarat tiap angka sama dengan halaman tujuannya: pendaftaran berstatus menunggu, pengajuan
+        diajukan, diterima, akan_kedaluwarsa, dan penanda di /pemantauan. Kartu dasbor (FR-22) belum tersedia.
+      responses:
+        '200': { description: OK, content: { application/json: { example: { data: { peringatan: { pendaftaran_baru: 1, pengajuan_baru: 4, menunggu_kedatangan: 3, akan_kedaluwarsa: 1, berisiko: { siap_lelang: 20, mendekati_lelang: 19, menunggak: 453, mendekati_jatuh_tempo: 121 } } } } } } }
+        '403': { description: Bukan pengurus atau pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pemantauan:
     get:
       summary: Gadai aktif + penanda jatuh tempo, tunggakan, lelang (pengurus, pemilik; FR-18, BR-04)

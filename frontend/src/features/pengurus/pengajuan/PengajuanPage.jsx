@@ -13,6 +13,7 @@ import { PanelPeninjauan } from './PanelPeninjauan';
 const TAB = [
   ['diajukan', 'Menunggu review'],
   ['diterima', 'Menunggu kedatangan'],
+  ['akan_kedaluwarsa', 'Akan kedaluwarsa'],
   ['ditolak', 'Ditolak'],
 ];
 
@@ -110,7 +111,10 @@ export function PengajuanPage() {
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className={cn('min-w-0 flex-1 space-y-4', kode && 'hidden lg:block')}>
-          <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full bg-white p-1">
+          <div
+            role="tablist"
+            className="grid grid-cols-2 gap-1 rounded-3xl bg-white p-1 sm:flex sm:overflow-x-auto sm:rounded-full"
+          >
             {TAB.map(([nilai, label]) => (
               <button
                 key={nilai}
