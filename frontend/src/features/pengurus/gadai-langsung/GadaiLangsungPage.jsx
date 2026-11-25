@@ -103,7 +103,27 @@ export function GadaiLangsungPage() {
   }, [kunci]);
   const est = kunci && estimasi?.kunci === kunci ? estimasi : null;
 
-  const lengkap = est?.d && isi.kode_anggota.trim() && isi.deskripsi.trim().length >= 10;
+  // Kode anggota → nama & status, supaya gadai tidak masuk ke anggota yang salah ketik.
+  const kodeCari = isi.kode_anggota.trim().toUpperCase();
+  const [anggota, setAnggota] = useState(null); // { kode, d: anggota|null } | { kode, galat }
+  useEffect(() => {
+    if (kodeCari.length < 4) return undefined;
+    let usang = false;
+    const jeda = setTimeout(() => {
+      api.get('/anggota', { params: { kode: kodeCari } }).then(
+        (r) => !usang && setAnggota({ kode: kodeCari, d: r.data.data[0] ?? null }),
+        (e) => !usang && setAnggota({ kode: kodeCari, galat: e.message }),
+      );
+    }, 400);
+    return () => {
+      usang = true;
+      clearTimeout(jeda);
+    };
+  }, [kodeCari]);
+  const ang = anggota?.kode === kodeCari ? anggota : null;
+  const anggotaSah = ang?.d?.status_akun === 'aktif';
+
+  const lengkap = est?.d && anggotaSah && isi.deskripsi.trim().length >= 10;
   const simpan = ({ aksi: _aksi, ...peninjauan }) =>
     api
       .post('/transaksi', {
@@ -139,6 +159,26 @@ export function GadaiLangsungPage() {
               maxLength={20}
               className={masukan}
             />
+            {kodeCari.length >= 4 && !ang && (
+              <p className="text-xs text-[#667085]">Mencari anggota…</p>
+            )}
+            {ang?.galat && <p className="text-xs text-destructive">{ang.galat}</p>}
+            {ang && !ang.galat && !ang.d && (
+              <p className="text-xs text-destructive">
+                Anggota dengan kode {kodeCari} tidak ditemukan.
+              </p>
+            )}
+            {ang?.d && (
+              <p
+                className={cn(
+                  'rounded-xl px-3 py-2 text-sm',
+                  anggotaSah ? 'bg-[#e7f6ec] text-[#067647]' : 'bg-[#fdecec] text-[#b42318]',
+                )}
+              >
+                <strong>{ang.d.nama_sesuai_ktp}</strong> · {ang.d.kode_anggota} ·{' '}
+                {anggotaSah ? 'Aktif' : `Akun ${ang.d.status_akun}, belum bisa gadai`}
+              </p>
+            )}
           </Isian>
           <div className="grid gap-3 sm:grid-cols-2">
             <Isian label="Jenis barang" htmlFor="jenis">
@@ -265,8 +305,8 @@ export function GadaiLangsungPage() {
             />
           ) : (
             <p className="text-sm text-[#667085]">
-              Isi kode anggota, barang, dan deskripsi dulu. Setelah estimasi muncul, lanjutkan
-              peninjauan di sini.
+              Isi kode anggota (nama harus tampil dan berstatus Aktif), barang, dan deskripsi dulu.
+              Setelah estimasi muncul, lanjutkan peninjauan di sini.
             </p>
           )}
           {selesai && (

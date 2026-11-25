@@ -130,6 +130,15 @@ export async function siapkanPeninjauan(p, body) {
   const kunciGrade = `faktor_grade_${body.grade_kondisi.toLowerCase()}`;
   const param = await bacaParameter(['bunga_persen', kunciGrade]);
   const faktor = param[kunciGrade];
+  // CHECK DB: bunga_per_bulan > 0, jadi pinjaman yang bunganya Rp0 ditolak di sini, bukan 500.
+  if (bungaBulanan(pinjaman, param.bunga_persen) <= 0) {
+    throw AppError.badRequest('Data yang dikirim belum sesuai.', [
+      {
+        field: 'pinjaman_disetujui',
+        message: 'Pinjaman terlalu kecil, bunga per bulan menjadi Rp0.',
+      },
+    ]);
+  }
   return {
     pinjaman,
     maks,

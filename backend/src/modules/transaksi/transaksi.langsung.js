@@ -59,7 +59,7 @@ export const gadaiLangsungBody = pengajuanBody
 export async function gadaiLangsung(pelaku, data) {
   const anggota = await prisma.anggota.findUnique({
     where: { kode_anggota: data.kode_anggota },
-    select: { id: true, status_akun: true },
+    select: { id: true, status_akun: true, kode_anggota: true, nama_sesuai_ktp: true },
   });
   if (!anggota) throw AppError.notFound('Anggota dengan kode ini tidak ditemukan.');
   if (anggota.status_akun !== 'aktif') {
@@ -163,7 +163,10 @@ export async function gadaiLangsung(pelaku, data) {
   }
 
   await kirimNotifikasi('gadai_aktif', t.kode);
-  return ringkasanPeninjauan({ ...p, kode: kodePg }, data, h, t, sekarang);
+  const hasil = ringkasanPeninjauan({ ...p, kode: kodePg }, data, h, t, sekarang);
+  // Nama anggota di ringkasan supaya pengurus bisa memastikan gadai masuk ke orang yang benar.
+  hasil.transaksi.anggota = { kode_anggota: anggota.kode_anggota, nama: anggota.nama_sesuai_ktp };
+  return hasil;
 }
 
 /** POST /api/v1/transaksi (pengurus, FR-06) */

@@ -69,7 +69,12 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-10T03:00:00Z')); // 10 Nov 10.00 WIB
   db.$transaction.mockImplementation((fn) => fn(db));
-  db.anggota.findUnique.mockResolvedValue({ id: 40, status_akun: 'aktif' });
+  db.anggota.findUnique.mockResolvedValue({
+    id: 40,
+    status_akun: 'aktif',
+    kode_anggota: 'AG-0001',
+    nama_sesuai_ktp: 'Budi Contoh',
+  });
   db.pengajuanGadai.count.mockResolvedValue(0);
   db.pengajuanGadai.findFirst.mockResolvedValue(null);
   db.pengajuanGadai.create.mockResolvedValue({ id: 77 });
@@ -102,6 +107,7 @@ describe('POST /transaksi (gadai langsung)', () => {
         tanggal_gadai: '2026-11-10',
         jatuh_tempo: '2026-12-10',
         di_atas_maks: false,
+        anggota: { kode_anggota: 'AG-0001', nama: 'Budi Contoh' },
       },
     });
     expect(db.anggota.findUnique.mock.calls[0][0].where).toEqual({ kode_anggota: 'AG-0001' });
@@ -201,6 +207,16 @@ describe('POST /transaksi (gadai langsung)', () => {
     const res = await kirim(body);
     expect(res.status).toBe(400);
     expect(res.body.error.details.map((d) => d.field)).toContain(field);
+  });
+
+  it('pinjaman terlalu kecil sampai bunga Rp0 → 400, bukan 500', async () => {
+    const res = await kirim({ ...isian, pinjaman_disetujui: 24 });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0]).toMatchObject({
+      field: 'pinjaman_disetujui',
+      message: expect.stringMatching(/bunga per bulan menjadi Rp0/),
+    });
+    expect(db.pengajuanGadai.create).not.toHaveBeenCalled();
   });
 
   it('anggota & pemilik → 403', async () => {

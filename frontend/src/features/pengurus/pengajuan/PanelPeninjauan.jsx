@@ -52,6 +52,9 @@ export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true
   if (hasil) {
     const baris = [
       ['Kode transaksi', hasil.kode],
+      ...(hasil.anggota
+        ? [['Anggota', `${hasil.anggota.nama} · ${hasil.anggota.kode_anggota}`]]
+        : []),
       ['Kode verifikasi', hasil.kode_verifikasi],
       ['Barang', hasil.nama_barang],
       ['Grade kondisi', hasil.grade_kondisi],
