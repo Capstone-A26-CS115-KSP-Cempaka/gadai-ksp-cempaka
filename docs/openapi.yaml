@@ -655,10 +655,72 @@ paths:
       summary: Rekening tujuan transfer; anggota hanya melihat yang aktif (FR-50, BR-27)
       tags: [Rekening Koperasi]
       security: [{ bearerAuth: [] }]
-      description: Tambah, ubah, dan hapus rekening belum tersedia.
+      description: Pengurus dan pemilik melihat semua, termasuk yang nonaktif.
       responses:
         '200': { description: OK, content: { application/json: { example: { data: [{ id: 1, nama_bank: BRI, nomor_rekening: '0123456789', atas_nama: KSP Cempaka (CONTOH), aktif: true }] } } } }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    post:
+      summary: Tambah rekening tujuan transfer (pengurus, FR-50)
+      tags: [Rekening Koperasi]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nama_bank, nomor_rekening, atas_nama]
+              properties:
+                nama_bank: { type: string, minLength: 2, maxLength: 50 }
+                nomor_rekening: { type: string, pattern: '^\d{5,20}$', description: Hanya angka, 5–20 digit }
+                atas_nama: { type: string, minLength: 2, maxLength: 100 }
+                aktif: { type: boolean, default: true }
+            example: { nama_bank: Bank Contoh, nomor_rekening: '1234567890', atas_nama: KSP Cempaka (CONTOH) }
+      responses:
+        '201': { description: Tersimpan, content: { application/json: { example: { data: { id: 3, nama_bank: Bank Contoh, nomor_rekening: '1234567890', atas_nama: KSP Cempaka (CONTOH), aktif: true } } } } }
+        '400': { description: Isian tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: Bank + nomor rekening sudah terdaftar, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /rekening-koperasi/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: integer } }
+    put:
+      summary: Ubah rekening, boleh sebagian kolom; { aktif false } untuk menonaktifkan (pengurus, FR-50)
+      tags: [Rekening Koperasi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Rekening nonaktif tidak tampil di formulir bukti transfer anggota. Kolom yang nilainya sama
+        dengan nilai lama diabaikan. Rekening yang sudah dipakai bukti hanya boleh diubah aktifnya.
+        Minimal satu rekening harus aktif (BR-27). Setiap perubahan tercatat di JejakAudit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                nama_bank: { type: string, minLength: 2, maxLength: 50 }
+                nomor_rekening: { type: string, pattern: '^\d{5,20}$' }
+                atas_nama: { type: string, minLength: 2, maxLength: 100 }
+                aktif: { type: boolean }
+            example: { aktif: false }
+      responses:
+        '200': { description: Tersimpan, content: { application/json: { example: { data: { id: 3, nama_bank: Bank Contoh, nomor_rekening: '1234567890', atas_nama: KSP Cempaka (CONTOH), aktif: false } } } } }
+        '400': { description: Isian tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Rekening tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Bank + nomor sudah terdaftar, rekening sudah dipakai bukti (ubah identitas), atau rekening aktif terakhir dinonaktifkan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      summary: Hapus rekening yang belum dipakai bukti transfer (pengurus, FR-50)
+      tags: [Rekening Koperasi]
+      security: [{ bearerAuth: [] }]
+      description: Rekening aktif terakhir tidak bisa dihapus (BR-27). Tercatat di JejakAudit.
+      responses:
+        '200': { description: Terhapus, content: { application/json: { example: { data: { id: 3 } } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Rekening tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Rekening sudah dipakai (nonaktifkan saja) atau rekening aktif terakhir', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /notifikasi:
     get:
       summary: Notifikasi milik akun yang masuk + jumlah belum dibaca (FR-38)

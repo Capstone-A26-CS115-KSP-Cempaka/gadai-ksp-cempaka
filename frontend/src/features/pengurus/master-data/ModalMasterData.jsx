@@ -7,11 +7,11 @@ import { pill, warna } from '../verifikasi/gaya';
 import { hapus, riwayatHarga, simpan } from './api';
 import { STATUS } from './status';
 
-const kolom =
+export const kolom =
   'w-full min-h-11 rounded-xl border-[1.5px] border-[#e4e7ec] bg-white px-3 text-base text-[#101828] outline-none focus:border-[#059638] disabled:bg-[#f5f7f6] sm:text-sm';
 
 /** Kerangka modal: lembar bawah di ponsel, kartu di tengah pada layar lebar. */
-function Lembar({ judul, sub, onTutup, children }) {
+export function Lembar({ judul, sub, onTutup, children }) {
   useEffect(() => {
     const tutup = (e) => e.key === 'Escape' && onTutup();
     window.addEventListener('keydown', tutup);
@@ -49,7 +49,7 @@ function Lembar({ judul, sub, onTutup, children }) {
   );
 }
 
-function Isian({ label, children }) {
+export function Isian({ label, children }) {
   return (
     <label className="block space-y-1.5">
       <span className="block text-xs font-semibold text-[#101828]">{label}</span>

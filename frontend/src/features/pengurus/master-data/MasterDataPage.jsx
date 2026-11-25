@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { kartu } from '../verifikasi/gaya';
 import { daftar } from './api';
 import { ModalForm, ModalRiwayat } from './ModalMasterData';
+import { RekeningTujuan } from './RekeningTujuan';
 import { STATUS } from './status';
 
 const HARI_TINJAU = 90;
@@ -38,8 +39,7 @@ function Tag({ status, nonaktif }) {
  * Kiri: pilih jenis & merek. Kanan: model merek terpilih dengan harga per tahun.
  * Ponsel: kedua kartu bertumpuk.
  */
-export function MasterDataPage() {
-  useJudul('Master Data', 'Merek, model & nilai acuan katalog barang');
+function Katalog() {
   const [jenis, setJenis] = useState(null);
   const [jenisId, setJenisId] = useState('');
   const [merek, setMerek] = useState(null);
@@ -387,6 +387,44 @@ export function MasterDataPage() {
       {modal?.jenis === 'riwayat' && (
         <ModalRiwayat judul={modal.judul} sumber={modal.sumber} onTutup={() => setModal(null)} />
       )}
+    </div>
+  );
+}
+
+const TAB = [
+  ['katalog', 'Katalog barang'],
+  ['rekening', 'Rekening tujuan'],
+];
+
+/** Master Data Pengurus: katalog barang (FR-04) dan rekening tujuan transfer (FR-50). */
+export function MasterDataPage() {
+  const [tab, setTab] = useState('katalog');
+  useJudul(
+    'Master Data',
+    tab === 'katalog'
+      ? 'Merek, model & nilai acuan katalog barang'
+      : 'Rekening tujuan transfer koperasi',
+  );
+  return (
+    <div className="space-y-4">
+      <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
+      <div role="tablist" className="flex gap-1 rounded-full bg-white p-1 sm:w-fit">
+        {TAB.map(([nilai, teks]) => (
+          <button
+            key={nilai}
+            role="tab"
+            aria-selected={tab === nilai}
+            onClick={() => setTab(nilai)}
+            className={cn(
+              'min-h-11 flex-1 rounded-full px-4 text-sm font-semibold whitespace-nowrap',
+              tab === nilai ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
+            )}
+          >
+            {teks}
+          </button>
+        ))}
+      </div>
+      {tab === 'katalog' ? <Katalog /> : <RekeningTujuan />}
     </div>
   );
 }
