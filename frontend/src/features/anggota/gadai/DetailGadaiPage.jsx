@@ -3,15 +3,16 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { ambilDetailGadai } from '@/api/gadai';
+import { ambilBuktiSaya, ambilDetailGadai } from '@/api/gadai';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
-import { LencanaGadai } from './GadaiSayaPage';
-import { WARNA_BULAN, rincianTebus } from './status';
+import { LencanaGadai, TombolBayar } from './GadaiSayaPage';
+import { RiwayatBukti } from './RiwayatBukti';
+import { WARNA_BULAN, rincianTebus, teksBulan } from './status';
 
 /**
- * A11 Detail Gadai: data pinjaman, biaya tebus, jadwal bunga, riwayat bayar (FR-39, FR-14, BR-05).
+ * A11 Detail Gadai: data pinjaman, biaya tebus, jadwal bunga, riwayat bayar & bukti (FR-39, FR-14, FR-49, BR-05).
  * Modul: anggota · Penanggung jawab: Hafizh
  * TODO(konfirmasi tim): tanggal "Batas lelang" di Figma menunggu kepastian aturannya.
  */
@@ -27,20 +28,22 @@ function keteranganJadwal(j, g) {
     : 'Belum dibayar · jatuh tempo hari ini';
 }
 
-const teksBulan = (b) =>
-  b.bulan_dari === b.bulan_sampai ? `${b.bulan_dari}` : `${b.bulan_dari}–${b.bulan_sampai}`;
-
 export function DetailGadaiPage() {
   const { kode } = useParams();
   const navigate = useNavigate();
   const [g, setG] = useState(null);
+  const [bukti, setBukti] = useState([]);
   const [galat, setGalat] = useState(null);
   useJudul('Detail Gadai', g ? `${g.kode} · ${g.nama_barang}` : kode);
 
   useEffect(() => {
-    ambilDetailGadai(kode)
-      .then(setG)
-      .catch((err) => setGalat(err.message));
+    Promise.all([ambilDetailGadai(kode), ambilBuktiSaya(kode)]).then(
+      ([gadai, daftar]) => {
+        setG(gadai);
+        setBukti(daftar);
+      },
+      (err) => setGalat(err.message),
+    );
   }, [kode]);
 
   if (galat) return <Alert variant="error">{galat}</Alert>;
@@ -104,10 +107,13 @@ export function DetailGadaiPage() {
             <p className="text-xs text-white/70">{rincianTebus(g)}</p>
             <p className="mt-5 text-sm font-bold">Cara menebus</p>
             <ol className="mt-2 list-decimal space-y-2 pl-4 text-sm text-white/85">
+              <li>Bayar sekaligus sebesar biaya tebus, tunai di kantor atau lewat transfer</li>
               <li>Datang sendiri ke kantor koperasi, tidak bisa diwakilkan</li>
-              <li>Sebutkan nomor {g.kode} dan bayar sekaligus sebesar biaya tebus</li>
-              <li>Barang bisa diambil di hari yang sama</li>
+              <li>Sebutkan nomor {g.kode}, barang bisa diambil di hari yang sama</li>
             </ol>
+            <div className="mt-5 grid">
+              <TombolBayar gadai={g} />
+            </div>
           </aside>
         )}
       </div>
@@ -167,6 +173,8 @@ export function DetailGadaiPage() {
               </li>
             ))}
           </ul>
+          <h2 className="mt-6 font-bold">Status bukti transfer</h2>
+          <RiwayatBukti bukti={bukti} />
         </div>
       </div>
     </section>

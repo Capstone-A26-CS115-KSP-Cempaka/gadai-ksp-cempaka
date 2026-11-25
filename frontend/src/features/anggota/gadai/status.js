@@ -52,6 +52,10 @@ export function ruasBulan(g) {
   });
 }
 
+/** Rentang bulan bunga, mis. "3" atau "3–5". */
+export const teksBulan = (b) =>
+  b.bulan_dari === b.bulan_sampai ? `${b.bulan_dari}` : `${b.bulan_dari}–${b.bulan_sampai}`;
+
 /** Kalimat rincian biaya tebus, mis. "Pokok + bunga 2 bulan · tanpa denda" (BR-05). */
 export const rincianTebus = (g) =>
   `Pokok${g.bulan_belum_dibayar ? ` + bunga ${g.bulan_belum_dibayar} bulan` : ''} · tanpa denda`;

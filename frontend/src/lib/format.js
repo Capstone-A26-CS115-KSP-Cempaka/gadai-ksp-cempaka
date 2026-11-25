@@ -32,3 +32,8 @@ export function formatTanggalJam(tanggal) {
   }).format(new Date(tanggal));
   return `${teks} WIB`;
 }
+
+/** Tanggal hari ini menurut WIB, mis. "2026-12-09" (untuk <input type="date">). */
+export function hariIniWib() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+}
