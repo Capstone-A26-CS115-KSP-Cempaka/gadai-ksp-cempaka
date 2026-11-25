@@ -20,6 +20,7 @@ import {
   postTebus,
 } from './transaksi.controller.js';
 import { getDaftarSaya, getDetailSaya } from './transaksi.anggota.js';
+import { gadaiLangsungBody, postGadaiLangsung } from './transaksi.langsung.js';
 import {
   buktiBody,
   tagihanQuery as tagihanSayaQuery,
@@ -32,6 +33,7 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *
  * Sudah dibuat:
  *   GET  /api/v1/transaksi                   (anggota: miliknya) Gadai Saya (FR-39)
+ *   POST /api/v1/transaksi                   (pengurus) gadai langsung di kantor (FR-06)
  *   GET  /api/v1/transaksi/:kode             (pengurus) detail + riwayat pembayaran (FR-14)
  *                                            (anggota pemilik; selain itu 404) detail Gadai Saya
  *   POST /api/v1/transaksi/:kode/pembayaran  (pengurus) catat bayar bunga + kuitansi KW (FR-13)
@@ -53,6 +55,7 @@ const perPeran = (pengurus, anggota) => (req, res, next) =>
 
 // TODO(Daniel): daftar versi pengurus/pemilik di alamat yang sama.
 router.get('/', requireRole('anggota'), getDaftarSaya);
+router.post('/', requireRole('pengurus'), validate({ body: gadaiLangsungBody }), postGadaiLangsung);
 router.get(
   '/:kode',
   requireRole('anggota', 'pengurus'),
