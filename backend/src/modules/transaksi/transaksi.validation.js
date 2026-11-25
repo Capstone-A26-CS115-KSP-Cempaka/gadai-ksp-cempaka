@@ -55,6 +55,17 @@ export const tagihanQuery = Joi.object({ tanggal: tanggalLalu('Tanggal') });
 /** POST /transaksi/:kode/tebus (FR-15). */
 export const tebusBody = Joi.object({ tanggal_tebus: tanggalLalu('Tanggal tebus'), metode });
 
+/** POST /transaksi/:kode/lelang (FR-21). */
+export const lelangBody = Joi.object({
+  tanggal_lelang: tanggalLalu('Tanggal lelang').required(),
+  hasil_lelang: Joi.number()
+    .integer()
+    .positive()
+    .max(Number.MAX_SAFE_INTEGER)
+    .required()
+    .messages({ '*': 'Hasil lelang wajib diisi, bilangan bulat rupiah lebih dari 0.' }),
+});
+
 /** PATCH /transaksi/:kode/pembayaran/:id/batal (FR-16). */
 export const pembayaranParams = kodeParams.keys({
   id: Joi.number().integer().positive().required(),

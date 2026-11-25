@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronRight, Loader2, Search, Sparkles } from 'lucide-react';
+import { ChevronRight, Gavel, Loader2, Search, Sparkles } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu, pill, warna } from '../verifikasi/gaya';
+import { ModalLelang } from './Lelang';
 
 // Urutan = tingkat keparahan, sama dengan back-end.
 const PENANDA = {
@@ -48,6 +49,8 @@ export function PemantauanPage() {
   const cari = params.get('cari') ?? '';
   const [kata, setKata] = useState(cari);
   const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
+  const [lelang, setLelang] = useState(null); // gadai yang sedang ditandai dilelang
+  const [segar, setSegar] = useState(0);
 
   const kunci = `${penanda}|${cari}`;
   // Jumlah kartu yang tampil; kembali ke 20 setiap saringan berubah.
@@ -62,7 +65,7 @@ export function PemantauanPage() {
     return () => {
       usang = true;
     };
-  }, [penanda, cari]);
+  }, [penanda, cari, segar]);
   // Hasil saringan lama tidak ditampilkan saat saringan baru dimuat.
   const kini = hasil?.kunci === kunci ? hasil : null;
 
@@ -191,9 +194,29 @@ export function PemantauanPage() {
               </div>
               <ChevronRight className="hidden size-5 text-[#667085] lg:block" aria-hidden />
             </Link>
+            {t.penanda === 'siap_lelang' && (
+              <button
+                type="button"
+                onClick={() => setLelang(t)}
+                className={cn(pill, 'mt-1.5 w-full bg-[#fdecec] px-4 text-[#dc2626]')}
+              >
+                <Gavel className="size-4" aria-hidden /> Tandai dilelang
+              </button>
+            )}
           </li>
         ))}
       </ul>
+
+      {lelang && (
+        <ModalLelang
+          t={lelang}
+          onTutup={() => setLelang(null)}
+          onSelesai={() => {
+            setLelang(null);
+            setSegar((n) => n + 1);
+          }}
+        />
+      )}
 
       {kini?.d && kini.d.data.length > tampil && (
         <button

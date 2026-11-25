@@ -18,6 +18,8 @@ import {
 import { barisBayar, barisTebus } from './kuitansi';
 import { PratinjauKuitansi } from './KuitansiDokumen';
 import { TabBukti } from './TabBukti';
+import { KoreksiTransaksi } from './KoreksiTransaksi';
+import { RincianLelang } from '../pemantauan/Lelang';
 import { BatalPembayaran } from './BatalPembayaran';
 
 /**
@@ -464,6 +466,8 @@ export function PembayaranPage() {
             {t.ringkasan.bulan_tertunggak > 0 && (
               <Alert variant="error">Menunggak {t.ringkasan.bulan_tertunggak} bulan.</Alert>
             )}
+            {aktif && <KoreksiTransaksi t={t} onDikoreksi={muatDetail} />}
+            {t.lelang && <RincianLelang r={t.lelang} />}
           </section>
 
           {tab === 'catat' && (
