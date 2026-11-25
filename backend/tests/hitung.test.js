@@ -7,6 +7,7 @@ import {
   pinjamanDisarankan,
   jatuhTempo,
   biayaTebus,
+  bulanTertunggak,
 } from '../src/utils/hitung.js';
 
 const tgl = (s) => new Date(`${s}T00:00:00Z`);
@@ -64,6 +65,24 @@ describe('BR-05 biaya tebus', () => {
       bulan_tertunggak: 4,
       biaya: 3_780_000,
     }));
+});
+
+describe('FR-18 bulan tertunggak', () => {
+  const gadai = tgl('2026-11-10');
+  it('sebelum dan tepat di hari jatuh tempo → 0', () => {
+    expect(bulanTertunggak(gadai, 0, tgl('2026-11-25'))).toBe(0);
+    expect(bulanTertunggak(gadai, 0, tgl('2026-12-10'))).toBe(0);
+  });
+  it('sehari lewat jatuh tempo → 1; empat bulan lewat → 4', () => {
+    expect(bulanTertunggak(gadai, 0, tgl('2026-12-11'))).toBe(1);
+    expect(bulanTertunggak(gadai, 0, tgl('2027-03-11'))).toBe(4);
+  });
+  it('bulan yang sudah dibayar dikurangi, bayar di muka tidak negatif', () => {
+    expect(bulanTertunggak(gadai, 2, tgl('2027-03-11'))).toBe(2);
+    expect(bulanTertunggak(gadai, 5, tgl('2027-03-11'))).toBe(0);
+  });
+  it('akhir bulan: 31 Jan → jatuh tempo 28 Feb, 1 Mar sudah tertunggak', () =>
+    expect(bulanTertunggak(tgl('2027-01-31'), 0, tgl('2027-03-01'))).toBe(1));
 });
 
 describe('BR-31 pinjaman disarankan per grade', () => {

@@ -1,0 +1,150 @@
+/** Tes halaman Pemantauan: penanda jatuh tempo, tunggakan, lelang (FR-18, BR-04). Prisma tiruan. */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import request from 'supertest';
+import jwt from 'jsonwebtoken';
+
+const db = vi.hoisted(() => ({
+  transaksiGadai: { findMany: vi.fn() },
+  parameterGadai: { findMany: vi.fn() },
+}));
+vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+
+const { createApp } = await import('../src/app.js');
+const { env } = await import('../src/config/env.js');
+const { penanda } = await import('../src/modules/pemantauan/pemantauan.service.js');
+
+const app = createApp();
+const token = (peran) =>
+  `Bearer ${jwt.sign({ id: 7, peran, status_akun: 'aktif' }, env.jwtSecret)}`;
+const ambil = (q = '', peran = 'pengurus') =>
+  request(app).get(`/api/v1/pemantauan${q}`).set('Authorization', token(peran));
+
+// Gadai 10 Nov 2026 10.00 WIB; jatuh tempo mengikuti bulan terbayar.
+const gadai = (kode, jatuhTempo, terbayar = 0, ubah = {}) => ({
+  kode,
+  nama_barang_snap: 'Laptop Asus',
+  tanggal_gadai: new Date('2026-11-10T03:00:00Z'),
+  jatuh_tempo: new Date(`${jatuhTempo}T00:00:00Z`),
+  pinjaman_disetujui: 3_500_000n,
+  bunga_per_bulan: 70_000n,
+  anggota: { kode_anggota: 'AG-0001', nama_sesuai_ktp: 'Budi Contoh' },
+  pembayaran_bunga: terbayar ? [{ bulan_sampai: terbayar }] : [],
+  _count: { bukti_pembayaran: 0 },
+  ...ubah,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-03-11T02:00:00Z')); // 11 Mar 2027 09.00 WIB
+  db.parameterGadai.findMany.mockResolvedValue([
+    { kunci: 'ambang_jatuh_tempo_hari', nilai: '7' },
+    { kunci: 'batas_lelang_bulan', nilai: '4' },
+  ]);
+  db.transaksiGadai.findMany.mockResolvedValue([
+    gadai('GD-A-NORMAL', '2027-04-10', 4), // terbayar s.d. bulan 4, sisa 30 hari
+    gadai('GD-B-DEKAT', '2027-03-15', 3, {
+      tanggal_gadai: new Date('2026-11-15T03:00:00Z'),
+    }), // gadai 15 Nov, sisa 4 hari
+    gadai('GD-C-TUNGGAK', '2027-02-10', 2), // jatuh tempo 10 Feb & 10 Mar lewat → 2 bulan
+    gadai('GD-D-HAMPIR', '2027-01-10', 1), // 3 bulan → mendekati lelang
+    gadai('GD-E-LELANG', '2026-12-10', 0), // 4 bulan → siap lelang
+  ]);
+});
+afterEach(() => vi.useRealTimers());
+
+describe('penanda', () => {
+  const p = { ambang: 7, batasLelang: 4 };
+  it.each([
+    [0, 8, null],
+    [0, 7, 'mendekati_jatuh_tempo'],
+    [0, 0, 'mendekati_jatuh_tempo'],
+    [1, -1, 'menunggak'],
+    [2, -30, 'menunggak'],
+    [3, -60, 'mendekati_lelang'],
+    [4, -90, 'siap_lelang'],
+    [6, -150, 'siap_lelang'],
+  ])('tertunggak %i, sisa %i hari → %s', (t, s, hasil) => expect(penanda(t, s, p)).toBe(hasil));
+
+  it('BR-25: ada bukti menunggu → paling tinggi mendekati lelang', () => {
+    expect(penanda(4, -90, p, true)).toBe('mendekati_lelang');
+    expect(penanda(1, -1, p, true)).toBe('menunggak');
+  });
+});
+
+describe('GET /pemantauan', () => {
+  it('urut paling parah dulu, ringkasan per penanda, prediksi belum tersedia', async () => {
+    const res = await ambil();
+    expect(res.status).toBe(200);
+    expect(res.body.ringkasan).toEqual({
+      siap_lelang: 1,
+      mendekati_lelang: 1,
+      menunggak: 1,
+      mendekati_jatuh_tempo: 1,
+      total_aktif: 5,
+    });
+    expect(res.body.data.map((t) => [t.kode, t.penanda, t.bulan_tertunggak, t.sisa_hari])).toEqual([
+      ['GD-E-LELANG', 'siap_lelang', 4, -91],
+      ['GD-D-HAMPIR', 'mendekati_lelang', 3, -60],
+      ['GD-C-TUNGGAK', 'menunggak', 2, -29],
+      ['GD-B-DEKAT', 'mendekati_jatuh_tempo', 0, 4],
+      ['GD-A-NORMAL', null, 0, 30],
+    ]);
+    expect(res.body.data[0]).toMatchObject({
+      pinjaman: 3_500_000,
+      jatuh_tempo: '2026-12-10',
+      anggota: { kode_anggota: 'AG-0001', nama: 'Budi Contoh' },
+      prediksi: null,
+    });
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].where).toEqual({ status: 'gadai_aktif' });
+  });
+
+  it('BR-25: siap lelang dengan bukti menunggu → mendekati lelang + tanda bukti', async () => {
+    db.transaksiGadai.findMany.mockResolvedValue([
+      gadai('GD-E-LELANG', '2026-12-10', 0, { _count: { bukti_pembayaran: 1 } }),
+    ]);
+    const res = await ambil();
+    expect(res.body.data[0]).toMatchObject({
+      penanda: 'mendekati_lelang',
+      bulan_tertunggak: 4,
+      ada_bukti_menunggu: true,
+    });
+    expect(res.body.ringkasan.siap_lelang).toBe(0);
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].select._count).toEqual({
+      select: { bukti_pembayaran: { where: { status: 'menunggu' } } },
+    });
+  });
+
+  it('saring penanda: data tersaring, ringkasan tetap semua', async () => {
+    const res = await ambil('?penanda=menunggak');
+    expect(res.body.data.map((t) => t.kode)).toEqual(['GD-C-TUNGGAK']);
+    expect(res.body.ringkasan.total_aktif).toBe(5);
+  });
+
+  it('cari: kode, barang, atau nama anggota', async () => {
+    await ambil('?cari=%20budi%20');
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].where).toEqual({
+      status: 'gadai_aktif',
+      OR: [
+        { kode: { contains: 'budi' } },
+        { nama_barang_snap: { contains: 'budi' } },
+        { anggota: { nama_sesuai_ktp: { contains: 'budi' } } },
+        { anggota: { kode_anggota: { contains: 'budi' } } },
+      ],
+    });
+  });
+
+  it('cari % atau _ dicari apa adanya, bukan wildcard', async () => {
+    await ambil('?cari=50%25_a');
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].where.OR[0]).toEqual({
+      kode: { contains: '50[%][_]a' },
+    });
+  });
+
+  it('penanda tidak dikenal → 400; pemilik boleh; anggota → 403; tanpa token → 401', async () => {
+    expect((await ambil('?penanda=normal')).status).toBe(400);
+    expect((await ambil('', 'pemilik')).status).toBe(200);
+    expect((await ambil('', 'anggota')).status).toBe(403);
+    expect((await request(app).get('/api/v1/pemantauan')).status).toBe(401);
+  });
+});
