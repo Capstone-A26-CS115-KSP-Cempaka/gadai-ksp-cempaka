@@ -45,7 +45,7 @@ export function keteranganStatus(p) {
     case 'ditolak':
       return { teks: `Ditolak${p.alasan_tolak ? `: ${p.alasan_tolak}` : ''}` };
     case 'kedaluwarsa':
-      return { teks: `Tidak datang dalam 7 hari (s.d. ${formatTanggal(p.batas_kedatangan)})` };
+      return { teks: `Tidak datang sampai ${formatTanggal(p.batas_kedatangan)}` };
     default:
       return { teks: 'Dibatalkan oleh Anda' };
   }

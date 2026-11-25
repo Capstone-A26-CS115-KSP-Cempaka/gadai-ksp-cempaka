@@ -1,6 +1,7 @@
 import Joi from 'joi';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
+import { bacaParameter } from '../katalog/katalog.service.js';
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 import { PILIH, keJson } from './pengajuan.service.js';
 import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
@@ -31,8 +32,8 @@ export const reviewBody = Joi.object({
   }).messages({ '*': 'Alasan penolakan wajib diisi (5–200 karakter).' }),
 });
 
-/** BR-13: batas kedatangan = hari ke-7 setelah diterima, pukul 23.59 WIB (16.59 UTC). */
-export function batasKedatangan(diterima, hari = 7) {
+/** BR-13: batas kedatangan = hari ke-`hari` setelah diterima, pukul 23.59 WIB (16.59 UTC). */
+export function batasKedatangan(diterima, hari) {
   const wib = new Date(diterima.getTime() + 7 * 3600_000);
   return new Date(
     Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate() + hari, 16, 59, 59),
@@ -62,10 +63,15 @@ export async function detailPengajuan(kode) {
  */
 export async function reviewPengajuan(penggunaId, kode, { aksi, alasan }) {
   const sekarang = new Date();
-  const data =
-    aksi === 'terima'
-      ? { status: 'diterima', diterima_pada: sekarang, batas_kedatangan: batasKedatangan(sekarang) }
-      : { status: 'ditolak', alasan_tolak: alasan, tahap_tolak: 'review' };
+  let data = { status: 'ditolak', alasan_tolak: alasan, tahap_tolak: 'review' };
+  if (aksi === 'terima') {
+    const { batas_kedatangan_hari } = await bacaParameter(['batas_kedatangan_hari']);
+    data = {
+      status: 'diterima',
+      diterima_pada: sekarang,
+      batas_kedatangan: batasKedatangan(sekarang, batas_kedatangan_hari),
+    };
+  }
   // Syarat status di WHERE supaya tidak bertabrakan dengan pembatalan anggota.
   const { count } = await prisma.pengajuanGadai.updateMany({
     where: { kode, status: 'diajukan' },

@@ -284,7 +284,7 @@ export function PengajuanPage() {
                     </div>
                     {!tolak && (
                       <p className="text-xs text-[#667085]">
-                        Terima = anggota diminta membawa barang ke kantor paling lambat 7 hari.
+                        Terima = anggota diminta membawa barang ke kantor sebelum batas kedatangan.
                       </p>
                     )}
                   </div>

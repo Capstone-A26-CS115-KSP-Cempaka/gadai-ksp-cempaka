@@ -906,6 +906,53 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { example: { id: 5, dibaca: true } } } }
         '404': { description: Tidak ada atau milik akun lain, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /parameter:
+    get:
+      summary: Parameter gadai dan persentase pinjaman per jenis barang (pengurus, pemilik; FR-05)
+      tags: [Parameter]
+      security: [{ bearerAuth: [] }]
+      description: nilai null = belum diisi. Faktor berupa pecahan (0.9 = 90%).
+      responses:
+        '200': { description: OK, content: { application/json: { example: { data: { parameter: [{ kunci: bunga_persen, nilai: 2, min: 0.1, maks: 10, desimal: 2, diubah_oleh: pengurus01, diubah_pada: '2026-11-25T03:00:00.000Z' }], jenis_barang: [{ id: 2, nama: Laptop, persen_pinjaman_maks: 80, aktif: true }], rentang_persen: { min: 70, maks: 85, desimal: 2 } } } } } }
+        '403': { description: Bukan pengurus atau pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /parameter/{kunci}:
+    put:
+      summary: Ubah satu parameter gadai (pengurus, FR-05)
+      tags: [Parameter]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Langsung dipakai perhitungan berikutnya; pengajuan dan transaksi lama memakai snapshot-nya.
+        Perubahan tercatat di diubah_oleh, diubah_pada, dan JejakAudit. Nilai yang sama tidak disimpan ulang.
+      parameters:
+        - { in: path, name: kunci, required: true, schema: { type: string, enum: [bunga_persen, masa_gadai_bulan, ambang_jatuh_tempo_hari, batas_lelang_bulan, batas_kedatangan_hari, faktor_pinjaman_min, maks_pengajuan_aktif, faktor_grade_a, faktor_grade_b, faktor_grade_c, hari_tinjau_harga] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [nilai], properties: { nilai: { type: number } } }
+            example: { nilai: 2.5 }
+      responses:
+        '200': { description: Tersimpan, content: { application/json: { example: { data: { kunci: bunga_persen, nilai: 2.5, min: 0.1, maks: 10, desimal: 2, diubah_oleh: pengurus01, diubah_pada: '2026-11-25T03:00:00.000Z' } } } } }
+        '400': { description: 'VALIDASI_GAGAL: kunci tidak dikenal, nilai di luar rentang, atau faktor grade tidak urut A ≥ B ≥ C', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /parameter/persen-pinjaman/{id}:
+    put:
+      summary: Ubah persentase pinjaman maksimal satu jenis barang, 70–85 (pengurus, FR-05)
+      tags: [Parameter]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer }, description: id jenis barang }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [persen], properties: { persen: { type: number, minimum: 70, maximum: 85 } } }
+            example: { persen: 75 }
+      responses:
+        '200': { description: Tersimpan dan tercatat di JejakAudit, content: { application/json: { example: { data: { id: 2, nama: Laptop, persen_pinjaman_maks: 75, aktif: true } } } } }
+        '400': { description: Persen di luar 70–85, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Jenis barang tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /master-data/{entitas}:
     parameters:
       - { in: path, name: entitas, required: true, schema: { type: string, enum: [merek, model, nilai-acuan] } }

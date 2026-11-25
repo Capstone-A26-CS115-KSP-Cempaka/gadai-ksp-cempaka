@@ -10,6 +10,18 @@ export function formatRupiah(nilai) {
   return rupiah.format(Number(nilai) || 0); // 3500000 -> "Rp 3.500.000"
 }
 
+const desimal = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
+
+/** Angka biasa, koma Indonesia, maksimal 2 desimal: 82.5 -> "82,5" */
+export function formatAngka(nilai) {
+  return desimal.format(Number(nilai) || 0);
+}
+
+/** 2.5 -> "2,5%" */
+export function formatPersen(nilai) {
+  return `${formatAngka(nilai)}%`;
+}
+
 export function formatTanggal(tanggal) {
   if (!tanggal) return '-';
   return new Intl.DateTimeFormat('id-ID', {

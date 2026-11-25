@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
 import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
 import { kirimPengajuan } from '@/api/pengajuan';
-import { formatRupiah } from '@/lib/format';
+import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { GambarBerkas } from './Gambar';
 import { useJudul } from './useJudul';
@@ -91,8 +91,8 @@ function Penanda({ langkah }) {
 /** Kotak kanan "Ketentuan {jenis}" (A06). */
 function PanelKetentuan({ jenis, ketentuan }) {
   const baris = [
-    jenis && ['Pinjaman maks.', `Maks. ${jenis.persen_pinjaman_maks}% dari taksiran`],
-    ['Bunga', `${ketentuan.bunga_persen}% per bulan`],
+    jenis && ['Pinjaman maks.', `Maks. ${formatPersen(jenis.persen_pinjaman_maks)} dari taksiran`],
+    ['Bunga', `${formatPersen(ketentuan.bunga_persen)} per bulan`],
     ['Masa gadai', `${ketentuan.masa_gadai_bulan} bulan`],
     ['Denda / biaya admin', 'Tidak ada'], // BR-05
   ].filter(Boolean);
@@ -405,7 +405,7 @@ export function AjukanGadaiPage() {
                 <option value="">Pilih jenis barang</option>
                 {katalog.jenis_barang.map((j) => (
                   <option key={j.id} value={j.id}>
-                    {j.nama} · maks {j.persen_pinjaman_maks}%
+                    {j.nama} · maks {formatPersen(j.persen_pinjaman_maks)}
                   </option>
                 ))}
               </Select>
@@ -634,7 +634,7 @@ export function AjukanGadaiPage() {
                 </div>
                 <div className="rounded-xl bg-secondary p-4 text-white">
                   <p className="text-xs text-white/70">
-                    Pinjaman maks. ({jenis.persen_pinjaman_maks}%)
+                    Pinjaman maks. ({formatPersen(jenis.persen_pinjaman_maks)})
                   </p>
                   <p className="mt-1 font-heading text-2xl font-bold text-primary">
                     {formatRupiah(estimasi.pinjaman_maks)}
@@ -709,14 +709,14 @@ export function AjukanGadaiPage() {
 
               <dl className="space-y-3 text-sm">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Bunga per bulan ({bunga}%)</dt>
+                  <dt className="text-muted-foreground">Bunga per bulan ({formatPersen(bunga)})</dt>
                   <dd className="font-semibold">
                     {formatRupiah(Math.round((nominal * bunga) / 100))}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">
-                    Total bunga {masa} bulan ({bunga * masa}%)
+                    Total bunga {masa} bulan ({formatPersen(bunga * masa)})
                   </dt>
                   <dd className="font-semibold">
                     {formatRupiah(Math.round((nominal * bunga) / 100) * masa)}

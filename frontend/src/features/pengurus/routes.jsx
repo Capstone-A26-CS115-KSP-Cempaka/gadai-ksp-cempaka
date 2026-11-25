@@ -1,4 +1,13 @@
-import { Activity, Banknote, Database, HandCoins, House, Inbox, UserPlus } from 'lucide-react';
+import {
+  Activity,
+  Banknote,
+  Database,
+  HandCoins,
+  House,
+  Inbox,
+  SlidersHorizontal,
+  UserPlus,
+} from 'lucide-react';
 import { PengurusLayout } from './PengurusLayout';
 import { PengurusBeranda } from './PengurusBeranda';
 import { VerifikasiPage } from './verifikasi/VerifikasiPage';
@@ -7,6 +16,7 @@ import { PengajuanPage } from './pengajuan/PengajuanPage';
 import { PembayaranPage } from './pembayaran/PembayaranPage';
 import { PemantauanPage } from './pemantauan/PemantauanPage';
 import { GadaiLangsungPage } from './gadai-langsung/GadaiLangsungPage';
+import { ParameterPage } from './parameter/ParameterPage';
 
 // Rute peran Pengurus (penanggung jawab: Daniel).
 // Grup & urutan mengikuti Sidebar Pengurus di Figma. Tambahkan item HANYA setelah halamannya
@@ -31,7 +41,10 @@ export const menuPengurus = [
   },
   {
     grup: 'Pengaturan',
-    item: [{ to: '/pengurus/master-data', label: 'Master Data', ikon: Database }],
+    item: [
+      { to: '/pengurus/master-data', label: 'Master Data', ikon: Database },
+      { to: '/pengurus/parameter', label: 'Parameter Gadai', ikon: SlidersHorizontal },
+    ],
   },
 ];
 
@@ -49,5 +62,6 @@ export const rutePengurus = {
     { path: 'gadai-langsung', element: <GadaiLangsungPage /> },
     { path: 'pemantauan', element: <PemantauanPage /> },
     { path: 'master-data', element: <MasterDataPage /> },
+    { path: 'parameter', element: <ParameterPage /> },
   ],
 };

@@ -3,7 +3,8 @@ import { Clock, Loader2, Lock, Plus, Search, Settings } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { ambilJenisBarang } from '@/api/katalog';
-import { formatRupiah } from '@/lib/format';
+import { ambilParameter } from '@/api/parameter';
+import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu } from '../verifikasi/gaya';
 import { daftar } from './api';
@@ -11,13 +12,15 @@ import { ModalForm, ModalRiwayat } from './ModalMasterData';
 import { RekeningTujuan } from './RekeningTujuan';
 import { STATUS } from './status';
 
-const HARI_TINJAU = 90;
 const jt = (n) =>
   `Rp${(n / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} jt`;
 const tombolKecil =
   'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[#101828]';
-const usang = (b) =>
-  b.aktif && (!b.ditinjau_pada || Date.now() - new Date(b.ditinjau_pada) > HARI_TINJAU * 864e5);
+// hariTinjau null (parameter belum termuat) = belum ada yang ditandai.
+const usang = (b, hariTinjau) =>
+  hariTinjau !== null &&
+  b.aktif &&
+  (!b.ditinjau_pada || Date.now() - new Date(b.ditinjau_pada) > hariTinjau * 864e5);
 
 function Tag({ status, nonaktif }) {
   const [label, gaya] = nonaktif ? ['Nonaktif', STATUS.tidak_diterima[1]] : STATUS[status];
@@ -41,6 +44,7 @@ function Tag({ status, nonaktif }) {
  */
 function Katalog() {
   const [jenis, setJenis] = useState(null);
+  const [hariTinjau, setHariTinjau] = useState(null);
   const [jenisId, setJenisId] = useState('');
   const [merek, setMerek] = useState(null);
   const [merekId, setMerekId] = useState(null);
@@ -59,6 +63,10 @@ function Katalog() {
         setJenis(d.jenis_barang);
         setJenisId(String(d.jenis_barang[0]?.id ?? ''));
       },
+      (e) => setGalat(e.message),
+    );
+    ambilParameter().then(
+      (d) => setHariTinjau(d.parameter.find((p) => p.kunci === 'hari_tinjau_harga').nilai),
       (e) => setGalat(e.message),
     );
   }, []);
@@ -91,10 +99,11 @@ function Katalog() {
   const merekTampil = merek?.filter(
     (m) => !kata || m.nama.toLowerCase().includes(kata) || m.id === merekId,
   );
-  const jumlahUsang = model?.filter((m) => m.nilai_acuan.some(usang)).length ?? 0;
+  const perluTinjau = (b) => usang(b, hariTinjau);
+  const jumlahUsang = model?.filter((m) => m.nilai_acuan.some(perluTinjau)).length ?? 0;
   const modelTampil = model?.filter(
     (m) =>
-      (!hanyaUsang || m.nilai_acuan.some(usang)) &&
+      (!hanyaUsang || m.nilai_acuan.some(perluTinjau)) &&
       (!kata ||
         m.nama.toLowerCase().includes(kata) ||
         merekDipilih?.nama.toLowerCase().includes(kata)),
@@ -141,7 +150,7 @@ function Katalog() {
             >
               {jenis?.map((j) => (
                 <option key={j.id} value={j.id}>
-                  {j.nama} · {j.persen_pinjaman_maks}%
+                  {j.nama} · {formatPersen(j.persen_pinjaman_maks)}
                 </option>
               ))}
             </select>
@@ -231,7 +240,7 @@ function Katalog() {
               <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-[#fef4e2] px-3 py-2">
                 <Clock className="size-4 text-[#d97706]" aria-hidden />
                 <p className="flex-1 text-xs font-semibold text-[#101828]">
-                  {jumlahUsang} model belum ditinjau lebih dari {HARI_TINJAU} hari
+                  {jumlahUsang} model belum ditinjau lebih dari {hariTinjau} hari
                 </p>
                 <button
                   onClick={() => setHanyaUsang((v) => !v)}
@@ -254,7 +263,7 @@ function Katalog() {
             <ul className="space-y-3">
               {modelTampil?.map((m) => {
                 const terbaru = m.nilai_acuan[0];
-                const barisUsang = m.nilai_acuan.find(usang);
+                const barisUsang = m.nilai_acuan.find(perluTinjau);
                 const sub = `${merekDipilih.nama} ${m.nama}`;
                 return (
                   <li
