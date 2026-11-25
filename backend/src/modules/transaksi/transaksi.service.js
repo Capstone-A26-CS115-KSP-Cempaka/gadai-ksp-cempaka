@@ -97,6 +97,7 @@ const PILIH = {
   pembayaran_bunga: {
     orderBy: [{ tanggal_bayar: 'desc' }, { id: 'desc' }],
     select: {
+      id: true,
       kode_kuitansi: true,
       tanggal_bayar: true,
       bulan_dari: true,
@@ -162,6 +163,7 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
       bulan_tertunggak: tertunggak,
     },
     pembayaran: t.pembayaran_bunga.map((p) => ({
+      id: p.id,
       kuitansi: p.kode_kuitansi,
       tanggal_bayar: isoWib(p.tanggal_bayar),
       bulan_dari: p.bulan_dari,
@@ -402,4 +404,70 @@ export async function simpanBayar(
     metode,
     jatuh_tempo: iso(tempo),
   };
+}
+
+/**
+ * Batalkan pembayaran bunga yang salah dicatat (FR-16). Baris tidak dihapus: status → batal +
+ * alasan, jatuh tempo mundur, dan tercatat di jejak audit, semua dalam satu transaksi basis data.
+ * Hanya pembayaran valid terakhir: bulan terbayar = bulan_sampai terbesar, jadi membatalkan yang
+ * di tengah akan meninggalkan bulan kosong dan jatuh tempo jadi salah.
+ * @param {{ id: number, ip: string }} pelaku pengurus
+ * @throws {AppError} 404; 409 bukan Gadai Aktif, sudah batal, bukan yang terakhir, bukti menunggu, bentrok
+ */
+export async function batalkanPembayaran(pelaku, kode, id, alasan) {
+  const t = await transaksiAktif(kode, 'pembayaran tidak bisa dibatalkan');
+  return prisma.$transaction(async (tx) => {
+    await tanpaBuktiMenunggu(tx, t);
+    const p = await tx.pembayaranBunga.findFirst({
+      where: { id, transaksi_id: t.id },
+      select: { id: true, kode_kuitansi: true, bulan_dari: true, bulan_sampai: true, status: true },
+    });
+    if (!p) throw AppError.notFound('Pembayaran tidak ditemukan di transaksi ini.');
+    if (p.status === 'batal') throw AppError.conflict('Pembayaran ini sudah dibatalkan.');
+    const terakhir = await tx.pembayaranBunga.findFirst({
+      where: { transaksi_id: t.id, status: 'valid' },
+      orderBy: { bulan_sampai: 'desc' },
+      select: { id: true, kode_kuitansi: true },
+    });
+    if (terakhir.id !== p.id) {
+      throw AppError.conflict(`Batalkan pembayaran terbaru dulu (${terakhir.kode_kuitansi}).`);
+    }
+
+    const tempo = jatuhTempo(tanggalWib(t.tanggal_gadai), p.bulan_dari - 1);
+    // Syarat status & jatuh tempo lama di WHERE: batal ganda / bayar bersamaan → hanya satu lolos.
+    const batal = await tx.pembayaranBunga.updateMany({
+      where: { id, status: 'valid' },
+      data: { status: 'batal', alasan_batal: alasan },
+    });
+    const mundur = await tx.transaksiGadai.updateMany({
+      where: { id: t.id, status: 'gadai_aktif', jatuh_tempo: t.jatuh_tempo },
+      data: { jatuh_tempo: tempo },
+    });
+    if (batal.count === 0 || mundur.count === 0) throw berubah();
+
+    await tx.jejakAudit.create({
+      data: {
+        entitas: 'PembayaranBunga',
+        entitas_id: id,
+        aksi: 'batal',
+        nilai_lama: JSON.stringify({ status: 'valid', jatuh_tempo: iso(t.jatuh_tempo) }),
+        nilai_baru: JSON.stringify({
+          status: 'batal',
+          alasan_batal: alasan,
+          jatuh_tempo: iso(tempo),
+        }),
+        pelaku_id: pelaku.id,
+        ip: pelaku.ip,
+      },
+    });
+    return {
+      id,
+      kuitansi: p.kode_kuitansi,
+      status: 'batal',
+      alasan_batal: alasan,
+      bulan_dari: p.bulan_dari,
+      bulan_sampai: p.bulan_sampai,
+      jatuh_tempo: iso(tempo),
+    };
+  });
 }
