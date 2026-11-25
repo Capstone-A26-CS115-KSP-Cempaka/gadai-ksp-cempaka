@@ -6,6 +6,8 @@ import jwt from 'jsonwebtoken';
 const db = vi.hoisted(() => ({
   transaksiGadai: { findUnique: vi.fn(), updateMany: vi.fn() },
   pembayaranBunga: { aggregate: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+  buktiPembayaran: { findFirst: vi.fn() },
+  $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
@@ -47,6 +49,7 @@ beforeEach(() => {
   db.pembayaranBunga.aggregate.mockResolvedValue({ _max: { bulan_sampai: null } });
   db.pembayaranBunga.findFirst.mockResolvedValue(null);
   db.pembayaranBunga.create.mockResolvedValue({});
+  db.buktiPembayaran.findFirst.mockResolvedValue(null);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -124,6 +127,15 @@ describe('POST /transaksi/:kode/pembayaran', () => {
     db.transaksiGadai.updateMany.mockResolvedValue({ count: 0 });
     const res = await bayar({ jumlah_bulan: 1 });
     expect(res.status).toBe(409);
+    expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
+  });
+
+  it('masih ada bukti transfer Menunggu → 409, tunai tidak dicatat', async () => {
+    db.buktiPembayaran.findFirst.mockResolvedValue({ kode: 'BP-2612-0001' });
+    const res = await bayar({ jumlah_bulan: 1 });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toContain('BP-2612-0001');
+    expect(db.transaksiGadai.updateMany).not.toHaveBeenCalled();
     expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
   });
 
@@ -363,6 +375,14 @@ describe('Penebusan (FR-15, BR-05)', () => {
   it('ditebus/dibayar bersamaan (jatuh tempo berubah) → 409', async () => {
     db.transaksiGadai.updateMany.mockResolvedValue({ count: 0 });
     expect((await tebus()).status).toBe(409);
+  });
+
+  it('masih ada bukti transfer Menunggu → 409, tidak ditebus', async () => {
+    db.buktiPembayaran.findFirst.mockResolvedValue({ kode: 'BP-2612-0001' });
+    const res = await tebus({ metode: 'tunai' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toContain('BP-2612-0001');
+    expect(db.transaksiGadai.updateMany).not.toHaveBeenCalled();
   });
 
   it.each([

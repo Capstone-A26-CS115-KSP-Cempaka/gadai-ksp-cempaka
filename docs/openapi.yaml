@@ -504,7 +504,7 @@ paths:
         '400': { description: 'VALIDASI_GAGAL: jumlah bulan, metode, atau tanggal bayar tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'KONFLIK: transaksi bukan Gadai Aktif (mis. Ditebus), atau dicatat bersamaan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: transaksi bukan Gadai Aktif (mis. Ditebus), dicatat bersamaan, atau masih ada bukti transfer Menunggu', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/tagihan:
     get:
       summary: Tagihan per tanggal, bentuk query dan balasan mengikuti peran (FR-15, FR-47, BR-02, BR-05, BR-25)
@@ -556,7 +556,7 @@ paths:
         '400': { description: 'VALIDASI_GAGAL: tanggal atau metode tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'KONFLIK: sudah Ditebus/Dilelang, atau dibayar/ditebus bersamaan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: sudah Ditebus/Dilelang, dibayar/ditebus bersamaan, atau masih ada bukti transfer Menunggu', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /bukti-bayar:
     get:
       summary: Daftar bukti transfer, bentuk query dan balasan mengikuti peran (FR-48, FR-49)
@@ -573,7 +573,7 @@ paths:
         - { in: query, name: status, schema: { type: string, enum: [menunggu, diterima, ditolak], default: menunggu }, description: pengurus saja }
         - { in: query, name: transaksi, schema: { type: string, example: GD-2611-0005 }, description: 'anggota saja, hanya untuk satu gadai' }
       responses:
-        '200': { description: Daftar, content: { application/json: { example: { data: [{ id: 5, kode: BP-2612-0001, jenis: bunga, status: menunggu, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1, nominal_tagihan: 70000, nominal_transfer: 70000, cocok: true, tanggal_transfer: '2026-12-08', catatan: null, berkas_id: 12, diunggah_pada: '2026-12-08T12:00:00+07:00', rekening_tujuan: { bank: Bank Contoh, nomor: '1234567890', atas_nama: KSP Cempaka }, transaksi: { kode: GD-2611-0005, nama_barang: Laptop Asus, anggota: Budi Contoh } }] } } } }
+        '200': { description: Daftar, content: { application/json: { example: { data: [{ id: 5, kode: BP-2612-0001, jenis: bunga, status: menunggu, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1, nominal_tagihan: 70000, nominal_transfer: 70000, cocok: true, tanggal_transfer: '2026-12-08', catatan: null, berkas_id: 12, diunggah_pada: '2026-12-08T12:00:00+07:00', alasan_tolak: null, diverifikasi_pada: null, rekening_tujuan: { bank: Bank Contoh, nomor: '1234567890', atas_nama: KSP Cempaka }, transaksi: { kode: GD-2611-0005, nama_barang: Laptop Asus, anggota: Budi Contoh } }] } } } }
         '400': { description: 'VALIDASI_GAGAL: status atau kode transaksi tidak dikenal', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'AKSES_DITOLAK: bukan pengurus atau anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /bukti-bayar/{id}:

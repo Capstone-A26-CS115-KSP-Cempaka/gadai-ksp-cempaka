@@ -45,6 +45,8 @@ export const PILIH_BUKTI = {
   catatan: true,
   berkas_id: true,
   dibuat_pada: true,
+  alasan_tolak: true,
+  diverifikasi_pada: true,
   rekening_tujuan: { select: { nama_bank: true, nomor_rekening: true, atas_nama: true } },
 };
 
@@ -64,6 +66,8 @@ export const keJsonBukti = (b) => ({
   catatan: b.catatan,
   berkas_id: b.berkas_id,
   diunggah_pada: isoWib(b.dibuat_pada),
+  alasan_tolak: b.alasan_tolak,
+  diverifikasi_pada: b.diverifikasi_pada ? isoWib(b.diverifikasi_pada) : null,
   rekening_tujuan: {
     bank: b.rekening_tujuan.nama_bank,
     nomor: b.rekening_tujuan.nomor_rekening,
@@ -196,6 +200,24 @@ async function transaksiAktif(kode, akibat) {
   return t;
 }
 
+/**
+ * Pencatatan tunai ditolak selama ada bukti transfer Menunggu: kalau tidak, tagihan di bukti jadi
+ * basi dan pembayaran bisa tercatat dua kali. Dicek di dalam `tx`, bersama simpanannya.
+ */
+async function tanpaBuktiMenunggu(tx, t) {
+  // Kunci baris gadai dulu: unggah bukti juga mengunci baris ini, jadi keduanya bergantian.
+  await tx.$queryRaw`SELECT id FROM TransaksiGadai WITH (UPDLOCK, ROWLOCK) WHERE id = ${t.id}`;
+  const b = await tx.buktiPembayaran.findFirst({
+    where: { transaksi_id: t.id, status: 'menunggu' },
+    select: { kode: true },
+  });
+  if (b) {
+    throw AppError.conflict(
+      `Ada bukti transfer ${b.kode} yang menunggu verifikasi. Terima atau tolak dulu di tab Bukti menunggu.`,
+    );
+  }
+}
+
 /** Waktu dari tanggal isian; tanggal sebelum tanggal gadai ditolak (400 di `field`). */
 function waktuSah(tanggal, t, field, label) {
   const waktu = waktuBayar(tanggal, new Date());
@@ -268,7 +290,10 @@ export async function tebusTransaksi(kode, body) {
     Math.max(waktuSah(body.tanggal_tebus, t, 'tanggal_tebus', 'Tanggal tebus'), t.tanggal_gadai),
   );
 
-  return prisma.$transaction((tx) => simpanTebus(tx, t, { waktu, metode: body.metode }));
+  return prisma.$transaction(async (tx) => {
+    await tanpaBuktiMenunggu(tx, t);
+    return simpanTebus(tx, t, { waktu, metode: body.metode });
+  });
 }
 
 /**
@@ -312,7 +337,10 @@ export async function simpanTebus(tx, t, { waktu, metode, biayaDiharapkan }) {
 export async function catatPembayaran(penggunaId, kode, body) {
   const t = await transaksiAktif(kode, 'pembayaran bunga tidak bisa dicatat');
   const waktu = waktuSah(body.tanggal_bayar, t, 'tanggal_bayar', 'Tanggal bayar');
-  return prisma.$transaction((tx) => simpanBayar(tx, t, { ...body, waktu, penggunaId }));
+  return prisma.$transaction(async (tx) => {
+    await tanpaBuktiMenunggu(tx, t);
+    return simpanBayar(tx, t, { ...body, waktu, penggunaId });
+  });
 }
 
 /**
