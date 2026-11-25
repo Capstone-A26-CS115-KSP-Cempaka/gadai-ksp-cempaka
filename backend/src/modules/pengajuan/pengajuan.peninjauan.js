@@ -83,6 +83,16 @@ export async function tinjauPengajuan(penggunaId, kode, body, ip = '') {
     return { pengajuan: { kode, status: 'ditolak' }, transaksi: null };
   }
 
+  // CHECK DB transaksi: pinjaman_disetujui ≤ pinjaman_diminta. Dibalas 400 yang jelas, bukan 500.
+  const diminta = Number(p.pinjaman_diminta);
+  if (body.pinjaman_disetujui > diminta) {
+    throw AppError.badRequest('Data yang dikirim belum sesuai.', [
+      {
+        field: 'pinjaman_disetujui',
+        message: `Pinjaman disetujui tidak boleh melebihi yang diminta anggota (Rp${diminta.toLocaleString('id-ID')}).`,
+      },
+    ]);
+  }
   const h = await siapkanPeninjauan(p, body);
   let t;
   try {

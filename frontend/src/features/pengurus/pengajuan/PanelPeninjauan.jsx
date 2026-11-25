@@ -29,7 +29,9 @@ export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true
 
   const nominal = Number(pinjaman.replace(/\D/g, ''));
   const diAtasMaks = nominal > pengajuan.pinjaman_maks;
-  const bisaSimpan = nominal > 0 && lokasi.trim() && (!diAtasMaks || konfirmasi);
+  // Pengajuan online: tidak boleh melebihi yang diminta anggota (back-end menolak dengan 400).
+  const lewatDiminta = !simpan && nominal > pengajuan.pinjaman_diminta;
+  const bisaSimpan = nominal > 0 && lokasi.trim() && !lewatDiminta && (!diAtasMaks || konfirmasi);
 
   async function kirim(body) {
     setProses(true);
@@ -115,8 +117,14 @@ export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true
               Rentang acuan {formatRupiah(pengajuan.pinjaman_min)} –{' '}
               {formatRupiah(pengajuan.pinjaman_maks)}
             </p>
+            {lewatDiminta && (
+              <p className="text-xs text-destructive">
+                Tidak boleh melebihi yang diminta anggota (
+                {formatRupiah(pengajuan.pinjaman_diminta)}).
+              </p>
+            )}
           </div>
-          {diAtasMaks && (
+          {diAtasMaks && !lewatDiminta && (
             <label className="flex min-h-11 items-start gap-2 rounded-xl bg-[#fff7e6] p-3 text-xs text-[#7a4b00]">
               <input
                 type="checkbox"

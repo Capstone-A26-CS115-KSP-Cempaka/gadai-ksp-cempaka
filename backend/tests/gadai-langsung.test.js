@@ -157,8 +157,12 @@ describe('POST /transaksi (gadai langsung)', () => {
     const ok = await kirim({ ...atas, konfirmasi_di_atas_maks: true });
     expect(ok.status).toBe(201);
     expect(ok.body.transaksi.di_atas_maks).toBe(true);
-    // CHECK DB: pinjaman_diminta ≤ pinjaman_maks.
+    // CHECK DB: pengajuan diminta ≤ maks; transaksi disetujui ≤ diminta.
     expect(db.pengajuanGadai.create.mock.calls[0][0].data.pinjaman_diminta).toBe(4_400_000n);
+    expect(db.transaksiGadai.create.mock.calls[0][0].data).toMatchObject({
+      pinjaman_diminta: 4_600_000n,
+      pinjaman_disetujui: 4_600_000n,
+    });
     expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
       aksi: 'pinjaman_di_atas_maks',
       entitas_id: 99,

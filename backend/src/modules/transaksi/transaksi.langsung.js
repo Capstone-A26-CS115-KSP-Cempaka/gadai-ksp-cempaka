@@ -141,7 +141,15 @@ export async function gadaiLangsung(pelaku, data) {
         },
         select: { id: true },
       });
-      return simpanPeninjauan(tx, { ...p, id: pengajuan.id, kode: kodePg }, data, h, {
+      // CHECK DB transaksi: pinjaman_disetujui ≤ pinjaman_diminta. Di gadai langsung yang diminta
+      // = yang disetujui; di baris pengajuan tetap dibatasi maks (CHECK pengajuan).
+      const pDiminta = {
+        ...p,
+        id: pengajuan.id,
+        kode: kodePg,
+        pinjaman_diminta: BigInt(data.pinjaman_disetujui),
+      };
+      return simpanPeninjauan(tx, pDiminta, data, h, {
         penggunaId: pelaku.id,
         ip: pelaku.ip,
         sekarang,
