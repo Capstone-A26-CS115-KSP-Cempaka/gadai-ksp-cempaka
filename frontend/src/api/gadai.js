@@ -46,7 +46,7 @@ export async function ambilBuktiSaya(kode) {
 }
 
 /** GET /api/v1/bukti-bayar/:id/gambar; perlu token, jadi tidak bisa dipasang langsung di <img src>. */
-export async function ambilGambarBukti(id) {
-  const { data } = await api.get(`/bukti-bayar/${id}/gambar`, { responseType: 'blob' });
+export async function ambilGambarBukti(id, signal) {
+  const { data } = await api.get(`/bukti-bayar/${id}/gambar`, { responseType: 'blob', signal });
   return data;
 }

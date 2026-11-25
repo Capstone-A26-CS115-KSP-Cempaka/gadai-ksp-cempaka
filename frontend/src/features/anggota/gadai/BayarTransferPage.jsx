@@ -15,6 +15,7 @@ import {
 } from '@/api/gadai';
 import { formatRupiah, formatTanggal, hariIniWib } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { GambarBerkas } from '../Gambar';
 import { useJudul } from '../useJudul';
 import { LencanaGadai } from './GadaiSayaPage';
 import { RiwayatBukti } from './RiwayatBukti';
@@ -338,6 +339,7 @@ function FormBukti({ g, rekening, onTerkirim, onBatal }) {
                 ? `${gambar.name} · ${Math.max(1, Math.round(gambar.size / 1024))} KB`
                 : 'Pilih gambar'}
             </span>
+            {gambar && <span className="shrink-0 text-xs font-semibold text-success">Ganti</span>}
             <input
               id="gambar"
               type="file"
@@ -349,6 +351,14 @@ function FormBukti({ g, rekening, onTerkirim, onBatal }) {
               }}
             />
           </label>
+          {gambar && (
+            <GambarBerkas
+              berkas={gambar}
+              alt="Pratinjau bukti"
+              className="h-56 w-full bg-muted"
+              pas
+            />
+          )}
         </Kolom>
         <Kolom id="catatan" label="Catatan (opsional, maks. 200)" galat={galat.catatan}>
           <Input

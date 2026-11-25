@@ -21,6 +21,7 @@ import { Modal } from '@/components/ui/modal';
 import { Merek } from '@/components/layout/Merek';
 import { daftar } from '@/api/pendaftaran';
 import { cn } from '@/lib/utils';
+import { GambarBerkas } from './Gambar';
 
 /**
  * Halaman pendaftaran anggota baru + unggah foto KTP (FR-41, BR-10).
@@ -143,13 +144,6 @@ export function DaftarPage() {
 
   const lanjut = async () => {
     if (await trigger(KOLOM_LANGKAH_1)) setLangkah(2);
-  };
-
-  // Pratinjau foto di tab baru; URL sementara dilepas setelah 1 menit.
-  const pratinjau = () => {
-    const url = URL.createObjectURL(ktp);
-    window.open(url, '_blank', 'noopener');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
   const kirim = async (nilai) => {
@@ -284,14 +278,18 @@ export function DaftarPage() {
             <div className="space-y-1.5">
               <div
                 className={cn(
-                  'flex items-center gap-4 rounded-xl border-2 border-dashed border-success/50 bg-background p-4',
+                  'flex flex-wrap items-center gap-4 rounded-xl border-2 border-dashed border-success/50 bg-background p-4',
                   errors.ktp && 'border-destructive',
                 )}
               >
-                <span className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
-                  <IdCard className="size-6" aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1 space-y-2">
+                {ktp && !errors.ktp ? (
+                  <GambarBerkas berkas={ktp} alt="Foto KTP" className="h-20 w-32 shrink-0" />
+                ) : (
+                  <span className="flex h-20 w-32 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+                    <IdCard className="size-6" aria-hidden />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1 basis-40 space-y-2">
                   <div className="text-sm">
                     <p className="truncate font-semibold">{ktp ? ktp.name : 'Foto KTP'}</p>
                     <p className="text-xs text-muted-foreground">
@@ -317,16 +315,6 @@ export function DaftarPage() {
                       <Upload className="size-4" aria-hidden />
                       {ktp ? 'Ganti foto' : 'Pilih foto'}
                     </label>
-                    {ktp && (
-                      <button
-                        type="button"
-                        onClick={pratinjau}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted"
-                      >
-                        <IdCard className="size-4" aria-hidden />
-                        Pratinjau
-                      </button>
-                    )}
                   </div>
                 </div>
               </div>
