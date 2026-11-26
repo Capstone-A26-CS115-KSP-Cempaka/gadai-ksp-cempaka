@@ -8,7 +8,9 @@ export function KartuTransaksiHarian({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Rata-rata Transaksi per Hari Loket Buka"
-      saran={(d) => `Tambah petugas loket pada hari ${d.tersibuk}`}
+      saran={(d) =>
+        d.tersibuk ? `Tambah petugas loket pada hari ${d.tersibuk}` : 'Belum ada transaksi'
+      }
       hasil={hasil}
       className={className}
     >

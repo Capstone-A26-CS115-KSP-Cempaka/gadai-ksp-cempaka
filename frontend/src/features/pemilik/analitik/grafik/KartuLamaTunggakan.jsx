@@ -10,6 +10,7 @@ export function KartuLamaTunggakan({ hasil, className }) {
     <KartuAnalitik
       judul="Lama Tunggakan"
       saran={(d) => {
+        if (!d.total_menunggak) return 'Belum ada gadai yang menunggak';
         const lewat30 = d.lama_telat.slice(1).reduce((n, k) => n + k.gadai, 0);
         return `${lewat30} dari ${d.total_menunggak} gadai telat > 30 hari — prioritaskan penagihan`;
       }}

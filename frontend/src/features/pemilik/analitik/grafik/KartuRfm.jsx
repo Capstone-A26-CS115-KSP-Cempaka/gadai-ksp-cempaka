@@ -13,7 +13,8 @@ export function KartuRfm({ hasil, className }) {
       judul="Segmen Anggota RFM"
       saran={(d) => {
         const pasif = d.segmen.find((s) => s.segmen === 'Pasif Bernilai Tinggi');
-        return `Hubungi kembali ${pasif?.anggota ?? 0} anggota Pasif Bernilai Tinggi`;
+        if (!pasif?.anggota) return 'Belum ada anggota Pasif Bernilai Tinggi';
+        return `Hubungi kembali ${pasif.anggota} anggota Pasif Bernilai Tinggi`;
       }}
       hasil={hasil}
       className={className}

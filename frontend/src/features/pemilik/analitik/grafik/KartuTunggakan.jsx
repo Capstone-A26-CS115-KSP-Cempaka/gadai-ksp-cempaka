@@ -8,7 +8,9 @@ export function KartuTunggakan({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Tunggakan Gadai Aktif"
-      saran={() => 'Ingatkan lebih awal sebelum jatuh tempo'}
+      saran={(d) =>
+        d.per_jenis.length ? 'Ingatkan lebih awal sebelum jatuh tempo' : 'Belum ada gadai aktif'
+      }
       hasil={hasil}
       className={className}
     >

@@ -13,6 +13,7 @@ export function KartuWilayah({ hasil, className }) {
       judul="Tunggakan dan Lelang per Kecamatan"
       saran={(d) => {
         const [a, b] = [...d.kecamatan].sort((x, y) => y.persen_dilelang - x.persen_dilelang);
+        if (!a) return `Belum ada kecamatan dengan minimal ${d.minimal_anggota} anggota`;
         return `Periksa taksiran di ${[a, b]
           .filter(Boolean)
           .map((k) => k.kecamatan)

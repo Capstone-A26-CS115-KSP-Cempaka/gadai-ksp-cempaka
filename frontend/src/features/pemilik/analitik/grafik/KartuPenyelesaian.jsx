@@ -8,7 +8,11 @@ export function KartuPenyelesaian({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Gadai Selesai Dilelang"
-      saran={() => 'Taksir lebih hati-hati untuk barang yang ditandai merah'}
+      saran={(d) =>
+        d.selesai
+          ? 'Taksir lebih hati-hati untuk barang yang ditandai merah'
+          : 'Belum ada gadai yang selesai'
+      }
       hasil={hasil}
       className={className}
     >

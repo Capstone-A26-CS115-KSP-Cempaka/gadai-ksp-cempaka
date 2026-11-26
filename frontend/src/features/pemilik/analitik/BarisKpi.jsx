@@ -81,14 +81,16 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, penyelesaian }) {
         judul="Menunggak"
         nilai={t1 && persen(t1.persen)}
         keterangan={
-          t0 && (
-            <Perubahan
-              selisih={t1.persen - t0.persen}
-              satuan=" poin"
-              dari={bulanPendek(t0.bulan)}
-              turunBaik
-            />
-          )
+          t1?.persen == null
+            ? t1 && 'Belum ada gadai aktif'
+            : t0?.persen != null && (
+                <Perubahan
+                  selisih={t1.persen - t0.persen}
+                  satuan=" poin"
+                  dari={bulanPendek(t0.bulan)}
+                  turunBaik
+                />
+              )
         }
         spark={tb.length > 1 ? tb.map((b) => b.persen) : null}
         gagal={!!tunggakan.galat}

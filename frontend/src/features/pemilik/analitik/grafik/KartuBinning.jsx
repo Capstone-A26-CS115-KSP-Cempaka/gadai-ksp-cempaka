@@ -12,6 +12,7 @@ export function KartuBinning({ hasil, className }) {
       judul="Kelompok Pinjaman"
       saran={(d) => {
         const k = d.kelompok.reduce((a, b) => (b.persen_pinjaman > a.persen_pinjaman ? b : a));
+        if (k.persen_pinjaman == null) return 'Belum ada gadai aktif';
         return `Pinjaman ${singkat(k.kelompok)} menyerap porsi uang terbesar`;
       }}
       hasil={hasil}

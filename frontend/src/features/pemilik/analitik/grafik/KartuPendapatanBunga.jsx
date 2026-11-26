@@ -102,7 +102,9 @@ export function KartuPendapatanBunga({ hasil, className }) {
     <KartuAnalitik
       judul="Pendapatan Bunga per Bulan"
       saran={(d) =>
-        `Target ${juta(d.rata_rata, 0)}/bulan, lebih rendah untuk ${bulanPendek(d.terendah.bulan)}`
+        d.total
+          ? `Target ${juta(d.rata_rata, 0)}/bulan, lebih rendah untuk ${bulanPendek(d.terendah.bulan)}`
+          : 'Belum ada pendapatan bunga'
       }
       hasil={hasil}
       className={className}

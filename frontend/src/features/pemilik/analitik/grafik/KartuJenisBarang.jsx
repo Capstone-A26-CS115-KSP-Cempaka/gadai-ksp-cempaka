@@ -10,6 +10,7 @@ export function KartuJenisBarang({ hasil, className }) {
       judul="Barang yang Sedang Tersimpan"
       saran={(d) => {
         const top = d.per_jenis[0];
+        if (!top) return 'Belum ada gadai aktif';
         return `Prioritaskan ruang gudang ${top.jenis_barang.toLowerCase()} — pinjamannya ${juta(top.pinjaman)}`;
       }}
       hasil={hasil}
