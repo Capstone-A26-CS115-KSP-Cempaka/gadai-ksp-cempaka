@@ -1,22 +1,15 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.js';
-import { AppError } from '../../utils/AppError.js';
-import { getRingkasan, getTransaksiPemantauan } from './ringkasan.controller.js';
+import { getRingkasan as getDasborPemilik, getTransaksiPemantauan } from './ringkasan.controller.js';
+import { getRingkasan } from './ringkasan.peringatan.js';
 
 const router = Router();
 
-router.use(requireAuth);
+// Endpoint peringatan beranda Pengurus & Pemilik (FR-20 - Hafizh)
+router.get('/', requireAuth, requireRole('pengurus', 'pemilik'), getRingkasan);
 
-// Endpoint baca saja untuk Pemilik & Pengurus
-router.get('/', requireRole('pemilik', 'pengurus'), getRingkasan);
-router.get('/transaksi-pemantauan', requireRole('pemilik', 'pengurus'), getTransaksiPemantauan);
-
-// Tolak semua permintaan ubah data dari Pemilik dengan 403 Forbidden
-router.use((req, _res, next) => {
-  if (req.user?.peran === 'pemilik' || req.method !== 'GET') {
-    return next(AppError.forbidden('Peran Pemilik hanya memiliki akses baca (read-only).'));
-  }
-  return next();
-});
+// Endpoint dasbor ringkasan & daftar transaksi Pemilik mode baca saja (FR-22 - Atfal)
+router.get('/pemilik', requireAuth, requireRole('pemilik'), getDasborPemilik);
+router.get('/transaksi', requireAuth, requireRole('pemilik'), getTransaksiPemantauan);
 
 export default router;

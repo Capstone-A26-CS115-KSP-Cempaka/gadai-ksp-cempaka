@@ -45,7 +45,8 @@ export function TransaksiPemantauanPage() {
         <div>
           <h1 className="text-2xl font-bold">Transaksi & Pemantauan Gadai</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Daftar transaksi dan status jatuh tempo dalam mode baca saja (tanpa akses ubah data maupun dokumen KTP).
+            Daftar transaksi dan status jatuh tempo dalam mode baca saja (tanpa akses ubah data
+            maupun dokumen KTP).
           </p>
         </div>
 
@@ -58,7 +59,8 @@ export function TransaksiPemantauanPage() {
       <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-900">
         <ShieldCheck className="h-4 w-4 shrink-0 text-sky-700" />
         <span>
-          Privasi terlindungi: informasi sensitif seperti <strong>NIK</strong> dan <strong>foto KTP</strong> anggota disembunyikan sepenuhnya pada portal Pemilik.
+          Privasi terlindungi: informasi sensitif seperti <strong>NIK</strong> dan{' '}
+          <strong>foto KTP</strong> anggota disembunyikan sepenuhnya pada portal Pemilik.
         </span>
       </div>
 

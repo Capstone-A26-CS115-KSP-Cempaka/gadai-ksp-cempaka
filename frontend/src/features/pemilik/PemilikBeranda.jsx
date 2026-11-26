@@ -1,11 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  Banknote,
-  Eye,
-  FileCheck2,
-  TrendingUp,
-} from 'lucide-react';
+import { AlertTriangle, Banknote, Eye, FileCheck2, TrendingUp } from 'lucide-react';
 import {
   Bar,
   BarChart,
