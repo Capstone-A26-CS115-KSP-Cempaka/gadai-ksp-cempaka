@@ -45,7 +45,6 @@ class KSPAssistant:
         )
         self.embedding_mode = "none"
         self.chat_histories: dict[str, list[dict]] = defaultdict(list)
-        self.user_states: dict[str, str] = {}
 
         self.knowledge_chunks = self._load_knowledge_base()
         self.faiss_index = None
@@ -165,6 +164,42 @@ class KSPAssistant:
 
         return "\n\n---\n\n".join(hasil) if hasil else self.knowledge_chunks[0]["konten"]
 
+    def classify_intent(self, user_message: str, user_id: str | None = None) -> str:
+        """Klasifikasi intent dengan aturan pengaman untuk keluhan pembayaran/status dan simulasi."""
+        cleaned = clean_text(user_message)
+        intent = self.intent_model.predict([cleaned])[0]
+
+        # Aturan pengaman: keluhan pembayaran / status belum berubah / kendala sistem
+        complaint_patterns = [
+            r"\b(?:udah|sudah)\s+(?:transfer|tf|bayar|lunas).*(?:belum\s+berubah|masih\s+belum|belum\s+masuk|belum\s+tercatat|nyangkut|pending)\b",
+            r"\bstatus\s+(?:masih\s+)?belum\s+berubah\b",
+            r"\b(?:komplain|keluhan|kecewa|error|gagal\s+bayar|salah\s+hitung|tagihan\s+salah|bunga\s+salah|tidak\s+sesuai)\b",
+        ]
+        if any(re.search(pat, cleaned) for pat in complaint_patterns):
+            return "keluhan"
+
+        is_simulation_or_rules = any(
+            kw in cleaned
+            for kw in [
+                "total berapa", "total bayar", "bunganya berapa", "bunga per bulan",
+                "simulasi", "hitung", "maksimal", "minimal", "pinjaman", "taksiran",
+                "nebus", "tebus", "biaya tebus", "bulan ke"
+            ]
+        )
+        if intent == "status_transaksi" and is_simulation_or_rules:
+            return "cara_tebus" if any(k in cleaned for k in ["nebus", "tebus"]) else "ketentuan_gadai"
+
+        if (
+            user_id
+            and len(cleaned.split()) <= 6
+            and self.chat_histories[user_id]
+            and intent == "di_luar_konteks"
+        ):
+            prev_user = self.chat_histories[user_id][-2]["text"]
+            intent = self.intent_model.predict([clean_text(f"{prev_user} {user_message}")])[0]
+
+        return intent
+
     def _extract_nominals(self, text: str) -> list[float]:
         """Mengekstrak semua nominal rupiah (jutaan/ribuan) yang disebut user."""
         nominals = []
@@ -178,24 +213,40 @@ class KSPAssistant:
                 nominals.append(val)
         return nominals
 
-    def _detect_item_pct(self, text: str) -> tuple[float, str]:
-        """Mendeteksi persentase plafon pinjaman berdasar jenis barang (hindari salah baca kata 'mas' sebagai 'emas')."""
+    def _match_item_category(self, text: str) -> tuple[float, str] | None:
+        """Mencocokkan kategori barang secara eksplisit pada teks tertentu."""
         t = text.lower()
         if re.search(r"\b(?:perhiasan\s+)?emas\b|\bkalung\b|\bcincin\b|\bgelang\b|\bliontin\b|\banting\b", t):
-            return 0.85, "Perhiasan Emas (85%)"
+            return 0.85, "Perhiasan Emas"
         if re.search(r"\bsepeda\b", t) and "motor" not in t:
-            return 0.75, "Sepeda (75%)"
+            return 0.75, "Sepeda"
         if re.search(r"\btv\b|\bkulkas\b|\bkompor\b|\bkipas\b|\bac\b|\brice cooker\b", t):
-            return 0.70, "Elektronik Rumah Tangga (70%)"
-        return 0.80, "Laptop / Smartphone / Motor (80%)"
+            return 0.70, "Elektronik Rumah Tangga"
+        if re.search(r"\blaptop\b|\bhp\b|\bhandphone\b|\bsmartphone\b|\bmotor\b|\bsepeda motor\b", t):
+            return 0.80, "Laptop / Smartphone / Motor"
+        return None
+
+    def _detect_item_pct(self, user_message: str, history_text: str, use_history: bool) -> tuple[float, str]:
+        """
+        Cek kategori barang di pesan terbaru terlebih dahulu.
+        Hanya fallback ke riwayat jika user menanyakan lanjutan tanpa nominal baru (use_history=True).
+        """
+        current_match = self._match_item_category(user_message)
+        if current_match:
+            return current_match
+
+        if use_history and history_text != "(Belum ada percakapan sebelumnya)":
+            hist_match = self._match_item_category(history_text)
+            if hist_match:
+                return hist_match
+
+        return 0.80, "Standar / Kategori Umum"
 
     def _compute_pawn_math(self, user_message: str, history_text: str) -> str:
         """Kalkulator deterministik multi-nominal & multi-bulan (0% salah hitung)."""
         msg_low = user_message.lower()
         nominals = self._extract_nominals(msg_low)
 
-        # Jika user tidak menyebut nominal di pesan baru (misal: "terus kalau nebus di bulan ke-3 total bayarnya berapa?"),
-        # ambil nominal terakhir yang muncul di riwayat percakapan
         from_history = False
         if not nominals and history_text != "(Belum ada percakapan sebelumnya)":
             hist_nominals = self._extract_nominals(history_text)
@@ -208,9 +259,10 @@ class KSPAssistant:
 
         m_bulan = re.search(r"bulan\s*(?:ke[-\s]*)?(\d+)|(\d+)\s*bulan", msg_low)
         bulan = int(m_bulan.group(1) or m_bulan.group(2)) if m_bulan else 1
-        pct, item_label = self._detect_item_pct(f"{user_message} {history_text}")
+        pct, item_label = self._detect_item_pct(user_message, history_text, use_history=from_history)
+        pct_int = int(round(pct * 100))
 
-        lines = ["HASIL KALKULATOR PASTI (GUNAKAN ANGKA INI):"]
+        lines = ["HASIL KALKULATOR PASTI (WAJIB TAMPILKAN ANGKA INI):"]
 
         if len(nominals) >= 2:
             total_taksiran = sum(nominals)
@@ -219,11 +271,11 @@ class KSPAssistant:
             total_bunga_pokok = total_taksiran * 0.02
             lines.append(f"- Nasabah menyebut {len(nominals)} barang dengan nominal: {', '.join(format_rupiah(n) for n in nominals)} (Total: {format_rupiah(total_taksiran)}).")
             lines.append(f"- Catatan: 1 transaksi gadai hanya untuk 1 barang, jadi dibuat {len(nominals)} transaksi terpisah.")
-            lines.append(f"- Jika nominal tersebut adalah **Nilai Taksiran** ({item_label}):")
+            lines.append(f"- Jika nominal tersebut adalah **Nilai Taksiran** ({pct_int}% — {item_label}):")
             for idx, n in enumerate(nominals, 1):
                 mx = n * pct
-                lines.append(f"  * Barang {idx} (taksiran {format_rupiah(n)}): pinjaman maks {format_rupiah(mx)}, bunga 2%/bln = {format_rupiah(mx * 0.02)}/bulan.")
-            lines.append(f"  * Gabungan seluruh barang (jika ambil pinjaman maksimal): total pinjaman {format_rupiah(total_max_loan)}, total bunga = {format_rupiah(total_bunga_max)}/bulan.")
+                lines.append(f"  * Barang {idx} (taksiran {format_rupiah(n)}): pinjaman maks ({pct_int}%) = {format_rupiah(mx)}, bunga 2%/bln = {format_rupiah(mx * 0.02)}/bulan.")
+            lines.append(f"  * Gabungan seluruh barang (pinjaman maksimal {pct_int}%): total pinjaman {format_rupiah(total_max_loan)}, total bunga = {format_rupiah(total_bunga_max)}/bulan.")
             lines.append(f"- Jika nominal tersebut adalah **Pokok Pinjaman yang disetujui**: total pokok {format_rupiah(total_taksiran)}, total bunga 2%/bln = {format_rupiah(total_bunga_pokok)}/bulan.")
         else:
             nominal = nominals[0]
@@ -238,13 +290,13 @@ class KSPAssistant:
             tebus_max = max_loan + total_bunga_max
 
             sumber_note = " (diambil dari percakapan sebelumnya)" if from_history else ""
-            lines.append(f"- Nominal acuan{sumber_note}: {format_rupiah(nominal)} | Durasi tebus: {bulan} bulan.")
+            lines.append(f"- Nominal acuan{sumber_note}: {format_rupiah(nominal)} | Durasi tebus: {bulan} bulan | Acuan kategori: {pct_int}% ({item_label}).")
             lines.append(f"- Skenario A — Jika {format_rupiah(nominal)} adalah **Pokok Pinjaman yang disetujui**:")
             lines.append(f"  * Bunga per bulan (2%): {format_rupiah(bunga_pokok)}/bulan")
             lines.append(f"  * Total bunga selama {bulan} bulan: {format_rupiah(total_bunga_pokok)}")
             lines.append(f"  * Total biaya tebus pada bulan ke-{bulan} (pokok + bunga belum dibayar, tanpa denda): {format_rupiah(tebus_pokok)}")
-            lines.append(f"- Skenario B — Jika {format_rupiah(nominal)} adalah **Nilai Taksiran Barang** ({item_label}):")
-            lines.append(f"  * Pinjaman maksimal (80%/sesuai kategori): {format_rupiah(max_loan)} | Pinjaman minimal: {format_rupiah(min_loan)}")
+            lines.append(f"- Skenario B — Jika {format_rupiah(nominal)} adalah **Nilai Taksiran Barang** ({pct_int}% — {item_label}):")
+            lines.append(f"  * Pinjaman maksimal ({pct_int}% dari taksiran): {format_rupiah(max_loan)} | Pinjaman minimal: {format_rupiah(min_loan)}")
             lines.append(f"  * Jika ambil pinjaman maksimal {format_rupiah(max_loan)}: bunga = {format_rupiah(bunga_max)}/bulan, total tebus di bulan ke-{bulan} = {format_rupiah(tebus_max)}")
 
         return "\n".join(lines)
@@ -277,7 +329,7 @@ class KSPAssistant:
                         contents=prompt,
                         config=types.GenerateContentConfig(
                             temperature=0.35,
-                            max_output_tokens=600,
+                            max_output_tokens=650,
                         ),
                     )
                     if response.text:
@@ -328,9 +380,12 @@ class KSPAssistant:
     def reply(
         self,
         user_message: str,
-        user_id: str = "default_user",
+        user_id: str,
         transaction_context: str | None = None,
     ) -> dict:
+        if not user_id or not str(user_id).strip():
+            raise ValueError("user_id wajib diisi dan tidak boleh kosong.")
+
         if not user_message or not user_message.strip():
             return {
                 "intent": "invalid_input",
@@ -338,46 +393,14 @@ class KSPAssistant:
                 "reply": "Halo! Ada yang bisa saya bantu seputar layanan gadai di KSP Cempaka Charta Sejahtera?",
             }
 
+        user_id = str(user_id).strip()
         history_text = self._format_history(user_id)
         cleaned = clean_text(user_message)
 
-        # 1. Tindak lanjut keluhan multi-turn
-        if self.user_states.get(user_id) == "awaiting_complaint_detail":
-            if re.search(r"\d{5,}", user_message) or any(
-                k in cleaned for k in ["admin", "nomor", "kontrak", "bukti", "tf", "wa", "whatsapp"]
-            ):
-                self.user_states.pop(user_id, None)
-                reply_text = (
-                    "Siap, terima kasih banyak informasinya. Nomor kontak/referensi tersebut sudah saya "
-                    "catat dan teruskan ke tim Admin KSP Cempaka Charta Sejahtera supaya bisa segera dicek dan dihubungi ya."
-                )
-                self._record_turn(user_id, user_message, reply_text)
-                return {
-                    "intent": "keluhan_followup",
-                    "source": "escalation_recorded",
-                    "reply": reply_text,
-                }
-            self.user_states.pop(user_id, None)
+        # 1. Klasifikasi Intent (termasuk aturan pengaman keluhan pembayaran & simulasi)
+        intent = self.classify_intent(user_message, user_id=user_id)
 
-        # 2. Klasifikasi Intent + Koreksi Cerdas untuk Simulasi/Tebusan/Hitungan
-        intent = self.intent_model.predict([cleaned])[0]
-
-        is_simulation_or_rules = any(
-            kw in cleaned
-            for kw in [
-                "total berapa", "total bayar", "bunganya berapa", "bunga per bulan",
-                "simulasi", "hitung", "maksimal", "minimal", "pinjaman", "taksiran",
-                "nebus", "tebus", "biaya tebus", "bulan ke"
-            ]
-        )
-        if intent == "status_transaksi" and is_simulation_or_rules:
-            intent = "cara_tebus" if any(k in cleaned for k in ["nebus", "tebus"]) else "ketentuan_gadai"
-
-        if len(cleaned.split()) <= 6 and self.chat_histories[user_id] and intent == "di_luar_konteks":
-            prev_user = self.chat_histories[user_id][-2]["text"]
-            intent = self.intent_model.predict([clean_text(f"{prev_user} {user_message}")])[0]
-
-        # 3. Jalur Guardrail Out-of-Context
+        # 2. Jalur Guardrail Out-of-Context
         if intent == "di_luar_konteks":
             guardrail_prompt = f"""Kamu adalah staf Customer Service KSP Cempaka Charta Sejahtera (koperasi gadai barang) yang hangat, ramah untuk orang awam, dan tidak kaku seperti robot.
 
@@ -407,35 +430,36 @@ INSTRUKSI:
             self._record_turn(user_id, user_message, fallback_guardrail)
             return {"intent": intent, "source": "guardrail_fallback", "reply": fallback_guardrail}
 
-        # 4. Jalur Keluhan Nasabah
+        # 3. Jalur Keluhan Nasabah (minta maaf & tawarkan eskalasi via tombol UI, tanpa meminta nomor HP)
         if intent == "keluhan":
-            self.user_states[user_id] = "awaiting_complaint_detail"
-            complaint_prompt = f"""Kamu adalah staf Customer Service KSP Cempaka Charta Sejahtera yang empatik, menenangkan, dan mudah dipahami orang awam.
+            complaint_prompt = f"""Kamu adalah staf Customer Service KSP Cempaka Charta Sejahtera yang empatik, menenangkan, dan ramah.
 
 RIWAYAT PERCAKAPAN:
 {history_text}
 
 KELUHAN NASABAH: "{user_message}"
 
-INSTRUKSI:
-- Sampaikan permohonan maaf dengan tulus dan bahasa manusia yang hangat.
-- Jelaskan bahwa kendala ini segera diteruskan ke Admin KSP Cempaka untuk pengecekan manual.
-- Minta nasabah menuliskan Nomor Kontrak Gadai atau nomor WhatsApp aktif agar tim admin bisa langsung menghubungi. Maksimal 3 kalimat."""
+ATURAN WAJIB:
+- Sampaikan permohonan maaf dengan tulus atas kendala yang dialami anggota.
+- Tawarkan bantuan untuk meneruskan keluhan ini ke Pengurus KSP Cempaka agar segera ditindaklanjuti secara manual (arahkan anggota untuk menekan tombol **"Teruskan ke Pengurus"** yang tersedia pada layar jika ingin keluhan ini dikirimkan).
+- DILARANG meminta nomor WhatsApp, nomor telepon, NIK, atau data pribadi apa pun karena data kontak anggota sudah tercatat di sistem.
+- JANGAN mengklaim bahwa keluhan sudah diteruskan atau sudah dicatat sebelum anggota menekan tombol eskalasi.
+- Maksimal 3 kalimat, singkat dan menenangkan."""
 
             llm_text, model_used = self._call_gemini(complaint_prompt)
             reply_text = llm_text or (
-                "Mohon maaf banget atas kendala yang dialami ya. Laporan ini langsung saya teruskan ke tim Admin "
-                "KSP Cempaka Charta Sejahtera supaya segera dicek. Boleh bantu infokan Nomor Kontrak Gadai atau "
-                "nomor WhatsApp aktifnya agar admin kami bisa langsung menghubungi?"
+                "Mohon maaf atas kendala yang Anda alami ya. Jika berkenan, keluhan ini bisa langsung kami teruskan "
+                "ke Pengurus KSP Cempaka Charta Sejahtera untuk dicek lebih lanjut—silakan tekan tombol "
+                "**\"Teruskan ke Pengurus\"** di bawah pesan ini agar tim pengurus segera menindaklanjutinya."
             )
             self._record_turn(user_id, user_message, reply_text)
             return {
                 "intent": intent,
-                "source": f"escalation_{model_used}" if llm_text else "escalation_fallback",
+                "source": f"complaint_offer_{model_used}" if llm_text else "complaint_offer_fallback",
                 "reply": reply_text,
             }
 
-        # 5. Jalur Cek Status Transaksi (mendukung transaction_context real-time dari backend)
+        # 4. Jalur Cek Status Transaksi (mendukung transaction_context real-time dari backend)
         if intent == "status_transaksi":
             if transaction_context:
                 tx_prompt = f"""Kamu adalah CS KSP Cempaka Charta Sejahtera. Jelaskan status transaksi nasabah di bawah ini dengan bahasa sehari-hari yang ramah dan jelas.
@@ -464,7 +488,7 @@ PERTANYAAN NASABAH: {user_message}"""
                 "reply": reply_text,
             }
 
-        # 6. Jalur Utama: Hybrid RAG + Kalkulator Multi-Barang + Bahasa Ramah Orang Awam
+        # 5. Jalur Utama: Hybrid RAG + Kalkulator Multi-Barang + Bahasa Ramah Orang Awam
         search_query = user_message
         if len(cleaned.split()) <= 7 and self.chat_histories[user_id]:
             search_query = f"{self.chat_histories[user_id][-2]['text']} {user_message}"
@@ -478,7 +502,7 @@ ATURAN KETAT (WAJIB DIPATUHI):
 1. Jawab HANYA berdasarkan fakta pada REFERENSI RESMI dan HASIL KALKULATOR PASTI di bawah.
 2. JANGAN PERNAH MENGARANG aturan atau pengecualian yang tidak tertulis di referensi! Contoh: jika referensi hanya menyebut "KTP asli" dan tidak menyebut soal resi KTP, SIM, atau Kartu Keluarga, katakan dengan jujur bahwa syarat wajibnya adalah **KTP asli** dan arahkan nasabah konfirmasi ke pengurus kantor jika KTP fisiknya belum jadi.
 3. Jelaskan istilah koperasi dengan bahasa sederhana agar orang awam langsung paham ("nilai taksiran" = perkiraan harga barang setelah dicek pengurus; "pokok pinjaman" = uang tunai yang diterima nasabah).
-4. Jika ada HASIL KALKULATOR PASTI, gunakan angka tepat dari sana dan jelaskan dengan ringkas serta jelas.
+4. Jika ada HASIL KALKULATOR PASTI di bawah, **WAJIB cantumkan semua angka simulasi tepat dari hasil kalkulator** (baik Skenario Pokok Pinjaman maupun Skenario Nilai Taksiran beserta bunga per bulan dan total tebusannya) agar nasabah mendapat rincian lengkap.
 5. Jangan pernah menampilkan kode internal dokumen seperti "[K-11]" atau "faq_cadangan.csv".
 6. Akhiri dengan 1 tawaran bantuan lanjutan yang relevan.
 
@@ -515,7 +539,7 @@ JAWABAN CS KSP CEMPAKA:"""
 
 if __name__ == "__main__":
     bot = KSPAssistant()
-    print(f"=== CS VIRTUAL KSP CEMPAKA V2.4 AKTIF [Vector: {bot.embedding_mode}] ===")
+    print(f"=== CS VIRTUAL KSP CEMPAKA V2.5 AKTIF [Vector: {bot.embedding_mode}] ===")
     print("Ketik 'exit' untuk berhenti.\n")
     while True:
         msg = input("Nasabah: ")
@@ -523,6 +547,6 @@ if __name__ == "__main__":
             break
         if not msg.strip():
             continue
-        res = bot.reply(msg)
+        res = bot.reply(msg, user_id="cli_tester")
         print(f"-> [Intent: {res['intent']} | Source: {res['source']}]")
         print(f"CS KSP: {res['reply']}\n")
