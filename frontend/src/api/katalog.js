@@ -4,7 +4,7 @@ import { api } from './axios';
 
 /**
  * GET /api/v1/katalog/jenis-barang
- * @returns {Promise<{ jenis_barang: object[], ketentuan: { bunga_persen: number, masa_gadai_bulan: number } }>}
+ * @returns {Promise<{ jenis_barang: object[], ketentuan: { bunga_persen: number, masa_gadai_bulan: number, faktor_pinjaman_min: number } }>}
  */
 export async function ambilJenisBarang() {
   const { data } = await api.get('/katalog/jenis-barang');
