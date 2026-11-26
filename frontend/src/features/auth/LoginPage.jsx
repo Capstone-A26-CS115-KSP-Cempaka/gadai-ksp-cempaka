@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { CircleAlert, Lock, User } from 'lucide-react';
@@ -8,15 +8,18 @@ import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
 import { Modal } from '@/components/ui/modal';
 import { Merek } from '@/components/layout/Merek';
+import { ambilKetentuan } from '@/api/katalog';
+import { formatPersen } from '@/lib/format';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { useAuth } from './AuthContext';
 import { berandaPeran } from '@/routes/paths';
 
-// Angka ringkas di panel hijau, teks persis dari Figma A01 (bukan dipakai untuk perhitungan).
-const SOROTAN = [
-  ['2%', 'bunga per bulan'],
-  ['4 bulan', 'masa gadai'],
-  ['s.d. 85%', 'pinjaman dari taksiran'],
+// Angka ringkas di panel hijau (Figma A01). Diambil dari parameter gadai karena pengurus bisa
+// mengubahnya (FR-05); selama memuat atau bila gagal, angkanya tampil "–".
+const sorotan = (k) => [
+  [k ? formatPersen(k.bunga_persen) : '–', 'bunga per bulan'],
+  [k ? `${k.masa_gadai_bulan} bulan` : '–', 'masa gadai'],
+  [k ? `s.d. ${formatPersen(k.persen_maks_tertinggi)}` : '–', 'pinjaman dari taksiran'],
 ];
 
 /**
@@ -28,6 +31,10 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [galat, setGalat] = useState(null);
   const [lupa, setLupa] = useState(false);
+  const [ketentuan, setKetentuan] = useState(null);
+  useEffect(() => {
+    ambilKetentuan().then(setKetentuan, () => {});
+  }, []);
   const {
     register,
     handleSubmit,
@@ -59,7 +66,7 @@ export function LoginPage() {
             koperasi.
           </p>
           <div className="mt-6 grid grid-cols-3 gap-3">
-            {SOROTAN.map(([nilai, ket]) => (
+            {sorotan(ketentuan).map(([nilai, ket]) => (
               <div key={ket} className="rounded-xl bg-white/10 p-4">
                 <p className="font-heading text-xl font-bold text-primary">{nilai}</p>
                 <p className="mt-1 text-xs text-white/80">{ket}</p>
