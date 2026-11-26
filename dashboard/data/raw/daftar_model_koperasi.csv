@@ -1,0 +1,696 @@
+Jenis Barang,Merek,Model,Tahun Barang,Nilai Acuan 2026,Status
+Laptop,Acer,Aspire 3 A314,2019,1450000,Diterima
+Laptop,Acer,Aspire 3 A314,2020,1700000,Diterima
+Laptop,Acer,Aspire 3 A314,2021,2000000,Diterima
+Laptop,Acer,Aspire 3 A314,2022,2300000,Diterima
+Laptop,Acer,Aspire 5 A514,2020,2800000,Diterima
+Laptop,Acer,Aspire 5 A514,2021,3250000,Diterima
+Laptop,Acer,Aspire 5 A514,2022,3800000,Diterima
+Laptop,Acer,Aspire 5 A514,2023,4400000,Diterima
+Laptop,Acer,Aspire E5-475,2017,1500000,Tidak diterima (melebihi batas umur)
+Laptop,Acer,Aspire E5-475,2018,1550000,Tidak diterima (melebihi batas umur)
+Laptop,Acer,Aspire E5-475,2019,1600000,Diterima
+Laptop,Acer,Aspire Lite 14,2023,3200000,Diterima
+Laptop,Acer,Aspire Lite 14,2024,3700000,Diterima
+Laptop,Acer,Aspire Lite 14,2025,4300000,Diterima
+Laptop,Acer,Aspire Lite 14,2026,5000000,Diterima
+Laptop,Acer,Swift 3,2021,4000000,Diterima
+Laptop,Acer,Swift 3,2022,4650000,Diterima
+Laptop,Acer,Swift 3,2023,5400000,Diterima
+Laptop,Acer,Swift 3,2024,6250000,Diterima
+Laptop,Acer,Swift 3,2025,7300000,Diterima
+Laptop,Acer,Swift 3,2026,8450000,Diterima
+Laptop,Apple,MacBook Air 2018,2018,5750000,Tidak diterima (melebihi batas umur)
+Laptop,Apple,MacBook Air 2018,2019,5900000,Diterima
+Laptop,Apple,MacBook Air M1,2020,5450000,Diterima
+Laptop,Apple,MacBook Air M1,2021,6350000,Diterima
+Laptop,Apple,MacBook Air M1,2022,7400000,Diterima
+Laptop,Apple,MacBook Air M1,2023,8600000,Diterima
+Laptop,Apple,MacBook Air M2,2022,10100000,Diterima
+Laptop,Apple,MacBook Air M2,2023,11750000,Diterima
+Laptop,Apple,MacBook Air M2,2024,13700000,Diterima
+Laptop,Apple,MacBook Air M2,2025,15900000,Diterima
+Laptop,Apple,MacBook Air M3,2024,13300000,Diterima
+Laptop,Apple,MacBook Air M3,2025,15500000,Diterima
+Laptop,Apple,MacBook Air M3,2026,18000000,Diterima
+Laptop,Asus,TUF Gaming F15,2021,5900000,Diterima
+Laptop,Asus,TUF Gaming F15,2022,6850000,Diterima
+Laptop,Asus,TUF Gaming F15,2023,7950000,Diterima
+Laptop,Asus,TUF Gaming F15,2024,9250000,Diterima
+Laptop,Asus,TUF Gaming F15,2025,10750000,Diterima
+Laptop,Asus,TUF Gaming F15,2026,12550000,Diterima
+Laptop,Asus,VivoBook 14 A412,2019,2700000,Diterima
+Laptop,Asus,VivoBook 14 A412,2020,3100000,Diterima
+Laptop,Asus,VivoBook 14 A412,2021,3650000,Diterima
+Laptop,Asus,VivoBook 14 A416,2021,3400000,Diterima
+Laptop,Asus,VivoBook 14 A416,2022,3950000,Diterima
+Laptop,Asus,VivoBook 14 A416,2023,4600000,Diterima
+Laptop,Asus,VivoBook Go 14,2023,3700000,Diterima
+Laptop,Asus,VivoBook Go 14,2024,4300000,Diterima
+Laptop,Asus,VivoBook Go 14,2025,4950000,Diterima
+Laptop,Asus,VivoBook Go 14,2026,5800000,Diterima
+Laptop,Asus,X441UA,2017,1600000,Tidak diterima (melebihi batas umur)
+Laptop,Asus,X441UA,2018,1650000,Tidak diterima (melebihi batas umur)
+Laptop,Asus,X441UA,2019,1700000,Diterima
+Laptop,Axioo,Hype 3,2023,2400000,Diterima
+Laptop,Axioo,Hype 3,2024,2800000,Diterima
+Laptop,Axioo,Hype 3,2025,3250000,Diterima
+Laptop,Axioo,Hype 3,2026,3800000,Diterima
+Laptop,Axioo,MyBook 14,2019,1050000,Diterima
+Laptop,Axioo,MyBook 14,2020,1200000,Diterima
+Laptop,Axioo,MyBook 14,2021,1400000,Diterima
+Laptop,Axioo,MyBook 14E,2021,1600000,Diterima
+Laptop,Axioo,MyBook 14E,2022,1850000,Diterima
+Laptop,Axioo,MyBook 14E,2023,2150000,Diterima
+Laptop,HP,HP 14-bs,2017,1500000,Tidak diterima (melebihi batas umur)
+Laptop,HP,HP 14-bs,2018,1550000,Tidak diterima (melebihi batas umur)
+Laptop,HP,HP 14-bs,2019,1600000,Diterima
+Laptop,HP,HP 14-ep,2023,3700000,Diterima
+Laptop,HP,HP 14-ep,2024,4300000,Diterima
+Laptop,HP,HP 14-ep,2025,5050000,Diterima
+Laptop,HP,HP 14-ep,2026,5850000,Diterima
+Laptop,HP,HP 14s,2020,2200000,Diterima
+Laptop,HP,HP 14s,2021,2550000,Diterima
+Laptop,HP,HP 14s,2022,2950000,Diterima
+Laptop,HP,HP 14s,2023,3450000,Diterima
+Laptop,HP,HP 240 G7,2019,1750000,Diterima
+Laptop,HP,HP 240 G7,2020,2050000,Diterima
+Laptop,HP,HP 240 G7,2021,2350000,Diterima
+Laptop,HP,HP Pavilion 14,2021,4300000,Diterima
+Laptop,HP,HP Pavilion 14,2022,5050000,Diterima
+Laptop,HP,HP Pavilion 14,2023,5850000,Diterima
+Laptop,HP,HP Pavilion 14,2024,6800000,Diterima
+Laptop,HP,HP Pavilion 14,2025,7900000,Diterima
+Laptop,HP,HP Pavilion 14,2026,9200000,Diterima
+Laptop,Lenovo,IdeaPad 330,2018,2050000,Tidak diterima (melebihi batas umur)
+Laptop,Lenovo,IdeaPad 330,2019,2100000,Diterima
+Laptop,Lenovo,IdeaPad 330,2020,2450000,Diterima
+Laptop,Lenovo,IdeaPad Slim 1,2022,2750000,Diterima
+Laptop,Lenovo,IdeaPad Slim 1,2023,3200000,Diterima
+Laptop,Lenovo,IdeaPad Slim 1,2024,3700000,Diterima
+Laptop,Lenovo,IdeaPad Slim 1,2025,4300000,Diterima
+Laptop,Lenovo,IdeaPad Slim 1,2026,5000000,Diterima
+Laptop,Lenovo,IdeaPad Slim 3,2020,2850000,Diterima
+Laptop,Lenovo,IdeaPad Slim 3,2021,3300000,Diterima
+Laptop,Lenovo,IdeaPad Slim 3,2022,3850000,Diterima
+Laptop,Lenovo,IdeaPad Slim 3,2023,4450000,Diterima
+Laptop,Lenovo,IdeaPad Slim 3 Gen 8,2023,4750000,Diterima
+Laptop,Lenovo,IdeaPad Slim 3 Gen 8,2024,5550000,Diterima
+Laptop,Lenovo,IdeaPad Slim 3 Gen 8,2025,6450000,Diterima
+Laptop,Lenovo,IdeaPad Slim 3 Gen 8,2026,7500000,Diterima
+Laptop,Lenovo,ThinkPad E14,2020,4850000,Diterima
+Laptop,Lenovo,ThinkPad E14,2021,5650000,Diterima
+Laptop,Lenovo,ThinkPad E14,2022,6550000,Diterima
+Laptop,Lenovo,ThinkPad E14,2023,7650000,Diterima
+Laptop,Lenovo,ThinkPad E14,2024,8900000,Diterima
+Laptop,Lenovo,ThinkPad E14,2025,10300000,Diterima
+Laptop,Lenovo,ThinkPad E14,2026,12000000,Diterima
+Smartphone,Oppo,A12,2020,690000,Tidak diterima (melebihi batas umur)
+Smartphone,Oppo,A12,2021,700000,Diterima
+Smartphone,Oppo,A16,2021,740000,Diterima
+Smartphone,Oppo,A16,2022,900000,Diterima
+Smartphone,Oppo,A18,2024,1150000,Diterima
+Smartphone,Oppo,A18,2025,1400000,Diterima
+Smartphone,Oppo,A18,2026,1700000,Diterima
+Smartphone,Oppo,A3s,2018,620000,Tidak diterima (melebihi batas umur)
+Smartphone,Oppo,A3s,2019,630000,Tidak diterima (melebihi batas umur)
+Smartphone,Oppo,A57,2022,1200000,Diterima
+Smartphone,Oppo,A57,2023,1450000,Diterima
+Smartphone,Oppo,A58,2023,1550000,Diterima
+Smartphone,Oppo,A58,2024,1900000,Diterima
+Smartphone,Oppo,A5s,2019,700000,Tidak diterima (melebihi batas umur)
+Smartphone,Oppo,A5s,2020,720000,Tidak diterima (melebihi batas umur)
+Smartphone,Oppo,Reno 6,2021,1850000,Diterima
+Smartphone,Oppo,Reno 6,2022,2250000,Diterima
+Smartphone,Oppo,Reno 8,2022,2500000,Diterima
+Smartphone,Oppo,Reno 8,2023,3050000,Diterima
+Smartphone,Realme,C1,2018,480000,Tidak diterima (melebihi batas umur)
+Smartphone,Realme,C1,2019,490000,Tidak diterima (melebihi batas umur)
+Smartphone,Realme,C11,2020,470000,Tidak diterima (melebihi batas umur)
+Smartphone,Realme,C11,2021,480000,Diterima
+Smartphone,Realme,C25,2021,740000,Diterima
+Smartphone,Realme,C25,2022,900000,Diterima
+Smartphone,Realme,C3,2020,580000,Tidak diterima (melebihi batas umur)
+Smartphone,Realme,C3,2021,590000,Diterima
+Smartphone,Realme,C35,2022,1100000,Diterima
+Smartphone,Realme,C35,2023,1300000,Diterima
+Smartphone,Realme,C55,2023,1250000,Diterima
+Smartphone,Realme,C55,2024,1550000,Diterima
+Smartphone,Realme,C75,2025,1900000,Diterima
+Smartphone,Realme,C75,2026,2300000,Diterima
+Smartphone,Realme,Note 50,2024,810000,Diterima
+Smartphone,Realme,Note 50,2025,980000,Diterima
+Smartphone,Realme,Note 50,2026,1200000,Diterima
+Smartphone,Samsung,Galaxy A05,2023,830000,Diterima
+Smartphone,Samsung,Galaxy A05,2024,1000000,Diterima
+Smartphone,Samsung,Galaxy A10,2019,560000,Tidak diterima (melebihi batas umur)
+Smartphone,Samsung,Galaxy A10,2020,580000,Tidak diterima (melebihi batas umur)
+Smartphone,Samsung,Galaxy A12,2021,820000,Diterima
+Smartphone,Samsung,Galaxy A12,2022,990000,Diterima
+Smartphone,Samsung,Galaxy A14,2023,1250000,Diterima
+Smartphone,Samsung,Galaxy A14,2024,1550000,Diterima
+Smartphone,Samsung,Galaxy A15,2024,1800000,Diterima
+Smartphone,Samsung,Galaxy A15,2025,2200000,Diterima
+Smartphone,Samsung,Galaxy A15,2026,2700000,Diterima
+Smartphone,Samsung,Galaxy A16,2025,2400000,Diterima
+Smartphone,Samsung,Galaxy A16,2026,2900000,Diterima
+Smartphone,Samsung,Galaxy A20s,2019,910000,Tidak diterima (melebihi batas umur)
+Smartphone,Samsung,Galaxy A20s,2020,940000,Tidak diterima (melebihi batas umur)
+Smartphone,Samsung,Galaxy A32,2021,1350000,Diterima
+Smartphone,Samsung,Galaxy A32,2022,1650000,Diterima
+Smartphone,Samsung,Galaxy A55,2024,4050000,Diterima
+Smartphone,Samsung,Galaxy A55,2025,4900000,Diterima
+Smartphone,Samsung,Galaxy A55,2026,6000000,Diterima
+Smartphone,Samsung,Galaxy J2 Prime,2016,510000,Tidak diterima (melebihi batas umur)
+Smartphone,Samsung,Galaxy J2 Prime,2017,540000,Tidak diterima (melebihi batas umur)
+Smartphone,Samsung,Galaxy J2 Prime,2018,550000,Tidak diterima (melebihi batas umur)
+Smartphone,Vivo,V25,2022,2250000,Diterima
+Smartphone,Vivo,V25,2023,2750000,Diterima
+Smartphone,Vivo,Y12,2019,700000,Tidak diterima (melebihi batas umur)
+Smartphone,Vivo,Y12,2020,720000,Tidak diterima (melebihi batas umur)
+Smartphone,Vivo,Y16,2022,860000,Diterima
+Smartphone,Vivo,Y16,2023,1050000,Diterima
+Smartphone,Vivo,Y17s,2023,880000,Diterima
+Smartphone,Vivo,Y17s,2024,1100000,Diterima
+Smartphone,Vivo,Y19s,2024,1200000,Diterima
+Smartphone,Vivo,Y19s,2025,1500000,Diterima
+Smartphone,Vivo,Y19s,2026,1800000,Diterima
+Smartphone,Vivo,Y20,2020,760000,Tidak diterima (melebihi batas umur)
+Smartphone,Vivo,Y20,2021,780000,Diterima
+Smartphone,Vivo,Y21,2021,850000,Diterima
+Smartphone,Vivo,Y21,2022,1050000,Diterima
+Smartphone,Vivo,Y28,2024,1550000,Diterima
+Smartphone,Vivo,Y28,2025,1900000,Diterima
+Smartphone,Vivo,Y28,2026,2300000,Diterima
+Smartphone,Xiaomi,Redmi 10,2021,740000,Diterima
+Smartphone,Xiaomi,Redmi 10,2022,900000,Diterima
+Smartphone,Xiaomi,Redmi 12,2023,1050000,Diterima
+Smartphone,Xiaomi,Redmi 12,2024,1300000,Diterima
+Smartphone,Xiaomi,Redmi 14C,2024,940000,Diterima
+Smartphone,Xiaomi,Redmi 14C,2025,1150000,Diterima
+Smartphone,Xiaomi,Redmi 14C,2026,1400000,Diterima
+Smartphone,Xiaomi,Redmi 5A,2017,400000,Tidak diterima (melebihi batas umur)
+Smartphone,Xiaomi,Redmi 5A,2018,420000,Tidak diterima (melebihi batas umur)
+Smartphone,Xiaomi,Redmi 9,2020,650000,Tidak diterima (melebihi batas umur)
+Smartphone,Xiaomi,Redmi 9,2021,670000,Diterima
+Smartphone,Xiaomi,Redmi Note 10,2021,960000,Diterima
+Smartphone,Xiaomi,Redmi Note 10,2022,1200000,Diterima
+Smartphone,Xiaomi,Redmi Note 13,2024,1900000,Diterima
+Smartphone,Xiaomi,Redmi Note 13,2025,2300000,Diterima
+Smartphone,Xiaomi,Redmi Note 13,2026,2800000,Diterima
+Smartphone,Xiaomi,Redmi Note 7,2019,770000,Tidak diterima (melebihi batas umur)
+Smartphone,Xiaomi,Redmi Note 7,2020,800000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone 11,2019,4200000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone 11,2020,4350000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone 11,2021,4450000,Diterima
+Smartphone,iPhone,iPhone 11,2022,5450000,Diterima
+Smartphone,iPhone,iPhone 11,2023,6600000,Diterima
+Smartphone,iPhone,iPhone 12,2020,5450000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone 12,2021,5550000,Diterima
+Smartphone,iPhone,iPhone 12,2022,6800000,Diterima
+Smartphone,iPhone,iPhone 12,2023,8250000,Diterima
+Smartphone,iPhone,iPhone 13,2021,5000000,Diterima
+Smartphone,iPhone,iPhone 13,2022,6100000,Diterima
+Smartphone,iPhone,iPhone 13,2023,7450000,Diterima
+Smartphone,iPhone,iPhone 13,2024,9100000,Diterima
+Smartphone,iPhone,iPhone 13,2025,11050000,Diterima
+Smartphone,iPhone,iPhone 13,2026,13500000,Diterima
+Smartphone,iPhone,iPhone 14,2022,6800000,Diterima
+Smartphone,iPhone,iPhone 14,2023,8250000,Diterima
+Smartphone,iPhone,iPhone 14,2024,10100000,Diterima
+Smartphone,iPhone,iPhone 14,2025,12300000,Diterima
+Smartphone,iPhone,iPhone 14,2026,15000000,Diterima
+Smartphone,iPhone,iPhone 15,2023,8800000,Diterima
+Smartphone,iPhone,iPhone 15,2024,10750000,Diterima
+Smartphone,iPhone,iPhone 15,2025,13100000,Diterima
+Smartphone,iPhone,iPhone 15,2026,16000000,Diterima
+Smartphone,iPhone,iPhone 7,2016,3200000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone 7,2017,3350000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone 7,2018,3450000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone 7,2019,3500000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone XR,2018,4150000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone XR,2019,4200000,Tidak diterima (melebihi batas umur)
+Smartphone,iPhone,iPhone XR,2020,4350000,Tidak diterima (melebihi batas umur)
+Motor,Honda,Beat,2010,4700000,Tidak diterima (melebihi batas umur)
+Motor,Honda,Beat,2011,4850000,Diterima
+Motor,Honda,Beat,2012,5200000,Diterima
+Motor,Honda,Beat,2013,5600000,Diterima
+Motor,Honda,Beat,2014,6000000,Diterima
+Motor,Honda,Beat,2015,6450000,Diterima
+Motor,Honda,Beat,2016,6950000,Diterima
+Motor,Honda,Beat,2017,7450000,Diterima
+Motor,Honda,Beat,2018,8000000,Diterima
+Motor,Honda,Beat,2019,8650000,Diterima
+Motor,Honda,Beat,2020,9300000,Diterima
+Motor,Honda,Beat,2021,10000000,Diterima
+Motor,Honda,Beat,2022,10750000,Diterima
+Motor,Honda,Beat,2023,11550000,Diterima
+Motor,Honda,Beat,2024,12400000,Diterima
+Motor,Honda,Beat,2025,13350000,Diterima
+Motor,Honda,Beat,2026,14350000,Diterima
+Motor,Honda,Revo,2010,3350000,Tidak diterima (melebihi batas umur)
+Motor,Honda,Revo,2011,3400000,Diterima
+Motor,Honda,Revo,2012,3700000,Diterima
+Motor,Honda,Revo,2013,3950000,Diterima
+Motor,Honda,Revo,2014,4250000,Diterima
+Motor,Honda,Revo,2015,4550000,Diterima
+Motor,Honda,Revo,2016,4900000,Diterima
+Motor,Honda,Revo,2017,5300000,Diterima
+Motor,Honda,Revo,2018,5700000,Diterima
+Motor,Honda,Revo,2019,6100000,Diterima
+Motor,Honda,Revo,2020,6550000,Diterima
+Motor,Honda,Revo,2021,7050000,Diterima
+Motor,Honda,Revo,2022,7600000,Diterima
+Motor,Honda,Revo,2023,8150000,Diterima
+Motor,Honda,Revo,2024,8800000,Diterima
+Motor,Honda,Revo,2025,9450000,Diterima
+Motor,Honda,Revo,2026,10150000,Diterima
+Motor,Honda,Scoopy,2010,4300000,Tidak diterima (melebihi batas umur)
+Motor,Honda,Scoopy,2011,4450000,Diterima
+Motor,Honda,Scoopy,2012,4750000,Diterima
+Motor,Honda,Scoopy,2013,5100000,Diterima
+Motor,Honda,Scoopy,2014,5500000,Diterima
+Motor,Honda,Scoopy,2015,5900000,Diterima
+Motor,Honda,Scoopy,2016,6350000,Diterima
+Motor,Honda,Scoopy,2017,6850000,Diterima
+Motor,Honda,Scoopy,2018,7350000,Diterima
+Motor,Honda,Scoopy,2019,7900000,Diterima
+Motor,Honda,Scoopy,2020,8500000,Diterima
+Motor,Honda,Scoopy,2021,9150000,Diterima
+Motor,Honda,Scoopy,2022,9850000,Diterima
+Motor,Honda,Scoopy,2023,10550000,Diterima
+Motor,Honda,Scoopy,2024,11350000,Diterima
+Motor,Honda,Scoopy,2025,12200000,Diterima
+Motor,Honda,Scoopy,2026,13150000,Diterima
+Motor,Honda,Supra X 125,2010,3950000,Tidak diterima (melebihi batas umur)
+Motor,Honda,Supra X 125,2011,4000000,Diterima
+Motor,Honda,Supra X 125,2012,4350000,Diterima
+Motor,Honda,Supra X 125,2013,4650000,Diterima
+Motor,Honda,Supra X 125,2014,5000000,Diterima
+Motor,Honda,Supra X 125,2015,5400000,Diterima
+Motor,Honda,Supra X 125,2016,5800000,Diterima
+Motor,Honda,Supra X 125,2017,6200000,Diterima
+Motor,Honda,Supra X 125,2018,6700000,Diterima
+Motor,Honda,Supra X 125,2019,7200000,Diterima
+Motor,Honda,Supra X 125,2020,7750000,Diterima
+Motor,Honda,Supra X 125,2021,8300000,Diterima
+Motor,Honda,Supra X 125,2022,8950000,Diterima
+Motor,Honda,Supra X 125,2023,9600000,Diterima
+Motor,Honda,Supra X 125,2024,10350000,Diterima
+Motor,Honda,Supra X 125,2025,11100000,Diterima
+Motor,Honda,Supra X 125,2026,11950000,Diterima
+Motor,Honda,Vario 125,2012,5600000,Diterima
+Motor,Honda,Vario 125,2013,6050000,Diterima
+Motor,Honda,Vario 125,2014,6500000,Diterima
+Motor,Honda,Vario 125,2015,7000000,Diterima
+Motor,Honda,Vario 125,2016,7500000,Diterima
+Motor,Honda,Vario 125,2017,8100000,Diterima
+Motor,Honda,Vario 125,2018,8700000,Diterima
+Motor,Honda,Vario 125,2019,9350000,Diterima
+Motor,Honda,Vario 125,2020,10050000,Diterima
+Motor,Honda,Vario 125,2021,10800000,Diterima
+Motor,Honda,Vario 125,2022,11600000,Diterima
+Motor,Honda,Vario 125,2023,12500000,Diterima
+Motor,Honda,Vario 125,2024,13450000,Diterima
+Motor,Honda,Vario 125,2025,14450000,Diterima
+Motor,Honda,Vario 125,2026,15550000,Diterima
+Motor,Yamaha,Jupiter Z1,2010,3550000,Tidak diterima (melebihi batas umur)
+Motor,Yamaha,Jupiter Z1,2011,3600000,Diterima
+Motor,Yamaha,Jupiter Z1,2012,3900000,Diterima
+Motor,Yamaha,Jupiter Z1,2013,4200000,Diterima
+Motor,Yamaha,Jupiter Z1,2014,4500000,Diterima
+Motor,Yamaha,Jupiter Z1,2015,4850000,Diterima
+Motor,Yamaha,Jupiter Z1,2016,5200000,Diterima
+Motor,Yamaha,Jupiter Z1,2017,5600000,Diterima
+Motor,Yamaha,Jupiter Z1,2018,6000000,Diterima
+Motor,Yamaha,Jupiter Z1,2019,6450000,Diterima
+Motor,Yamaha,Jupiter Z1,2020,6950000,Diterima
+Motor,Yamaha,Jupiter Z1,2021,7500000,Diterima
+Motor,Yamaha,Jupiter Z1,2022,8050000,Diterima
+Motor,Yamaha,Jupiter Z1,2023,8650000,Diterima
+Motor,Yamaha,Jupiter Z1,2024,9300000,Diterima
+Motor,Yamaha,Jupiter Z1,2025,10000000,Diterima
+Motor,Yamaha,Jupiter Z1,2026,10750000,Diterima
+Motor,Yamaha,Mio M3,2014,4500000,Diterima
+Motor,Yamaha,Mio M3,2015,4850000,Diterima
+Motor,Yamaha,Mio M3,2016,5200000,Diterima
+Motor,Yamaha,Mio M3,2017,5600000,Diterima
+Motor,Yamaha,Mio M3,2018,6000000,Diterima
+Motor,Yamaha,Mio M3,2019,6450000,Diterima
+Motor,Yamaha,Mio M3,2020,6950000,Diterima
+Motor,Yamaha,Mio M3,2021,7500000,Diterima
+Motor,Yamaha,Mio M3,2022,8050000,Diterima
+Motor,Yamaha,Mio M3,2023,8650000,Diterima
+Motor,Yamaha,Mio M3,2024,9300000,Diterima
+Motor,Yamaha,Mio M3,2025,10000000,Diterima
+Motor,Yamaha,Mio M3,2026,10750000,Diterima
+Motor,Yamaha,Vixion,2010,6300000,Tidak diterima (melebihi batas umur)
+Motor,Yamaha,Vixion,2011,6450000,Diterima
+Motor,Yamaha,Vixion,2012,6900000,Diterima
+Motor,Yamaha,Vixion,2013,7450000,Diterima
+Motor,Yamaha,Vixion,2014,8000000,Diterima
+Motor,Yamaha,Vixion,2015,8600000,Diterima
+Motor,Yamaha,Vixion,2016,9250000,Diterima
+Motor,Yamaha,Vixion,2017,9950000,Diterima
+Motor,Yamaha,Vixion,2018,10700000,Diterima
+Motor,Yamaha,Vixion,2019,11500000,Diterima
+Motor,Yamaha,Vixion,2020,12350000,Diterima
+Motor,Yamaha,Vixion,2021,13300000,Diterima
+Motor,Yamaha,Vixion,2022,14300000,Diterima
+Motor,Yamaha,Vixion,2023,15400000,Diterima
+Motor,Yamaha,Vixion,2024,16550000,Diterima
+Motor,Yamaha,Vixion,2025,17800000,Diterima
+Motor,Yamaha,Vixion,2026,19100000,Diterima
+TV,LG,32LM550B,2019,720000,Diterima
+TV,LG,32LM550B,2020,850000,Diterima
+TV,LG,32LM550B,2021,1000000,Diterima
+TV,LG,43LM5750,2019,1300000,Diterima
+TV,LG,43LM5750,2020,1550000,Diterima
+TV,LG,43LM5750,2021,1850000,Diterima
+TV,LG,43UQ7500,2022,2400000,Diterima
+TV,LG,43UQ7500,2023,2900000,Diterima
+TV,LG,43UQ7500,2024,3450000,Diterima
+TV,LG,43UQ7500,2025,4100000,Diterima
+TV,LG,43UQ7500,2026,4850000,Diterima
+TV,Polytron,PLD 32BAG5859,2021,730000,Diterima
+TV,Polytron,PLD 32BAG5859,2022,870000,Diterima
+TV,Polytron,PLD 32BAG5859,2023,1050000,Diterima
+TV,Polytron,PLD 32BAG5859,2024,1250000,Diterima
+TV,Polytron,PLD 32BAG5859,2025,1450000,Diterima
+TV,Polytron,PLD 32BAG5859,2026,1750000,Diterima
+TV,Polytron,PLD 32D1852,2018,390000,Diterima
+TV,Polytron,PLD 32D1852,2019,470000,Diterima
+TV,Polytron,PLD 32D1852,2020,560000,Diterima
+TV,Polytron,PLD 43UV5900,2022,1650000,Diterima
+TV,Polytron,PLD 43UV5900,2023,1950000,Diterima
+TV,Polytron,PLD 43UV5900,2024,2350000,Diterima
+TV,Polytron,PLD 43UV5900,2025,2800000,Diterima
+TV,Polytron,PLD 43UV5900,2026,3350000,Diterima
+TV,Samsung,UA32N4001,2018,640000,Diterima
+TV,Samsung,UA32N4001,2019,770000,Diterima
+TV,Samsung,UA32N4001,2020,910000,Diterima
+TV,Samsung,UA43AU7000,2021,2100000,Diterima
+TV,Samsung,UA43AU7000,2022,2500000,Diterima
+TV,Samsung,UA43CU7000,2023,2850000,Diterima
+TV,Samsung,UA43CU7000,2024,3400000,Diterima
+TV,Samsung,UA43CU7000,2025,4050000,Diterima
+TV,Samsung,UA43CU7000,2026,4800000,Diterima
+TV,Samsung,UA43T6500,2020,1950000,Diterima
+TV,Samsung,UA43T6500,2021,2300000,Diterima
+TV,Sharp,2T-C32BD1i,2019,590000,Diterima
+TV,Sharp,2T-C32BD1i,2020,700000,Diterima
+TV,Sharp,2T-C32BD1i,2021,830000,Diterima
+TV,Sharp,2T-C32BD1i,2022,990000,Diterima
+TV,Sharp,2T-C42EG1i,2022,1800000,Diterima
+TV,Sharp,2T-C42EG1i,2023,2150000,Diterima
+TV,Sharp,2T-C42EG1i,2024,2550000,Diterima
+TV,Sharp,2T-C42EG1i,2025,3050000,Diterima
+TV,Sharp,2T-C42EG1i,2026,3600000,Diterima
+TV,Sony,KD-43X7500H,2020,2300000,Diterima
+TV,Sony,KD-43X7500H,2021,2750000,Diterima
+TV,Sony,KD-43X75K,2022,3000000,Diterima
+TV,Sony,KD-43X75K,2023,3600000,Diterima
+TV,Sony,KD-43X75K,2024,4300000,Diterima
+TV,Sony,KD-43X75K,2025,5100000,Diterima
+TV,Sony,KD-43X75K,2026,6050000,Diterima
+TV,Sony,KDL-32R300E,2017,750000,Tidak diterima (melebihi batas umur)
+TV,Sony,KDL-32R300E,2018,760000,Diterima
+TV,Sony,KDL-32R300E,2019,910000,Diterima
+TV,Toshiba,32L5650,2019,530000,Diterima
+TV,Toshiba,32L5650,2020,630000,Diterima
+TV,Toshiba,32L5650,2021,750000,Diterima
+TV,Toshiba,43V35KP,2021,1400000,Diterima
+TV,Toshiba,43V35KP,2022,1700000,Diterima
+TV,Toshiba,43V35KP,2023,2000000,Diterima
+TV,Toshiba,43V35KP,2024,2400000,Diterima
+TV,Toshiba,43V35KP,2025,2850000,Diterima
+TV,Toshiba,43V35KP,2026,3400000,Diterima
+Kulkas,Aqua,AQR-D190,2017,530000,Diterima
+Kulkas,Aqua,AQR-D190,2018,600000,Diterima
+Kulkas,Aqua,AQR-D190,2019,680000,Diterima
+Kulkas,Aqua,AQR-D190,2020,770000,Diterima
+Kulkas,Aqua,AQR-D251,2021,1300000,Diterima
+Kulkas,Aqua,AQR-D251,2022,1450000,Diterima
+Kulkas,Aqua,AQR-D251,2023,1650000,Diterima
+Kulkas,Aqua,AQR-D251,2024,1900000,Diterima
+Kulkas,Aqua,AQR-D251,2025,2150000,Diterima
+Kulkas,Aqua,AQR-D251,2026,2450000,Diterima
+Kulkas,LG,GN-B202SQBB,2021,1800000,Diterima
+Kulkas,LG,GN-B202SQBB,2022,2050000,Diterima
+Kulkas,LG,GN-B202SQBB,2023,2300000,Diterima
+Kulkas,LG,GN-B202SQBB,2024,2650000,Diterima
+Kulkas,LG,GN-B202SQBB,2025,3000000,Diterima
+Kulkas,LG,GN-B202SQBB,2026,3400000,Diterima
+Kulkas,LG,GN-B215SQMT,2017,1150000,Diterima
+Kulkas,LG,GN-B215SQMT,2018,1300000,Diterima
+Kulkas,LG,GN-B215SQMT,2019,1450000,Diterima
+Kulkas,LG,GN-B215SQMT,2020,1650000,Diterima
+Kulkas,Panasonic,NR-AF158,2016,720000,Diterima
+Kulkas,Panasonic,NR-AF158,2017,820000,Diterima
+Kulkas,Panasonic,NR-AF158,2018,940000,Diterima
+Kulkas,Panasonic,NR-AF158,2019,1050000,Diterima
+Kulkas,Panasonic,NR-BB211Q,2020,1750000,Diterima
+Kulkas,Panasonic,NR-BB211Q,2021,2000000,Diterima
+Kulkas,Panasonic,NR-BB211Q,2022,2300000,Diterima
+Kulkas,Panasonic,NR-BB211Q,2023,2600000,Diterima
+Kulkas,Panasonic,NR-BB211Q,2024,2950000,Diterima
+Kulkas,Panasonic,NR-BB211Q,2025,3350000,Diterima
+Kulkas,Panasonic,NR-BB211Q,2026,3800000,Diterima
+Kulkas,Polytron,PRA-178,2019,690000,Diterima
+Kulkas,Polytron,PRA-178,2020,790000,Diterima
+Kulkas,Polytron,PRA-178,2021,900000,Diterima
+Kulkas,Polytron,PRA-178,2022,1000000,Diterima
+Kulkas,Polytron,PRW-22,2022,1300000,Diterima
+Kulkas,Polytron,PRW-22,2023,1500000,Diterima
+Kulkas,Polytron,PRW-22,2024,1700000,Diterima
+Kulkas,Polytron,PRW-22,2025,1950000,Diterima
+Kulkas,Polytron,PRW-22,2026,2200000,Diterima
+Kulkas,Samsung,RT19M,2016,840000,Diterima
+Kulkas,Samsung,RT19M,2017,950000,Diterima
+Kulkas,Samsung,RT19M,2018,1100000,Diterima
+Kulkas,Samsung,RT19M,2019,1250000,Diterima
+Kulkas,Samsung,RT20,2018,1200000,Diterima
+Kulkas,Samsung,RT20,2019,1400000,Diterima
+Kulkas,Samsung,RT20,2020,1600000,Diterima
+Kulkas,Samsung,RT20,2021,1800000,Diterima
+Kulkas,Samsung,RT22,2020,1650000,Diterima
+Kulkas,Samsung,RT22,2021,1900000,Diterima
+Kulkas,Samsung,RT22,2022,2150000,Diterima
+Kulkas,Samsung,RT22,2023,2450000,Diterima
+Kulkas,Samsung,RT22,2024,2800000,Diterima
+Kulkas,Samsung,RT22,2025,3150000,Diterima
+Kulkas,Samsung,RT22,2026,3600000,Diterima
+Kulkas,Sharp,SJ-195MD,2017,630000,Diterima
+Kulkas,Sharp,SJ-195MD,2018,720000,Diterima
+Kulkas,Sharp,SJ-195MD,2019,820000,Diterima
+Kulkas,Sharp,SJ-195MD,2020,930000,Diterima
+Kulkas,Sharp,SJ-236MG,2021,1350000,Diterima
+Kulkas,Sharp,SJ-236MG,2022,1550000,Diterima
+Kulkas,Sharp,SJ-236MG,2023,1750000,Diterima
+Kulkas,Sharp,SJ-236MG,2024,2000000,Diterima
+Kulkas,Sharp,SJ-236MG,2025,2300000,Diterima
+Kulkas,Sharp,SJ-236MG,2026,2600000,Diterima
+Kompor Gas,Compos,CG-102,2018,80000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Compos,CG-102,2019,80000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Compos,CG-102,2020,80000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Compos,CG-102,2021,80000,Diterima
+Kompor Gas,Compos,CG-202,2021,100000,Diterima
+Kompor Gas,Compos,CG-202,2022,120000,Diterima
+Kompor Gas,Compos,CG-202,2023,150000,Diterima
+Kompor Gas,Compos,CG-202,2024,190000,Diterima
+Kompor Gas,Compos,CG-202,2025,240000,Diterima
+Kompor Gas,Compos,CG-202,2026,300000,Diterima
+Kompor Gas,Miyako,JG-102,2018,70000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Miyako,JG-102,2019,70000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Miyako,JG-102,2020,70000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Miyako,JG-102,2021,70000,Diterima
+Kompor Gas,Miyako,JG-202,2021,90000,Diterima
+Kompor Gas,Miyako,JG-202,2022,110000,Diterima
+Kompor Gas,Miyako,JG-202,2023,140000,Diterima
+Kompor Gas,Miyako,JG-202,2024,180000,Diterima
+Kompor Gas,Miyako,JG-202,2025,220000,Diterima
+Kompor Gas,Miyako,JG-202,2026,280000,Diterima
+Kompor Gas,Modena,BH 2825,2021,560000,Diterima
+Kompor Gas,Modena,BH 2825,2022,700000,Diterima
+Kompor Gas,Modena,BH 2825,2023,870000,Diterima
+Kompor Gas,Modena,BH 2825,2024,1100000,Diterima
+Kompor Gas,Modena,BH 2825,2025,1350000,Diterima
+Kompor Gas,Modena,BH 2825,2026,1700000,Diterima
+Kompor Gas,Modena,FC 3630,2018,460000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Modena,FC 3630,2019,470000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Modena,FC 3630,2020,480000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Modena,FC 3630,2021,490000,Diterima
+Kompor Gas,Quantum,QGC-101R,2017,70000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Quantum,QGC-101R,2018,70000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Quantum,QGC-101R,2019,70000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Quantum,QGC-101R,2020,70000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Quantum,QGC-201R,2020,100000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Quantum,QGC-201R,2021,100000,Diterima
+Kompor Gas,Quantum,QGC-201R,2022,120000,Diterima
+Kompor Gas,Quantum,QGC-201R,2023,150000,Diterima
+Kompor Gas,Quantum,QGC-201R,2024,190000,Diterima
+Kompor Gas,Quantum,QGC-201R,2025,240000,Diterima
+Kompor Gas,Quantum,QGC-201R,2026,300000,Diterima
+Kompor Gas,Rinnai,RI-522C,2016,130000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Rinnai,RI-522C,2017,130000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Rinnai,RI-522C,2018,140000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Rinnai,RI-522C,2019,140000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Rinnai,RI-522C,2020,140000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Rinnai,RI-602BGX,2019,280000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Rinnai,RI-602BGX,2020,290000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Rinnai,RI-602BGX,2021,290000,Diterima
+Kompor Gas,Rinnai,RI-602BGX,2022,370000,Diterima
+Kompor Gas,Rinnai,RI-602BGX,2023,460000,Diterima
+Kompor Gas,Rinnai,RI-602BGX,2024,580000,Diterima
+Kompor Gas,Rinnai,RI-602BGX,2025,720000,Diterima
+Kompor Gas,Rinnai,RI-602BGX,2026,900000,Diterima
+Kompor Gas,Rinnai,RI-712BGX,2021,430000,Diterima
+Kompor Gas,Rinnai,RI-712BGX,2022,530000,Diterima
+Kompor Gas,Rinnai,RI-712BGX,2023,670000,Diterima
+Kompor Gas,Rinnai,RI-712BGX,2024,830000,Diterima
+Kompor Gas,Rinnai,RI-712BGX,2025,1050000,Diterima
+Kompor Gas,Rinnai,RI-712BGX,2026,1300000,Diterima
+Kompor Gas,Winn Gas,W-200,2018,110000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Winn Gas,W-200,2019,110000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Winn Gas,W-200,2020,110000,Tidak diterima (melebihi batas umur)
+Kompor Gas,Winn Gas,W-200,2021,110000,Diterima
+Kompor Gas,Winn Gas,W-300,2021,150000,Diterima
+Kompor Gas,Winn Gas,W-300,2022,180000,Diterima
+Kompor Gas,Winn Gas,W-300,2023,230000,Diterima
+Kompor Gas,Winn Gas,W-300,2024,290000,Diterima
+Kompor Gas,Winn Gas,W-300,2025,360000,Diterima
+Kompor Gas,Winn Gas,W-300,2026,450000,Diterima
+Kipas Angin / AC,Cosmos,16-SDB,2021,120000,Diterima
+Kipas Angin / AC,Cosmos,16-SDB,2022,160000,Diterima
+Kipas Angin / AC,Cosmos,16-SDB,2023,190000,Diterima
+Kipas Angin / AC,Cosmos,16-SDB,2024,240000,Diterima
+Kipas Angin / AC,Cosmos,16-SDB,2025,300000,Diterima
+Kipas Angin / AC,Cosmos,16-SDB,2026,380000,Diterima
+Kipas Angin / AC,Cosmos,16-XDC,2017,90000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Cosmos,16-XDC,2018,90000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Cosmos,16-XDC,2019,90000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Cosmos,16-XDC,2020,100000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Cosmos,16-XDC,2021,100000,Diterima
+Kipas Angin / AC,Maspion,EX-1607,2021,100000,Diterima
+Kipas Angin / AC,Maspion,EX-1607,2022,120000,Diterima
+Kipas Angin / AC,Maspion,EX-1607,2023,150000,Diterima
+Kipas Angin / AC,Maspion,EX-1607,2024,190000,Diterima
+Kipas Angin / AC,Maspion,EX-1607,2025,230000,Diterima
+Kipas Angin / AC,Maspion,EX-1607,2026,290000,Diterima
+Kipas Angin / AC,Maspion,F-17DA,2017,70000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Maspion,F-17DA,2018,70000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Maspion,F-17DA,2019,70000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Maspion,F-17DA,2020,70000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Maspion,F-17DA,2021,80000,Diterima
+Kipas Angin / AC,Miyako,KAD-1627,2018,60000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Miyako,KAD-1627,2019,60000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Miyako,KAD-1627,2020,60000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Miyako,KAD-1627,2021,70000,Diterima
+Kipas Angin / AC,Miyako,KAS-1618,2021,80000,Diterima
+Kipas Angin / AC,Miyako,KAS-1618,2022,100000,Diterima
+Kipas Angin / AC,Miyako,KAS-1618,2023,130000,Diterima
+Kipas Angin / AC,Miyako,KAS-1618,2024,160000,Diterima
+Kipas Angin / AC,Miyako,KAS-1618,2025,200000,Diterima
+Kipas Angin / AC,Miyako,KAS-1618,2026,250000,Diterima
+Kipas Angin / AC,Nagoya,NG-16S,2018,80000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Nagoya,NG-16S,2019,80000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Nagoya,NG-16S,2020,80000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Nagoya,NG-16S,2021,80000,Diterima
+Kipas Angin / AC,Nagoya,NG-18W,2021,100000,Diterima
+Kipas Angin / AC,Nagoya,NG-18W,2022,130000,Diterima
+Kipas Angin / AC,Nagoya,NG-18W,2023,160000,Diterima
+Kipas Angin / AC,Nagoya,NG-18W,2024,200000,Diterima
+Kipas Angin / AC,Nagoya,NG-18W,2025,260000,Diterima
+Kipas Angin / AC,Nagoya,NG-18W,2026,320000,Diterima
+Kipas Angin / AC,Panasonic,F-409KB,2021,250000,Diterima
+Kipas Angin / AC,Panasonic,F-409KB,2022,310000,Diterima
+Kipas Angin / AC,Panasonic,F-409KB,2023,380000,Diterima
+Kipas Angin / AC,Panasonic,F-409KB,2024,480000,Diterima
+Kipas Angin / AC,Panasonic,F-409KB,2025,600000,Diterima
+Kipas Angin / AC,Panasonic,F-409KB,2026,750000,Diterima
+Kipas Angin / AC,Panasonic,F-EP405,2018,180000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Panasonic,F-EP405,2019,190000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Panasonic,F-EP405,2020,190000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Panasonic,F-EP405,2021,200000,Diterima
+Kipas Angin / AC,Sekai,SFN-1650,2021,150000,Diterima
+Kipas Angin / AC,Sekai,SFN-1650,2022,180000,Diterima
+Kipas Angin / AC,Sekai,SFN-1650,2023,230000,Diterima
+Kipas Angin / AC,Sekai,SFN-1650,2024,290000,Diterima
+Kipas Angin / AC,Sekai,SFN-1650,2025,360000,Diterima
+Kipas Angin / AC,Sekai,SFN-1650,2026,450000,Diterima
+Kipas Angin / AC,Sekai,WF-1600,2018,110000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Sekai,WF-1600,2019,110000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Sekai,WF-1600,2020,110000,Tidak diterima (melebihi batas umur)
+Kipas Angin / AC,Sekai,WF-1600,2021,110000,Diterima
+Rice Cooker,Cosmos,CRJ-3301,2017,90000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Cosmos,CRJ-3301,2018,90000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Cosmos,CRJ-3301,2019,90000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Cosmos,CRJ-3301,2020,100000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Cosmos,CRJ-3301,2021,100000,Diterima
+Rice Cooker,Cosmos,CRJ-6023,2021,120000,Diterima
+Rice Cooker,Cosmos,CRJ-6023,2022,160000,Diterima
+Rice Cooker,Cosmos,CRJ-6023,2023,190000,Diterima
+Rice Cooker,Cosmos,CRJ-6023,2024,240000,Diterima
+Rice Cooker,Cosmos,CRJ-6023,2025,300000,Diterima
+Rice Cooker,Cosmos,CRJ-6023,2026,380000,Diterima
+Rice Cooker,Maspion,MRJ-1882,2017,70000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Maspion,MRJ-1882,2018,70000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Maspion,MRJ-1882,2019,70000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Maspion,MRJ-1882,2020,70000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Maspion,MRJ-1882,2021,80000,Diterima
+Rice Cooker,Maspion,MRJ-2208,2021,90000,Diterima
+Rice Cooker,Maspion,MRJ-2208,2022,110000,Diterima
+Rice Cooker,Maspion,MRJ-2208,2023,140000,Diterima
+Rice Cooker,Maspion,MRJ-2208,2024,180000,Diterima
+Rice Cooker,Maspion,MRJ-2208,2025,220000,Diterima
+Rice Cooker,Maspion,MRJ-2208,2026,280000,Diterima
+Rice Cooker,Miyako,MCM-508,2016,60000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Miyako,MCM-508,2017,70000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Miyako,MCM-508,2018,70000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Miyako,MCM-508,2019,70000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Miyako,MCM-508,2020,70000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Miyako,MCM-508,2021,70000,Diterima
+Rice Cooker,Miyako,MCM-508,2022,90000,Diterima
+Rice Cooker,Miyako,MCM-508,2023,110000,Diterima
+Rice Cooker,Miyako,MCM-508,2024,140000,Diterima
+Rice Cooker,Miyako,MCM-508,2025,180000,Diterima
+Rice Cooker,Miyako,MCM-508,2026,220000,Diterima
+Rice Cooker,Miyako,MCM-528,2020,80000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Miyako,MCM-528,2021,90000,Diterima
+Rice Cooker,Miyako,MCM-528,2022,110000,Diterima
+Rice Cooker,Miyako,MCM-528,2023,130000,Diterima
+Rice Cooker,Miyako,MCM-528,2024,170000,Diterima
+Rice Cooker,Miyako,MCM-528,2025,210000,Diterima
+Rice Cooker,Miyako,MCM-528,2026,260000,Diterima
+Rice Cooker,Panasonic,SR-CEZ18,2017,160000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Panasonic,SR-CEZ18,2018,170000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Panasonic,SR-CEZ18,2019,170000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Panasonic,SR-CEZ18,2020,180000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Panasonic,SR-CEZ18,2021,180000,Diterima
+Rice Cooker,Panasonic,SR-CN108,2021,210000,Diterima
+Rice Cooker,Panasonic,SR-CN108,2022,270000,Diterima
+Rice Cooker,Panasonic,SR-CN108,2023,330000,Diterima
+Rice Cooker,Panasonic,SR-CN108,2024,420000,Diterima
+Rice Cooker,Panasonic,SR-CN108,2025,520000,Diterima
+Rice Cooker,Panasonic,SR-CN108,2026,650000,Diterima
+Rice Cooker,Philips,HD3115,2017,180000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Philips,HD3115,2018,180000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Philips,HD3115,2019,190000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Philips,HD3115,2020,190000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Philips,HD3115,2021,200000,Diterima
+Rice Cooker,Philips,HD3138,2021,250000,Diterima
+Rice Cooker,Philips,HD3138,2022,310000,Diterima
+Rice Cooker,Philips,HD3138,2023,380000,Diterima
+Rice Cooker,Philips,HD3138,2024,480000,Diterima
+Rice Cooker,Philips,HD3138,2025,600000,Diterima
+Rice Cooker,Philips,HD3138,2026,750000,Diterima
+Rice Cooker,Yong Ma,SMC-7047,2018,90000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Yong Ma,SMC-7047,2019,90000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Yong Ma,SMC-7047,2020,90000,Tidak diterima (melebihi batas umur)
+Rice Cooker,Yong Ma,SMC-7047,2021,90000,Diterima
+Rice Cooker,Yong Ma,YMC-116,2021,110000,Diterima
+Rice Cooker,Yong Ma,YMC-116,2022,140000,Diterima
+Rice Cooker,Yong Ma,YMC-116,2023,170000,Diterima
+Rice Cooker,Yong Ma,YMC-116,2024,210000,Diterima
+Rice Cooker,Yong Ma,YMC-116,2025,260000,Diterima
+Rice Cooker,Yong Ma,YMC-116,2026,330000,Diterima

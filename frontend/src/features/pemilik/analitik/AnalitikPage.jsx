@@ -1,104 +1,123 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle, Banknote, BarChart3, FileCheck2, TrendingUp } from 'lucide-react';
-import { ambilRingkasanDasbor } from '@/api/ringkasan';
-import { Card } from '@/components/ui/card';
-import { formatRupiah } from '@/lib/format';
+import { useState } from 'react';
+import { CalendarDays } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { BarisKpi } from './BarisKpi';
+import { bulanPendek, tanggalPendek } from './format';
+import { KartuBinning } from './grafik/KartuBinning';
+import { KartuJenisBarang } from './grafik/KartuJenisBarang';
+import { KartuLamaTunggakan } from './grafik/KartuLamaTunggakan';
+import { KartuPendapatanBunga } from './grafik/KartuPendapatanBunga';
+import { KartuPenyelesaian } from './grafik/KartuPenyelesaian';
+import { KartuRfm } from './grafik/KartuRfm';
+import { KartuTransaksiHarian } from './grafik/KartuTransaksiHarian';
+import { KartuTunggakan } from './grafik/KartuTunggakan';
+import { KartuWilayah } from './grafik/KartuWilayah';
+import { useAnalitik } from './useAnalitik';
+
+/**
+ * Halaman Analitik Usaha untuk Pemilik. Tab Ringkasan berisi grafik BQ-01 sampai BQ-05,
+ * tab Segmen & wilayah berisi kelompok pinjaman, segmen anggota, dan kecamatan.
+ * Modul: pemilik/analitik · Penanggung jawab: Dennis
+ */
+
+// Label DATA CONTOH tampil karena datanya masih dari seeder, belum data asli koperasi.
+const DATA_CONTOH = true;
+
+// TODO(konfirmasi tim): periode masih bawaan API sampai filter periode dari Patrich selesai.
+const PERIODE = {};
+
+const TAB = [
+  ['ringkasan', 'Ringkasan'],
+  ['segmen', 'Segmen & wilayah'],
+];
 
 export function AnalitikPage() {
-  const [ringkasan, setRingkasan] = useState(null);
-  const [memuat, setMemuat] = useState(true);
+  const [tab, setTab] = useState('ringkasan');
+  const tunggakan = useAnalitik('tunggakan', PERIODE);
+  const harian = useAnalitik('transaksi-harian', PERIODE);
+  const pendapatan = useAnalitik('pendapatan-bunga', PERIODE);
+  const jenisBarang = useAnalitik('jenis-barang', PERIODE);
+  const penyelesaian = useAnalitik('penyelesaian', PERIODE);
+  const rfm = useAnalitik('rfm', PERIODE);
+  const binning = useAnalitik('binning', PERIODE);
+  const wilayah = useAnalitik('wilayah', PERIODE);
 
-  useEffect(() => {
-    let aktif = true;
-    ambilRingkasanDasbor()
-      .then((res) => {
-        if (aktif) setRingkasan(res);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (aktif) setMemuat(false);
-      });
-
-    return () => {
-      aktif = false;
-    };
-  }, []);
-
-  const kartuRingkasan = [
-    {
-      judul: 'Jumlah Gadai Aktif',
-      nilai: memuat ? '...' : `${ringkasan?.jumlah_gadai_aktif ?? 0} Transaksi`,
-      ikon: FileCheck2,
-      warna: 'bg-emerald-100 text-emerald-700',
-    },
-    {
-      judul: 'Total Pinjaman Beredar',
-      nilai: memuat ? '...' : formatRupiah(ringkasan?.total_pinjaman_beredar ?? 0),
-      ikon: Banknote,
-      warna: 'bg-sky-100 text-sky-700',
-    },
-    {
-      judul: 'Bunga Diterima Bulan Ini',
-      nilai: memuat ? '...' : formatRupiah(ringkasan?.bunga_diterima_bulan_ini ?? 0),
-      ikon: TrendingUp,
-      warna: 'bg-amber-100 text-amber-700',
-    },
-    {
-      judul: 'Jumlah Menunggak',
-      nilai: memuat ? '...' : `${ringkasan?.jumlah_menunggak ?? 0} Transaksi`,
-      ikon: AlertTriangle,
-      warna: 'bg-rose-100 text-rose-700',
-    },
-  ];
+  // Label periode cukup diambil dari satu grafik karena semua grafik berakhir di bulan yang sama.
+  const p = (tab === 'ringkasan' ? tunggakan : binning).data?.periode;
+  const labelPeriode =
+    p &&
+    (tab === 'ringkasan'
+      ? `s.d. ${bulanPendek(p.sampai)} ${p.sampai.slice(0, 4)}`
+      : `per ${tanggalPendek(p.batas)}`);
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Analitik Koperasi</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Pemantauan analitik bisnis dan kinerja gadai khusus portal Pemilik.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <header>
+        <h1 className="text-2xl font-bold">Analitik Usaha</h1>
+        <p className="text-sm text-muted-foreground">Grafik dan tren usaha</p>
+      </header>
 
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-          <BarChart3 className="h-3.5 w-3.5" />
-          Khusus Pemilik
-        </span>
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="tablist" className="flex gap-0.5 rounded-xl bg-[#E6EAE8] p-1">
+          {TAB.map(([kunci, label]) => (
+            <button
+              key={kunci}
+              role="tab"
+              aria-selected={tab === kunci}
+              onClick={() => setTab(kunci)}
+              className={cn(
+                'min-h-11 rounded-lg px-4 text-sm sm:min-h-9',
+                tab === kunci ? 'bg-white font-semibold' : 'font-medium text-muted-foreground',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          {DATA_CONTOH && (
+            <span className="rounded-lg bg-[#EAECEB] px-3 py-1.5 text-xs text-muted-foreground">
+              DATA CONTOH
+            </span>
+          )}
+          {labelPeriode && (
+            <span className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-semibold">
+              <CalendarDays className="size-4 text-muted-foreground" aria-hidden /> {labelPeriode}
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* Area Integrasi Grafik Analitik React (/api/v1/analitik/*) dari Dennis & Patrich */}
-      <Card className="p-4 sm:p-6">
-        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-          <BarChart3 className="h-8 w-8 text-primary" />
-          <h2 className="font-semibold">Wadah Komponen Grafik Analitik (Tim Data Science)</h2>
-          <p className="max-w-md text-xs text-muted-foreground">
-            Halaman ini sudah terhubung di rute <code>/pemilik/analitik</code> dan terlindungi
-            khusus peran Pemilik. Komponen grafik dari <code>/api/v1/analitik/*</code> akan
-            tampil di area ini.
-          </p>
-        </div>
-      </Card>
-
-      {/* Metrik Ringkasan Koperasi */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {kartuRingkasan.map((item) => {
-          const Ikon = item.ikon;
-          return (
-            <Card key={item.judul} className="p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">{item.judul}</p>
-                  <p className="mt-1.5 text-xl font-bold tracking-tight">{item.nilai}</p>
-                </div>
-                <div className={`rounded-lg p-2 ${item.warna}`}>
-                  <Ikon className="h-4 w-4" />
-                </div>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-    </section>
+      {tab === 'ringkasan' ? (
+        <>
+          <BarisKpi
+            tunggakan={tunggakan}
+            jenisBarang={jenisBarang}
+            pendapatan={pendapatan}
+            penyelesaian={penyelesaian}
+          />
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <KartuTunggakan hasil={tunggakan} />
+            <KartuTransaksiHarian hasil={harian} />
+            <KartuPendapatanBunga hasil={pendapatan} className="md:col-span-2 lg:col-span-1" />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <KartuJenisBarang hasil={jenisBarang} />
+            <KartuPenyelesaian hasil={penyelesaian} />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="grid gap-4 lg:grid-cols-[7fr_5fr]">
+            <KartuBinning hasil={binning} />
+            <KartuLamaTunggakan hasil={binning} />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-[5fr_7fr]">
+            <KartuRfm hasil={rfm} />
+            <KartuWilayah hasil={wilayah} />
+          </div>
+        </>
+      )}
+    </div>
   );
 }

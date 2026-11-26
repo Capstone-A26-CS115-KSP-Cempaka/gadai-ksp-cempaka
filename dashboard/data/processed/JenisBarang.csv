@@ -1,0 +1,11 @@
+nama,satuan,persen_pinjaman_maks,pakai_tahun,batas_umur_tahun,aktif
+Laptop,unit,80,true,7,true
+Smartphone,unit,80,true,5,true
+Motor,unit,80,true,15,true
+Sepeda,unit,75,true,10,true
+TV,unit,70,true,8,true
+Kulkas,unit,70,true,,true
+Kompor Gas,unit,70,true,5,true
+Kipas Angin / AC,unit,70,true,5,true
+Rice Cooker,unit,70,true,5,true
+Perhiasan Emas,gram,85,false,,true

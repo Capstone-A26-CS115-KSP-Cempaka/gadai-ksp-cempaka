@@ -1,0 +1,153 @@
+jenis_barang,merek,nama,aktif
+Laptop,Acer,Aspire 3 A314,true
+Laptop,Acer,Aspire 5 A514,true
+Laptop,Acer,Aspire E5-475,true
+Laptop,Acer,Aspire Lite 14,true
+Laptop,Acer,Swift 3,true
+Laptop,Apple,MacBook Air 2018,true
+Laptop,Apple,MacBook Air M1,true
+Laptop,Apple,MacBook Air M2,true
+Laptop,Apple,MacBook Air M3,true
+Laptop,Asus,TUF Gaming F15,true
+Laptop,Asus,VivoBook 14 A412,true
+Laptop,Asus,VivoBook 14 A416,true
+Laptop,Asus,VivoBook Go 14,true
+Laptop,Asus,X441UA,true
+Laptop,Axioo,Hype 3,true
+Laptop,Axioo,MyBook 14,true
+Laptop,Axioo,MyBook 14E,true
+Laptop,HP,HP 14-bs,true
+Laptop,HP,HP 14-ep,true
+Laptop,HP,HP 14s,true
+Laptop,HP,HP 240 G7,true
+Laptop,HP,HP Pavilion 14,true
+Laptop,Lenovo,IdeaPad 330,true
+Laptop,Lenovo,IdeaPad Slim 1,true
+Laptop,Lenovo,IdeaPad Slim 3,true
+Laptop,Lenovo,IdeaPad Slim 3 Gen 8,true
+Laptop,Lenovo,ThinkPad E14,true
+Smartphone,Oppo,A12,true
+Smartphone,Oppo,A16,true
+Smartphone,Oppo,A18,true
+Smartphone,Oppo,A3s,true
+Smartphone,Oppo,A57,true
+Smartphone,Oppo,A58,true
+Smartphone,Oppo,A5s,true
+Smartphone,Oppo,Reno 6,true
+Smartphone,Oppo,Reno 8,true
+Smartphone,Realme,C1,true
+Smartphone,Realme,C11,true
+Smartphone,Realme,C25,true
+Smartphone,Realme,C3,true
+Smartphone,Realme,C35,true
+Smartphone,Realme,C55,true
+Smartphone,Realme,C75,true
+Smartphone,Realme,Note 50,true
+Smartphone,Samsung,Galaxy A05,true
+Smartphone,Samsung,Galaxy A10,true
+Smartphone,Samsung,Galaxy A12,true
+Smartphone,Samsung,Galaxy A14,true
+Smartphone,Samsung,Galaxy A15,true
+Smartphone,Samsung,Galaxy A16,true
+Smartphone,Samsung,Galaxy A20s,true
+Smartphone,Samsung,Galaxy A32,true
+Smartphone,Samsung,Galaxy A55,true
+Smartphone,Samsung,Galaxy J2 Prime,true
+Smartphone,Vivo,V25,true
+Smartphone,Vivo,Y12,true
+Smartphone,Vivo,Y16,true
+Smartphone,Vivo,Y17s,true
+Smartphone,Vivo,Y19s,true
+Smartphone,Vivo,Y20,true
+Smartphone,Vivo,Y21,true
+Smartphone,Vivo,Y28,true
+Smartphone,Xiaomi,Redmi 10,true
+Smartphone,Xiaomi,Redmi 12,true
+Smartphone,Xiaomi,Redmi 14C,true
+Smartphone,Xiaomi,Redmi 5A,true
+Smartphone,Xiaomi,Redmi 9,true
+Smartphone,Xiaomi,Redmi Note 10,true
+Smartphone,Xiaomi,Redmi Note 13,true
+Smartphone,Xiaomi,Redmi Note 7,true
+Smartphone,iPhone,iPhone 11,true
+Smartphone,iPhone,iPhone 12,true
+Smartphone,iPhone,iPhone 13,true
+Smartphone,iPhone,iPhone 14,true
+Smartphone,iPhone,iPhone 15,true
+Smartphone,iPhone,iPhone 7,true
+Smartphone,iPhone,iPhone XR,true
+Motor,Honda,Beat,true
+Motor,Honda,Revo,true
+Motor,Honda,Scoopy,true
+Motor,Honda,Supra X 125,true
+Motor,Honda,Vario 125,true
+Motor,Yamaha,Jupiter Z1,true
+Motor,Yamaha,Mio M3,true
+Motor,Yamaha,Vixion,true
+TV,LG,32LM550B,true
+TV,LG,43LM5750,true
+TV,LG,43UQ7500,true
+TV,Polytron,PLD 32BAG5859,true
+TV,Polytron,PLD 32D1852,true
+TV,Polytron,PLD 43UV5900,true
+TV,Samsung,UA32N4001,true
+TV,Samsung,UA43AU7000,true
+TV,Samsung,UA43CU7000,true
+TV,Samsung,UA43T6500,true
+TV,Sharp,2T-C32BD1i,true
+TV,Sharp,2T-C42EG1i,true
+TV,Sony,KD-43X7500H,true
+TV,Sony,KD-43X75K,true
+TV,Sony,KDL-32R300E,true
+TV,Toshiba,32L5650,true
+TV,Toshiba,43V35KP,true
+Kulkas,Aqua,AQR-D190,true
+Kulkas,Aqua,AQR-D251,true
+Kulkas,LG,GN-B202SQBB,true
+Kulkas,LG,GN-B215SQMT,true
+Kulkas,Panasonic,NR-AF158,true
+Kulkas,Panasonic,NR-BB211Q,true
+Kulkas,Polytron,PRA-178,true
+Kulkas,Polytron,PRW-22,true
+Kulkas,Samsung,RT19M,true
+Kulkas,Samsung,RT20,true
+Kulkas,Samsung,RT22,true
+Kulkas,Sharp,SJ-195MD,true
+Kulkas,Sharp,SJ-236MG,true
+Kompor Gas,Compos,CG-102,true
+Kompor Gas,Compos,CG-202,true
+Kompor Gas,Miyako,JG-102,true
+Kompor Gas,Miyako,JG-202,true
+Kompor Gas,Modena,BH 2825,true
+Kompor Gas,Modena,FC 3630,true
+Kompor Gas,Quantum,QGC-101R,true
+Kompor Gas,Quantum,QGC-201R,true
+Kompor Gas,Rinnai,RI-522C,true
+Kompor Gas,Rinnai,RI-602BGX,true
+Kompor Gas,Rinnai,RI-712BGX,true
+Kompor Gas,Winn Gas,W-200,true
+Kompor Gas,Winn Gas,W-300,true
+Kipas Angin / AC,Cosmos,16-SDB,true
+Kipas Angin / AC,Cosmos,16-XDC,true
+Kipas Angin / AC,Maspion,EX-1607,true
+Kipas Angin / AC,Maspion,F-17DA,true
+Kipas Angin / AC,Miyako,KAD-1627,true
+Kipas Angin / AC,Miyako,KAS-1618,true
+Kipas Angin / AC,Nagoya,NG-16S,true
+Kipas Angin / AC,Nagoya,NG-18W,true
+Kipas Angin / AC,Panasonic,F-409KB,true
+Kipas Angin / AC,Panasonic,F-EP405,true
+Kipas Angin / AC,Sekai,SFN-1650,true
+Kipas Angin / AC,Sekai,WF-1600,true
+Rice Cooker,Cosmos,CRJ-3301,true
+Rice Cooker,Cosmos,CRJ-6023,true
+Rice Cooker,Maspion,MRJ-1882,true
+Rice Cooker,Maspion,MRJ-2208,true
+Rice Cooker,Miyako,MCM-508,true
+Rice Cooker,Miyako,MCM-528,true
+Rice Cooker,Panasonic,SR-CEZ18,true
+Rice Cooker,Panasonic,SR-CN108,true
+Rice Cooker,Philips,HD3115,true
+Rice Cooker,Philips,HD3138,true
+Rice Cooker,Yong Ma,SMC-7047,true
+Rice Cooker,Yong Ma,YMC-116,true

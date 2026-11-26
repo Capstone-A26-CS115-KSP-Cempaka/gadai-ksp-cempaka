@@ -4,7 +4,9 @@ import { AppError } from '../../utils/AppError.js';
 import { encryptBuffer } from '../../utils/crypto.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
 import { awalanKode, kodeBerikutnya } from '../../utils/kodeDokumen.js';
+import { ambilBerkasPrivat } from '../berkas/berkas.service.js';
 import { acuanBarang, bacaParameter } from '../katalog/katalog.service.js';
+import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
 
 /**
  * Logika pengajuan gadai sisi anggota: buat, daftar, detail, batal (FR-34, FR-35, BR-11 – BR-16).
@@ -13,6 +15,7 @@ import { acuanBarang, bacaParameter } from '../katalog/katalog.service.js';
  */
 
 const STATUS_AKTIF = ['diajukan', 'diterima']; // dihitung untuk batas BR-13
+const ENTITAS_BARANG = ['foto_barang', 'dokumen_pendukung']; // KTP sengaja tidak termasuk
 const rupiah = (n) => `Rp${n.toLocaleString('id-ID')}`;
 
 /**
@@ -72,6 +75,7 @@ export async function buatPengajuan(penggunaId, data, berkas) {
   }
 
   const { maks_pengajuan_aktif: maksAktif } = await bacaParameter(['maks_pengajuan_aktif']);
+  await tandaiKedaluwarsa({ anggota_id: anggota.id }); // yang kedaluwarsa tidak dihitung kuota
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -100,9 +104,8 @@ export async function buatPengajuan(penggunaId, data, berkas) {
           anggota_id: anggota.id,
           jenis_barang_id: data.jenis_barang_id,
           merek_id: data.merek_id,
-          model_id: data.model_id ?? null,
+          // Model tercatat lewat baris nilai acuan; bila memakai nilai merek, cukup di nama_barang_snap.
           nilai_acuan_model_id: acuan.nilai_acuan_model_id,
-          status_terima_snap: acuan.status_terima,
           tahun_barang: data.tahun_barang ?? null,
           jumlah: data.jumlah,
           deskripsi: data.deskripsi,
@@ -157,13 +160,12 @@ export async function buatPengajuan(penggunaId, data, berkas) {
   }
 }
 
-const PILIH = {
+export const PILIH = {
   id: true,
   kode: true,
   status: true,
   jenis_barang_id: true,
   merek_id: true,
-  model_id: true,
   tahun_barang: true,
   jumlah: true,
   deskripsi: true,
@@ -181,23 +183,23 @@ const PILIH = {
   ditinjau_pada: true,
   alasan_tolak: true,
   tahap_tolak: true,
-  jenis_barang: { select: { nama: true, kelompok: true, satuan: true } },
+  jenis_barang: { select: { nama: true, satuan: true } },
   merek: { select: { nama: true } },
+  nilai_acuan_model: { select: { model_id: true } },
   transaksi: { select: { kode: true, tanggal_gadai: true } },
 };
 
 /** Baris DB → JSON untuk anggota (BigInt & Decimal jadi angka). */
-const keJson = (p) => ({
+export const keJson = (p) => ({
   kode: p.kode,
   status: p.status,
   nama_barang: p.nama_barang_snap,
   jenis_barang_id: p.jenis_barang_id,
   jenis: p.jenis_barang.nama,
-  kelompok: p.jenis_barang.kelompok,
   satuan: p.jenis_barang.satuan,
   merek_id: p.merek_id,
   merek: p.merek.nama,
-  model_id: p.model_id,
+  model_id: p.nilai_acuan_model?.model_id ?? null,
   tahun_barang: p.tahun_barang,
   jumlah: Number(p.jumlah),
   deskripsi: p.deskripsi,
@@ -226,6 +228,7 @@ const keJson = (p) => ({
  */
 export async function daftarPengajuanSaya(penggunaId) {
   const anggota = await anggotaDari(penggunaId);
+  await tandaiKedaluwarsa({ anggota_id: anggota.id });
   const baris = await prisma.pengajuanGadai.findMany({
     where: { anggota_id: anggota.id },
     orderBy: { diajukan_pada: 'desc' },
@@ -236,7 +239,7 @@ export async function daftarPengajuanSaya(penggunaId) {
 }
 
 /**
- * Detail satu pengajuan milik anggota (A09), termasuk jumlah foto & dokumen.
+ * Detail satu pengajuan milik anggota (A09), termasuk id foto & dokumen untuk dimuat terpisah.
  * Pengajuan milik orang lain dibalas 404 supaya kode orang lain tidak bisa ditebak.
  * @param {number} penggunaId
  * @param {string} kode PG-YYMM-NNNN
@@ -244,21 +247,48 @@ export async function daftarPengajuanSaya(penggunaId) {
  */
 export async function detailPengajuanSaya(penggunaId, kode) {
   const anggota = await anggotaDari(penggunaId);
+  await tandaiKedaluwarsa({ kode, anggota_id: anggota.id });
   const p = await prisma.pengajuanGadai.findFirst({
     where: { kode, anggota_id: anggota.id },
     select: PILIH,
   });
   if (!p) throw AppError.notFound('Pengajuan tidak ditemukan.');
-  const berkas = await prisma.berkas.groupBy({
-    by: ['entitas'],
-    where: { entitas_id: p.id, entitas: { in: ['foto_barang', 'dokumen_pendukung'] } },
-    _count: { _all: true },
+  const berkas = await prisma.berkas.findMany({
+    where: { entitas_id: p.id, entitas: { in: ENTITAS_BARANG } },
+    orderBy: { id: 'asc' },
+    select: { id: true, entitas: true, mime: true },
   });
-  const jumlah = (e) => berkas.find((b) => b.entitas === e)?._count._all ?? 0;
+  const pilih = (e) => berkas.filter((b) => b.entitas === e).map(({ id, mime }) => ({ id, mime }));
   return {
     ...keJson(p),
-    berkas: { foto: jumlah('foto_barang'), dokumen: jumlah('dokumen_pendukung') },
+    berkas: { foto: pilih('foto_barang'), dokumen: pilih('dokumen_pendukung') },
   };
+}
+
+/**
+ * Isi foto/dokumen dari pengajuan milik anggota sendiri (FR-46, BR-26).
+ * entitas & entitas_id ikut dicek karena id berkas berurutan dan mudah ditebak: KTP dan
+ * berkas anggota lain dibalas 404.
+ * @param {number} penggunaId
+ * @param {string} kode PG-YYMM-NNNN
+ * @param {number} id id berkas
+ * @returns {Promise<{ id: number, mime: string, ukuran: number, buffer: Buffer }>}
+ * @throws {AppError} 404 bila pengajuan atau berkas bukan miliknya
+ */
+export async function berkasPengajuanSaya(penggunaId, kode, id) {
+  const anggota = await anggotaDari(penggunaId);
+  const p = await prisma.pengajuanGadai.findFirst({
+    where: { kode, anggota_id: anggota.id },
+    select: { id: true },
+  });
+  const berkas =
+    p &&
+    (await prisma.berkas.findFirst({
+      where: { id, entitas_id: p.id, entitas: { in: ENTITAS_BARANG } },
+      select: { id: true },
+    }));
+  if (!berkas) throw AppError.notFound('Berkas tidak ditemukan.');
+  return ambilBerkasPrivat(berkas.id);
 }
 
 /**

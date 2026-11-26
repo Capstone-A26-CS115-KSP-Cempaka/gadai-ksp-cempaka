@@ -9,9 +9,9 @@ const nilai = (jenis, merek) =>
   new Map(JENIS_BARANG.find((j) => j.nama === jenis).merek).get(merek);
 
 describe('katalog seed', () => {
-  it('10 jenis dan 58 merek', () => {
+  it('10 jenis dan 54 merek', () => {
     expect(JENIS_BARANG).toHaveLength(10);
-    expect(JENIS_BARANG.flatMap((j) => j.merek)).toHaveLength(58);
+    expect(JENIS_BARANG.flatMap((j) => j.merek)).toHaveLength(54);
   });
 
   it('nama jenis unik dan nama merek unik di dalam satu jenis', () => {
@@ -42,6 +42,24 @@ describe('katalog seed', () => {
     expect(nilai('Perhiasan Emas', 'Cincin')).toBe(980_000);
     expect(nilai('Smartphone', 'Samsung')).toBe(5_000_000);
     expect(nilai('Kulkas', 'Samsung')).toBe(3_500_000);
+    expect(nilai('Motor', 'Honda')).toBe(11_000_000);
+    expect(nilai('Motor', 'Yamaha')).toBe(9_000_000);
+  });
+
+  it('batas umur per jenis sesuai daftar model koperasi', () => {
+    const batas = Object.fromEntries(JENIS_BARANG.map((j) => [j.nama, j.batasUmur]));
+    expect(batas).toEqual({
+      Laptop: 7,
+      Smartphone: 5,
+      Motor: 15,
+      Sepeda: 10,
+      TV: 8,
+      Kulkas: null,
+      'Kompor Gas': 5,
+      'Kipas Angin / AC': 5,
+      'Rice Cooker': 5,
+      'Perhiasan Emas': null,
+    });
   });
 
   it('hanya Perhiasan Emas yang per gram dan tanpa tahun', () => {

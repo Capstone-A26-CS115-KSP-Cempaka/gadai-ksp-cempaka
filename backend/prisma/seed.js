@@ -12,7 +12,7 @@ import { prisma } from '../src/lib/prisma.js';
 import { encryptBuffer, hashNik } from '../src/utils/crypto.js';
 import { awalanKode, kodeBerikutnya } from '../src/utils/kodeDokumen.js';
 import { samarkanNik } from '../src/modules/pendaftaran/pendaftaran.service.js';
-import { AKUN_DEMO, JENIS_BARANG, PARAMETER_GADAI } from './seed-data.js';
+import { AKUN_DEMO, JENIS_BARANG, PARAMETER_GADAI, REKENING_KOPERASI } from './seed-data.js';
 
 // Gambar PNG 1×1 piksel sebagai pengganti foto KTP akun demo (bukan KTP asli).
 const KTP_CONTOH = Buffer.from(
@@ -21,9 +21,9 @@ const KTP_CONTOH = Buffer.from(
 );
 
 /** Nomor berikutnya untuk kolom kode (DF-/AG-) di bulan berjalan. */
-async function kodeBaru(jenis, kolom) {
+async function kodeBaru(db, jenis, kolom) {
   const awalan = awalanKode(jenis);
-  const terakhir = await prisma.anggota.findFirst({
+  const terakhir = await db.anggota.findFirst({
     where: { [kolom]: { startsWith: awalan } },
     orderBy: { [kolom]: 'desc' },
     select: { [kolom]: true },
@@ -31,6 +31,7 @@ async function kodeBaru(jenis, kolom) {
   return kodeBerikutnya(awalan, terakhir?.[kolom] ?? null);
 }
 
+/** Mengisi jenis barang dan mereknya; baris yang sudah ada tidak diubah. */
 async function seedKatalog() {
   for (const jenis of JENIS_BARANG) {
     const { id } = await prisma.jenisBarang.upsert({
@@ -38,11 +39,11 @@ async function seedKatalog() {
       update: {},
       create: {
         nama: jenis.nama,
-        kelompok: jenis.kelompok,
         satuan: jenis.satuan,
         persen_pinjaman_maks: jenis.persen,
         dokumen_wajib: jenis.dokumen,
         pakai_tahun: jenis.pakaiTahun,
+        batas_umur_tahun: jenis.batasUmur,
       },
     });
     for (const [nama, nilai] of jenis.merek) {
@@ -69,6 +70,7 @@ async function seedPengguna(passwordHash) {
   return idPengguna;
 }
 
+/** Mengisi parameter gadai bawaan (FR-05); nilai yang sudah diubah pengurus tidak ditimpa. */
 async function seedParameter(pengurusId) {
   for (const [kunci, nilai] of Object.entries(PARAMETER_GADAI)) {
     await prisma.parameterGadai.upsert({
@@ -79,45 +81,62 @@ async function seedParameter(pengurusId) {
   }
 }
 
+/** Mengisi rekening tujuan transfer CONTOH; yang sudah ada (termasuk yang dinonaktifkan) tidak ditimpa. */
+async function seedRekening() {
+  for (const { nama_bank, nomor_rekening, atas_nama } of REKENING_KOPERASI) {
+    await prisma.rekeningKoperasi.upsert({
+      where: { nama_bank_nomor_rekening: { nama_bank, nomor_rekening } },
+      update: {},
+      create: { nama_bank, nomor_rekening, atas_nama },
+    });
+  }
+}
+
+/** Membuat data anggota untuk akun demo beserta berkas KTP CONTOH; yang sudah ada dilewati. */
 async function seedAnggota(idPengguna, pengurusId) {
   for (const { username, anggota: a } of AKUN_DEMO.filter((akun) => akun.anggota)) {
     const penggunaId = idPengguna[username];
     if (await prisma.anggota.findUnique({ where: { pengguna_id: penggunaId } })) continue;
 
-    // ktp_berkas_id UNIQUE biasa: tiap anggota demo butuh berkas sendiri, tidak boleh NULL.
-    const berkas = await prisma.berkas.create({
-      data: {
-        entitas: 'ktp',
-        entitas_id: 0,
-        nama_acak: crypto.randomBytes(16).toString('hex'),
-        mime: 'image/png',
-        ukuran: KTP_CONTOH.length,
-        isi: encryptBuffer(KTP_CONTOH),
-        sha256: crypto.createHash('sha256').update(KTP_CONTOH).digest('hex'),
-      },
+    // Berkas, anggota, dan tautan berkas dalam satu transaksi: bila gagal di tengah,
+    // tidak ada berkas KTP yatim yang tertinggal.
+    await prisma.$transaction(async (tx) => {
+      // Tiap anggota demo diberi berkas KTP contoh sendiri (ktp_berkas_id unik bila terisi).
+      const berkas = await tx.berkas.create({
+        data: {
+          entitas: 'ktp',
+          entitas_id: 0,
+          nama_acak: crypto.randomBytes(16).toString('hex'),
+          mime: 'image/png',
+          ukuran: KTP_CONTOH.length,
+          isi: encryptBuffer(KTP_CONTOH),
+          sha256: crypto.createHash('sha256').update(KTP_CONTOH).digest('hex'),
+        },
+      });
+      const sudahDiverifikasi = a.status !== 'menunggu';
+      const { id } = await tx.anggota.create({
+        data: {
+          pengguna_id: penggunaId,
+          kode_pendaftaran: await kodeBaru(tx, 'DF', 'kode_pendaftaran'),
+          kode_anggota: a.status === 'aktif' ? await kodeBaru(tx, 'AG', 'kode_anggota') : null,
+          nama_sesuai_ktp: a.nama,
+          alamat: a.alamat,
+          nomor_telepon: a.telepon,
+          nik_hmac: Buffer.from(hashNik(a.nik), 'hex'),
+          nik_tersamar: samarkanNik(a.nik),
+          ktp_berkas_id: berkas.id,
+          status_akun: a.status,
+          alasan_tolak: a.alasanTolak ?? null,
+          diverifikasi_oleh: sudahDiverifikasi ? pengurusId : null,
+          diverifikasi_pada: sudahDiverifikasi ? new Date() : null,
+        },
+      });
+      await tx.berkas.update({ where: { id: berkas.id }, data: { entitas_id: id } });
     });
-    const sudahDiverifikasi = a.status !== 'menunggu';
-    const { id } = await prisma.anggota.create({
-      data: {
-        pengguna_id: penggunaId,
-        kode_pendaftaran: await kodeBaru('DF', 'kode_pendaftaran'),
-        kode_anggota: a.status === 'aktif' ? await kodeBaru('AG', 'kode_anggota') : null,
-        nama_sesuai_ktp: a.nama,
-        alamat: a.alamat,
-        nomor_telepon: a.telepon,
-        nik_hmac: Buffer.from(hashNik(a.nik), 'hex'),
-        nik_tersamar: samarkanNik(a.nik),
-        ktp_berkas_id: berkas.id,
-        status_akun: a.status,
-        alasan_tolak: a.alasanTolak ?? null,
-        diverifikasi_oleh: sudahDiverifikasi ? pengurusId : null,
-        diverifikasi_pada: sudahDiverifikasi ? new Date() : null,
-      },
-    });
-    await prisma.berkas.update({ where: { id: berkas.id }, data: { entitas_id: id } });
   }
 }
 
+/** Menjalankan semua seed berurutan; berhenti bila SEED_DEMO_PASSWORD belum diisi. */
 async function main() {
   const password = process.env.SEED_DEMO_PASSWORD;
   if (!password || password.length < 8) {
@@ -127,6 +146,7 @@ async function main() {
   await seedKatalog();
   const idPengguna = await seedPengguna(await bcrypt.hash(password, 10));
   await seedParameter(idPengguna.pengurus01);
+  await seedRekening();
   await seedAnggota(idPengguna, idPengguna.pengurus01);
 
   const [jenis, merek, akun] = await Promise.all([

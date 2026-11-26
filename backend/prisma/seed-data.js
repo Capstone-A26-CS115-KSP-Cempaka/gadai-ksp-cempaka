@@ -1,5 +1,5 @@
 /**
- * Data awal: katalog 10 jenis barang & 58 merek (FR-04), parameter gadai (FR-05),
+ * Data awal: katalog 10 jenis barang & 54 merek (FR-04), parameter gadai (FR-05),
  * dan akun demo. Dipakai oleh prisma/seed.js.
  * Modul: seed · Penanggung jawab: Hafizh
  *
@@ -7,19 +7,22 @@
  * untuk Perhiasan Emas nilainya per gram. Semua akun dan data anggota fiktif (DATA CONTOH).
  */
 
-// TODO(konfirmasi tim): isi `kelompok` dan `dokumen_wajib` belum ada di daftar barang koperasi,
-// sementara memakai usulan ini. `batas_umur_tahun` dikosongkan sampai koperasi menentukan.
+// TODO(konfirmasi tim): isi `dokumen_wajib` belum ada di daftar barang koperasi, sementara memakai
+// usulan ini. `batasUmur` (tahun) diturunkan dari daftar model koperasi: tahun termuda yang masih
+// diterima per jenis (Laptop 2019, Smartphone/Kompor/Kipas/Rice Cooker 2021, TV 2018, Motor 2011,
+// acuan 2026). Sepeda tanpa daftar model, batas 10 tahun dari tim data science (review PR #21).
+// null = tidak dibatasi (Kulkas selalu diterima; Emas tanpa tahun).
 const DOKUMEN_ELEKTRONIK = 'Nota pembelian atau kartu garansi';
 
-/** @type {Array<{ nama: string, kelompok: string, satuan: 'unit'|'gram', persen: number, dokumen: string, pakaiTahun: boolean, merek: Array<[string, number]> }>} */
+/** @type {Array<{ nama: string, satuan: 'unit'|'gram', persen: number, dokumen: string, pakaiTahun: boolean, batasUmur: number|null, merek: Array<[string, number]> }>} */
 export const JENIS_BARANG = [
   {
     nama: 'Laptop',
-    kelompok: 'Elektronik',
     satuan: 'unit',
     persen: 80,
     dokumen: DOKUMEN_ELEKTRONIK,
     pakaiTahun: true,
+    batasUmur: 7,
     merek: [
       ['Apple', 12_000_000],
       ['Asus', 5_500_000],
@@ -31,11 +34,11 @@ export const JENIS_BARANG = [
   },
   {
     nama: 'Smartphone',
-    kelompok: 'Elektronik',
     satuan: 'unit',
     persen: 80,
     dokumen: DOKUMEN_ELEKTRONIK,
     pakaiTahun: true,
+    batasUmur: 5,
     merek: [
       ['iPhone', 9_000_000],
       ['Samsung', 5_000_000],
@@ -46,29 +49,27 @@ export const JENIS_BARANG = [
     ],
   },
   {
-    // Kolom merek berisi nama model motor, sesuai daftar barang koperasi.
+    // Daftar barang koperasi menulis nama model motor (Vixion, Beat, ...), sedangkan buku gadai dan
+    // daftar model memakai merek Honda/Yamaha. Nilai cadangan = nilai merek yang dipakai buku gadai 2026
+    // (sama dengan CSV seeder data science, dashboard/data/processed/MerekBarang.csv).
     nama: 'Motor',
-    kelompok: 'Kendaraan',
     satuan: 'unit',
     persen: 80,
     dokumen: 'STNK dan BPKB asli',
     pakaiTahun: true,
+    batasUmur: 15,
     merek: [
-      ['Vixion', 16_000_000],
-      ['Vario', 13_000_000],
-      ['Beat', 12_000_000],
-      ['Scoopy', 11_000_000],
-      ['Supra', 10_000_000],
-      ['Jupiter', 9_000_000],
+      ['Honda', 11_000_000],
+      ['Yamaha', 9_000_000],
     ],
   },
   {
     nama: 'Sepeda',
-    kelompok: 'Kendaraan',
     satuan: 'unit',
     persen: 75,
     dokumen: 'Nota pembelian',
     pakaiTahun: true,
+    batasUmur: 10,
     merek: [
       ['Polygon', 3_500_000],
       ['United', 1_800_000],
@@ -79,11 +80,11 @@ export const JENIS_BARANG = [
   },
   {
     nama: 'TV',
-    kelompok: 'Elektronik',
     satuan: 'unit',
     persen: 70,
     dokumen: DOKUMEN_ELEKTRONIK,
     pakaiTahun: true,
+    batasUmur: 8,
     merek: [
       ['Sony', 4_000_000],
       ['Samsung', 3_500_000],
@@ -95,11 +96,11 @@ export const JENIS_BARANG = [
   },
   {
     nama: 'Kulkas',
-    kelompok: 'Rumah Tangga',
     satuan: 'unit',
     persen: 70,
     dokumen: DOKUMEN_ELEKTRONIK,
     pakaiTahun: true,
+    batasUmur: null,
     merek: [
       ['Samsung', 3_500_000],
       ['LG', 3_200_000],
@@ -111,11 +112,11 @@ export const JENIS_BARANG = [
   },
   {
     nama: 'Kompor Gas',
-    kelompok: 'Rumah Tangga',
     satuan: 'unit',
     persen: 70,
     dokumen: DOKUMEN_ELEKTRONIK,
     pakaiTahun: true,
+    batasUmur: 5,
     merek: [
       ['Modena', 1_200_000],
       ['Rinnai', 900_000],
@@ -127,11 +128,11 @@ export const JENIS_BARANG = [
   },
   {
     nama: 'Kipas Angin / AC',
-    kelompok: 'Rumah Tangga',
     satuan: 'unit',
     persen: 70,
     dokumen: DOKUMEN_ELEKTRONIK,
     pakaiTahun: true,
+    batasUmur: 5,
     merek: [
       ['Panasonic', 800_000],
       ['Sekai', 600_000],
@@ -143,11 +144,11 @@ export const JENIS_BARANG = [
   },
   {
     nama: 'Rice Cooker',
-    kelompok: 'Rumah Tangga',
     satuan: 'unit',
     persen: 70,
     dokumen: DOKUMEN_ELEKTRONIK,
     pakaiTahun: true,
+    batasUmur: 5,
     merek: [
       ['Philips', 600_000],
       ['Panasonic', 500_000],
@@ -160,11 +161,11 @@ export const JENIS_BARANG = [
   {
     // Nilai per gram; kolom merek berisi jenis perhiasan. Tanpa tahun (pakai_tahun = 0).
     nama: 'Perhiasan Emas',
-    kelompok: 'Perhiasan',
     satuan: 'gram',
     persen: 85,
     dokumen: 'Surat atau nota pembelian emas',
     pakaiTahun: false,
+    batasUmur: null,
     merek: [
       ['Kalung', 1_050_000],
       ['Gelang', 1_020_000],
@@ -189,6 +190,12 @@ export const PARAMETER_GADAI = {
   faktor_grade_c: '0.7',
   hari_tinjau_harga: '90', // BR-30
 };
+
+/** Rekening koperasi untuk demo (FR-50): fiktif, jangan diganti nomor rekening asli. */
+export const REKENING_KOPERASI = [
+  { nama_bank: 'BRI', nomor_rekening: '0123456789', atas_nama: 'KSP Cempaka (CONTOH)' },
+  { nama_bank: 'BCA', nomor_rekening: '8800112233', atas_nama: 'KSP Cempaka (CONTOH)' },
+];
 
 /**
  * Akun demo (semua fiktif). Kata sandi TIDAK ditulis di sini: diambil dari

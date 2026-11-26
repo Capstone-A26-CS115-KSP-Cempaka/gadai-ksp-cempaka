@@ -18,13 +18,18 @@ const db = vi.hoisted(() => ({
     create: vi.fn(),
     updateMany: vi.fn(),
   },
-  berkas: { createMany: vi.fn(), groupBy: vi.fn() },
+  berkas: { createMany: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() },
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+// Kedaluwarsa otomatis dites terpisah di pengajuan-kedaluwarsa.test.js.
+vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', () => ({
+  tandaiKedaluwarsa: vi.fn(),
+}));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
+const { encryptBuffer } = await import('../src/utils/crypto.js');
 
 const app = createApp();
 const tokenDari = (peran) =>
@@ -97,9 +102,11 @@ describe('POST /pengajuan', () => {
       nama_barang_snap: 'Laptop Asus',
       nilai_acuan_snap: 5_500_000n,
       pinjaman_diminta: 4_000_000n,
-      status_terima_snap: 'perlu_dicek',
+      nilai_acuan_model_id: null,
       status: 'diajukan',
     });
+    expect(data).not.toHaveProperty('model_id');
+    expect(data).not.toHaveProperty('status_terima_snap');
     const berkas = db.berkas.createMany.mock.calls[0][0].data;
     expect(berkas.map((b) => b.entitas)).toEqual([
       'foto_barang',
@@ -108,6 +115,42 @@ describe('POST /pengajuan', () => {
       'dokumen_pendukung',
     ]);
     expect(berkas.every((b) => b.entitas_id === 55)).toBe(true);
+  });
+
+  it('nama barang: merek tidak diulang bila nama model diawali merek', async () => {
+    db.merekBarang.findUnique.mockResolvedValue({
+      nama: 'HP',
+      nilai_acuan: 4_500_000n,
+      aktif: true,
+      jenis_barang: {
+        id: 1,
+        nama: 'Laptop',
+        aktif: true,
+        satuan: 'unit',
+        pakai_tahun: true,
+        persen_pinjaman_maks: '80',
+      },
+    });
+    db.modelBarang.findFirst.mockResolvedValue({
+      nama: 'HP 240 G7',
+      nilai_acuan: [{ id: 7, tahun: 2022, nilai_acuan: 4_500_000n, aktif: true }],
+    });
+    const res = await kirim({
+      ubah: { model_id: 9, tahun_barang: 2022, pinjaman_diminta: 3_500_000 },
+    });
+    expect(res.status).toBe(201);
+    expect(db.pengajuanGadai.create.mock.calls[0][0].data.nama_barang_snap).toBe(
+      'Laptop HP 240 G7',
+    );
+  });
+
+  it('merek punya model tetapi model tidak dikirim → 400, tidak tersimpan', async () => {
+    const merek = await db.merekBarang.findUnique();
+    db.merekBarang.findUnique.mockResolvedValue({ ...merek, _count: { model: 3 } });
+    const res = await kirim();
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].field).toBe('model_id');
+    expect(db.pengajuanGadai.create).not.toHaveBeenCalled();
   });
 
   it('akun belum aktif → 403', async () => {
@@ -193,8 +236,9 @@ describe('GET /pengajuan & /pengajuan/:kode', () => {
     pinjaman_maks: 4_400_000n,
     pinjaman_diminta: 4_000_000n,
     estimasi_bunga: 88_000n,
-    jenis_barang: { nama: 'Laptop', kelompok: 'Elektronik', satuan: 'unit' },
+    jenis_barang: { nama: 'Laptop', satuan: 'unit' },
     merek: { nama: 'Asus' },
+    nilai_acuan_model: { model_id: 40 },
     transaksi: null,
   };
 
@@ -204,7 +248,12 @@ describe('GET /pengajuan & /pengajuan/:kode', () => {
     expect(res.status).toBe(200);
     expect(db.pengajuanGadai.findMany.mock.calls[0][0].where).toEqual({ anggota_id: 10 });
     expect(res.body.maks_aktif).toBe(3);
-    expect(res.body.pengajuan[0]).toMatchObject({ pinjaman_diminta: 4_000_000, persen: 80 });
+    expect(res.body.pengajuan[0]).toMatchObject({
+      pinjaman_diminta: 4_000_000,
+      persen: 80,
+      model_id: 40, // diturunkan dari baris nilai acuan
+    });
+    expect(res.body.pengajuan[0]).not.toHaveProperty('kelompok');
   });
 
   it('detail milik orang lain → 404', async () => {
@@ -214,21 +263,84 @@ describe('GET /pengajuan & /pengajuan/:kode', () => {
     expect(res.status).toBe(404);
   });
 
-  it('detail menyertakan jumlah foto & dokumen', async () => {
+  it('detail menyertakan id foto & dokumen, tanpa KTP', async () => {
     db.pengajuanGadai.findFirst.mockResolvedValue(baris);
-    db.berkas.groupBy.mockResolvedValue([
-      { entitas: 'foto_barang', _count: { _all: 3 } },
-      { entitas: 'dokumen_pendukung', _count: { _all: 1 } },
+    db.berkas.findMany.mockResolvedValue([
+      { id: 1, entitas: 'foto_barang', mime: 'image/jpeg' },
+      { id: 2, entitas: 'dokumen_pendukung', mime: 'application/pdf' },
     ]);
     const res = await request(app)
       .get('/api/v1/pengajuan/PG-2611-0001')
       .set('Authorization', token);
-    expect(res.body.berkas).toEqual({ foto: 3, dokumen: 1 });
+    expect(res.body.berkas).toEqual({
+      foto: [{ id: 1, mime: 'image/jpeg' }],
+      dokumen: [{ id: 2, mime: 'application/pdf' }],
+    });
+    expect(db.berkas.findMany.mock.calls[0][0].where).toEqual({
+      entitas_id: 55,
+      entitas: { in: ['foto_barang', 'dokumen_pendukung'] },
+    });
   });
 
   it('kode asal-asalan → 400', async () => {
     const res = await request(app).get('/api/v1/pengajuan/abc').set('Authorization', token);
     expect(res.status).toBe(400);
+  });
+});
+
+describe('GET /pengajuan/:kode/berkas/:id', () => {
+  const ambil = (id = 7, t = token) =>
+    request(app).get(`/api/v1/pengajuan/PG-2611-0001/berkas/${id}`).set('Authorization', t);
+
+  beforeEach(() => {
+    db.pengajuanGadai.findFirst.mockResolvedValue({ id: 55 });
+    db.berkas.findFirst.mockResolvedValue({ id: 7 });
+    db.berkas.findUnique.mockResolvedValue({
+      id: 7,
+      mime: 'image/jpeg',
+      ukuran: JPG.length,
+      isi: encryptBuffer(JPG),
+    });
+  });
+
+  it('pemilik → isi asli terdekripsi dan tidak disimpan peramban', async () => {
+    const res = await ambil();
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('image/jpeg');
+    expect(res.headers['cache-control']).toContain('no-store');
+    expect(Buffer.from(res.body).equals(JPG)).toBe(true);
+  });
+
+  it('berkas dicari hanya di pengajuan itu dan bukan KTP', async () => {
+    await ambil();
+    expect(db.pengajuanGadai.findFirst.mock.calls[0][0].where).toEqual({
+      kode: 'PG-2611-0001',
+      anggota_id: 10,
+    });
+    expect(db.berkas.findFirst.mock.calls[0][0].where).toEqual({
+      id: 7,
+      entitas_id: 55,
+      entitas: { in: ['foto_barang', 'dokumen_pendukung'] },
+    });
+  });
+
+  it('pengajuan milik orang lain → 404, berkas tidak dibaca', async () => {
+    db.pengajuanGadai.findFirst.mockResolvedValue(null);
+    expect((await ambil()).status).toBe(404);
+    expect(db.berkas.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('KTP atau berkas pengajuan lain → 404, berkas tidak dibaca', async () => {
+    db.berkas.findFirst.mockResolvedValue(null);
+    expect((await ambil()).status).toBe(404);
+    expect(db.berkas.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('tanpa token → 401, pengurus → 403, id bukan angka → 400', async () => {
+    const tanpa = await request(app).get('/api/v1/pengajuan/PG-2611-0001/berkas/7');
+    expect(tanpa.status).toBe(401);
+    expect((await ambil(7, tokenDari('pengurus'))).status).toBe(403);
+    expect((await ambil('abc')).status).toBe(400);
   });
 });
 

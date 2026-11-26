@@ -18,7 +18,7 @@ gadai-ksp-cempaka/
 ├── frontend/      # Website React + Vite + Tailwind      → Full-Stack (Daniel, Hafizh, Atfal)
 ├── backend/       # REST API Node.js + Express + Prisma   → Full-Stack (Daniel, Hafizh, Atfal)
 ├── ai-service/    # FastAPI: asisten virtual, prediksi    → Gen AI (Danillah) + DS (Patrich)
-├── dashboard/     # Dasbor analitik Streamlit             → Data Science (Dennis, Patrich)
+├── dashboard/     # Notebook analisis data + CSV seeder   → Data Science (Dennis, Patrich)
 ├── docs/          # Kontrak API (openapi.yaml)
 ├── .github/       # Template PR/issue dan pengecekan otomatis
 └── CONTRIBUTING.md
@@ -39,8 +39,9 @@ backend/   (Render)  ──Prisma──▶  Azure SQL Database
    │  HTTPS + X-API-Key, batas waktu 8 detik
    ▼
 ai-service/ (Hugging Face Spaces)  ──▶  Gemini API
-dashboard/  (Streamlit Cloud)  ── ditanam di halaman Pemilik
 ```
+
+Dasbor analitik Pemilik adalah halaman di `frontend/` yang mengambil angka dari `backend/`, jadi datanya selalu terbaru. Rumusnya mengikuti notebook di `dashboard/notebooks/`.
 
 Aturan arsitektur:
 
@@ -57,7 +58,7 @@ Aturan arsitektur:
 | Back-end | Node.js 20, Express, Joi, Prisma, JWT, bcrypt, Multer, helmet |
 | Basis data | Microsoft SQL Server (Azure SQL Database) |
 | Layanan AI | Python, FastAPI, scikit-learn, sentence-transformers, ChromaDB/FAISS, Gemini API |
-| Dasbor | Streamlit, pandas, Plotly |
+| Analisis data | Python, Jupyter Notebook, pandas, matplotlib, seaborn |
 
 ## Mulai cepat
 
@@ -86,7 +87,7 @@ npm run dev               # http://localhost:5173
 
 Di Windows, ganti `cp` dengan `copy`.
 
-Setup `ai-service/` dan `dashboard/` dijelaskan di README masing-masing folder.
+Setup `ai-service/` dijelaskan di README folder tersebut. Folder `dashboard/` hanya berisi notebook analisis data, jadi tidak perlu dijalankan untuk memakai aplikasi.
 
 ## Deploy
 
@@ -97,7 +98,6 @@ Semua layanan mengambil kode dari repo ini, dibedakan lewat **Root Directory**:
 | Front-end | Vercel | `frontend` |
 | Back-end | Render (Web Service) | `backend` |
 | Layanan AI | Hugging Face Spaces / Render | `ai-service` |
-| Dasbor | Streamlit Community Cloud | file utama `dashboard/app.py` |
 
 Tautan deploy: _(diisi setelah online)_
 

@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
 import { Modal } from '@/components/ui/modal';
 import { Merek } from '@/components/layout/Merek';
+import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { useAuth } from './AuthContext';
 import { berandaPeran } from '@/routes/paths';
 
@@ -152,11 +153,11 @@ export function LoginPage() {
           <dl className="mt-4 space-y-2 rounded-xl bg-muted p-4 text-left text-sm">
             <div className="flex justify-between gap-4">
               <dt className="text-muted-foreground">Alamat</dt>
-              <dd className="font-semibold">Jl. Cempaka No. 12</dd>
+              <dd className="text-right font-semibold">{ALAMAT_KANTOR}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Jam layanan</dt>
-              <dd className="font-semibold">Sen–Sab 08.00–15.00</dd>
+              <dt className="shrink-0 text-muted-foreground">Jam layanan</dt>
+              <dd className="text-right font-semibold">{JAM_KANTOR}</dd>
             </div>
           </dl>
           <Button className="mt-5 w-full rounded-full" autoFocus onClick={() => setLupa(false)}>

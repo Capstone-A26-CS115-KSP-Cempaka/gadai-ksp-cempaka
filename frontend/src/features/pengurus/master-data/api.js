@@ -23,3 +23,20 @@ export async function riwayatHarga(entitas, entitas_id) {
   const { data } = await api.get('/master-data/riwayat-harga', { params: { entitas, entitas_id } });
   return data.data;
 }
+
+// Rekening tujuan transfer (FR-50): pengurus melihat semua, termasuk yang nonaktif.
+export async function daftarRekening() {
+  const { data } = await api.get('/rekening-koperasi');
+  return data.data;
+}
+
+export async function simpanRekening(id, body) {
+  const { data } = id
+    ? await api.put(`/rekening-koperasi/${id}`, body)
+    : await api.post('/rekening-koperasi', body);
+  return data.data;
+}
+
+export async function hapusRekening(id) {
+  await api.delete(`/rekening-koperasi/${id}`);
+}

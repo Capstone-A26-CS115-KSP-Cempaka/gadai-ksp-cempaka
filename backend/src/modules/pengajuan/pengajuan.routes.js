@@ -2,8 +2,22 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.js';
 import { upload } from '../../middlewares/upload.js';
 import { validate } from '../../middlewares/validate.js';
-import { kodeParams, pengajuanBody } from './pengajuan.validation.js';
-import { getDaftar, getDetail, patchBatal, postPengajuan } from './pengajuan.controller.js';
+import { berkasParams, kodeParams, pengajuanBody } from './pengajuan.validation.js';
+import {
+  getBerkas,
+  getDaftar,
+  getDetail,
+  patchBatal,
+  postPengajuan,
+} from './pengajuan.controller.js';
+import {
+  daftarQuery,
+  getDaftarPengurus,
+  getDetailPengurus,
+  patchReview,
+  reviewBody,
+} from './pengajuan.pengurus.js';
+import { peninjauanBody, postPeninjauan } from './pengajuan.peninjauan.js';
 
 /**
  * Modul: pengajuan
@@ -17,6 +31,7 @@ import { getDaftar, getDetail, patchBatal, postPengajuan } from './pengajuan.con
  *        409 KONFLIK (sudah 3 pengajuan aktif, BR-13), 422 (tahun tidak diterima)
  *   GET   /api/v1/pengajuan              (anggota: miliknya)
  *   GET   /api/v1/pengajuan/:kode        (anggota pemilik; selain itu 404)
+ *   GET   /api/v1/pengajuan/:kode/berkas/:id  (anggota pemilik: foto & dokumen barang; selain itu 404)
  *   PATCH /api/v1/pengajuan/:kode/batal  (anggota pemilik, hanya saat Diajukan; selain itu 409)
  *   PATCH /api/v1/pengajuan/:kode/review, POST /:kode/peninjauan (pengurus) milik Daniel.
  */
@@ -35,9 +50,39 @@ router.post(
   validate({ body: pengajuanBody }),
   postPengajuan,
 );
-// TODO(Daniel): daftar & detail untuk pengurus/pemilik (semua pengajuan + filter).
-router.get('/', requireRole('anggota'), getDaftar);
-router.get('/:kode', requireRole('anggota'), validate({ params: kodeParams }), getDetail);
+// Satu path dua peran: pengurus melihat semua pengajuan, anggota hanya miliknya.
+const perPeran = (pengurus, anggota) => (req, res, next) =>
+  (req.user.peran === 'pengurus' ? pengurus : anggota)(req, res, next);
+router.get(
+  '/',
+  requireRole('anggota', 'pengurus'),
+  validate({ query: daftarQuery }),
+  perPeran(getDaftarPengurus, getDaftar),
+);
+router.get(
+  '/:kode',
+  requireRole('anggota', 'pengurus'),
+  validate({ params: kodeParams }),
+  perPeran(getDetailPengurus, getDetail),
+);
+router.patch(
+  '/:kode/review',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: reviewBody }),
+  patchReview,
+);
+router.get(
+  '/:kode/berkas/:id',
+  requireRole('anggota'),
+  validate({ params: berkasParams }),
+  getBerkas,
+);
 router.patch('/:kode/batal', requireRole('anggota'), validate({ params: kodeParams }), patchBatal);
+router.post(
+  '/:kode/peninjauan',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: peninjauanBody }),
+  postPeninjauan,
+);
 
 export default router;

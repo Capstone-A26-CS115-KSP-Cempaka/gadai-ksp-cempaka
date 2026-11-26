@@ -2,6 +2,9 @@ BEGIN TRY
 
 BEGIN TRAN;
 
+-- CreateSchema
+IF NOT EXISTS (SELECT * FROM sys.schemas WHERE name = N'dbo') EXEC sp_executesql N'CREATE SCHEMA [dbo];';
+
 -- CreateTable
 CREATE TABLE [dbo].[Pengguna] (
     [id] INT NOT NULL IDENTITY(1,1),
@@ -95,7 +98,6 @@ CREATE TABLE [dbo].[ParameterGadai] (
 CREATE TABLE [dbo].[JenisBarang] (
     [id] INT NOT NULL IDENTITY(1,1),
     [nama] NVARCHAR(50) NOT NULL,
-    [kelompok] NVARCHAR(30) NOT NULL,
     [satuan] VARCHAR(5) NOT NULL,
     [persen_pinjaman_maks] DECIMAL(5,2) NOT NULL,
     [dokumen_wajib] NVARCHAR(300) NOT NULL,
@@ -128,37 +130,25 @@ CREATE TABLE [dbo].[ModelBarang] (
 );
 
 -- CreateTable
-CREATE TABLE [dbo].[VarianBarang] (
-    [id] INT NOT NULL IDENTITY(1,1),
-    [model_id] INT NOT NULL,
-    [nama] NVARCHAR(60) NOT NULL,
-    [aktif] BIT NOT NULL CONSTRAINT [VarianBarang_aktif_df] DEFAULT 1,
-    CONSTRAINT [VarianBarang_pkey] PRIMARY KEY CLUSTERED ([id]),
-    CONSTRAINT [VarianBarang_model_id_nama_key] UNIQUE NONCLUSTERED ([model_id],[nama])
-);
-
--- CreateTable
 CREATE TABLE [dbo].[NilaiAcuanModel] (
     [id] INT NOT NULL IDENTITY(1,1),
     [model_id] INT NOT NULL,
-    [varian_id] INT,
     [tahun] SMALLINT NOT NULL,
     [nilai_acuan] BIGINT NOT NULL,
-    [status_terima] VARCHAR(14) NOT NULL,
     [sumber_harga] NVARCHAR(150),
     [ditinjau_pada] DATE,
     [aktif] BIT NOT NULL CONSTRAINT [NilaiAcuanModel_aktif_df] DEFAULT 1,
     [dibuat_pada] DATETIME2 NOT NULL CONSTRAINT [NilaiAcuanModel_dibuat_pada_df] DEFAULT CURRENT_TIMESTAMP,
     [diubah_pada] DATETIME2 NOT NULL CONSTRAINT [NilaiAcuanModel_diubah_pada_df] DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT [NilaiAcuanModel_pkey] PRIMARY KEY CLUSTERED ([id]),
-    CONSTRAINT [NilaiAcuanModel_model_id_varian_id_tahun_key] UNIQUE NONCLUSTERED ([model_id],[varian_id],[tahun])
+    CONSTRAINT [NilaiAcuanModel_model_id_tahun_key] UNIQUE NONCLUSTERED ([model_id],[tahun])
 );
 
 -- CreateTable
 CREATE TABLE [dbo].[RiwayatNilaiAcuan] (
     [id] INT NOT NULL IDENTITY(1,1),
-    [entitas] VARCHAR(12) NOT NULL,
-    [entitas_id] INT NOT NULL,
+    [merek_id] INT,
+    [nilai_acuan_model_id] INT,
     [nilai_lama] BIGINT NOT NULL,
     [nilai_baru] BIGINT NOT NULL,
     [alasan] NVARCHAR(200) NOT NULL,
@@ -174,10 +164,7 @@ CREATE TABLE [dbo].[PengajuanGadai] (
     [anggota_id] INT NOT NULL,
     [jenis_barang_id] INT NOT NULL,
     [merek_id] INT NOT NULL,
-    [model_id] INT,
-    [varian_id] INT,
     [nilai_acuan_model_id] INT,
-    [status_terima_snap] VARCHAR(14) NOT NULL,
     [tahun_barang] SMALLINT,
     [jumlah] DECIMAL(9,1) NOT NULL,
     [deskripsi] NVARCHAR(500) NOT NULL,
@@ -212,8 +199,6 @@ CREATE TABLE [dbo].[TransaksiGadai] (
     [anggota_id] INT NOT NULL,
     [jenis_barang_id] INT NOT NULL,
     [merek_id] INT NOT NULL,
-    [model_id] INT,
-    [varian_id] INT,
     [jumlah] DECIMAL(9,1) NOT NULL,
     [deskripsi] NVARCHAR(500) NOT NULL,
     [nama_barang_snap] NVARCHAR(100) NOT NULL,
@@ -223,9 +208,9 @@ CREATE TABLE [dbo].[TransaksiGadai] (
     [estimasi_taksiran] BIGINT NOT NULL,
     [pinjaman_maks_acuan] BIGINT NOT NULL,
     [pinjaman_diminta] BIGINT NOT NULL,
-    [grade_kondisi] CHAR(1) NOT NULL,
-    [faktor_grade_snap] DECIMAL(5,2) NOT NULL,
-    [pinjaman_disarankan] BIGINT NOT NULL,
+    [grade_kondisi] CHAR(1),
+    [faktor_grade_snap] DECIMAL(5,2),
+    [pinjaman_disarankan] BIGINT,
     [pinjaman_disetujui] BIGINT NOT NULL,
     [bunga_persen] DECIMAL(4,2) NOT NULL,
     [bunga_per_bulan] BIGINT NOT NULL,
@@ -233,7 +218,7 @@ CREATE TABLE [dbo].[TransaksiGadai] (
     [jatuh_tempo] DATE NOT NULL,
     [lokasi_barang] NVARCHAR(30) NOT NULL,
     [status] VARCHAR(12) NOT NULL,
-    [kode_verifikasi] CHAR(6) NOT NULL,
+    [kode_verifikasi] CHAR(6),
     [tanggal_tebus] DATETIME2,
     [metode_tebus] VARCHAR(8),
     [pokok_tebus] BIGINT,
@@ -348,6 +333,66 @@ CREATE TABLE [dbo].[Eskalasi] (
     CONSTRAINT [Eskalasi_percakapan_id_key] UNIQUE NONCLUSTERED ([percakapan_id])
 );
 
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [Anggota_status_akun_idx] ON [dbo].[Anggota]([status_akun]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [Berkas_entitas_entitas_id_idx] ON [dbo].[Berkas]([entitas], [entitas_id]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [Notifikasi_pengguna_id_dibaca_idx] ON [dbo].[Notifikasi]([pengguna_id], [dibaca]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [JejakAudit_entitas_entitas_id_idx] ON [dbo].[JejakAudit]([entitas], [entitas_id]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [RiwayatNilaiAcuan_merek_id_diubah_pada_idx] ON [dbo].[RiwayatNilaiAcuan]([merek_id], [diubah_pada]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [RiwayatNilaiAcuan_nilai_acuan_model_id_diubah_pada_idx] ON [dbo].[RiwayatNilaiAcuan]([nilai_acuan_model_id], [diubah_pada]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [PengajuanGadai_anggota_id_status_idx] ON [dbo].[PengajuanGadai]([anggota_id], [status]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [PengajuanGadai_status_diajukan_pada_idx] ON [dbo].[PengajuanGadai]([status], [diajukan_pada]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [PengajuanGadai_nilai_acuan_model_id_idx] ON [dbo].[PengajuanGadai]([nilai_acuan_model_id]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [TransaksiGadai_anggota_id_status_idx] ON [dbo].[TransaksiGadai]([anggota_id], [status]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [TransaksiGadai_status_jatuh_tempo_idx] ON [dbo].[TransaksiGadai]([status], [jatuh_tempo]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [TransaksiGadai_tanggal_gadai_idx] ON [dbo].[TransaksiGadai]([tanggal_gadai]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [BuktiPembayaran_transaksi_id_idx] ON [dbo].[BuktiPembayaran]([transaksi_id]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [BuktiPembayaran_status_dibuat_pada_idx] ON [dbo].[BuktiPembayaran]([status], [dibuat_pada]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [PembayaranBunga_transaksi_id_tanggal_bayar_idx] ON [dbo].[PembayaranBunga]([transaksi_id], [tanggal_bayar]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [PembayaranBunga_tanggal_bayar_idx] ON [dbo].[PembayaranBunga]([tanggal_bayar]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [PrediksiTunggakan_periode_label_risiko_idx] ON [dbo].[PrediksiTunggakan]([periode], [label_risiko]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [PercakapanAsisten_anggota_id_dibuat_pada_idx] ON [dbo].[PercakapanAsisten]([anggota_id], [dibuat_pada]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [PercakapanAsisten_sesi_id_idx] ON [dbo].[PercakapanAsisten]([sesi_id]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [Eskalasi_status_idx] ON [dbo].[Eskalasi]([status]);
+
 -- AddForeignKey
 ALTER TABLE [dbo].[Anggota] ADD CONSTRAINT [Anggota_pengguna_id_fkey] FOREIGN KEY ([pengguna_id]) REFERENCES [dbo].[Pengguna]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
@@ -373,13 +418,13 @@ ALTER TABLE [dbo].[MerekBarang] ADD CONSTRAINT [MerekBarang_jenis_barang_id_fkey
 ALTER TABLE [dbo].[ModelBarang] ADD CONSTRAINT [ModelBarang_merek_id_fkey] FOREIGN KEY ([merek_id]) REFERENCES [dbo].[MerekBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
-ALTER TABLE [dbo].[VarianBarang] ADD CONSTRAINT [VarianBarang_model_id_fkey] FOREIGN KEY ([model_id]) REFERENCES [dbo].[ModelBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
-
--- AddForeignKey
 ALTER TABLE [dbo].[NilaiAcuanModel] ADD CONSTRAINT [NilaiAcuanModel_model_id_fkey] FOREIGN KEY ([model_id]) REFERENCES [dbo].[ModelBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
-ALTER TABLE [dbo].[NilaiAcuanModel] ADD CONSTRAINT [NilaiAcuanModel_varian_id_fkey] FOREIGN KEY ([varian_id]) REFERENCES [dbo].[VarianBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+ALTER TABLE [dbo].[RiwayatNilaiAcuan] ADD CONSTRAINT [RiwayatNilaiAcuan_merek_id_fkey] FOREIGN KEY ([merek_id]) REFERENCES [dbo].[MerekBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE [dbo].[RiwayatNilaiAcuan] ADD CONSTRAINT [RiwayatNilaiAcuan_nilai_acuan_model_id_fkey] FOREIGN KEY ([nilai_acuan_model_id]) REFERENCES [dbo].[NilaiAcuanModel]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE [dbo].[RiwayatNilaiAcuan] ADD CONSTRAINT [RiwayatNilaiAcuan_diubah_oleh_fkey] FOREIGN KEY ([diubah_oleh]) REFERENCES [dbo].[Pengguna]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
@@ -394,12 +439,6 @@ ALTER TABLE [dbo].[PengajuanGadai] ADD CONSTRAINT [PengajuanGadai_jenis_barang_i
 ALTER TABLE [dbo].[PengajuanGadai] ADD CONSTRAINT [PengajuanGadai_merek_id_fkey] FOREIGN KEY ([merek_id]) REFERENCES [dbo].[MerekBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
-ALTER TABLE [dbo].[PengajuanGadai] ADD CONSTRAINT [PengajuanGadai_model_id_fkey] FOREIGN KEY ([model_id]) REFERENCES [dbo].[ModelBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
-
--- AddForeignKey
-ALTER TABLE [dbo].[PengajuanGadai] ADD CONSTRAINT [PengajuanGadai_varian_id_fkey] FOREIGN KEY ([varian_id]) REFERENCES [dbo].[VarianBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
-
--- AddForeignKey
 ALTER TABLE [dbo].[PengajuanGadai] ADD CONSTRAINT [PengajuanGadai_nilai_acuan_model_id_fkey] FOREIGN KEY ([nilai_acuan_model_id]) REFERENCES [dbo].[NilaiAcuanModel]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
@@ -410,6 +449,12 @@ ALTER TABLE [dbo].[TransaksiGadai] ADD CONSTRAINT [TransaksiGadai_pengajuan_id_f
 
 -- AddForeignKey
 ALTER TABLE [dbo].[TransaksiGadai] ADD CONSTRAINT [TransaksiGadai_anggota_id_fkey] FOREIGN KEY ([anggota_id]) REFERENCES [dbo].[Anggota]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE [dbo].[TransaksiGadai] ADD CONSTRAINT [TransaksiGadai_jenis_barang_id_fkey] FOREIGN KEY ([jenis_barang_id]) REFERENCES [dbo].[JenisBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE [dbo].[TransaksiGadai] ADD CONSTRAINT [TransaksiGadai_merek_id_fkey] FOREIGN KEY ([merek_id]) REFERENCES [dbo].[MerekBarang]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE [dbo].[TransaksiGadai] ADD CONSTRAINT [TransaksiGadai_dibuat_oleh_fkey] FOREIGN KEY ([dibuat_oleh]) REFERENCES [dbo].[Pengguna]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
@@ -459,3 +504,4 @@ END;
 THROW
 
 END CATCH
+

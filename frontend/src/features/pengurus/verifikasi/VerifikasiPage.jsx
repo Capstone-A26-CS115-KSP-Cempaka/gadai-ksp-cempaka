@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Loader2, Lock, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
+import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { getAnggota, getPendaftaran, verifikasiAnggota } from './api';
@@ -22,6 +23,7 @@ const TAB = [
  * (/pengurus/verifikasi dan /pengurus/verifikasi/:id).
  */
 export function VerifikasiPage() {
+  useJudul('Pendaftaran Anggota', 'Verifikasi calon anggota dengan unggah KTP');
   const { id } = useParams();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -29,25 +31,29 @@ export function VerifikasiPage() {
   const status = params.get('status') ?? 'menunggu';
   const [cari, setCari] = useState('');
 
-  const [daftar, setDaftar] = useState(null);
-  const [galatDaftar, setGalatDaftar] = useState('');
+  // Hasil muat ditandai kuncinya (status/id) agar data lama tidak tampil saat kunci berganti,
+  // tanpa perlu mengosongkan state di dalam effect.
+  const [hasilDaftar, setHasilDaftar] = useState({ status: null, data: null, galat: '' });
+  const daftar = hasilDaftar.status === status ? hasilDaftar.data : null;
+  const galatDaftar = hasilDaftar.status === status ? hasilDaftar.galat : '';
   const [jumlahMenunggu, setJumlahMenunggu] = useState(null);
 
-  const [anggota, setAnggota] = useState(null);
-  const [galatMuat, setGalatMuat] = useState('');
+  const [hasilAnggota, setHasilAnggota] = useState({ id: null, data: null, galat: '' });
+  const anggota = id && hasilAnggota.id === id ? hasilAnggota.data : null;
+  const galatMuat = id && hasilAnggota.id === id ? hasilAnggota.galat : '';
   const [proses, setProses] = useState(false);
-  const [galat, setGalat] = useState('');
+  const [galatAksi, setGalatAksi] = useState({ id: null, pesan: '' });
+  const galat = galatAksi.id === id ? galatAksi.pesan : '';
+  const setGalat = (pesan) => setGalatAksi({ id, pesan });
   const [modal, setModal] = useState(null); // 'tolak' | {diterima}
 
   const muatDaftar = useCallback(() => {
-    setDaftar(null);
-    setGalatDaftar('');
     getPendaftaran(status).then(
       (d) => {
-        setDaftar(d);
+        setHasilDaftar({ status, data: d, galat: '' });
         if (status === 'menunggu') setJumlahMenunggu(d.length);
       },
-      (e) => setGalatDaftar(e.message),
+      (e) => setHasilDaftar({ status, data: null, galat: e.message }),
     );
     if (status !== 'menunggu')
       getPendaftaran('menunggu').then(
@@ -59,10 +65,11 @@ export function VerifikasiPage() {
   useEffect(muatDaftar, [muatDaftar]);
 
   useEffect(() => {
-    setAnggota(null);
-    setGalatMuat('');
-    setGalat('');
-    if (id) getAnggota(id).then(setAnggota, (e) => setGalatMuat(e.message));
+    if (id)
+      getAnggota(id).then(
+        (data) => setHasilAnggota({ id, data, galat: '' }),
+        (e) => setHasilAnggota({ id, data: null, galat: e.message }),
+      );
   }, [id]);
 
   const keDaftar = (pesan) =>
@@ -99,13 +106,6 @@ export function VerifikasiPage() {
 
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#101828]">
-          Pendaftaran Anggota
-        </h1>
-        <p className="text-sm text-[#667085]">Verifikasi calon anggota dengan unggah KTP</p>
-      </header>
-
       {state?.pesan && <Alert variant="success">{state.pesan}</Alert>}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
