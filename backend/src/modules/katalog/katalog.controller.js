@@ -1,4 +1,4 @@
-import { daftarJenisBarang, estimasi } from './katalog.service.js';
+import { daftarJenisBarang, estimasi, ketentuanUmum } from './katalog.service.js';
 
 /**
  * Controller katalog (FR-04, FR-07). Modul: katalog · Penanggung jawab: Hafizh
@@ -8,6 +8,15 @@ import { daftarJenisBarang, estimasi } from './katalog.service.js';
 export async function getJenisBarang(_req, res, next) {
   try {
     res.json(await daftarJenisBarang());
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /katalog/ketentuan (publik) */
+export async function getKetentuan(_req, res, next) {
+  try {
+    res.json(await ketentuanUmum());
   } catch (err) {
     next(err);
   }
