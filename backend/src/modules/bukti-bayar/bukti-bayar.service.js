@@ -232,7 +232,7 @@ export async function daftarBuktiSaya(penggunaId, kodeGadai) {
       dibuat_pada: true,
       transaksi: { select: { kode: true, nama_barang_snap: true } },
       rekening_tujuan: { select: { nama_bank: true, nomor_rekening: true } },
-      pembayaran_bunga: { select: { kode_kuitansi: true } },
+      pembayaran_bunga: { select: { kode_kuitansi: true, status: true } },
     },
   });
   return baris.map(({ transaksi, rekening_tujuan, pembayaran_bunga, ...b }) => ({
@@ -243,6 +243,8 @@ export async function daftarBuktiSaya(penggunaId, kodeGadai) {
     nama_barang: transaksi.nama_barang_snap,
     rekening: `${rekening_tujuan.nama_bank} · ${rekening_tujuan.nomor_rekening}`,
     kode_kuitansi: pembayaran_bunga?.kode_kuitansi ?? null,
+    // Bukti diterima tetapi pembayarannya kemudian dibatalkan pengurus (FR-16).
+    pembayaran_dibatalkan: pembayaran_bunga?.status === 'batal',
   }));
 }
 
