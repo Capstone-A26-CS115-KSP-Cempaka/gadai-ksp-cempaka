@@ -79,6 +79,7 @@ describe('GET /ringkasan/pemilik', () => {
 
 describe('GET /ringkasan/transaksi', () => {
   it('mengembalikan daftar transaksi terpaginasi tanpa field sensitif', async () => {
+    daftarPemantauan.mockResolvedValue({ ringkasan: { menunggak: 0 }, data: [] });
     db.transaksiGadai.count.mockResolvedValue(2);
     db.transaksiGadai.findMany.mockResolvedValue([
       {
@@ -91,7 +92,7 @@ describe('GET /ringkasan/transaksi', () => {
         bunga_per_bulan: 60000n,
         tanggal_gadai: new Date('2026-11-01T00:00:00Z'),
         jatuh_tempo: new Date('2026-12-01'),
-        lokasi_barang: 'R-01',
+        lokasi_barang: 'Rak A-1',
         status: 'gadai_aktif',
         anggota: { kode_anggota: 'AG-0001', nama_sesuai_ktp: 'Budi Santoso' },
       },
@@ -102,6 +103,46 @@ describe('GET /ringkasan/transaksi', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.meta).toEqual({ page: 1, limit: 20, total: 2, total_halaman: 1 });
+  });
+
+  it('mengambil kode menunggak dari pemantauan dan membaca detail lengkapnya dari DB', async () => {
+    daftarPemantauan.mockResolvedValue({
+      ringkasan: { menunggak: 1 },
+      data: [{ kode: 'GD-2026-0099' }],
+    });
+    db.transaksiGadai.count.mockResolvedValue(1);
+    db.transaksiGadai.findMany.mockResolvedValue([
+      {
+        id: 99,
+        kode: 'GD-2026-0099',
+        nama_barang_snap: 'Motor Honda Beat',
+        jumlah: 1,
+        grade_kondisi: 'B',
+        pinjaman_disetujui: 5000000n,
+        bunga_per_bulan: 100000n,
+        tanggal_gadai: new Date('2026-09-01T00:00:00Z'),
+        jatuh_tempo: new Date('2026-10-01'),
+        lokasi_barang: 'Rak A-7',
+        status: 'gadai_aktif',
+        anggota: { kode_anggota: 'AG-0099', nama_sesuai_ktp: 'Siti Aminah' },
+      },
+    ]);
+
+    const res = await ambil('/ringkasan/transaksi?status=menunggak&page=1&limit=20', 'pemilik');
+
+    expect(res.status).toBe(200);
+    expect(db.transaksiGadai.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { kode: { in: ['GD-2026-0099'] } },
+      }),
+    );
+    expect(res.body.data[0]).toMatchObject({
+      kode: 'GD-2026-0099',
+      nama_barang_snap: 'Motor Honda Beat',
+      pinjaman_disetujui: 5000000,
+      lokasi_barang: 'Rak A-7',
+      penanda_pemantauan: 'menunggak',
+    });
   });
 
   it('menolak parameter query tidak valid (mis. status array) dengan 400', async () => {

@@ -11,7 +11,8 @@ export async function getRingkasan(_req, res, next) {
 
 export async function getTransaksiPemantauan(req, res, next) {
   try {
-    const hasil = await getDaftarTransaksiPemantauan(req.query);
+    const query = req.validated?.query ?? req.query;
+    const hasil = await getDaftarTransaksiPemantauan(query);
     res.json({ data: hasil.items, meta: hasil.meta });
   } catch (err) {
     next(err);

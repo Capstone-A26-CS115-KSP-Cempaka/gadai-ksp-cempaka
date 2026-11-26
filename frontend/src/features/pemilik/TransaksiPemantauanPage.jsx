@@ -158,9 +158,16 @@ export function TransaksiPemantauanPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div>{trx.nama_barang_snap}</div>
-                        <div className="text-xs text-muted-foreground">
-                          Grade {trx.grade_kondisi} · Rak {trx.lokasi_barang}
-                        </div>
+                        {(trx.grade_kondisi || trx.lokasi_barang) && (
+                          <div className="text-xs text-muted-foreground">
+                            {[
+                              trx.grade_kondisi ? `Grade ${trx.grade_kondisi}` : null,
+                              trx.lokasi_barang,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-medium">
                         {formatRupiah(trx.pinjaman_disetujui)}

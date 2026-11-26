@@ -17,6 +17,26 @@ const NAMA_BULAN = [
   'Des',
 ];
 
+const SELECT_TRANSAKSI_PEMANTAUAN = {
+  id: true,
+  kode: true,
+  nama_barang_snap: true,
+  jumlah: true,
+  grade_kondisi: true,
+  pinjaman_disetujui: true,
+  bunga_per_bulan: true,
+  tanggal_gadai: true,
+  jatuh_tempo: true,
+  lokasi_barang: true,
+  status: true,
+  anggota: {
+    select: {
+      kode_anggota: true,
+      nama_sesuai_ktp: true,
+    },
+  },
+};
+
 function rentangBulanWib(referensiTanggal, geserBulan = 0) {
   const waktuWib = new Date(referensiTanggal.getTime() + OFFSET_WIB_MS);
   const tahun = waktuWib.getUTCFullYear();
@@ -122,41 +142,36 @@ export async function getDaftarTransaksiPemantauan({
   const batas = Math.min(100, Math.max(1, Number(limit) || 20));
   const skip = (halaman - 1) * batas;
 
+  let where = {};
+  let setKodeMenunggak = new Set();
+
   if (status === 'menunggak') {
     const hasilPemantauan = await daftarPemantauan({ penanda: 'menunggak' });
-    const semuaMenunggak = hasilPemantauan.data ?? [];
-    const total = semuaMenunggak.length;
-    const terpotong = semuaMenunggak.slice(skip, skip + batas);
+    const kodeMenunggak = (hasilPemantauan.data ?? []).map((item) => item.kode);
+    setKodeMenunggak = new Set(kodeMenunggak);
 
-    return {
-      items: terpotong.map((item) => ({
-        id: item.id,
-        kode: item.kode,
-        nama_barang_snap: item.nama_barang_snap,
-        grade_kondisi: item.grade_kondisi ?? '-',
-        lokasi_barang: item.lokasi_barang ?? '-',
-        pinjaman_disetujui: Number(item.pinjaman_disetujui ?? 0),
-        bunga_per_bulan: Number(item.bunga_per_bulan ?? 0),
-        jatuh_tempo: item.jatuh_tempo,
-        status: item.status,
-        penanda_pemantauan: item.penanda ?? 'menunggak',
-        anggota: item.anggota
-          ? {
-              kode_anggota: item.anggota.kode_anggota,
-              nama_sesuai_ktp: item.anggota.nama_sesuai_ktp,
-            }
-          : null,
-      })),
-      meta: {
-        page: halaman,
-        limit: batas,
-        total,
-        total_halaman: Math.max(1, Math.ceil(total / batas)),
-      },
-    };
+    if (kodeMenunggak.length === 0) {
+      return {
+        items: [],
+        meta: {
+          page: halaman,
+          limit: batas,
+          total: 0,
+          total_halaman: 1,
+        },
+      };
+    }
+
+    where = { kode: { in: kodeMenunggak } };
+  } else {
+    if (status && status !== 'semua') {
+      where = { status };
+    }
+    if (status === 'semua' || status === 'gadai_aktif') {
+      const hasilPemantauan = await daftarPemantauan({ penanda: 'menunggak' });
+      setKodeMenunggak = new Set((hasilPemantauan.data ?? []).map((item) => item.kode));
+    }
   }
-
-  const where = status && status !== 'semua' ? { status } : {};
 
   const [total, daftar] = await Promise.all([
     prisma.transaksiGadai.count({ where }),
@@ -165,25 +180,7 @@ export async function getDaftarTransaksiPemantauan({
       orderBy: { tanggal_gadai: 'desc' },
       skip,
       take: batas,
-      select: {
-        id: true,
-        kode: true,
-        nama_barang_snap: true,
-        jumlah: true,
-        grade_kondisi: true,
-        pinjaman_disetujui: true,
-        bunga_per_bulan: true,
-        tanggal_gadai: true,
-        jatuh_tempo: true,
-        lokasi_barang: true,
-        status: true,
-        anggota: {
-          select: {
-            kode_anggota: true,
-            nama_sesuai_ktp: true,
-          },
-        },
-      },
+      select: SELECT_TRANSAKSI_PEMANTAUAN,
     }),
   ]);
 
@@ -193,6 +190,7 @@ export async function getDaftarTransaksiPemantauan({
       jumlah: Number(item.jumlah),
       pinjaman_disetujui: Number(item.pinjaman_disetujui),
       bunga_per_bulan: Number(item.bunga_per_bulan),
+      penanda_pemantauan: setKodeMenunggak.has(item.kode) ? 'menunggak' : null,
     })),
     meta: {
       page: halaman,
