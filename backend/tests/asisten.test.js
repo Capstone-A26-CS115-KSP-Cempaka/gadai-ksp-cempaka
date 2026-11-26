@@ -1,0 +1,171 @@
+/** Tes asisten anggota (FR-26, FR-27, FR-29). Prisma, ai-service, dan data gadai tiruan. */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import request from 'supertest';
+import jwt from 'jsonwebtoken';
+
+const db = vi.hoisted(() => ({
+  anggota: { findUnique: vi.fn() },
+  pengajuanGadai: { findMany: vi.fn() },
+  percakapanAsisten: { create: vi.fn(), findFirst: vi.fn() },
+  eskalasi: { upsert: vi.fn() },
+  $transaction: vi.fn(),
+}));
+const ai = vi.hoisted(() => ({ callAiService: vi.fn() }));
+vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+vi.mock('../src/lib/aiClient.js', () => ai);
+vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', async (asli) => ({
+  ...(await asli()),
+  tandaiKedaluwarsa: async () => {},
+}));
+vi.mock('../src/modules/transaksi/transaksi.anggota.js', async (asli) => ({
+  ...(await asli()),
+  daftarGadaiSaya: async () => ({
+    transaksi: [
+      {
+        kode: 'GD-2611-0005',
+        nama_barang: 'Laptop Asus VivoBook 14',
+        status: 'gadai_aktif',
+        pinjaman: 4_000_000,
+        bunga_per_bulan: 80_000,
+        jatuh_tempo: '2026-12-10',
+        bulan_belum_dibayar: 1,
+        tagihan_bunga: 80_000,
+        biaya_tebus: 4_080_000,
+        bukti_menunggu: false,
+      },
+      { kode: 'GD-2601-0001', nama_barang: 'TV', status: 'ditebus' },
+    ],
+  }),
+}));
+
+const { createApp } = await import('../src/app.js');
+const { env } = await import('../src/config/env.js');
+const { intentResmi } = await import('../src/modules/asisten/asisten.service.js');
+
+const app = createApp();
+const SESI = '3f2b8c1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f';
+const token = (peran = 'anggota') =>
+  `Bearer ${jwt.sign({ id: 7, peran, status_akun: 'aktif' }, env.jwtSecret)}`;
+const chat = (body, peran) =>
+  request(app).post('/api/v1/asisten/chat').set('Authorization', token(peran)).send(body);
+const teruskan = (body) =>
+  request(app).post('/api/v1/asisten/teruskan').set('Authorization', token()).send(body);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  // requireActiveMember dan tanyaAsisten sama-sama membaca anggota dari pengguna di token.
+  db.anggota.findUnique.mockResolvedValue({ id: 42, status_akun: 'aktif' });
+  db.pengajuanGadai.findMany.mockResolvedValue([
+    {
+      kode: 'PG-2611-0009',
+      nama_barang_snap: 'Smartphone Samsung Galaxy A12',
+      status: 'diterima',
+      batas_kedatangan: new Date('2026-12-01T16:59:59Z'),
+    },
+  ]);
+  db.percakapanAsisten.create.mockResolvedValue({ id: 900 });
+  db.$transaction.mockImplementation((fn) => fn(db));
+  db.eskalasi.upsert.mockResolvedValue({ id: 31, status: 'baru' });
+});
+
+describe('POST /asisten/chat', () => {
+  it('hanya anggota aktif; pengurus 403, tanpa token 401, anggota menunggu 403', async () => {
+    expect((await chat({ sesi_id: SESI, pesan: 'halo' }, 'pengurus')).status).toBe(403);
+    expect((await request(app).post('/api/v1/asisten/chat').send({})).status).toBe(401);
+    db.anggota.findUnique.mockResolvedValueOnce({ status_akun: 'menunggu' });
+    expect((await chat({ sesi_id: SESI, pesan: 'halo' })).status).toBe(403);
+    expect(ai.callAiService).not.toHaveBeenCalled();
+  });
+
+  it('menolak sesi bukan UUID, pesan kosong, dan pesan lebih dari 500 karakter', async () => {
+    expect((await chat({ sesi_id: 'abc', pesan: 'halo' })).status).toBe(400);
+    expect((await chat({ sesi_id: SESI, pesan: '   ' })).status).toBe(400);
+    expect((await chat({ sesi_id: SESI, pesan: 'x'.repeat(501) })).status).toBe(400);
+    expect(ai.callAiService).not.toHaveBeenCalled();
+  });
+
+  it('NIK disamarkan sebelum ke ai-service, riwayat per anggota+sesi, konteks tanpa data pribadi', async () => {
+    ai.callAiService.mockResolvedValue({
+      status: 'success',
+      intent: 'status_transaksi',
+      source: 'transaction_db_gemini',
+      reply: 'Gadai GD-2611-0005 jatuh tempo 10 Desember 2026.',
+    });
+    const res = await chat({
+      sesi_id: SESI,
+      pesan: 'NIK saya 3519 1234 5678 9012, kapan jatuh tempo?',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      percakapan_id: 900,
+      jawaban: 'Gadai GD-2611-0005 jatuh tempo 10 Desember 2026.',
+      intent: 'status_transaksi',
+      sumber: [],
+      fallback: false,
+    });
+    const [jalur, kirim] = ai.callAiService.mock.calls[0];
+    expect(jalur).toBe('/api/v1/assistant/chat');
+    expect(kirim.message).toBe('NIK saya [nomor disamarkan], kapan jatuh tempo?');
+    expect(kirim.user_id).toBe(`ag42-${SESI}`);
+    expect(kirim.transaction_context).toContain('GD-2611-0005');
+    expect(kirim.transaction_context).toContain('biaya tebus hari ini Rp4.080.000');
+    expect(kirim.transaction_context).toContain('PG-2611-0009');
+    expect(kirim.transaction_context).not.toContain('GD-2601-0001'); // sudah ditebus
+    const simpan = db.percakapanAsisten.create.mock.calls[0][0].data;
+    expect(simpan).toMatchObject({
+      sesi_id: SESI,
+      anggota_id: 42,
+      status: 'ok',
+      intent: 'status_transaksi',
+    });
+    expect(simpan.pertanyaan).not.toMatch(/\d{4} \d{4}/);
+  });
+
+  it('ai-service mati atau balasan rusak: jawaban sibuk, tidak ada yang disimpan', async () => {
+    for (const balasan of [null, {}, { reply: '   ' }]) {
+      ai.callAiService.mockResolvedValueOnce(balasan);
+      const res = await chat({ sesi_id: SESI, pesan: 'halo' });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ percakapan_id: null, fallback: true, intent: null });
+    }
+    expect(db.percakapanAsisten.create).not.toHaveBeenCalled();
+  });
+
+  it('intent di luar daftar tabel dipetakan', () => {
+    expect(intentResmi('cara_tebus')).toBe('cara_tebus');
+    expect(intentResmi('keluhan_followup')).toBe('keluhan');
+    expect(intentResmi('invalid_input')).toBe('di_luar_konteks');
+    expect(intentResmi(undefined)).toBe('di_luar_konteks');
+  });
+});
+
+describe('POST /asisten/teruskan', () => {
+  it('meneruskan keluhan milik sendiri menjadi eskalasi', async () => {
+    db.percakapanAsisten.findFirst.mockResolvedValue({
+      id: 900,
+      pertanyaan: 'Antrean lama sekali',
+    });
+    const res = await teruskan({ percakapan_id: 900 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ id: 31, status: 'baru' });
+    expect(db.percakapanAsisten.findFirst.mock.calls[0][0].where).toEqual({
+      id: 900,
+      intent: 'keluhan',
+      anggota: { pengguna_id: 7 },
+    });
+    expect(db.eskalasi.upsert.mock.calls[0][0].create).toMatchObject({
+      percakapan_id: 900,
+      ringkasan: 'Antrean lama sekali',
+      status: 'baru',
+    });
+  });
+
+  it('percakapan orang lain atau bukan keluhan → 404; id tidak valid → 400', async () => {
+    db.percakapanAsisten.findFirst.mockResolvedValue(null);
+    expect((await teruskan({ percakapan_id: 901 })).status).toBe(404);
+    expect((await teruskan({ percakapan_id: 'x' })).status).toBe(400);
+    expect(db.eskalasi.upsert).not.toHaveBeenCalled();
+  });
+});

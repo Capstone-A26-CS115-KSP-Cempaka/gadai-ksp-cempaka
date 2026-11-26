@@ -910,6 +910,46 @@ paths:
         '200': { description: OK, content: { application/json: { example: { ringkasan: { siap_lelang: 1, mendekati_lelang: 0, menunggak: 2, mendekati_jatuh_tempo: 3, total_aktif: 12 }, data: [{ kode: GD-2611-0005, nama_barang: Laptop Asus VivoBook 14, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_per_bulan: 70000, jatuh_tempo: '2026-12-10', sisa_hari: -91, bulan_tertunggak: 4, penanda: siap_lelang, ada_bukti_menunggu: false, prediksi: null }] } } } }
         '400': { description: Penanda tidak dikenal, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus/pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /asisten/chat:
+    post:
+      summary: Tanya asisten (anggota aktif, FR-26, FR-27)
+      tags: [Asisten]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Diteruskan ke ai-service (POST /api/v1/assistant/chat) bersama ringkasan gadai aktif dan
+        pengajuan berjalan milik anggota sendiri. NIK yang terketik disamarkan sebelum dikirim dan disimpan.
+        Bila ai-service mati/lambat (> 8 detik), dibalas jawaban sibuk dengan fallback true dan tidak disimpan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sesi_id, pesan]
+              properties:
+                sesi_id: { type: string, format: uuid }
+                pesan: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Jawaban asisten
+          content:
+            application/json:
+              example: { percakapan_id: 900, jawaban: 'Gadai GD-2611-0005 jatuh tempo 10 Desember 2026.', intent: status_transaksi, sumber: [], fallback: false }
+        '400': { description: Sesi atau pesan tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan anggota aktif, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /asisten/teruskan:
+    post:
+      summary: Teruskan keluhan ke pengurus atas persetujuan anggota (FR-29)
+      tags: [Asisten]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [percakapan_id], properties: { percakapan_id: { type: integer } } }
+      responses:
+        '200': { description: 'Eskalasi dibuat (aman ditekan ulang)', content: { application/json: { example: { data: { id: 31, status: baru } } } } }
+        '404': { description: Percakapan bukan miliknya atau bukan keluhan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /eskalasi:
     get:
       summary: Keluhan anggota dari asisten (pengurus, FR-29)

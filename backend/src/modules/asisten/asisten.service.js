@@ -1,0 +1,151 @@
+import { prisma } from '../../lib/prisma.js';
+import { callAiService } from '../../lib/aiClient.js';
+import { AppError } from '../../utils/AppError.js';
+import { samarkanNomorIdentitas } from '../../utils/samarkan.js';
+import { buatEskalasi } from '../eskalasi/eskalasi.service.js';
+import { tandaiKedaluwarsa } from '../pengajuan/pengajuan.kedaluwarsa.js';
+import { daftarGadaiSaya } from '../transaksi/transaksi.anggota.js';
+
+/**
+ * Asisten anggota: meneruskan pertanyaan ke ai-service, menyimpan percakapan, dan meneruskan
+ * keluhan ke pengurus atas persetujuan anggota (FR-26, FR-27, FR-29).
+ * Modul: asisten · Penanggung jawab: Hafizh (layanan AI: Danillah)
+ *
+ * Front-end tidak pernah memanggil ai-service langsung (NFR-14). NIK yang terketik disamarkan
+ * sebelum dikirim ke ai-service maupun disimpan.
+ */
+
+/** Intent yang diterima tabel PercakapanAsisten (CHECK di basis data). */
+const INTENT = [
+  'ketentuan_gadai',
+  'jenis_barang',
+  'cara_tebus',
+  'status_transaksi',
+  'keluhan',
+  'di_luar_konteks',
+];
+
+export const JAWABAN_SIBUK =
+  'Asisten sedang sibuk. Coba lagi sebentar, atau tanyakan langsung ke pengurus di kantor.';
+
+const rupiah = (n) => `Rp${Number(n).toLocaleString('id-ID')}`;
+
+/** Intent dari ai-service yang di luar daftar dipetakan ke daftar resmi. */
+export function intentResmi(intent) {
+  if (INTENT.includes(intent)) return intent;
+  return String(intent).startsWith('keluhan') ? 'keluhan' : 'di_luar_konteks';
+}
+
+/**
+ * Ringkasan data milik anggota sendiri untuk pertanyaan status (FR-27). Tanpa nama, NIK, atau
+ * alamat; hanya gadai aktif dan pengajuan yang masih berjalan.
+ * @param {number} penggunaId
+ * @param {number} anggotaId
+ * @returns {Promise<string>}
+ */
+export async function konteksTransaksi(penggunaId, anggotaId) {
+  await tandaiKedaluwarsa({ anggota_id: anggotaId });
+  const [{ transaksi }, pengajuan] = await Promise.all([
+    daftarGadaiSaya(penggunaId),
+    prisma.pengajuanGadai.findMany({
+      where: { anggota_id: anggotaId, status: { in: ['diajukan', 'diterima'] } },
+      orderBy: { diajukan_pada: 'desc' },
+      select: { kode: true, nama_barang_snap: true, status: true, batas_kedatangan: true },
+    }),
+  ]);
+  const aktif = transaksi.filter((t) => t.status === 'gadai_aktif');
+  const baris = [`Data per ${new Date().toISOString().slice(0, 10)}.`];
+  baris.push(aktif.length ? 'Gadai aktif:' : 'Tidak ada gadai aktif.');
+  for (const t of aktif) {
+    baris.push(
+      `- ${t.kode}: ${t.nama_barang}, pinjaman ${rupiah(t.pinjaman)}, bunga ${rupiah(t.bunga_per_bulan)}/bulan,` +
+        ` jatuh tempo ${t.jatuh_tempo}, bulan belum dibayar ${t.bulan_belum_dibayar},` +
+        ` tagihan bunga ${rupiah(t.tagihan_bunga)}, biaya tebus hari ini ${rupiah(t.biaya_tebus)}` +
+        (t.bukti_menunggu ? ', ada bukti transfer menunggu verifikasi' : ''),
+    );
+  }
+  baris.push(
+    pengajuan.length ? 'Pengajuan berjalan:' : 'Tidak ada pengajuan yang sedang diproses.',
+  );
+  for (const p of pengajuan) {
+    baris.push(
+      `- ${p.kode}: ${p.nama_barang_snap}, status ${p.status === 'diajukan' ? 'menunggu review' : 'diterima, menunggu kedatangan'}` +
+        (p.batas_kedatangan
+          ? `, datang paling lambat ${p.batas_kedatangan.toISOString().slice(0, 10)}`
+          : ''),
+    );
+  }
+  return baris.join('\n');
+}
+
+/**
+ * Satu pertanyaan anggota. Bila ai-service mati, lambat (> batas waktu), atau balasannya rusak,
+ * anggota mendapat jawaban sibuk dan tidak ada yang disimpan.
+ * @param {number} penggunaId
+ * @param {{ sesi_id: string, pesan: string }} body
+ * @returns {Promise<{ percakapan_id: number|null, jawaban: string, intent: string|null,
+ *   sumber: string[], fallback: boolean }>}
+ */
+export async function tanyaAsisten(penggunaId, { sesi_id, pesan }) {
+  const anggota = await prisma.anggota.findUnique({
+    where: { pengguna_id: penggunaId },
+    select: { id: true },
+  });
+  if (!anggota) throw AppError.forbidden();
+
+  const pertanyaan = samarkanNomorIdentitas(pesan);
+  const mulai = Date.now();
+  const ai = await callAiService('/api/v1/assistant/chat', {
+    message: pertanyaan,
+    // Riwayat di ai-service disimpan per user_id: satu sesi obrolan satu anggota, tidak pernah dibagi.
+    user_id: `ag${anggota.id}-${sesi_id}`,
+    transaction_context: await konteksTransaksi(penggunaId, anggota.id),
+  });
+  const latensi = Date.now() - mulai;
+
+  if (typeof ai?.reply !== 'string' || !ai.reply.trim()) {
+    return {
+      percakapan_id: null,
+      jawaban: JAWABAN_SIBUK,
+      intent: null,
+      sumber: [],
+      fallback: true,
+    };
+  }
+
+  const intent = intentResmi(ai.intent);
+  const jawaban = samarkanNomorIdentitas(ai.reply.trim());
+  const simpan = await prisma.percakapanAsisten.create({
+    data: {
+      sesi_id,
+      anggota_id: anggota.id,
+      pertanyaan,
+      jawaban,
+      intent,
+      // shortcut: ai-service belum mengirim tingkat keyakinan, jadi 0; isi bila kontraknya menambah.
+      keyakinan: 0,
+      sumber: String(ai.source ?? ''),
+      status: 'ok',
+      latensi_ms: latensi,
+    },
+    select: { id: true },
+  });
+  // `source` dari ai-service adalah nama jalur internal (mis. rag_gemini), bukan sumber untuk anggota.
+  return { percakapan_id: simpan.id, jawaban, intent, sumber: [], fallback: false };
+}
+
+/**
+ * Anggota menekan "Teruskan ke Pengurus" pada jawaban keluhan (keputusan review #47: eskalasi
+ * hanya dengan persetujuan anggota). Aman ditekan ulang.
+ * @param {number} penggunaId
+ * @param {number} percakapanId
+ * @throws {AppError} 404 bila percakapan bukan miliknya atau bukan keluhan
+ */
+export async function teruskanKeluhan(penggunaId, percakapanId) {
+  const percakapan = await prisma.percakapanAsisten.findFirst({
+    where: { id: percakapanId, intent: 'keluhan', anggota: { pengguna_id: penggunaId } },
+    select: { id: true, pertanyaan: true },
+  });
+  if (!percakapan) throw AppError.notFound('Keluhan tidak ditemukan.');
+  return prisma.$transaction((tx) => buatEskalasi(tx, percakapan.id, percakapan.pertanyaan));
+}
