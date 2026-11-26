@@ -1,20 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Bell,
-  CheckCheck,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  Inbox,
-  ReceiptText,
-} from 'lucide-react';
+import { CheckCheck, ChevronRight } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { tandaiDibaca, tandaiSemuaDibaca } from '@/api/notifikasi';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
+import { gaya } from './gaya';
 import { useNotifikasi } from './useNotifikasi';
 
 /**
@@ -31,19 +23,6 @@ const TAB = [
 /** Awalan jenis menentukan tab; selain pengajuan & pendaftaran termasuk Gadai. */
 const tabDari = ({ jenis }) =>
   ['pengajuan', 'pendaftaran'].find((t) => jenis.startsWith(`${t}_`)) ?? 'gadai';
-
-/** Ikon & warna per jenis. */
-function gaya({ jenis }) {
-  if (jenis.endsWith('_ditolak')) return [CircleAlert, 'text-destructive'];
-  if (jenis === 'pengajuan_kedaluwarsa') return [CircleAlert, 'text-muted-foreground'];
-  if (jenis === 'jatuh_tempo') return [Clock, 'text-warning'];
-  if (jenis === 'pengajuan_diterima') return [Inbox, 'text-violet-600'];
-  if (['pembayaran_tercatat', 'bukti_transfer'].includes(jenis))
-    return [ReceiptText, 'text-blue-600'];
-  if (['gadai_aktif', 'gadai_ditebus', 'pendaftaran_diterima'].includes(jenis))
-    return [CircleCheck, 'text-success'];
-  return [Bell, 'text-muted-foreground'];
-}
 
 const hariWib = (d) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(d));
