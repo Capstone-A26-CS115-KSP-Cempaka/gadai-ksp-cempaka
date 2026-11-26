@@ -1,3 +1,4 @@
+import hashlib
 import os
 import re
 import time
@@ -103,12 +104,14 @@ class KSPAssistant:
             return
 
         docs = [c["konten"] for c in self.knowledge_chunks]
+        docs_hash = hashlib.sha256("\n---\n".join(docs).encode("utf-8")).hexdigest()
         vectors = None
 
         if CACHE_PATH.exists():
             try:
                 cached = np.load(CACHE_PATH)
-                if len(cached["vectors"]) == len(docs):
+                cached_hash = str(cached["docs_hash"]) if "docs_hash" in cached else ""
+                if len(cached["vectors"]) == len(docs) and cached_hash == docs_hash:
                     vectors = cached["vectors"].astype("float32")
             except Exception:
                 vectors = None
@@ -116,7 +119,11 @@ class KSPAssistant:
         if vectors is None:
             vectors = self._embed_texts(docs)
             if vectors is not None:
-                np.savez_compressed(CACHE_PATH, vectors=vectors)
+                np.savez_compressed(
+                    CACHE_PATH,
+                    vectors=vectors,
+                    docs_hash=np.array(docs_hash),
+                )
 
         if vectors is not None:
             dim = vectors.shape[1]
@@ -171,40 +178,39 @@ class KSPAssistant:
         has_transaction_context: bool = False,
     ) -> str:
         """Klasifikasi intent dengan aturan pengaman keluhan, transaksi pribadi, dan simulasi."""
-        raw_lower = user_message.strip().lower()
         cleaned = clean_text(user_message)
         intent = self.intent_model.predict([cleaned])[0]
 
-        # 1. Deteksi kalimat tanya hipotetis/aturan (misal: "Apa yang terjadi kalau...", "Kalau gagal bayar...")
-        is_hypothetical_question = (
-            raw_lower.endswith("?")
-            or any(
-                re.search(pat, cleaned)
-                for pat in [
-                    r"\bapa\s+yang\s+terjadi\b",
-                    r"\b(?:kalau|kalo|jika|misal|misalnya|seandainya)\b",
-                    r"\b(?:bagaimana|gimana)\s+(?:kalau|kalo|jika|bila)\b",
-                ]
+        # 1. Deteksi kalimat pengandaian/hipotetis HANYA dari kata pengandaian (bukan dari '?')
+        is_hypothetical_question = bool(
+            re.search(
+                r"\b(?:kalau|kalo|jika|misal|misalnya|seandainya|apa\s+yang\s+terjadi)\b",
+                cleaned,
             )
         )
 
         # Aturan pengaman keluhan eksplisit (selalu keluhan)
         explicit_complaint_patterns = [
             r"\b(?:udah|sudah)\s+(?:transfer|tf|bayar|lunas).*(?:belum\s+berubah|masih\s+belum|belum\s+masuk|belum\s+tercatat|nyangkut|pending)\b",
+            r"\b(?:sudah|udah)\s+bayar.*(?:masih\s+dibilang\s+nunggak|belum\s+lunas)\b",
             r"\bstatus\s+(?:masih\s+)?belum\s+berubah\b",
-            r"\b(?:komplain|keluhan|kecewa|salah\s+hitung|tagihan\s+salah|bunga\s+salah)\b",
+            r"\b(?:komplain|keluhan|kecewa|salah\s+hitung|tagihan\s+salah|bunga\s+salah|bukti\s+transfer.*ditolak|lama\s+banget\s+balas)\b",
         ]
         if any(re.search(pat, cleaned) for pat in explicit_complaint_patterns):
             return "keluhan"
 
-       # Kata ambigu (error, gagal bayar, tidak sesuai) -> hanya keluhan jika BUKAN kalimat tanya hipotetis
+        # Kata ambigu (error, gagal bayar, tidak sesuai) -> keluhan jika BUKAN kalimat pengandaian
         ambiguous_complaint_pattern = r"\b(?:error|gagal\s+bayar|tidak\s+sesuai)\b"
         if not is_hypothetical_question and re.search(ambiguous_complaint_pattern, cleaned):
             return "keluhan"
-        
-        # Cegah model ML memprediksi 'keluhan' pada kalimat tanya hipotetis
+
+        # Cegah model ML memprediksi 'keluhan' HANYA jika ada kata pengandaian eksplisit
         if intent == "keluhan" and is_hypothetical_question:
             intent = "cara_tebus" if any(k in cleaned for k in ["nebus", "tebus"]) else "ketentuan_gadai"
+
+        # Cegah 'cara_tebus' terpicu pada pertanyaan kendala umum tanpa kata tebus/pelunasan
+        if intent == "cara_tebus" and not any(k in cleaned for k in ["nebus", "tebus", "pelunasan", "lunas"]):
+            intent = "ketentuan_gadai"
 
         # 2. Deteksi pertanyaan tebus/tagihan milik pribadi -> arahkan ke status_transaksi
         is_personal_query = bool(re.search(r"\b(?:saya|aku|punyaku|milik\s+saya)\b", cleaned))
@@ -250,6 +256,8 @@ class KSPAssistant:
                 nominals.append(val)
         return nominals
 
+    # TODO: Persentase taksiran barang (85/80/75/70) dan suku bunga 2% masih hardcoded sebagai fallback.
+    # Ke depannya backend akan mengirimkan konfigurasi persentase & bunga dinamis melalui transaction_context.
     def _match_item_category(self, text: str) -> tuple[float, str] | None:
         """Mencocokkan kategori barang secara eksplisit pada teks tertentu."""
         t = text.lower()
@@ -299,30 +307,33 @@ class KSPAssistant:
         pct, item_label = self._detect_item_pct(user_message, history_text, use_history=from_history)
         pct_int = int(round(pct * 100))
 
+        # TODO: Suku bunga 0.02 (2%/bulan) di bawah ini masih default statis; sinkronkan dengan nilai dari backend jika tersedia.
+        monthly_rate = 0.02
+
         lines = ["HASIL KALKULATOR PASTI (WAJIB TAMPILKAN ANGKA INI):"]
 
         if len(nominals) >= 2:
             total_taksiran = sum(nominals)
             total_max_loan = total_taksiran * pct
-            total_bunga_max = total_max_loan * 0.02
-            total_bunga_pokok = total_taksiran * 0.02
+            total_bunga_max = total_max_loan * monthly_rate
+            total_bunga_pokok = total_taksiran * monthly_rate
             lines.append(f"- Nasabah menyebut {len(nominals)} barang dengan nominal: {', '.join(format_rupiah(n) for n in nominals)} (Total: {format_rupiah(total_taksiran)}).")
             lines.append(f"- Catatan: 1 transaksi gadai hanya untuk 1 barang, jadi dibuat {len(nominals)} transaksi terpisah.")
             lines.append(f"- Jika nominal tersebut adalah **Nilai Taksiran** ({pct_int}% — {item_label}):")
             for idx, n in enumerate(nominals, 1):
                 mx = n * pct
-                lines.append(f"  * Barang {idx} (taksiran {format_rupiah(n)}): pinjaman maks ({pct_int}%) = {format_rupiah(mx)}, bunga 2%/bln = {format_rupiah(mx * 0.02)}/bulan.")
+                lines.append(f"  * Barang {idx} (taksiran {format_rupiah(n)}): pinjaman maks ({pct_int}%) = {format_rupiah(mx)}, bunga 2%/bln = {format_rupiah(mx * monthly_rate)}/bulan.")
             lines.append(f"  * Gabungan seluruh barang (pinjaman maksimal {pct_int}%): total pinjaman {format_rupiah(total_max_loan)}, total bunga = {format_rupiah(total_bunga_max)}/bulan.")
             lines.append(f"- Jika nominal tersebut adalah **Pokok Pinjaman yang disetujui**: total pokok {format_rupiah(total_taksiran)}, total bunga 2%/bln = {format_rupiah(total_bunga_pokok)}/bulan.")
         else:
             nominal = nominals[0]
             max_loan = nominal * pct
             min_loan = max_loan * 0.90
-            bunga_pokok = nominal * 0.02
+            bunga_pokok = nominal * monthly_rate
             total_bunga_pokok = bunga_pokok * bulan
             tebus_pokok = nominal + total_bunga_pokok
 
-            bunga_max = max_loan * 0.02
+            bunga_max = max_loan * monthly_rate
             total_bunga_max = bunga_max * bulan
             tebus_max = max_loan + total_bunga_max
 

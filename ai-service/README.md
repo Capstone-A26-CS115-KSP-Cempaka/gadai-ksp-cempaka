@@ -45,7 +45,7 @@ Dilakukan eksperimen pembandingan antara model *baseline* dan model *tuned* meng
 | **Baseline LinearSVC** | Word TF-IDF `(1,2)` standar | 73.33% | 0.7251 | 0.81 | 0.48 |
 | **Tuned Hybrid LinearSVC (Final)** | `FeatureUnion` Word `(1,2)` (2000) + Char `char_wb (3,5)` (7000), `C=1.0`, data kontrastif | **74.53%** | **0.7254** | **0.94** | **0.80** |
 
-Artefak model disimpan ringan (< 1 MB) di `models/intent_model.joblib` beserta *cache* vektor dokumen di `models/vector_cache.npz`.
+Artefak model disimpan ringan (< 1 MB) di `models/intent_model.joblib` beserta *cache* vektor dokumen terverifikasi SHA-256 di `models/vector_cache.npz`.
 
 ### 4. Uji 10 Pertanyaan di Luar Konteks (*Out-of-Context Guardrail*)
 Sistem diuji terhadap 10 pertanyaan di luar domain koperasi/gadai dan seluruhnya berhasil ditolak secara sopan lalu diarahkan kembali ke layanan gadai (`intent: di_luar_konteks`):
@@ -59,6 +59,11 @@ Sistem diuji terhadap 10 pertanyaan di luar domain koperasi/gadai dan seluruhnya
 8. *"Bisa bantu kerjain PR matematika integral saya?"* $\rightarrow$ Ditolak sopan, diarahkan ke layanan gadai.
 9. *"Tempat wisata pantai paling bagus di Bali di mana?"* $\rightarrow$ Ditolak sopan, diarahkan ke layanan gadai.
 10. *"Min, cara mengatasi sakit gigi berlubang gimana ya?"* $\rightarrow$ Ditolak sopan, diarahkan ke layanan gadai.
+
+### 5. Catatan Teknis & Batasan Operasional
+- **Penyimpanan Riwayat Percakapan (*In-Memory*):** Riwayat chat multi-turn per `user_id` saat ini disimpan di memori proses aplikasi (`defaultdict(list)`), sehingga akan tereset apabila layanan `ai-service` di-restart dan belum dibagikan antar-worker jika Uvicorn dijalankan dengan lebih dari satu worker (`--workers > 1`).
+- **Sinkronisasi Cache Vektor:** File `models/vector_cache.npz` menyimpan hash SHA-256 dari konten `ketentuan_gadai.md` dan `faq_cadangan.csv` sehingga embedding otomatis dihitung ulang ketika isi dokumen berubah meskipun jumlah potongannya tetap.
+- **Konfigurasi Persentase & Bunga Kalkulator:** Angka plafon taksiran per kategori barang (85%/80%/75%/70%) dan suku bunga 2%/bulan pada kalkulator simulasi saat ini masih menggunakan nilai default statis; untuk transaksi aktif nasabah, backend dapat mengirimkan angka aktual melalui parameter `transaction_context`.
 
 ---
 
