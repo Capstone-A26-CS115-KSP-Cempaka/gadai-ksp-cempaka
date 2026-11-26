@@ -1,15 +1,32 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.js';
-import { getRingkasan as getDasborPemilik, getTransaksiPemantauan } from './ringkasan.controller.js';
+import { validate } from '../../middlewares/validate.js';
+import {
+  getRingkasan as getDasborPemilik,
+  getTransaksiPemantauan,
+} from './ringkasan.controller.js';
 import { getRingkasan } from './ringkasan.peringatan.js';
+import { transaksiPemantauanQuery } from './ringkasan.validation.js';
 
+/**
+ * Modul: ringkasan
+ * Penanggung jawab (Project Plan): Atfal; Hafizh (peringatan beranda pengurus, FR-20)
+ *
+ * Endpoint:
+ *   GET /api/v1/ringkasan            (pengurus, pemilik) -> { data: { peringatan } }
+ *   GET /api/v1/ringkasan/pemilik    (pemilik)           -> { data: { jumlah_gadai_aktif, ... } }
+ *   GET /api/v1/ringkasan/transaksi  (pemilik)           -> { data: [...], meta: { page, limit, total } }
+ */
 const router = Router();
 
-// Endpoint peringatan beranda Pengurus & Pemilik (FR-20 - Hafizh)
 router.get('/', requireAuth, requireRole('pengurus', 'pemilik'), getRingkasan);
-
-// Endpoint dasbor ringkasan & daftar transaksi Pemilik mode baca saja (FR-22 - Atfal)
 router.get('/pemilik', requireAuth, requireRole('pemilik'), getDasborPemilik);
-router.get('/transaksi', requireAuth, requireRole('pemilik'), getTransaksiPemantauan);
+router.get(
+  '/transaksi',
+  requireAuth,
+  requireRole('pemilik'),
+  validate({ query: transaksiPemantauanQuery }),
+  getTransaksiPemantauan,
+);
 
 export default router;

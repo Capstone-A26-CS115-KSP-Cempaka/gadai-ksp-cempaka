@@ -3,7 +3,7 @@ import { getDaftarTransaksiPemantauan, getRingkasanDasbor } from './ringkasan.se
 export async function getRingkasan(_req, res, next) {
   try {
     const data = await getRingkasanDasbor();
-    res.json(data);
+    res.json({ data });
   } catch (err) {
     next(err);
   }
@@ -11,8 +11,8 @@ export async function getRingkasan(_req, res, next) {
 
 export async function getTransaksiPemantauan(req, res, next) {
   try {
-    const data = await getDaftarTransaksiPemantauan({ status: req.query.status });
-    res.json({ data });
+    const hasil = await getDaftarTransaksiPemantauan(req.query);
+    res.json({ data: hasil.items, meta: hasil.meta });
   } catch (err) {
     next(err);
   }

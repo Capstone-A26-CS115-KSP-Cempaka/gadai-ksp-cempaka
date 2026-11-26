@@ -1,43 +1,70 @@
 import { useEffect, useState } from 'react';
-import { Eye, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, ShieldCheck } from 'lucide-react';
 import { ambilTransaksiPemantauan } from '@/api/ringkasan';
 import { Alert } from '@/components/ui/alert';
 import { Card } from '@/components/ui/card';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 
 const LABEL_STATUS = {
-  aktif: { teks: 'Aktif', kelas: 'bg-emerald-100 text-emerald-800' },
+  gadai_aktif: { teks: 'Gadai Aktif', kelas: 'bg-emerald-100 text-emerald-800' },
   menunggak: { teks: 'Menunggak', kelas: 'bg-rose-100 text-rose-800' },
-  tebus: { teks: 'Ditebus', kelas: 'bg-slate-100 text-slate-700' },
-  lelang: { teks: 'Siap Lelang', kelas: 'bg-amber-100 text-amber-800' },
+  ditebus: { teks: 'Sudah Ditebus', kelas: 'bg-slate-100 text-slate-700' },
+  dilelang: { teks: 'Sudah Dilelang', kelas: 'bg-amber-100 text-amber-800' },
 };
+
+const TAB_FILTER = [
+  { nilai: 'semua', label: 'Semua Status' },
+  { nilai: 'gadai_aktif', label: 'Gadai Aktif' },
+  { nilai: 'menunggak', label: 'Menunggak' },
+  { nilai: 'ditebus', label: 'Sudah Ditebus' },
+  { nilai: 'dilelang', label: 'Sudah Dilelang' },
+];
 
 export function TransaksiPemantauanPage() {
   const [filterStatus, setFilterStatus] = useState('semua');
+  const [halaman, setHalaman] = useState(1);
   const [daftar, setDaftar] = useState([]);
+  const [meta, setMeta] = useState({ page: 1, limit: 20, total: 0, total_halaman: 1 });
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState('');
 
   useEffect(() => {
     let aktif = true;
-    setMemuat(true);
-    setGalat('');
 
-    ambilTransaksiPemantauan(filterStatus)
-      .then((res) => {
-        if (aktif) setDaftar(res);
-      })
-      .catch((err) => {
-        if (aktif) setGalat(err.message || 'Gagal memuat daftar transaksi & pemantauan.');
-      })
-      .finally(() => {
-        if (aktif) setMemuat(false);
-      });
+    async function muatData() {
+      setMemuat(true);
+      setGalat('');
+      try {
+        const res = await ambilTransaksiPemantauan({
+          status: filterStatus,
+          page: halaman,
+          limit: 20,
+        });
+        if (aktif) {
+          setDaftar(res.items);
+          setMeta(res.meta);
+        }
+      } catch (err) {
+        if (aktif) {
+          setGalat(err.message || 'Gagal memuat daftar transaksi & pemantauan.');
+        }
+      } finally {
+        if (aktif) {
+          setMemuat(false);
+        }
+      }
+    }
 
+    muatData();
     return () => {
       aktif = false;
     };
-  }, [filterStatus]);
+  }, [filterStatus, halaman]);
+
+  const gantiFilter = (nilaiBaru) => {
+    setFilterStatus(nilaiBaru);
+    setHalaman(1);
+  };
 
   return (
     <section className="space-y-6">
@@ -66,17 +93,11 @@ export function TransaksiPemantauanPage() {
 
       {/* Filter Status Pemantauan */}
       <div className="flex flex-wrap gap-2">
-        {[
-          { nilai: 'semua', label: 'Semua Status' },
-          { nilai: 'aktif', label: 'Aktif' },
-          { nilai: 'menunggak', label: 'Menunggak' },
-          { nilai: 'lelang', label: 'Siap Lelang' },
-          { nilai: 'tebus', label: 'Sudah Ditebus' },
-        ].map((tab) => (
+        {TAB_FILTER.map((tab) => (
           <button
             key={tab.nilai}
             type="button"
-            onClick={() => setFilterStatus(tab.nilai)}
+            onClick={() => gantiFilter(tab.nilai)}
             className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
               filterStatus === tab.nilai
                 ? 'border-primary bg-primary text-primary-foreground'
@@ -120,7 +141,9 @@ export function TransaksiPemantauanPage() {
                 </tr>
               ) : (
                 daftar.map((trx) => {
-                  const badge = LABEL_STATUS[trx.status] ?? {
+                  const kunciStatus =
+                    trx.penanda_pemantauan === 'menunggak' ? 'menunggak' : trx.status;
+                  const badge = LABEL_STATUS[kunciStatus] ?? {
                     teks: trx.status,
                     kelas: 'bg-slate-100 text-slate-700',
                   };
@@ -157,6 +180,34 @@ export function TransaksiPemantauanPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Navigasi Halaman */}
+        <div className="flex flex-col items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground sm:flex-row">
+          <span>
+            Menampilkan {daftar.length} dari {meta.total} transaksi (Halaman {meta.page} dari{' '}
+            {meta.total_halaman})
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={memuat || halaman <= 1}
+              onClick={() => setHalaman((h) => Math.max(1, h - 1))}
+              className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-medium text-foreground hover:bg-muted disabled:opacity-50"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Sebelumnya
+            </button>
+            <button
+              type="button"
+              disabled={memuat || halaman >= meta.total_halaman}
+              onClick={() => setHalaman((h) => Math.min(meta.total_halaman, h + 1))}
+              className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-medium text-foreground hover:bg-muted disabled:opacity-50"
+            >
+              Berikutnya
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </Card>
     </section>
