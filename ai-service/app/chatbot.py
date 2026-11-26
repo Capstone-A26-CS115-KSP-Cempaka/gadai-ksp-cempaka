@@ -164,20 +164,56 @@ class KSPAssistant:
 
         return "\n\n---\n\n".join(hasil) if hasil else self.knowledge_chunks[0]["konten"]
 
-    def classify_intent(self, user_message: str, user_id: str | None = None) -> str:
-        """Klasifikasi intent dengan aturan pengaman untuk keluhan pembayaran/status dan simulasi."""
+    def classify_intent(
+        self,
+        user_message: str,
+        user_id: str | None = None,
+        has_transaction_context: bool = False,
+    ) -> str:
+        """Klasifikasi intent dengan aturan pengaman keluhan, transaksi pribadi, dan simulasi."""
+        raw_lower = user_message.strip().lower()
         cleaned = clean_text(user_message)
         intent = self.intent_model.predict([cleaned])[0]
 
-        # Aturan pengaman: keluhan pembayaran / status belum berubah / kendala sistem
-        complaint_patterns = [
+        # 1. Deteksi kalimat tanya hipotetis/aturan (misal: "Apa yang terjadi kalau...", "Kalau gagal bayar...")
+        is_hypothetical_question = (
+            raw_lower.endswith("?")
+            or any(
+                re.search(pat, cleaned)
+                for pat in [
+                    r"\bapa\s+yang\s+terjadi\b",
+                    r"\b(?:kalau|kalo|jika|misal|misalnya|seandainya)\b",
+                    r"\b(?:bagaimana|gimana)\s+(?:kalau|kalo|jika|bila)\b",
+                ]
+            )
+        )
+
+        # Aturan pengaman keluhan eksplisit (selalu keluhan)
+        explicit_complaint_patterns = [
             r"\b(?:udah|sudah)\s+(?:transfer|tf|bayar|lunas).*(?:belum\s+berubah|masih\s+belum|belum\s+masuk|belum\s+tercatat|nyangkut|pending)\b",
             r"\bstatus\s+(?:masih\s+)?belum\s+berubah\b",
-            r"\b(?:komplain|keluhan|kecewa|error|gagal\s+bayar|salah\s+hitung|tagihan\s+salah|bunga\s+salah|tidak\s+sesuai)\b",
+            r"\b(?:komplain|keluhan|kecewa|salah\s+hitung|tagihan\s+salah|bunga\s+salah)\b",
         ]
-        if any(re.search(pat, cleaned) for pat in complaint_patterns):
+        if any(re.search(pat, cleaned) for pat in explicit_complaint_patterns):
             return "keluhan"
 
+       # Kata ambigu (error, gagal bayar, tidak sesuai) -> hanya keluhan jika BUKAN kalimat tanya hipotetis
+        ambiguous_complaint_pattern = r"\b(?:error|gagal\s+bayar|tidak\s+sesuai)\b"
+        if not is_hypothetical_question and re.search(ambiguous_complaint_pattern, cleaned):
+            return "keluhan"
+        
+        # Cegah model ML memprediksi 'keluhan' pada kalimat tanya hipotetis
+        if intent == "keluhan" and is_hypothetical_question:
+            intent = "cara_tebus" if any(k in cleaned for k in ["nebus", "tebus"]) else "ketentuan_gadai"
+
+        # 2. Deteksi pertanyaan tebus/tagihan milik pribadi -> arahkan ke status_transaksi
+        is_personal_query = bool(re.search(r"\b(?:saya|aku|punyaku|milik\s+saya)\b", cleaned))
+        is_tebus_or_bill = any(k in cleaned for k in ["nebus", "tebus", "biaya tebus", "tagihan", "pelunasan"])
+
+        if is_personal_query and is_tebus_or_bill and has_transaction_context:
+            return "status_transaksi"
+
+        # 3. Aturan simulasi / aturan umum (hanya jika BUKAN pertanyaan transaksi pribadi)
         is_simulation_or_rules = any(
             kw in cleaned
             for kw in [
@@ -186,9 +222,10 @@ class KSPAssistant:
                 "nebus", "tebus", "biaya tebus", "bulan ke"
             ]
         )
-        if intent == "status_transaksi" and is_simulation_or_rules:
+        if intent == "status_transaksi" and is_simulation_or_rules and not is_personal_query:
             return "cara_tebus" if any(k in cleaned for k in ["nebus", "tebus"]) else "ketentuan_gadai"
 
+        # 4. Follow-up pendek
         if (
             user_id
             and len(cleaned.split()) <= 6
@@ -396,9 +433,14 @@ class KSPAssistant:
         user_id = str(user_id).strip()
         history_text = self._format_history(user_id)
         cleaned = clean_text(user_message)
+        has_tx_ctx = bool(transaction_context and str(transaction_context).strip())
 
-        # 1. Klasifikasi Intent (termasuk aturan pengaman keluhan pembayaran & simulasi)
-        intent = self.classify_intent(user_message, user_id=user_id)
+        # 1. Klasifikasi Intent (termasuk aturan pengaman keluhan, transaksi pribadi, & simulasi)
+        intent = self.classify_intent(
+            user_message,
+            user_id=user_id,
+            has_transaction_context=has_tx_ctx,
+        )
 
         # 2. Jalur Guardrail Out-of-Context
         if intent == "di_luar_konteks":
@@ -461,7 +503,7 @@ ATURAN WAJIB:
 
         # 4. Jalur Cek Status Transaksi (mendukung transaction_context real-time dari backend)
         if intent == "status_transaksi":
-            if transaction_context:
+            if has_tx_ctx:
                 tx_prompt = f"""Kamu adalah CS KSP Cempaka Charta Sejahtera. Jelaskan status transaksi nasabah di bawah ini dengan bahasa sehari-hari yang ramah dan jelas.
 DATA TRANSAKSI NASABAH:
 {transaction_context}
