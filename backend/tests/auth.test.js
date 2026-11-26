@@ -143,6 +143,34 @@ describe('POST /api/v1/auth/login', () => {
   });
 });
 
+describe('GET /api/v1/auth/saya', () => {
+  it('anggota mendapat data profil dengan NIK tersamar saja', async () => {
+    const token = `Bearer ${jwt.sign({ id: 3, peran: 'anggota', status_akun: 'aktif' }, env.jwtSecret)}`;
+    db.pengguna.findUnique.mockResolvedValue({
+      id: 3,
+      username: 'anggota01',
+      peran: 'anggota',
+      anggota: {
+        kode_anggota: 'AG-0118',
+        nama_sesuai_ktp: 'Budi Santoso',
+        status_akun: 'aktif',
+        nik_tersamar: '3201********0118',
+        alamat: 'Jl. Melati No. 8 (DATA CONTOH)',
+        nomor_telepon: '081234567890',
+      },
+    });
+
+    const res = await request(app).get('/api/v1/auth/saya').set('Authorization', token);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.anggota).toMatchObject({ nik_tersamar: '3201********0118' });
+    const pilih = db.pengguna.findUnique.mock.calls[0][0].select.anggota.select;
+    expect(pilih).toMatchObject({ nik_tersamar: true, alamat: true, nomor_telepon: true });
+    expect(pilih).not.toHaveProperty('nik_hmac');
+    expect(pilih).not.toHaveProperty('ktp_berkas_id');
+  });
+});
+
 describe('PATCH /api/v1/auth/kata-sandi', () => {
   it('ubah sandi dengan kata sandi lama yang salah mengembalikan 400', async () => {
     const token = `Bearer ${jwt.sign({ id: 3, peran: 'anggota', status_akun: 'aktif' }, env.jwtSecret)}`;

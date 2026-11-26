@@ -115,6 +115,11 @@ paths:
                   nama_sesuai_ktp: Budi Santoso
                   status_akun: aktif
                   alasan_tolak: null
+                  nik_tersamar: '3201********0118'
+                  alamat: Jl. Melati No. 8, Mejayan (DATA CONTOH)
+                  nomor_telepon: '081234567890'
+                  diverifikasi_pada: '2024-05-14T03:00:00.000Z'
+                  dibuat_pada: '2024-05-10T03:00:00.000Z'
         '401':
           description: 'BELUM_MASUK: Token tidak ada atau kedaluwarsa'
           content:
