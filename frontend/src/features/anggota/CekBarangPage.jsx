@@ -148,7 +148,7 @@ function PanelBarang({ barang, ketentuan }) {
       aria-labelledby="judul-barang"
     >
       <div>
-        <h2 id="judul-barang" className="font-heading text-xl font-bold break-words">
+        <h2 id="judul-barang" className="font-heading text-xl font-bold wrap-break-word">
           {namaLengkap(merek, model)}
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -206,7 +206,7 @@ function PanelBarang({ barang, ketentuan }) {
             <p className="text-sm text-white/80">Perkiraan pinjaman yang bisa Anda ajukan</p>
             {hasil ? (
               <>
-                <p className="mt-1 font-heading text-2xl font-bold break-words text-primary">
+                <p className="mt-1 font-heading text-2xl font-bold wrap-break-word text-primary">
                   {formatRupiah(hasil.pinjaman_min)} – {formatRupiah(hasil.pinjaman_maks)}
                 </p>
                 <p className="text-sm text-white/80">
@@ -387,7 +387,7 @@ export function CekBarangPage() {
                 {/* Daftar sempit (ponsel, atau laptop kecil dengan panel di samping): kisaran turun ke bawah nama. */}
                 <span className="flex min-w-0 flex-1 flex-col gap-2 @md:flex-row @md:items-center">
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold break-words">
+                    <span className="block font-semibold wrap-break-word">
                       {b.model ? namaLengkap(b.merek, b.model) : b.merek.nama}
                       {kata && (
                         <span className="font-normal text-muted-foreground"> · {b.jenis.nama}</span>
