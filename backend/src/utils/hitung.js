@@ -1,5 +1,6 @@
 /**
  * Rumus perhitungan gadai (BR-01, BR-02, BR-03, BR-05, BR-31). Semua uang rupiah bulat.
+ * Bunga dan faktor selalu dikirim pemanggil dari parameter (FR-05) atau snapshot, tanpa nilai bawaan.
  * Persen/faktor diubah ke bilangan bulat per 10.000 agar tidak ada galat pecahan
  * (mis. 4.400.000 × 0,9 = 3.960.000,0000000005).
  */
@@ -17,10 +18,10 @@ export const pinjamanMaks = (nilaiTaksiran, persen) =>
   Math.floor(kali(nilaiTaksiran, persen / 100));
 
 /** BR-01: min = faktor × maks (bulat ke atas). */
-export const pinjamanMin = (maks, faktorMin = 0.9) => Math.ceil(kali(maks, faktorMin));
+export const pinjamanMin = (maks, faktorMin) => Math.ceil(kali(maks, faktorMin));
 
-/** BR-02: bunga per bulan = pinjaman × bunga persen (default 2%). */
-export const bungaBulanan = (pinjaman, bungaPersen = 2) =>
+/** BR-02: bunga per bulan = pinjaman × bunga persen. */
+export const bungaBulanan = (pinjaman, bungaPersen) =>
   Math.round(kali(pinjaman, bungaPersen / 100));
 
 /** BR-31: saran = acuan × jumlah × faktor grade × persen jenis (bulat ke bawah). */
@@ -50,11 +51,15 @@ export function bulanBerjalan(tanggalGadai, hari) {
   return n;
 }
 
+/** Bulan yang jatuh temponya sudah lewat tetapi belum dibayar (dasar penanda tunggakan, FR-18). */
+export const bulanTertunggak = (tanggalGadai, bulanTerbayar, hari) =>
+  Math.max(0, bulanBerjalan(tanggalGadai, hari) - 1 - bulanTerbayar);
+
 /**
  * BR-05: pokok + bunga penuh semua bulan belum dibayar sampai bulan berjalan
  * (tanpa pro-rata, denda, atau admin). Bayar di muka → tidak ada bunga tersisa.
  */
-export function biayaTebus({ pinjaman, bungaPersen = 2, tanggalGadai, hari, bulanTerbayar = 0 }) {
+export function biayaTebus({ pinjaman, bungaPersen, tanggalGadai, hari, bulanTerbayar = 0 }) {
   const tertunggak = Math.max(0, bulanBerjalan(tanggalGadai, hari) - bulanTerbayar);
   return {
     bulan_tertunggak: tertunggak,

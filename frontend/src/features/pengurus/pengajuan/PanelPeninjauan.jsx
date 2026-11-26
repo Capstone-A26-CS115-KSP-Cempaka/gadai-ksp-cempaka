@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Loader2, Printer } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
-import { formatRupiah, formatTanggal } from '@/lib/format';
+import { formatPersen, formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { pill, warna } from '../verifikasi/gaya';
 
@@ -12,8 +12,11 @@ const masukan =
 /**
  * FR-36: cek fisik di kantor (pengajuan Diterima) → Simpan membuat transaksi GD, atau Tolak.
  * Setelah tersimpan menampilkan ringkasan siap cetak.
+ * Gadai langsung (FR-06) memakai panel yang sama dengan `simpan` sendiri dan tanpa Tolak.
+ * @param {{ pengajuan: { kode?: string, pinjaman_diminta: number, pinjaman_min: number, pinjaman_maks: number },
+ *   onSelesai: Function, simpan?: (body: object) => Promise<{ transaksi: object|null }>, bisaTolak?: boolean }} p
  */
-export function PanelPeninjauan({ pengajuan, onSelesai }) {
+export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true }) {
   const [pinjaman, setPinjaman] = useState(String(pengajuan.pinjaman_diminta));
   const [lokasi, setLokasi] = useState('');
   const [grade, setGrade] = useState('A');
@@ -26,13 +29,17 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
 
   const nominal = Number(pinjaman.replace(/\D/g, ''));
   const diAtasMaks = nominal > pengajuan.pinjaman_maks;
-  const bisaSimpan = nominal > 0 && lokasi.trim() && (!diAtasMaks || konfirmasi);
+  // Pengajuan online: tidak boleh melebihi yang diminta anggota (back-end menolak dengan 400).
+  const lewatDiminta = !simpan && nominal > pengajuan.pinjaman_diminta;
+  const bisaSimpan = nominal > 0 && lokasi.trim() && !lewatDiminta && (!diAtasMaks || konfirmasi);
 
   async function kirim(body) {
     setProses(true);
     setGalat('');
     try {
-      const { data } = await api.post(`/pengajuan/${pengajuan.kode}/peninjauan`, body);
+      const data = simpan
+        ? await simpan(body)
+        : (await api.post(`/pengajuan/${pengajuan.kode}/peninjauan`, body)).data;
       if (data.transaksi) setHasil(data.transaksi);
       onSelesai(data);
     } catch (e) {
@@ -45,12 +52,15 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
   if (hasil) {
     const baris = [
       ['Kode transaksi', hasil.kode],
+      ...(hasil.anggota
+        ? [['Anggota', `${hasil.anggota.nama} · ${hasil.anggota.kode_anggota}`]]
+        : []),
       ['Kode verifikasi', hasil.kode_verifikasi],
       ['Barang', hasil.nama_barang],
       ['Grade kondisi', hasil.grade_kondisi],
       ['Lokasi barang', hasil.lokasi_barang],
       ['Pinjaman disetujui', formatRupiah(hasil.pinjaman_disetujui)],
-      [`Bunga ${hasil.bunga_persen}% / bulan`, formatRupiah(hasil.bunga_per_bulan)],
+      [`Bunga ${formatPersen(hasil.bunga_persen)} / bulan`, formatRupiah(hasil.bunga_per_bulan)],
       ['Tanggal gadai', formatTanggal(hasil.tanggal_gadai)],
       ['Jatuh tempo pertama', formatTanggal(hasil.jatuh_tempo)],
     ];
@@ -110,8 +120,14 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
               Rentang acuan {formatRupiah(pengajuan.pinjaman_min)} –{' '}
               {formatRupiah(pengajuan.pinjaman_maks)}
             </p>
+            {lewatDiminta && (
+              <p className="text-xs text-destructive">
+                Tidak boleh melebihi yang diminta anggota (
+                {formatRupiah(pengajuan.pinjaman_diminta)}).
+              </p>
+            )}
           </div>
-          {diAtasMaks && (
+          {diAtasMaks && !lewatDiminta && (
             <label className="flex min-h-11 items-start gap-2 rounded-xl bg-[#fff7e6] p-3 text-xs text-[#7a4b00]">
               <input
                 type="checkbox"
@@ -160,10 +176,16 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
 
       {galat && <Alert variant="error">{galat}</Alert>}
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <button onClick={() => setTolak(!tolak)} disabled={proses} className={cn(pill, warna.soft)}>
-          {tolak ? 'Batal' : 'Tolak'}
-        </button>
+      <div className={cn('grid gap-2.5', bisaTolak && 'grid-cols-2')}>
+        {bisaTolak && (
+          <button
+            onClick={() => setTolak(!tolak)}
+            disabled={proses}
+            className={cn(pill, warna.soft)}
+          >
+            {tolak ? 'Batal' : 'Tolak'}
+          </button>
+        )}
         {tolak ? (
           <button
             onClick={() => kirim({ aksi: 'tolak', alasan: alasan.trim() })}

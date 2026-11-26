@@ -10,8 +10,9 @@ import { Modal } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
 import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
 import { kirimPengajuan } from '@/api/pengajuan';
-import { formatRupiah } from '@/lib/format';
+import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { GambarBerkas } from './Gambar';
 import { useJudul } from './useJudul';
 
 /**
@@ -90,8 +91,8 @@ function Penanda({ langkah }) {
 /** Kotak kanan "Ketentuan {jenis}" (A06). */
 function PanelKetentuan({ jenis, ketentuan }) {
   const baris = [
-    jenis && ['Pinjaman maks.', `Maks. ${jenis.persen_pinjaman_maks}% dari taksiran`],
-    ['Bunga', `${ketentuan.bunga_persen}% per bulan`],
+    jenis && ['Pinjaman maks.', `Maks. ${formatPersen(jenis.persen_pinjaman_maks)} dari taksiran`],
+    ['Bunga', `${formatPersen(ketentuan.bunga_persen)} per bulan`],
     ['Masa gadai', `${ketentuan.masa_gadai_bulan} bulan`],
     ['Denda / biaya admin', 'Tidak ada'], // BR-05
   ].filter(Boolean);
@@ -126,14 +127,13 @@ function cekBerkas(berkas, tipe) {
 
 /**
  * Satu kotak foto: kosong = tombol pilih, terisi = pratinjau + tombol hapus.
- * @param {{ no: number, isi: { berkas: File, url: string } | null }} props
- *   url pratinjau dibuat sekali saat foto dipilih, supaya tetap tampil setelah pindah langkah.
+ * @param {{ no: number, isi: File | null }} props
  */
 function SlotFoto({ no, isi, onPilih, onHapus }) {
   if (isi) {
     return (
       <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
-        <img src={isi.url} alt={`Foto ${no}`} className="size-full object-cover" />
+        <GambarBerkas berkas={isi} alt={`Foto ${no}`} className="size-full" />
         <button
           type="button"
           onClick={onHapus}
@@ -329,16 +329,12 @@ export function AjukanGadaiPage() {
     setLangkah(langkah + 1);
   };
 
-  // shortcut: url pratinjau tidak dilepas saat halaman ditutup (hanya 3 gambar, hilang saat tab ditutup).
-  const gantiFoto = (i, baru) => {
-    if (foto[i]) URL.revokeObjectURL(foto[i].url);
-    setFoto((f) => f.map((x, j) => (j === i ? baru : x)));
-  };
+  const gantiFoto = (i, baru) => setFoto((f) => f.map((x, j) => (j === i ? baru : x)));
   const pilihFoto = (i, berkas) => {
     const salah = cekBerkas(berkas, TIPE_FOTO);
     setGalatBerkas(salah);
     if (salah) return;
-    gantiFoto(i, { berkas, url: URL.createObjectURL(berkas) });
+    gantiFoto(i, berkas);
   };
   const tambahDokumen = (daftar) => {
     const baru = [...daftar];
@@ -364,7 +360,7 @@ export function AjukanGadaiPage() {
     fd.append('deskripsi', v.deskripsi.trim());
     fd.append('pinjaman_diminta', angka(v.nominal));
     fd.append('setuju', 'true');
-    foto.forEach((f) => fd.append('foto', f.berkas));
+    foto.forEach((f) => fd.append('foto', f));
     dokumen.forEach((d) => fd.append('dokumen', d));
     setProses(true);
     setGalatKirim(null);
@@ -393,7 +389,7 @@ export function AjukanGadaiPage() {
       <Penanda langkah={langkah} />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-        <form noValidate className="space-y-5 rounded-2xl bg-background p-5">
+        <form noValidate className="min-w-0 space-y-5 rounded-2xl bg-background p-5">
           {/* Langkah 1 tetap terpasang (hanya disembunyikan) supaya isian tidak hilang. */}
           <div className={cn('space-y-5', langkah !== 1 && 'hidden')}>
             <h2 className="font-bold">Jenis barang</h2>
@@ -409,7 +405,7 @@ export function AjukanGadaiPage() {
                 <option value="">Pilih jenis barang</option>
                 {katalog.jenis_barang.map((j) => (
                   <option key={j.id} value={j.id}>
-                    {j.nama} · maks {j.persen_pinjaman_maks}%
+                    {j.nama} · maks {formatPersen(j.persen_pinjaman_maks)}
                   </option>
                 ))}
               </Select>
@@ -581,7 +577,13 @@ export function AjukanGadaiPage() {
                       key={`${d.name}-${i}`}
                       className="flex items-center gap-3 rounded-xl bg-muted px-3 py-2 text-sm"
                     >
-                      <FileText className="size-4 shrink-0 text-success" aria-hidden />
+                      {d.type === 'application/pdf' ? (
+                        <span className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-success/10">
+                          <FileText className="size-5 text-success" aria-hidden />
+                        </span>
+                      ) : (
+                        <GambarBerkas berkas={d} alt={d.name} className="size-16 shrink-0" />
+                      )}
                       <span className="min-w-0 flex-1 truncate">{d.name}</span>
                       <button
                         type="button"
@@ -632,7 +634,7 @@ export function AjukanGadaiPage() {
                 </div>
                 <div className="rounded-xl bg-secondary p-4 text-white">
                   <p className="text-xs text-white/70">
-                    Pinjaman maks. ({jenis.persen_pinjaman_maks}%)
+                    Pinjaman maks. ({formatPersen(jenis.persen_pinjaman_maks)})
                   </p>
                   <p className="mt-1 font-heading text-2xl font-bold text-primary">
                     {formatRupiah(estimasi.pinjaman_maks)}
@@ -707,14 +709,14 @@ export function AjukanGadaiPage() {
 
               <dl className="space-y-3 text-sm">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Bunga per bulan ({bunga}%)</dt>
+                  <dt className="text-muted-foreground">Bunga per bulan ({formatPersen(bunga)})</dt>
                   <dd className="font-semibold">
                     {formatRupiah(Math.round((nominal * bunga) / 100))}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted-foreground">
-                    Total bunga {masa} bulan ({bunga * masa}%)
+                    Total bunga {masa} bulan ({formatPersen(bunga * masa)})
                   </dt>
                   <dd className="font-semibold">
                     {formatRupiah(Math.round((nominal * bunga) / 100) * masa)}

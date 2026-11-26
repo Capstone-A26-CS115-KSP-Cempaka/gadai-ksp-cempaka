@@ -12,9 +12,11 @@ import rekeningKoperasiRoutes from '../../modules/rekening-koperasi/rekening-kop
 import pemantauanRoutes from '../../modules/pemantauan/pemantauan.routes.js';
 import notifikasiRoutes from '../../modules/notifikasi/notifikasi.routes.js';
 import asistenRoutes from '../../modules/asisten/asisten.routes.js';
+import eskalasiRoutes from '../../modules/eskalasi/eskalasi.routes.js';
 import ringkasanRoutes from '../../modules/ringkasan/ringkasan.routes.js';
 import masterDataRoutes from '../../modules/master-data/master-data.routes.js';
 import analitikRoutes from '../../modules/analitik/analitik.routes.js';
+import parameterRoutes from '../../modules/parameter/parameter.routes.js';
 
 // Semua alamat API diawali /api/v1 (lihat src/app.js).
 const router = Router();
@@ -32,9 +34,11 @@ router.use('/rekening-koperasi', rekeningKoperasiRoutes);
 router.use('/pemantauan', pemantauanRoutes);
 router.use('/notifikasi', notifikasiRoutes);
 router.use('/asisten', asistenRoutes);
+router.use('/eskalasi', eskalasiRoutes);
 router.use('/ringkasan', ringkasanRoutes);
 router.use('/master-data', masterDataRoutes);
 router.use('/analitik', analitikRoutes);
+router.use('/parameter', parameterRoutes);
 // Catatan: modul bukti-bayar juga punya alamat di bawah /transaksi/:kode/bukti-bayar.
 // Daftarkan route itu di dalam modul transaksi atau bukti-bayar saat fiturnya dibuat.
 

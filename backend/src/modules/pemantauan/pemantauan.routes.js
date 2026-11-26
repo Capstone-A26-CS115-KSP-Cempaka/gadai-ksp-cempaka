@@ -1,19 +1,26 @@
 import { Router } from 'express';
+import { requireAuth, requireRole } from '../../middlewares/auth.js';
+import { validate } from '../../middlewares/validate.js';
+import { getDaftar } from './pemantauan.controller.js';
+import { daftarQuery } from './pemantauan.service.js';
 
 /**
  * Modul: pemantauan
  * Penanggung jawab (Project Plan): Daniel
  *
- * Endpoint menurut DRAF kontrak API (PRD v2.3):
- *   GET /api/v1/pemantauan?penanda=menunggak  (pengurus, pemilik) + prediksi dari layanan AI/DS
- *
- * Pola file di folder ini:
- *   pemantauan.routes.js      -> daftar alamat + middleware (requireAuth, requireRole, validate)
- *   pemantauan.validation.js  -> skema Joi untuk body/params/query
- *   pemantauan.controller.js  -> membaca req, memanggil service, mengirim res
- *   pemantauan.service.js     -> logika bisnis + akses database (Prisma)
- * Lihat modul "health" sebagai contoh lengkap.
+ * Sudah dibuat:
+ *   GET /api/v1/pemantauan?penanda=menunggak&cari=  (pengurus, pemilik)
+ *     -> { ringkasan: { siap_lelang, mendekati_lelang, menunggak, mendekati_jatuh_tempo, total_aktif }, data }
+ * BELUM: prediksi dari layanan AI/DS (FR-19); `prediksi` masih null.
  */
 const router = Router();
+
+router.get(
+  '/',
+  requireAuth,
+  requireRole('pengurus', 'pemilik'),
+  validate({ query: daftarQuery }),
+  getDaftar,
+);
 
 export default router;

@@ -4,7 +4,7 @@ import { Check, ChevronLeft } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ambilDetailPengajuan } from '@/api/pengajuan';
-import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
+import { formatPersen, formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
@@ -120,7 +120,7 @@ export function DetailPengajuanPage() {
     ? Math.max(0, Math.ceil((new Date(p.batas_kedatangan) - sekarang) / 86_400_000))
     : 0;
   const baris = [
-    ['Jenis', `${p.jenis} (${p.persen}%)`],
+    ['Jenis', `${p.jenis} (${formatPersen(p.persen)})`],
     [
       'Merek · tahun',
       [p.merek, p.tahun_barang, `${p.jumlah.toLocaleString('id-ID')} ${satuan}`]
@@ -149,7 +149,7 @@ export function DetailPengajuanPage() {
             <ChevronLeft className="size-4" aria-hidden /> Kembali
           </Button>
           <div className="flex-1">
-            <p className="font-heading font-bold">{p.kode}</p>
+            <p className="font-heading font-bold whitespace-nowrap">{p.kode}</p>
             <p className="text-xs text-muted-foreground">
               Diajukan {formatTanggalJam(p.diajukan_pada)}
             </p>
@@ -164,7 +164,7 @@ export function DetailPengajuanPage() {
             {baris.map((b, i) =>
               b ? (
                 <div key={b[0]} className="flex justify-between gap-6">
-                  <dt className="shrink-0 text-muted-foreground">{b[0]}</dt>
+                  <dt className="text-muted-foreground">{b[0]}</dt>
                   <dd className="text-right font-semibold">{b[1]}</dd>
                 </div>
               ) : (

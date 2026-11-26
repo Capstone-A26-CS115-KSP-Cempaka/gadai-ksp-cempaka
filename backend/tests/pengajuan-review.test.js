@@ -5,8 +5,13 @@ import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
   pengajuanGadai: { findMany: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
+  parameterGadai: { findMany: vi.fn() },
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+// Kedaluwarsa otomatis dites terpisah di pengajuan-kedaluwarsa.test.js.
+vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', () => ({
+  tandaiKedaluwarsa: vi.fn(),
+}));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
@@ -40,6 +45,7 @@ const review = (body, peran = 'pengurus') =>
 beforeEach(() => {
   vi.clearAllMocks();
   db.pengajuanGadai.findUnique.mockResolvedValue(baris);
+  db.parameterGadai.findMany.mockResolvedValue([{ kunci: 'batas_kedatangan_hari', nilai: '7' }]);
 });
 
 describe('PATCH /pengajuan/:kode/review', () => {
@@ -52,6 +58,14 @@ describe('PATCH /pengajuan/:kode/review', () => {
     expect(arg.where).toEqual({ kode: KODE, status: 'diajukan' });
     expect(arg.data).toMatchObject({ status: 'diterima', ditinjau_oleh: 7 });
     expect(arg.data.batas_kedatangan).toBeInstanceOf(Date);
+  });
+
+  it('batas kedatangan mengikuti parameter batas_kedatangan_hari', async () => {
+    db.parameterGadai.findMany.mockResolvedValue([{ kunci: 'batas_kedatangan_hari', nilai: '3' }]);
+    db.pengajuanGadai.updateMany.mockResolvedValue({ count: 1 });
+    await review({ aksi: 'terima' });
+    const { diterima_pada, batas_kedatangan } = db.pengajuanGadai.updateMany.mock.calls[0][0].data;
+    expect(batas_kedatangan).toEqual(batasKedatangan(diterima_pada, 3));
   });
 
   it('tolak dengan alasan → ditolak tahap review', async () => {
@@ -108,15 +122,15 @@ describe('GET /pengajuan (pengurus)', () => {
 
 describe('BR-13 batas kedatangan', () => {
   it('diterima 22 Nov 10.00 WIB → 29 Nov 23.59 WIB', () =>
-    expect(batasKedatangan(new Date('2026-11-22T03:00:00Z')).toISOString()).toBe(
+    expect(batasKedatangan(new Date('2026-11-22T03:00:00Z'), 7).toISOString()).toBe(
       '2026-11-29T16:59:59.000Z',
     ));
   it('diterima 22 Nov 23.30 WIB (16.30 UTC) masih dihitung tanggal 22 WIB', () =>
-    expect(batasKedatangan(new Date('2026-11-22T16:30:00Z')).toISOString()).toBe(
+    expect(batasKedatangan(new Date('2026-11-22T16:30:00Z'), 7).toISOString()).toBe(
       '2026-11-29T16:59:59.000Z',
     ));
   it('diterima 23 Nov 00.30 WIB (22 Nov 17.30 UTC) → 30 Nov', () =>
-    expect(batasKedatangan(new Date('2026-11-22T17:30:00Z')).toISOString()).toBe(
+    expect(batasKedatangan(new Date('2026-11-22T17:30:00Z'), 7).toISOString()).toBe(
       '2026-11-30T16:59:59.000Z',
     ));
 });

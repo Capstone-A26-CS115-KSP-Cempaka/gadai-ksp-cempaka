@@ -3,20 +3,24 @@ import { Clock, Loader2, Lock, Plus, Search, Settings } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { ambilJenisBarang } from '@/api/katalog';
-import { formatRupiah } from '@/lib/format';
+import { ambilParameter } from '@/api/parameter';
+import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu } from '../verifikasi/gaya';
 import { daftar } from './api';
 import { ModalForm, ModalRiwayat } from './ModalMasterData';
+import { RekeningTujuan } from './RekeningTujuan';
 import { STATUS } from './status';
 
-const HARI_TINJAU = 90;
 const jt = (n) =>
   `Rp${(n / 1e6).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} jt`;
 const tombolKecil =
   'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[#101828]';
-const usang = (b) =>
-  b.aktif && (!b.ditinjau_pada || Date.now() - new Date(b.ditinjau_pada) > HARI_TINJAU * 864e5);
+// hariTinjau null (parameter belum termuat) = belum ada yang ditandai.
+const usang = (b, hariTinjau) =>
+  hariTinjau !== null &&
+  b.aktif &&
+  (!b.ditinjau_pada || Date.now() - new Date(b.ditinjau_pada) > hariTinjau * 864e5);
 
 function Tag({ status, nonaktif }) {
   const [label, gaya] = nonaktif ? ['Nonaktif', STATUS.tidak_diterima[1]] : STATUS[status];
@@ -38,9 +42,9 @@ function Tag({ status, nonaktif }) {
  * Kiri: pilih jenis & merek. Kanan: model merek terpilih dengan harga per tahun.
  * Ponsel: kedua kartu bertumpuk.
  */
-export function MasterDataPage() {
-  useJudul('Master Data', 'Merek, model & nilai acuan katalog barang');
+function Katalog() {
   const [jenis, setJenis] = useState(null);
+  const [hariTinjau, setHariTinjau] = useState(null);
   const [jenisId, setJenisId] = useState('');
   const [merek, setMerek] = useState(null);
   const [merekId, setMerekId] = useState(null);
@@ -59,6 +63,10 @@ export function MasterDataPage() {
         setJenis(d.jenis_barang);
         setJenisId(String(d.jenis_barang[0]?.id ?? ''));
       },
+      (e) => setGalat(e.message),
+    );
+    ambilParameter().then(
+      (d) => setHariTinjau(d.parameter.find((p) => p.kunci === 'hari_tinjau_harga').nilai),
       (e) => setGalat(e.message),
     );
   }, []);
@@ -91,10 +99,11 @@ export function MasterDataPage() {
   const merekTampil = merek?.filter(
     (m) => !kata || m.nama.toLowerCase().includes(kata) || m.id === merekId,
   );
-  const jumlahUsang = model?.filter((m) => m.nilai_acuan.some(usang)).length ?? 0;
+  const perluTinjau = (b) => usang(b, hariTinjau);
+  const jumlahUsang = model?.filter((m) => m.nilai_acuan.some(perluTinjau)).length ?? 0;
   const modelTampil = model?.filter(
     (m) =>
-      (!hanyaUsang || m.nilai_acuan.some(usang)) &&
+      (!hanyaUsang || m.nilai_acuan.some(perluTinjau)) &&
       (!kata ||
         m.nama.toLowerCase().includes(kata) ||
         merekDipilih?.nama.toLowerCase().includes(kata)),
@@ -141,7 +150,7 @@ export function MasterDataPage() {
             >
               {jenis?.map((j) => (
                 <option key={j.id} value={j.id}>
-                  {j.nama} · {j.persen_pinjaman_maks}%
+                  {j.nama} · {formatPersen(j.persen_pinjaman_maks)}
                 </option>
               ))}
             </select>
@@ -231,7 +240,7 @@ export function MasterDataPage() {
               <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-[#fef4e2] px-3 py-2">
                 <Clock className="size-4 text-[#d97706]" aria-hidden />
                 <p className="flex-1 text-xs font-semibold text-[#101828]">
-                  {jumlahUsang} model belum ditinjau lebih dari {HARI_TINJAU} hari
+                  {jumlahUsang} model belum ditinjau lebih dari {hariTinjau} hari
                 </p>
                 <button
                   onClick={() => setHanyaUsang((v) => !v)}
@@ -254,7 +263,7 @@ export function MasterDataPage() {
             <ul className="space-y-3">
               {modelTampil?.map((m) => {
                 const terbaru = m.nilai_acuan[0];
-                const barisUsang = m.nilai_acuan.find(usang);
+                const barisUsang = m.nilai_acuan.find(perluTinjau);
                 const sub = `${merekDipilih.nama} ${m.nama}`;
                 return (
                   <li
@@ -387,6 +396,44 @@ export function MasterDataPage() {
       {modal?.jenis === 'riwayat' && (
         <ModalRiwayat judul={modal.judul} sumber={modal.sumber} onTutup={() => setModal(null)} />
       )}
+    </div>
+  );
+}
+
+const TAB = [
+  ['katalog', 'Katalog barang'],
+  ['rekening', 'Rekening tujuan'],
+];
+
+/** Master Data Pengurus: katalog barang (FR-04) dan rekening tujuan transfer (FR-50). */
+export function MasterDataPage() {
+  const [tab, setTab] = useState('katalog');
+  useJudul(
+    'Master Data',
+    tab === 'katalog'
+      ? 'Merek, model & nilai acuan katalog barang'
+      : 'Rekening tujuan transfer koperasi',
+  );
+  return (
+    <div className="space-y-4">
+      <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
+      <div role="tablist" className="flex gap-1 rounded-full bg-white p-1 sm:w-fit">
+        {TAB.map(([nilai, teks]) => (
+          <button
+            key={nilai}
+            role="tab"
+            aria-selected={tab === nilai}
+            onClick={() => setTab(nilai)}
+            className={cn(
+              'min-h-11 flex-1 rounded-full px-4 text-sm font-semibold whitespace-nowrap',
+              tab === nilai ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
+            )}
+          >
+            {teks}
+          </button>
+        ))}
+      </div>
+      {tab === 'katalog' ? <Katalog /> : <RekeningTujuan />}
     </div>
   );
 }

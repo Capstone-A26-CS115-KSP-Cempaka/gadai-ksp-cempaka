@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import { Clock, LogOut, Menu, X } from 'lucide-react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Bell, Clock, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ambilProfil } from '@/api/auth';
 import { Merek } from '@/components/layout/Merek';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
+import { NotifikasiContext, useMuatNotifikasi } from './notifikasi/useNotifikasi';
 import { StatusPendaftaran } from './StatusPendaftaran';
 
 /**
@@ -15,7 +16,8 @@ import { StatusPendaftaran } from './StatusPendaftaran';
  * Akun menunggu/ditolak melihat StatusPendaftaran, bukan portal (A03, A03b).
  * Di ponsel sidebar menjadi laci (drawer) yang dibuka dari tombol menu.
  *
- * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any }[] }[] }} props
+ * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, lencana?: boolean }[] }[] }} props
+ *   `lencana` menampilkan jumlah notifikasi belum dibaca di menu itu.
  *   Tambahkan item HANYA bila halamannya sudah berfungsi (NFR-13).
  */
 export function AnggotaLayout({ menu }) {
@@ -26,6 +28,8 @@ export function AnggotaLayout({ menu }) {
   const [galatProfil, setGalatProfil] = useState(null);
   const [memuat, setMemuat] = useState(false);
   const [pesan, setPesan] = useState(null);
+  const notifikasi = useMuatNotifikasi();
+  const { belumDibaca } = notifikasi;
   // Nama, kode, dan status terbaru dari GET /auth/saya; sesi login hanya berisi token & peran.
   // Gagal muat tidak menghalangi portal: chip memakai teks cadangan, status memakai sesi login.
   const muatProfil = useCallback(
@@ -87,7 +91,7 @@ export function AnggotaLayout({ menu }) {
             <div className="mt-2 space-y-1">
               {item
                 .filter((m) => !m.hanyaAktif || statusAkun === 'aktif')
-                .map(({ to, label, ikon: Ikon }) => (
+                .map(({ to, label, ikon: Ikon, lencana }) => (
                   <NavLink
                     key={to}
                     to={to}
@@ -106,7 +110,17 @@ export function AnggotaLayout({ menu }) {
                           className={cn('size-5', isActive ? 'text-primary' : 'text-foreground')}
                           aria-hidden
                         />
-                        {label}
+                        <span className="flex-1">{label}</span>
+                        {lencana && belumDibaca > 0 && (
+                          <span
+                            className={cn(
+                              'rounded-full px-2 py-0.5 text-xs font-semibold',
+                              isActive ? 'bg-primary text-secondary' : 'bg-destructive text-white',
+                            )}
+                          >
+                            {belumDibaca}
+                          </span>
+                        )}
                       </>
                     )}
                   </NavLink>
@@ -157,7 +171,7 @@ export function AnggotaLayout({ menu }) {
       )}
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-border bg-background px-4 lg:static lg:mb-4 lg:border-0 lg:bg-transparent lg:px-1">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-1 border-b border-border bg-background px-2 py-1 sm:gap-3 sm:px-4 lg:static lg:gap-3 lg:mb-4 lg:border-0 lg:bg-transparent lg:px-1">
           <button
             type="button"
             onClick={() => setTerbuka(true)}
@@ -167,9 +181,28 @@ export function AnggotaLayout({ menu }) {
             <Menu className="size-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold lg:text-2xl">{kepala.judul}</h1>
-            {kepala.sub && <p className="truncate text-sm text-muted-foreground">{kepala.sub}</p>}
+            <h1 className="text-lg leading-tight font-bold sm:text-xl lg:truncate lg:text-2xl">
+              {kepala.judul}
+            </h1>
+            {kepala.sub && (
+              <p className="line-clamp-2 text-xs text-muted-foreground lg:text-sm">{kepala.sub}</p>
+            )}
           </div>
+          <Link
+            to="/anggota/notifikasi"
+            aria-label={belumDibaca ? `Notifikasi, ${belumDibaca} belum dibaca` : 'Notifikasi'}
+            className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-background hover:bg-muted"
+          >
+            <Bell className="size-5" aria-hidden />
+            {belumDibaca > 0 && (
+              <span
+                aria-hidden
+                className="absolute top-0.5 right-0 min-w-5 rounded-full bg-destructive px-1 text-center text-xs leading-5 font-semibold text-white"
+              >
+                {belumDibaca > 99 ? '99+' : belumDibaca}
+              </span>
+            )}
+          </Link>
           <div className="flex shrink-0 items-center gap-3 rounded-full bg-background p-1 lg:pr-4">
             <span className="flex size-10 items-center justify-center rounded-full bg-success/10 font-heading text-sm font-bold text-success">
               {inisial}
@@ -183,7 +216,9 @@ export function AnggotaLayout({ menu }) {
           </div>
         </header>
         <main className="p-4 lg:p-0">
-          <Outlet context={setKepala} />
+          <NotifikasiContext.Provider value={notifikasi}>
+            <Outlet context={setKepala} />
+          </NotifikasiContext.Provider>
         </main>
       </div>
     </div>
