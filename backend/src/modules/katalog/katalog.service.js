@@ -68,8 +68,9 @@ export function tahunDiterima(baris, batasUmur, sekarang = tahunIni()) {
 
 /**
  * Jenis aktif → merek aktif → model aktif → baris tahun aktif dan tahun yang boleh diajukan (BR-29),
- * plus ketentuan umum (bunga, masa gadai) untuk kotak "Ketentuan" di formulir.
- * @returns {Promise<{ jenis_barang: object[], ketentuan: { bunga_persen: number, masa_gadai_bulan: number } }>}
+ * plus ketentuan umum (bunga, masa gadai, faktor pinjaman minimal) untuk formulir dan Cek Barang.
+ * @returns {Promise<{ jenis_barang: object[], ketentuan: { bunga_persen: number, masa_gadai_bulan: number,
+ *   faktor_pinjaman_min: number } }>}
  */
 export async function daftarJenisBarang() {
   const jenis = await prisma.jenisBarang.findMany({
@@ -106,7 +107,11 @@ export async function daftarJenisBarang() {
       },
     },
   });
-  const ketentuan = await bacaParameter(['bunga_persen', 'masa_gadai_bulan']);
+  const ketentuan = await bacaParameter([
+    'bunga_persen',
+    'masa_gadai_bulan',
+    'faktor_pinjaman_min',
+  ]);
   // Baris nonaktif dibaca untuk menghitung tahun_diterima, tetapi tidak dikirim.
   for (const j of jenis) {
     for (const model of j.merek.flatMap((m) => m.model)) {

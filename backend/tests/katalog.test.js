@@ -271,7 +271,11 @@ describe('GET /katalog/jenis-barang', () => {
     expect(res.status).toBe(200);
     expect(res.body.jenis_barang[0].persen_pinjaman_maks).toBe(80);
     expect(res.body.jenis_barang[0].merek[0].nilai_acuan).toBe(5_500_000);
-    expect(res.body.ketentuan).toEqual({ bunga_persen: 2, masa_gadai_bulan: 4 });
+    expect(res.body.ketentuan).toEqual({
+      bunga_persen: 2,
+      masa_gadai_bulan: 4,
+      faktor_pinjaman_min: 0.9,
+    });
   });
 
   it('baris nonaktif tidak dikirim, tahun_diterima dihitung server', async () => {

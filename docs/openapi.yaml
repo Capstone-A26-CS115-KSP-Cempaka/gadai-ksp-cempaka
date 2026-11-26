@@ -323,7 +323,7 @@ paths:
                         nilai_acuan: 5500000
                         model:
                           - { id: 40, nama: VivoBook Go 14, nilai_acuan: [{ tahun: 2024, nilai_acuan: 4300000 }], tahun_diterima: [2026, 2025, 2024] }
-                ketentuan: { bunga_persen: 2, masa_gadai_bulan: 4 }
+                ketentuan: { bunga_persen: 2, masa_gadai_bulan: 4, faktor_pinjaman_min: 0.9 }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /katalog/estimasi:
     get:
