@@ -1,5 +1,5 @@
 import { AppLayout } from '@/components/layout/AppLayout';
-import { AnalitikPage } from '@/components/analitik/AnalitikPage';
+import { AnalitikPage } from './analitik/AnalitikPage';
 import { PemilikBeranda } from './PemilikBeranda';
 import { TransaksiPemantauanPage } from './TransaksiPemantauanPage';
 
