@@ -1,4 +1,6 @@
 import { KartuAnalitik } from '../KartuAnalitik';
+import { catatan } from '../catatan';
+import { angka, waktuBatas } from '../format';
 import { BatangV } from './Batang';
 import { WARNA } from './gaya';
 
@@ -9,11 +11,8 @@ export function KartuLamaTunggakan({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Lama Tunggakan"
-      saran={(d) => {
-        if (!d.total_menunggak) return 'Belum ada gadai yang menunggak';
-        const lewat30 = d.lama_telat.slice(1).reduce((n, k) => n + k.gadai, 0);
-        return `${lewat30} dari ${d.total_menunggak} gadai telat > 30 hari — prioritaskan penagihan`;
-      }}
+      keterangan={(d) => `${d.total_menunggak} gadai menunggak per ${waktuBatas(d.periode)}`}
+      saran={catatan.lamaTunggakan}
       hasil={hasil}
       className={className}
     >
@@ -30,7 +29,13 @@ export function KartuLamaTunggakan({ hasil, className }) {
             tinggi={230}
             lebarBatang={52}
             seri={[
-              { kunci: 'nilai', warna: (b) => WARNA_TELAT[b.i], label: (b) => String(b.nilai) },
+              {
+                kunci: 'nilai',
+                judul: 'Gadai menunggak',
+                format: (v) => angka(v),
+                warna: (b) => WARNA_TELAT[b.i],
+                label: (b) => String(b.nilai),
+              },
             ]}
           />
         );

@@ -1,25 +1,82 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ambilAnalitik } from './api';
+import { ambilAnalitik, ambilAnggotaRfm, ambilInfo } from './api';
+import { buatSimpanan } from './simpanan.js';
 
-/** Mengambil data satu grafik dari API, lengkap dengan status memuat dan gagal. */
-export function useAnalitik(bagian, periode = {}) {
-  const { bulan_akhir, jumlah_bulan } = periode;
+// Hasil yang sudah dimuat disimpan selama halaman Analitik terbuka (lihat simpanan.js), supaya
+// pindah tab atau kembali ke periode sebelumnya tidak meminta data ulang. Dikosongkan saat halaman
+// ditutup (kosongkanSimpanan) agar data segar setiap halaman dibuka.
+const simpanan = buatSimpanan();
+
+export const kosongkanSimpanan = () => simpanan.kosongkan();
+
+/**
+ * Memuat data dengan status memuat dan gagal. `ambil` harus stabil (useCallback) dan berubah
+ * bersama `kunci`.
+ * - Ganti kunci (periode/bagian lain): data lama diredupkan sampai data baru datang; galat tampil.
+ * - Ganti versi saja (pembaruan latar): data lama tetap tampil tanpa redup; bila gagal, data lama
+ *   dipertahankan.
+ */
+function useMuat(kunci, ambil, versi = 0, aktifkan = true) {
   const [percobaan, setPercobaan] = useState(0);
   const [hasil, setHasil] = useState({ kunci: null, data: null, galat: '' });
-
-  // Hasil disimpan bersama kuncinya agar data periode lama tidak tampil saat periode berganti.
-  const kunci = [bagian, bulan_akhir, jumlah_bulan, percobaan].join('|');
+  const kunciPenuh = `${kunci}#${percobaan}`;
+  const isi = simpanan.ambil(kunci, versi);
 
   useEffect(() => {
+    if (!aktifkan || simpanan.ambil(kunci, versi)) return undefined;
     let aktif = true;
-    ambilAnalitik(bagian, { bulan_akhir, jumlah_bulan })
-      .then((data) => aktif && setHasil({ kunci, data, galat: '' }))
-      .catch((err) => aktif && setHasil({ kunci, data: null, galat: err.message }));
+    const gen = simpanan.generasi();
+    ambil()
+      .then((data) => {
+        simpanan.simpan(kunci, versi, data, gen);
+        if (aktif) setHasil({ kunci: kunciPenuh, data, galat: '' });
+      })
+      .catch((err) => {
+        if (!aktif) return;
+        setHasil((lama) =>
+          lama.kunci === kunciPenuh && lama.data
+            ? lama // pembaruan latar gagal: data lama tetap tampil
+            : { kunci: kunciPenuh, data: null, galat: err.message },
+        );
+      });
     return () => {
       aktif = false;
     };
-  }, [kunci, bagian, bulan_akhir, jumlah_bulan]);
+  }, [kunci, kunciPenuh, versi, ambil, aktifkan]);
 
-  const muatUlang = useCallback(() => setPercobaan((n) => n + 1), []);
-  return { data: hasil.data, galat: hasil.galat, memuat: hasil.kunci !== kunci, muatUlang };
+  const muatUlang = useCallback(() => {
+    simpanan.hapus(kunci);
+    setPercobaan((n) => n + 1);
+  }, [kunci]);
+
+  if (!aktifkan) return { data: null, galat: '', memuat: false, muatUlang };
+  if (isi) return { data: isi.data, galat: '', memuat: false, muatUlang };
+  // Hanya versi yang naik: tampilkan data lama (simpanan versi lama atau hasil terakhir) tanpa
+  // status memuat sambil data baru diambil di latar.
+  const lama = simpanan.terakhir(kunci);
+  if (lama) return { data: lama.data, galat: '', memuat: false, muatUlang };
+  if (hasil.kunci === kunciPenuh && hasil.data)
+    return { data: hasil.data, galat: '', memuat: false, muatUlang };
+  return { data: hasil.data, galat: hasil.galat, memuat: hasil.kunci !== kunciPenuh, muatUlang };
+}
+
+/** Data satu grafik dari API. `aktifkan` false = tidak diambil (data null). */
+export function useAnalitik(bagian, periode = {}, versi = 0, aktifkan = true) {
+  const { bulan_akhir, jumlah_bulan } = periode;
+  const ambil = useCallback(
+    () => ambilAnalitik(bagian, { bulan_akhir, jumlah_bulan }),
+    [bagian, bulan_akhir, jumlah_bulan],
+  );
+  return useMuat(`${bagian}|${bulan_akhir ?? ''}|${jumlah_bulan ?? ''}`, ambil, versi, aktifkan);
+}
+
+/** Info pilihan periode (bulan pertama data). Gagal → `muatUlang` untuk mencoba lagi. */
+export function useInfoAnalitik() {
+  return useMuat('info', ambilInfo);
+}
+
+/** Daftar anggota satu segmen RFM. */
+export function useAnggotaRfm(segmen, bulanAkhir, versi = 0) {
+  const ambil = useCallback(() => ambilAnggotaRfm(segmen, bulanAkhir), [segmen, bulanAkhir]);
+  return useMuat(`rfm-anggota|${segmen}|${bulanAkhir ?? ''}`, ambil, versi);
 }

@@ -5,10 +5,22 @@ import { cn } from '@/lib/utils';
 /**
  * Kartu untuk satu grafik, lengkap dengan kerangka saat memuat dan tombol coba lagi saat gagal
  * (NFR-01).
- * @param {{ judul: string, saran?: (data: any) => string, hasil: object,
- *   children: (data: any) => any }} props
+ * @param {{ judul: string, hasil: object, children: (data: any) => any,
+ *   keterangan?: (data: any) => string, saran?: (data: any) => string,
+ *   aksi?: (data: any) => any, pilihan?: object }} props
+ *   keterangan = periode/cakupan data di bawah judul; aksi = tombol di samping saran;
+ *   pilihan = { nilai, opsi: [[kunci, label]], onUbah } untuk berganti tampilan grafik.
  */
-export function KartuAnalitik({ judul, saran, hasil, className, children }) {
+export function KartuAnalitik({
+  judul,
+  keterangan,
+  saran,
+  aksi,
+  pilihan,
+  hasil,
+  className,
+  children,
+}) {
   const { data, memuat, galat, muatUlang } = hasil;
 
   let isi;
@@ -21,10 +33,51 @@ export function KartuAnalitik({ judul, saran, hasil, className, children }) {
       className={cn('flex min-w-0 flex-col rounded-2xl bg-white p-4', className)}
       aria-busy={memuat}
     >
-      <h2 className="text-sm font-semibold">{judul}</h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold">{judul}</h2>
+          {keterangan && data && (
+            <p className="mt-0.5 text-xs text-muted-foreground">{keterangan(data)}</p>
+          )}
+        </div>
+        {pilihan && <Pilihan {...pilihan} label={`Tampilan ${judul}`} kecil />}
+      </div>
       <div className={cn('mt-3 flex-1', memuat && data && 'opacity-60')}>{isi}</div>
-      {data && saran && <p className="mt-3 text-xs font-medium text-[#0B5D2A]">→ {saran(data)}</p>}
+      {data && !galat && (saran || aksi) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          {saran && <p className="text-xs font-medium text-[#0B5D2A]">→ {saran(data)}</p>}
+          {aksi?.(data)}
+        </div>
+      )}
     </section>
+  );
+}
+
+/** Tombol pilihan bersebelahan (mis. Per bulan / Per jenis). */
+export function Pilihan({ nilai, opsi, onUbah, label, kecil = false, className }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn('flex gap-0.5 rounded-lg bg-[#E6EAE8] p-0.5', className)}
+    >
+      {opsi.map(([kunci, teks]) => (
+        <button
+          key={kunci}
+          type="button"
+          role="radio"
+          aria-checked={nilai === kunci}
+          onClick={() => onUbah(kunci)}
+          className={cn(
+            'rounded-md px-3 text-xs',
+            kecil ? 'min-h-9 sm:min-h-7' : 'min-h-11 sm:min-h-9 sm:text-sm',
+            nilai === kunci ? 'bg-white font-semibold' : 'font-medium text-muted-foreground',
+          )}
+        >
+          {teks}
+        </button>
+      ))}
+    </div>
   );
 }
 
