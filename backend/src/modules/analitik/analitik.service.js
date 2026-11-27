@@ -1,8 +1,8 @@
 import { prisma } from '../../lib/prisma.js';
-import { BAGIAN, keWib, periode } from './analitik.hitung.js';
+import { BAGIAN, SEGMEN_KODE, keWib, periode, rfmAnggota } from './analitik.hitung.js';
 
 /**
- * Service analitik: mengambil transaksi, pembayaran bunga valid, dan alamat anggota (sebelum batas)
+ * Service analitik: mengambil transaksi, pembayaran bunga valid, dan data anggota (sebelum batas)
  * dari Prisma, mengubahnya ke bentuk baku berwaktu WIB, lalu memanggil analitik.hitung.js.
  * Modul: analitik · Penanggung jawab: Patrich
  */
@@ -52,12 +52,30 @@ async function ambilPembayaran(sebelum, kodeTransaksi) {
     }));
 }
 
+// Filter relasi (bukan daftar id) agar tidak terbentur batas ~2.100 parameter SQL Server.
+const punyaTransaksiSebelum = (sebelum) => ({
+  transaksi: { some: { tanggal_gadai: { lt: sebelum } } },
+});
+
 async function ambilAnggota(sebelum) {
   const baris = await prisma.anggota.findMany({
-    where: { transaksi: { some: { tanggal_gadai: { lt: sebelum } } } },
+    where: punyaTransaksiSebelum(sebelum),
     select: { id: true, alamat: true },
   });
   return baris.map((a) => ({ anggota: a.id, alamat: a.alamat }));
+}
+
+async function ambilProfilAnggota(sebelum) {
+  const baris = await prisma.anggota.findMany({
+    where: punyaTransaksiSebelum(sebelum),
+    select: { id: true, kode_anggota: true, nama_sesuai_ktp: true, nomor_telepon: true },
+  });
+  return baris.map((a) => ({
+    anggota: a.id,
+    kode: a.kode_anggota,
+    nama: a.nama_sesuai_ktp,
+    telepon: a.nomor_telepon,
+  }));
 }
 
 /**
@@ -80,4 +98,28 @@ export async function analitik(bagian, query = {}, sekarang = new Date()) {
     : [];
 
   return hitung({ transaksi, pembayaran, anggota }, p);
+}
+
+/**
+ * Daftar anggota satu segmen RFM per akhir bulan_akhir (periode satu bulan, seperti /rfm).
+ * @param {{ segmen: keyof SEGMEN_KODE, bulan_akhir?: string }} query hasil validasi
+ */
+export async function analitikAnggotaRfm(query, sekarang = new Date()) {
+  const p = periode(query.bulan_akhir, BAGIAN.rfm.bulan, sekarang);
+  const sebelum = keUtc(p.sebelum);
+  const [transaksi, anggota] = await Promise.all([
+    ambilTransaksi(sebelum),
+    ambilProfilAnggota(sebelum),
+  ]);
+  return rfmAnggota({ transaksi, anggota }, p, SEGMEN_KODE[query.segmen]);
+}
+
+/** Info untuk pilihan periode: bulan gadai paling awal (WIB) dan bulan berjalan (WIB). */
+export async function infoAnalitik(sekarang = new Date()) {
+  const awal = await prisma.transaksiGadai.aggregate({ _min: { tanggal_gadai: true } });
+  const pertama = awal._min.tanggal_gadai;
+  return {
+    bulan_pertama: pertama ? keWib(pertama).toISOString().slice(0, 7) : null,
+    bulan_berjalan: keWib(sekarang).toISOString().slice(0, 7),
+  };
 }
