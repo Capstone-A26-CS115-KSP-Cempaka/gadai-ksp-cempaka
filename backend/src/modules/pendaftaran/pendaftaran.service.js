@@ -90,6 +90,7 @@ export async function daftarAnggota(data, ktp) {
         nik_tersamar: samarkanNik(data.nik),
         ktp_berkas_id: berkas.id,
         status_akun: 'menunggu',
+        sumber_data: 'asli',
       };
       // Daftar ulang: baris lama diperbarui karena nik_hmac UNIQUE. Berkas KTP lama
       // tidak dihapus di sini; penghapusannya manual oleh Pengurus (BR-14).

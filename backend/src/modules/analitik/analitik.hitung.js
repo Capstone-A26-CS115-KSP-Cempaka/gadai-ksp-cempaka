@@ -293,21 +293,24 @@ export function pendapatanBunga(data, p) {
     lalu = total;
     return { bulan, ...v, total, pertumbuhan_persen: tumbuh };
   });
+  // Bulan berjalan belum lengkap: tanpa pertumbuhan dan tidak ikut rata-rata/tertinggi/terendah.
+  if (p.sementara) baris.at(-1).pertumbuhan_persen = null;
+  const lengkap = p.sementara ? baris.slice(0, -1) : baris;
   const total = jumlah(baris, (b) => b.total);
-  const pilih = (lebih) => baris.reduce((a, b) => (lebih(b.total, a.total) ? b : a));
-  const maks = pilih((x, y) => x > y);
-  const min = pilih((x, y) => x < y);
+  const pilih = (lebih) => lengkap.reduce((a, b) => (lebih(b.total, a.total) ? b : a));
+  const maks = lengkap.length ? pilih((x, y) => x > y) : null;
+  const min = lengkap.length ? pilih((x, y) => x < y) : null;
   return {
     periode: infoPeriode(p),
     total,
-    rata_rata: bulat2(total / baris.length),
+    rata_rata: lengkap.length ? bulat2(jumlah(lengkap, (b) => b.total) / lengkap.length) : null,
     porsi_bayar_bunga_persen: persen(
       jumlah(baris, (b) => b.bayar_bunga),
       total,
     ),
-    tertinggi: { bulan: maks.bulan, total: maks.total },
-    terendah: { bulan: min.bulan, total: min.total },
-    selisih_persen: min.total ? bulat2((maks.total / min.total - 1) * 100) : null,
+    tertinggi: maks && { bulan: maks.bulan, total: maks.total },
+    terendah: min && { bulan: min.bulan, total: min.total },
+    selisih_persen: min?.total ? bulat2((maks.total / min.total - 1) * 100) : null,
     per_bulan: baris,
   };
 }
@@ -333,6 +336,36 @@ export function jenisBarang({ transaksi }, p) {
     lima_teratas_persen: persen(
       jumlah(baris.slice(0, 5), (b) => b.gadai_aktif),
       aktif.length,
+    ),
+    per_jenis: baris,
+  };
+}
+
+// ---------- barang masuk ----------
+
+/**
+ * Gadai baru per jenis barang dalam periode (tanggal gadai dari awal bulan pertama s.d. batas).
+ * Urutan dan "teratas" (lima terbanyak) mengikuti aturan jenisBarang.
+ */
+export function barangMasuk({ transaksi }, p) {
+  const dari = p.bulan[0].awal;
+  const masuk = transaksi.filter((t) => t.gadai >= dari && t.gadai < p.sebelum);
+  const baris = [...kelompokkan(masuk, (t) => t.jenis)]
+    .map(([jenis, b]) => ({
+      jenis_barang: jenis,
+      gadai_baru: b.length,
+      persen: persen(b.length, masuk.length),
+      pinjaman: jumlah(b, (t) => t.pinjaman),
+    }))
+    .sort((a, b) => b.gadai_baru - a.gadai_baru || urutNama(b.jenis_barang, a.jenis_barang))
+    .map((b, i) => ({ ...b, teratas: i < 5 }));
+  return {
+    periode: infoPeriode(p),
+    total_gadai_baru: masuk.length,
+    total_pinjaman: jumlah(masuk, (t) => t.pinjaman),
+    lima_teratas_persen: persen(
+      jumlah(baris.slice(0, 5), (b) => b.gadai_baru),
+      masuk.length,
     ),
     per_jenis: baris,
   };
@@ -385,7 +418,19 @@ export function penyelesaian({ transaksi }, p) {
 
 // ---------- RFM ----------
 
-export function rfm({ transaksi }, p) {
+/** Kode segmen pada query /rfm/anggota -> nama segmen. */
+export const SEGMEN_KODE = {
+  'aktif-tinggi': SEGMEN_RFM[0],
+  'pasif-tinggi': SEGMEN_RFM[1],
+  'aktif-rendah': SEGMEN_RFM[2],
+  'pasif-rendah': SEGMEN_RFM[3],
+};
+
+/**
+ * Nilai RFM dan segmen tiap anggota (dipakai /rfm dan /rfm/anggota agar jumlahnya selalu sama).
+ * recency = hari sejak gadai terakhir sampai acuan; batas segmen = median recency & monetary.
+ */
+export function rfmPerAnggota(transaksi, p) {
   const perAnggota = [
     ...kelompokkan(
       transaksi.filter((t) => t.gadai < p.sebelum),
@@ -395,9 +440,11 @@ export function rfm({ transaksi }, p) {
     const terakhir = Math.max(...b.map((t) => t.gadai.getTime()));
     return {
       anggota,
+      terakhir: new Date(terakhir),
       recency: Math.floor((p.acuan.getTime() - terakhir) / HARI_MS),
       frequency: b.length,
       monetary: jumlah(b, (t) => t.pinjaman),
+      aktif: b.filter((t) => !(selesai(t) && selesai(t) < p.sebelum)).length,
     };
   });
   const batasR = median(perAnggota.map((a) => a.recency));
@@ -405,6 +452,11 @@ export function rfm({ transaksi }, p) {
   for (const a of perAnggota) {
     a.segmen = `${a.recency <= batasR ? 'Aktif' : 'Pasif'} Bernilai ${a.monetary >= batasM ? 'Tinggi' : 'Rendah'}`;
   }
+  return { perAnggota, batasR, batasM };
+}
+
+export function rfm({ transaksi }, p) {
+  const { perAnggota, batasR, batasM } = rfmPerAnggota(transaksi, p);
   const totalPinjaman = jumlah(perAnggota, (a) => a.monetary);
   const seg = kelompokkan(perAnggota, (a) => a.segmen);
   return {
@@ -436,6 +488,35 @@ export function rfm({ transaksi }, p) {
       };
     }),
   };
+}
+
+/**
+ * Daftar anggota satu segmen RFM, urut total pinjaman terbesar.
+ * @param {{ transaksi, anggota: Array<{ anggota, kode, nama, telepon }> }} data
+ * @param {string} segmen nama segmen, mis. 'Pasif Bernilai Tinggi'
+ */
+export function rfmAnggota({ transaksi, anggota }, p, segmen) {
+  const profil = new Map(anggota.map((a) => [a.anggota, a]));
+  const baris = rfmPerAnggota(transaksi, p)
+    .perAnggota.filter((a) => a.segmen === segmen)
+    .map((a) => {
+      const pr = profil.get(a.anggota);
+      return {
+        kode_anggota: pr?.kode ?? null,
+        nama: pr?.nama ?? null,
+        nomor_telepon: pr?.telepon ?? null,
+        gadai_terakhir: kunciHari(a.terakhir),
+        hari_sejak: a.recency,
+        jumlah_gadai: a.frequency,
+        total_pinjaman: a.monetary,
+        gadai_aktif: a.aktif,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.total_pinjaman - a.total_pinjaman || urutNama(a.kode_anggota ?? '', b.kode_anggota ?? ''),
+    );
+  return { periode: infoPeriode(p), segmen, jumlah: baris.length, anggota: baris };
 }
 
 // ---------- Binning ----------
@@ -528,4 +609,5 @@ export const BAGIAN = {
   rfm: { hitung: rfm, butuh: [], bulan: 1, snapshot: true },
   binning: { hitung: binning, butuh: ['pembayaran'], bulan: 1, snapshot: true },
   wilayah: { hitung: wilayah, butuh: ['pembayaran', 'anggota'], bulan: 1, snapshot: true },
+  'barang-masuk': { hitung: barangMasuk, butuh: [], bulan: 6 },
 };
