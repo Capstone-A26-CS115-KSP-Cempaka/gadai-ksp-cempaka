@@ -2,6 +2,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** Nama kolom satu model di schema.prisma (Prisma tiruan tidak menolak kolom yang tidak ada). */
+const kolomModel = (model) => {
+  const skema = fs.readFileSync(
+    path.resolve(import.meta.dirname, '../prisma/schema.prisma'),
+    'utf8',
+  );
+  const blok = skema.match(new RegExp(`model ${model} \\{([\\s\\S]*?)\\n\\}`))[1];
+  return blok
+    .split('\n')
+    .map((b) => b.trim().split(/\s+/)[0])
+    .filter((k) => /^[a-z_]+$/.test(k));
+};
 
 const db = vi.hoisted(() => ({
   transaksiGadai: { findUnique: vi.fn(), updateMany: vi.fn() },
@@ -73,6 +88,8 @@ describe('POST /transaksi/:kode/pembayaran', () => {
       status: 'valid',
       dicatat_oleh: 7,
     });
+    const kolom = kolomModel('PembayaranBunga');
+    expect(Object.keys(data).filter((k) => !kolom.includes(k))).toEqual([]);
     expect(db.transaksiGadai.updateMany.mock.calls[0][0]).toEqual({
       where: {
         id: 99,
