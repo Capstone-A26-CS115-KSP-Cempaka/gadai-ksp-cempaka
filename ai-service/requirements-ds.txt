@@ -1,0 +1,8 @@
+# Prediksi tunggakan (tim DS): notebook, latih, dan tes.
+# Pasang di atas requirements.txt:  pip install -r requirements.txt -r requirements-ds.txt
+matplotlib==3.11.2
+jupyter==1.1.1
+nbconvert==7.17.2
+nbformat==5.11.1
+ipykernel==7.4.0
+pytest==9.2.0
