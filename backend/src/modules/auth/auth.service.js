@@ -98,6 +98,12 @@ export async function profilSaya(penggunaId) {
           nama_sesuai_ktp: true,
           status_akun: true,
           alasan_tolak: true,
+          // Untuk halaman Profil anggota (A14); NIK hanya versi tersamar.
+          nik_tersamar: true,
+          alamat: true,
+          nomor_telepon: true,
+          diverifikasi_pada: true,
+          dibuat_pada: true,
         },
       },
     },

@@ -11,3 +11,9 @@ export async function ambilProfil() {
   const { data } = await api.get('/auth/saya');
   return data.data;
 }
+
+// PATCH /api/v1/auth/kata-sandi { kata_sandi_lama, kata_sandi_baru } -> { message }
+export async function ubahKataSandi(body) {
+  const { data } = await api.patch('/auth/kata-sandi', body);
+  return data;
+}
