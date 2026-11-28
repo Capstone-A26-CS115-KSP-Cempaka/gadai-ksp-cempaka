@@ -298,6 +298,16 @@ paths:
         '403': { description: 'AKSES_DITOLAK: Selain Pengurus (Anggota/Pemilik) dilarang mengakses KTP', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Berkas tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
+  /katalog/ketentuan:
+    get:
+      summary: Angka ketentuan umum untuk halaman masuk (publik, FR-05)
+      tags: [Katalog]
+      responses:
+        '200':
+          description: Bunga dan masa gadai dari parameter, persen pinjaman tertinggi dari jenis barang aktif
+          content:
+            application/json:
+              example: { bunga_persen: 2, masa_gadai_bulan: 4, persen_maks_tertinggi: 85 }
   /katalog/jenis-barang:
     get:
       summary: Daftar jenis → merek → model → tahun beserta nilai acuan (FR-04)

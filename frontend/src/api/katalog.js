@@ -21,3 +21,12 @@ export async function ambilEstimasi(params, signal) {
   const { data } = await api.get('/katalog/estimasi', { params, signal });
   return data;
 }
+
+/**
+ * GET /api/v1/katalog/ketentuan (publik, untuk halaman masuk)
+ * @returns {Promise<{ bunga_persen: number, masa_gadai_bulan: number, persen_maks_tertinggi: number }>}
+ */
+export async function ambilKetentuan() {
+  const { data } = await api.get('/katalog/ketentuan');
+  return data;
+}

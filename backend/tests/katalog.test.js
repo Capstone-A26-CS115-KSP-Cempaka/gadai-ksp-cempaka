@@ -7,7 +7,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
-  jenisBarang: { findMany: vi.fn() },
+  jenisBarang: { findMany: vi.fn(), aggregate: vi.fn() },
   merekBarang: { findUnique: vi.fn() },
   modelBarang: { findFirst: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
@@ -254,6 +254,18 @@ describe('GET /katalog/estimasi', () => {
   it('merek nonaktif → 404', async () => {
     db.merekBarang.findUnique.mockResolvedValue(null);
     expect((await estimasi({ merek_id: 99, jumlah: 1 })).status).toBe(404);
+  });
+});
+
+describe('GET /katalog/ketentuan', () => {
+  it('publik tanpa token: bunga, masa gadai, dan persen tertinggi dari parameter', async () => {
+    db.jenisBarang.aggregate.mockResolvedValue({ _max: { persen_pinjaman_maks: '85' } });
+    const res = await request(app).get('/api/v1/katalog/ketentuan');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ bunga_persen: 2, masa_gadai_bulan: 4, persen_maks_tertinggi: 85 });
+    expect(db.jenisBarang.aggregate.mock.calls[0][0].where).toEqual({ aktif: true });
+    // jalur lain tetap wajib masuk
+    expect((await request(app).get('/api/v1/katalog/jenis-barang')).status).toBe(401);
   });
 });
 

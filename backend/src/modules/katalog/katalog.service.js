@@ -153,6 +153,19 @@ export async function daftarJenisBarang() {
 }
 
 /**
+ * Angka ketentuan umum untuk halaman masuk (publik): bunga, masa gadai, dan persen pinjaman
+ * tertinggi dari jenis barang aktif. Mengikuti parameter yang bisa diubah pengurus (FR-05).
+ * @returns {Promise<{ bunga_persen: number, masa_gadai_bulan: number, persen_maks_tertinggi: number }>}
+ */
+export async function ketentuanUmum() {
+  const [p, tertinggi] = await Promise.all([
+    bacaParameter(['bunga_persen', 'masa_gadai_bulan']),
+    prisma.jenisBarang.aggregate({ where: { aktif: true }, _max: { persen_pinjaman_maks: true } }),
+  ]);
+  return { ...p, persen_maks_tertinggi: Number(tertinggi._max.persen_pinjaman_maks ?? 0) };
+}
+
+/**
  * Membaca parameter gadai (FR-05) sebagai angka.
  * @param {string[]} kunci
  * @returns {Promise<Record<string, number>>}

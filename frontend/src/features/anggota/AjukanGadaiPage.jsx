@@ -29,6 +29,14 @@ const MAKS_BERKAS = 2 * 1024 * 1024; // 2 MB, sama dengan back-end
 const TIPE_FOTO = ['image/jpeg', 'image/png'];
 const TIPE_DOKUMEN = [...TIPE_FOTO, 'application/pdf'];
 const MAKS_DOKUMEN = 5;
+/** Merek + model tanpa mengulang merek, mis. merek "iPhone" + model "iPhone 11" → "iPhone 11". */
+const namaBarang = (merek, model) =>
+  !model
+    ? merek.nama
+    : model.nama.toLowerCase().startsWith(`${merek.nama.toLowerCase()} `)
+      ? model.nama
+      : `${merek.nama} ${model.nama}`;
+
 const TAHUN_INI = new Date().getFullYear();
 const DAFTAR_TAHUN = Array.from({ length: TAHUN_INI - 1989 }, (_, i) => TAHUN_INI - i); // BR-21
 const angka = (teks = '') => Number(String(teks).replace(/\D/g, '')) || 0;
@@ -281,6 +289,8 @@ export function AjukanGadaiPage() {
   useEffect(() => {
     setEstimasi(null);
     setGalatEstimasi(null);
+    // Barang berubah → nominal lama tidak berlaku; diisi ulang dari pinjaman maks. yang baru.
+    setValue('nominal', '');
     if (!siapHitung) return undefined;
     const ctrl = new AbortController();
     const jeda = setTimeout(() => {
@@ -300,7 +310,7 @@ export function AjukanGadaiPage() {
       clearTimeout(jeda);
       ctrl.abort();
     };
-  }, [siapHitung, merek, model, jenis, tahun, jumlahAngka]);
+  }, [siapHitung, merek, model, jenis, tahun, jumlahAngka, setValue]);
 
   /** Mengosongkan isian turunan beserta pesan galat lamanya saat induknya diganti. */
   const kosongkan = (...kolom) => {
@@ -634,8 +644,7 @@ export function AjukanGadaiPage() {
                     {formatRupiah(estimasi.taksiran)}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Acuan {merek.nama}
-                    {model ? ` ${model.nama}` : ''}
+                    Acuan {namaBarang(merek, model)}
                     {jenis.pakai_tahun ? ` · ${tahun}` : ''} · {formatRupiah(estimasi.nilai_acuan)}
                     {gram ? ` / gram × ${jumlah} gram` : ''}
                   </p>
@@ -775,7 +784,7 @@ export function AjukanGadaiPage() {
         {langkah === 3 && estimasi ? (
           <PanelRingkasan
             baris={[
-              ['Barang', [jenis.nama, merek.nama, model?.nama].filter(Boolean).join(' ')],
+              ['Barang', `${jenis.nama} ${namaBarang(merek, model)}`],
               ['Jumlah', `${jumlah} ${gram ? 'gram' : 'unit'}`],
               ...(jenis.pakai_tahun ? [['Tahun', tahun]] : []),
               ['Foto & dokumen', `${foto.length} foto · ${dokumen.length} dokumen`],
