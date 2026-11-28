@@ -179,7 +179,7 @@ ${daftar(bawah)}
  * @param {string} kode GD-YYMM-NNNN
  * @param {'surat-gadai'|'kuitansi-bayar'|'kuitansi-tebus'} jenis
  * @param {string} [kuitansi] nomor KW, wajib untuk kuitansi-bayar
- * @throws {AppError} 404 gadai/kuitansi tidak ada, 403 gadai anggota lain,
+ * @throws {AppError} 404 gadai/kuitansi tidak ada atau gadai anggota lain,
  *   400 kuitansi-bayar tanpa nomor, 409 kuitansi-tebus sebelum ditebus
  */
 export async function buatDokumen(user, kode, jenis, kuitansi) {
@@ -191,9 +191,9 @@ export async function buatDokumen(user, kode, jenis, kuitansi) {
       anggota: { select: { pengguna_id: true } },
     },
   });
-  if (!g) throw AppError.notFound('Transaksi tidak ditemukan.');
-  if (user.peran === 'anggota' && g.anggota.pengguna_id !== user.id) {
-    throw AppError.forbidden('Dokumen ini milik anggota lain.');
+  // Gadai anggota lain dijawab sama dengan yang tidak ada, supaya kode GD tidak bisa ditebak.
+  if (!g || (user.peran === 'anggota' && g.anggota.pengguna_id !== user.id)) {
+    throw AppError.notFound('Transaksi tidak ditemukan.');
   }
   const t = await detailTransaksi(kode);
   const isi = {

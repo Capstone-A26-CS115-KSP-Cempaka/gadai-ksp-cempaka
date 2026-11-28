@@ -115,6 +115,11 @@ paths:
                   nama_sesuai_ktp: Budi Santoso
                   status_akun: aktif
                   alasan_tolak: null
+                  nik_tersamar: '3201********0118'
+                  alamat: Jl. Melati No. 8, Mejayan (DATA CONTOH)
+                  nomor_telepon: '081234567890'
+                  diverifikasi_pada: '2024-05-14T03:00:00.000Z'
+                  dibuat_pada: '2024-05-10T03:00:00.000Z'
         '401':
           description: 'BELUM_MASUK: Token tidak ada atau kedaluwarsa'
           content:
@@ -303,6 +308,9 @@ paths:
         (tidak diterima) tidak dikirim (BR-29). `batas_umur_tahun` = umur barang maksimal yang diterima
         (null = tidak dibatasi). `tahun_diterima` per model = tahun yang boleh diajukan, terbaru dulu;
         kosong berarti model itu tidak bisa digadai. `ketentuan` diambil dari parameter gadai (FR-05).
+        `kisaran` (per model, atau per merek tanpa model) = pinjaman minimal nilai termurah sampai
+        pinjaman maksimal nilai termahal dari tahun yang diterima, untuk 1 unit (per gram untuk emas);
+        null bila tidak bisa digadai (FR-51).
       responses:
         '200':
           description: Katalog aktif
@@ -322,7 +330,7 @@ paths:
                         nama: Asus
                         nilai_acuan: 5500000
                         model:
-                          - { id: 40, nama: VivoBook Go 14, nilai_acuan: [{ tahun: 2024, nilai_acuan: 4300000 }], tahun_diterima: [2026, 2025, 2024] }
+                          - { id: 40, nama: VivoBook Go 14, nilai_acuan: [{ tahun: 2024, nilai_acuan: 4300000 }], tahun_diterima: [2026, 2025, 2024], kisaran: { pinjaman_min: 3096000, pinjaman_maks: 3440000 } }
                 ketentuan: { bunga_persen: 2, masa_gadai_bulan: 4 }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /katalog/estimasi:
@@ -764,8 +772,8 @@ paths:
       responses:
         '200': { description: HTML siap cetak, content: { text/html: { schema: { type: string } } } }
         '400': { description: 'Jenis tidak dikenal, atau kuitansi-bayar tanpa nomor kuitansi', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '403': { description: 'Gadai milik anggota lain, atau bukan pengurus/anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: Gadai atau kuitansi tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Bukan pengurus/anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'Gadai atau kuitansi tidak ada, atau gadai milik anggota lain', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: kuitansi-tebus diminta sebelum ditebus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/bukti-bayar:
     post:
@@ -1148,7 +1156,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/BulanAkhir' }, { $ref: '#/components/parameters/JumlahBulan' }]
       responses:
-        '200': { description: 'Rupiah berupa bilangan bulat', content: { application/json: { example: { data: { periode: { dari: '2025-11', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total: 469701800, rata_rata: 39141816.67, porsi_bayar_bunga_persen: 81.29, tertinggi: { bulan: '2026-04', total: 45870000 }, terendah: { bulan: '2026-07', total: 35178200 }, selisih_persen: 30.39, per_bulan: [{ bulan: '2025-11', bayar_bunga: 28249800, bunga_tebus: 7724600, total: 35974400, pertumbuhan_persen: null }] } } } } }
+        '200': { description: 'Rupiah berupa bilangan bulat. Bila bulan_akhir = bulan berjalan, bulan itu belum lengkap: pertumbuhan_persen null dan tidak ikut rata_rata/tertinggi/terendah/selisih_persen (null semua bila tidak ada bulan lengkap)', content: { application/json: { example: { data: { periode: { dari: '2025-11', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total: 469701800, rata_rata: 39141816.67, porsi_bayar_bunga_persen: 81.29, tertinggi: { bulan: '2026-04', total: 45870000 }, terendah: { bulan: '2026-07', total: 35178200 }, selisih_persen: 30.39, per_bulan: [{ bulan: '2025-11', bayar_bunga: 28249800, bunga_tebus: 7724600, total: 35974400, pertumbuhan_persen: null }] } } } } }
         '400': { description: Query tidak valid }
   /analitik/jenis-barang:
     get:
@@ -1158,6 +1166,15 @@ paths:
       parameters: [{ $ref: '#/components/parameters/BulanAkhir' }]
       responses:
         '200': { description: 'Terbanyak dulu; teratas = lima jenis terbanyak', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total_gadai_aktif: 616, total_pinjaman: 2032160000, lima_teratas_persen: 75.32, per_jenis: [{ jenis_barang: Motor, gadai_aktif: 113, persen: 18.34, pinjaman: 945650000, teratas: true }] } } } } }
+        '400': { description: Query tidak valid }
+  /analitik/barang-masuk:
+    get:
+      summary: Gadai baru (barang masuk) per jenis barang dalam periode
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/BulanAkhir' }, { $ref: '#/components/parameters/JumlahBulan' }]
+      responses:
+        '200': { description: 'Gadai dengan tanggal_gadai dalam periode; terbanyak dulu; teratas = lima jenis terbanyak', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, total_gadai_baru: 693, total_pinjaman: 2117660000, lima_teratas_persen: 73.88, per_jenis: [{ jenis_barang: Smartphone, gadai_baru: 153, persen: 22.08, pinjaman: 264410000, teratas: true }] } } } } }
         '400': { description: Query tidak valid }
   /analitik/penyelesaian:
     get:
@@ -1177,6 +1194,26 @@ paths:
       responses:
         '200': { description: 'Semua riwayat sampai batas', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, anggota: 361, batas_recency_hari: 74, batas_monetary: 43320000, segmen: [{ segmen: Aktif Bernilai Tinggi, anggota: 104, persen_anggota: 28.81, rata_recency: 29.3, rata_frequency: 24.64, pinjaman: 7708850000, persen_pinjaman: 43.91 }] } } } } }
         '400': { description: Query tidak valid }
+  /analitik/rfm/anggota:
+    get:
+      summary: Daftar anggota satu segmen RFM per akhir bulan_akhir (untuk dihubungi kembali)
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: segmen, required: true, schema: { type: string, enum: [aktif-tinggi, pasif-tinggi, aktif-rendah, pasif-rendah] } }
+        - { $ref: '#/components/parameters/BulanAkhir' }
+      responses:
+        '200': { description: 'Segmen dihitung sama seperti /analitik/rfm (jumlah selalu sama); total pinjaman terbesar dulu; gadai_aktif = gadai yang masih berjalan pada batas. Data pribadi, khusus Pemilik', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, segmen: Pasif Bernilai Tinggi, jumlah: 77, anggota: [{ kode_anggota: AG-0039, nama: '(nama sesuai KTP)', nomor_telepon: '08xxxxxxxxxx', gadai_terakhir: '2026-02-24', hari_sejak: 249, jumlah_gadai: 25, total_pinjaman: 150920000, gadai_aktif: 2 }] } } } } }
+        '400': { description: 'segmen kosong/tidak dikenal atau bulan_akhir tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pemilik }
+  /analitik/info:
+    get:
+      summary: Rentang bulan yang bisa dipilih di halaman Analitik
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'bulan_pertama = bulan gadai paling awal (WIB, null bila belum ada data); bulan_berjalan = bulan saat ini (WIB)', content: { application/json: { example: { data: { bulan_pertama: '2021-11', bulan_berjalan: '2026-11' } } } } }
+        '403': { description: Bukan pemilik }
   /analitik/binning:
     get:
       summary: Kelompok besar pinjaman (semua transaksi) dan lama telat gadai yang menunggak pada batas

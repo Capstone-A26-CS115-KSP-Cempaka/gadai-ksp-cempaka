@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, CircleAlert, CircleCheck, FileText, ImagePlus, Plus, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -392,7 +392,15 @@ export function AjukanGadaiPage() {
         <form noValidate className="min-w-0 space-y-5 rounded-2xl bg-background p-5">
           {/* Langkah 1 tetap terpasang (hanya disembunyikan) supaya isian tidak hilang. */}
           <div className={cn('space-y-5', langkah !== 1 && 'hidden')}>
-            <h2 className="font-bold">Jenis barang</h2>
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <h2 className="font-bold">Jenis barang</h2>
+              <Link
+                to="/anggota/ajukan/cek"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-success underline-offset-4 hover:underline"
+              >
+                Cek barang & estimasi dulu
+              </Link>
+            </div>
             <Kolom id="jenis_id" label="Jenis barang *" galat={errors.jenis_id}>
               <Select
                 id="jenis_id"

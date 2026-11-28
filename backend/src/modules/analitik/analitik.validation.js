@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import { keWib } from './analitik.hitung.js';
+import { SEGMEN_KODE, keWib } from './analitik.hitung.js';
 
 /**
  * Skema Joi query periode analitik.
@@ -22,6 +22,18 @@ const bulanAkhir = Joi.string()
   });
 
 export const snapshotQuery = Joi.object({ bulan_akhir: bulanAkhir });
+
+/** Query /rfm/anggota: segmen wajib (kode pendek), bulan_akhir seperti bagian snapshot. */
+export const rfmAnggotaQuery = Joi.object({
+  bulan_akhir: bulanAkhir,
+  segmen: Joi.string()
+    .valid(...Object.keys(SEGMEN_KODE))
+    .required()
+    .messages({
+      'any.required': 'segmen wajib diisi.',
+      'any.only': `segmen harus salah satu dari: ${Object.keys(SEGMEN_KODE).join(', ')}.`,
+    }),
+});
 
 export const periodeQuery = Joi.object({
   bulan_akhir: bulanAkhir,

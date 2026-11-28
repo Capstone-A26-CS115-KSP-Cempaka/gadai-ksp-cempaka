@@ -7,6 +7,7 @@ import { Merek } from '@/components/layout/Merek';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { NotifikasiContext, useMuatNotifikasi } from './notifikasi/useNotifikasi';
+import { ModalKeluar } from './ModalKeluar';
 import { StatusPendaftaran } from './StatusPendaftaran';
 
 /**
@@ -21,8 +22,9 @@ import { StatusPendaftaran } from './StatusPendaftaran';
  *   Tambahkan item HANYA bila halamannya sudah berfungsi (NFR-13).
  */
 export function AnggotaLayout({ menu }) {
-  const { sesi, logout } = useAuth();
+  const { sesi } = useAuth();
   const [terbuka, setTerbuka] = useState(false);
+  const [keluar, setKeluar] = useState(false);
   const [kepala, setKepala] = useState({ judul: '', sub: '' }); // diisi halaman lewat useJudul
   const [profil, setProfil] = useState(null);
   const [galatProfil, setGalatProfil] = useState(null);
@@ -61,15 +63,18 @@ export function AnggotaLayout({ menu }) {
   const statusAkun = profil?.status_akun ?? sesi?.status_akun;
   if (statusAkun === 'menunggu' || statusAkun === 'ditolak') {
     return (
-      <StatusPendaftaran
-        status={statusAkun}
-        profil={profil}
-        memuat={memuat}
-        pesan={pesan}
-        galat={galatProfil}
-        onMuatUlang={muatUlangStatus}
-        onKeluar={logout}
-      />
+      <>
+        <StatusPendaftaran
+          status={statusAkun}
+          profil={profil}
+          memuat={memuat}
+          pesan={pesan}
+          galat={galatProfil}
+          onMuatUlang={muatUlangStatus}
+          onKeluar={() => setKeluar(true)}
+        />
+        {keluar && <ModalKeluar onTutup={() => setKeluar(false)} />}
+      </>
     );
   }
   const inisial = nama
@@ -139,7 +144,10 @@ export function AnggotaLayout({ menu }) {
       </div>
       <button
         type="button"
-        onClick={logout}
+        onClick={() => {
+          setTerbuka(false);
+          setKeluar(true);
+        }}
         className="mt-4 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-destructive hover:bg-destructive/10"
       >
         <LogOut className="size-5" aria-hidden /> Keluar
@@ -203,7 +211,11 @@ export function AnggotaLayout({ menu }) {
               </span>
             )}
           </Link>
-          <div className="flex shrink-0 items-center gap-3 rounded-full bg-background p-1 lg:pr-4">
+          <Link
+            to="/anggota/profil"
+            aria-label={`Profil ${nama}`}
+            className="flex shrink-0 items-center gap-3 rounded-full bg-background p-1 hover:bg-muted lg:pr-4"
+          >
             <span className="flex size-10 items-center justify-center rounded-full bg-success/10 font-heading text-sm font-bold text-success">
               {inisial}
             </span>
@@ -213,7 +225,7 @@ export function AnggotaLayout({ menu }) {
                 Anggota{kodeAnggota ? ` · ${kodeAnggota}` : ''}
               </span>
             </span>
-          </div>
+          </Link>
         </header>
         <main className="p-4 lg:p-0">
           <NotifikasiContext.Provider value={notifikasi}>
@@ -221,6 +233,7 @@ export function AnggotaLayout({ menu }) {
           </NotifikasiContext.Provider>
         </main>
       </div>
+      {keluar && <ModalKeluar onTutup={() => setKeluar(false)} />}
     </div>
   );
 }
