@@ -122,6 +122,16 @@ describe('POST /asisten/chat', () => {
     expect(simpan.pertanyaan).not.toMatch(/\d{4} \d{4}/);
   });
 
+  it('konteks transaksi gagal dibaca: tetap 200, ai-service dipanggil dengan konteks kosong', async () => {
+    db.pengajuanGadai.findMany.mockRejectedValueOnce(new Error('galat DB'));
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    ai.callAiService.mockResolvedValueOnce({ intent: 'cara_tebus', reply: 'Datang ke kantor.' });
+    const res = await chat({ sesi_id: SESI, pesan: 'cara tebus?' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ jawaban: 'Datang ke kantor.', fallback: false });
+    expect(ai.callAiService.mock.calls[0][1].transaction_context).toBeNull();
+  });
+
   it('ai-service mati atau balasan rusak: jawaban sibuk, tidak ada yang disimpan', async () => {
     for (const balasan of [null, {}, { reply: '   ' }]) {
       ai.callAiService.mockResolvedValueOnce(balasan);

@@ -94,12 +94,17 @@ export async function tanyaAsisten(penggunaId, { sesi_id, pesan }) {
   if (!anggota) throw AppError.forbidden();
 
   const pertanyaan = samarkanNomorIdentitas(pesan);
+  // Konteks gagal dibaca (mis. galat DB) tidak boleh menggagalkan obrolan; asisten tetap menjawab tanpa data gadai.
+  const konteks = await konteksTransaksi(penggunaId, anggota.id).catch((err) => {
+    console.error('Konteks transaksi asisten gagal dibaca:', err.message);
+    return null;
+  });
   const mulai = Date.now();
   const ai = await callAiService('/api/v1/assistant/chat', {
     message: pertanyaan,
     // Riwayat di ai-service disimpan per user_id: satu sesi obrolan satu anggota, tidak pernah dibagi.
     user_id: `ag${anggota.id}-${sesi_id}`,
-    transaction_context: await konteksTransaksi(penggunaId, anggota.id),
+    transaction_context: konteks,
   });
   const latensi = Date.now() - mulai;
 
