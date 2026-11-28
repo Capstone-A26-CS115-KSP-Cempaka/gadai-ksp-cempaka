@@ -15,8 +15,8 @@ import { useJudul } from './useJudul';
  * pinjamannya, sebelum anggota mengisi pengajuan.
  * Modul: anggota · Penanggung jawab: Hafizh
  *
- * Kisaran di daftar dihitung di peramban dari nilai acuan (perkiraan kasar); angka di panel kanan
- * selalu dari GET /katalog/estimasi supaya sama dengan formulir pengajuan.
+ * Semua angka dari server: kisaran di daftar dari GET /katalog/jenis-barang, angka di panel kanan
+ * dari GET /katalog/estimasi supaya sama dengan formulir pengajuan.
  * Barang di luar daftar harga tidak ditampilkan (keputusan tim E.1), jadi tidak ada "Model lain".
  */
 
@@ -32,46 +32,20 @@ const namaLengkap = (merek, model) =>
       ? model.nama
       : `${merek.nama} ${model.nama}`;
 
-/**
- * Satu baris daftar: model (bila merek punya model) atau merek (emas, sepeda).
- * Kisaran = pinjaman minimal tahun termurah sampai pinjaman maksimal tahun termahal yang diterima.
- */
-function barisBarang(jenis, ketentuan) {
-  const pinjaman = (nilai) => {
-    const maks = Math.floor((nilai * jenis.persen_pinjaman_maks) / 100);
-    return [Math.ceil(maks * ketentuan.faktor_pinjaman_min), maks];
-  };
-  return jenis.merek.flatMap((merek) => {
-    if (!merek.model.length) {
-      return [
-        {
-          id: `m${merek.id}`,
+/** Satu baris daftar: model (bila merek punya model) atau merek (emas, sepeda). */
+function barisBarang(jenis) {
+  return jenis.merek.flatMap((merek) =>
+    merek.model.length
+      ? merek.model.map((model) => ({
+          id: `d${model.id}`,
           jenis,
           merek,
-          model: null,
-          diterima: true,
-          kisaran: pinjaman(merek.nilai_acuan),
-        },
-      ];
-    }
-    return merek.model.map((model) => {
-      // Nilai tiap tahun diterima = baris tahun itu atau tahun terdekat sebelumnya (sama dengan server).
-      const nilai = model.tahun_diterima
-        .map((t) => model.nilai_acuan.find((b) => b.tahun <= t)?.nilai_acuan)
-        .filter(Boolean);
-      const diterima = nilai.length > 0;
-      return {
-        id: `d${model.id}`,
-        jenis,
-        merek,
-        model,
-        diterima,
-        kisaran: diterima
-          ? [pinjaman(Math.min(...nilai))[0], pinjaman(Math.max(...nilai))[1]]
-          : null,
-      };
-    });
-  });
+          model,
+          diterima: model.kisaran != null,
+          kisaran: model.kisaran,
+        }))
+      : [{ id: `m${merek.id}`, jenis, merek, model: null, diterima: true, kisaran: merek.kisaran }],
+  );
 }
 
 function Chip({ aktif, onClick, children }) {
@@ -285,7 +259,7 @@ export function CekBarangPage() {
   }, []);
 
   const semua = useMemo(
-    () => katalog?.jenis_barang.flatMap((j) => barisBarang(j, katalog.ketentuan)) ?? [],
+    () => katalog?.jenis_barang.flatMap((j) => barisBarang(j)) ?? [],
     [katalog],
   );
   const jenis = katalog?.jenis_barang.find((j) => j.id === jenisId);
@@ -403,7 +377,7 @@ export function CekBarangPage() {
                         Kisaran pinjaman{b.jenis.satuan === 'gram' ? ' /gram' : ''}
                       </span>
                       <span className="block text-sm font-bold whitespace-nowrap text-foreground">
-                        Rp{rp(b.kisaran[0])} – {rp(b.kisaran[1])}
+                        Rp{rp(b.kisaran.pinjaman_min)} – {rp(b.kisaran.pinjaman_maks)}
                       </span>
                     </span>
                   )}
