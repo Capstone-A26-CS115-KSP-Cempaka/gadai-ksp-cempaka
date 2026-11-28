@@ -764,8 +764,8 @@ paths:
       responses:
         '200': { description: HTML siap cetak, content: { text/html: { schema: { type: string } } } }
         '400': { description: 'Jenis tidak dikenal, atau kuitansi-bayar tanpa nomor kuitansi', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '403': { description: 'Gadai milik anggota lain, atau bukan pengurus/anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: Gadai atau kuitansi tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Bukan pengurus/anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'Gadai atau kuitansi tidak ada, atau gadai milik anggota lain', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: kuitansi-tebus diminta sebelum ditebus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/bukti-bayar:
     post:
