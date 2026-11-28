@@ -1,0 +1,19 @@
+fitur,kelompok,jenis,keputusan,alasan,auc_latih
+tertunggak_saat_prediksi,gadai,angka,dipakai,sinyal terkuat untuk bulan ke-2 dst. (FT-02),0.789
+bulan_ke,gadai,angka,dipakai,jatuh tempo pertama jauh lebih jarang menunggak,0.581
+rasio_telat_anggota,riwayat anggota,angka,dipakai,"pembeda terkuat tingkat anggota, bekerja sejak jatuh tempo pertama",0.762
+rasio_telat_terakhir,riwayat anggota,angka,dipakai,menambah informasi pola terbaru di luar rasio keseluruhan (FT-04),0.779
+pernah_dilelang,riwayat anggota,angka,dipakai,"membedakan sejak jatuh tempo pertama; porsinya naik dari waktu ke waktu, dipantau di tahap model",0.622
+gadai_lain_tertunggak,riwayat anggota,angka,dipakai,melipatgandakan risiko gadai yang sedang lancar (FT-04),0.579
+kecamatan,anggota,kategori,dipakai,berbeda antarwilayah; kecamatan kecil digabung,0.56
+jenis_barang,barang & pinjaman,kategori,dipakai,"emas paling aman, barang rumah tangga kecil paling berisiko",0.587
+rasio_disetujui,barang & pinjaman,angka,dipakai,penilaian pengurus saat menyetujui pinjaman,0.618
+log_pinjaman,barang & pinjaman,angka,dipakai,pola U: pinjaman sangat kecil dan sangat besar lebih berisiko,0.542
+bulan_jatuh_tempo,kalender,angka,dipakai,puncak Juli–September; pergeseran di data uji hanya karena uji berakhir Oktober,0.515
+menunggak_bulan_lalu,gadai,angka,dibuang,sama persis dengan tertunggak_saat_prediksi > 0 (FT-03),0.799
+jatuh_tempo_pertama,gadai,angka,dibuang,sama dengan bulan_ke = 1; tetap dipakai untuk evaluasi terpisah,0.564
+jumlah_jt_riwayat,riwayat anggota,angka,dibuang,"terus bertambah sejak 2021, nilai uji di luar rentang latih (FT-05)",0.523
+gadai_aktif_lain,riwayat anggota,angka,dibuang,"tidak membedakan (FT-02, FT-04)",0.502
+lama_anggota_th,anggota,angka,dibuang,"tidak membedakan dan bergeser (FT-02, FT-05)",0.514
+rasio_maks,barang & pinjaman,angka,dibuang,tumpang tindih dengan rasio_disetujui (FT-03),0.617
+tanggal_jatuh_tempo,kalender,angka,dibuang,daya pembeda lemah (FT-02),0.527

@@ -26,5 +26,10 @@ data/private/
 *.pkl
 *.joblib
 !ai-service/models/intent_model.joblib
+
+# Prediksi tunggakan (tim Data Science)
+!ai-service/models/ds_prediksi_tunggakan_v*.joblib
+ai-service/data/ds_prediksi_tunggakan/processed/*
+!ai-service/data/ds_prediksi_tunggakan/processed/.gitkeep
 !**/models/README.md
 .vercel

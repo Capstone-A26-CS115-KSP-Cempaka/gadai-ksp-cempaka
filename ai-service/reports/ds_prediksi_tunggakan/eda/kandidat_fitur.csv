@@ -1,0 +1,17 @@
+fitur,kelompok,cara_hitung,dasar,prioritas
+tertunggak_saat_prediksi,Gadai,bulan ke-n − 1 − bulan terbayar terbesar sebelum waktu prediksi,EDA-05,utama
+menunggak_bulan_lalu,Gadai,label jatuh tempo sebelumnya pada gadai yang sama (kosong untuk bulan ke-1),EDA-05,utama
+bulan_ke,Gadai,urutan jatuh tempo yang diprediksi,"EDA-05, EDA-08",utama
+jatuh_tempo_pertama,Gadai,1 bila bulan ke-1 (belum ada riwayat bayar),EDA-08,utama
+rasio_telat_anggota,Riwayat anggota,"jatuh tempo menunggak ÷ jatuh tempo yang sudah lewat, semua gadai anggota",EDA-04,utama
+jumlah_jt_riwayat,Riwayat anggota,jumlah jatuh tempo anggota yang sudah lewat (0 = tanpa riwayat),EDA-04,pendukung
+rasio_telat_terakhir,Riwayat anggota,rasio telat 6 jatuh tempo terakhir anggota (pola terbaru),EDA-04,uji coba
+pernah_dilelang,Riwayat anggota,anggota pernah dilelang sebelum waktu prediksi,EDA-04,utama
+kecamatan,Anggota,"kecamatan dari alamat (kategori, kecamatan dengan data sedikit digabung)",EDA-04,pendukung
+lama_anggota_th,Anggota,tahun sejak daftar sampai waktu prediksi,EDA-04,uji coba
+jenis_barang,Barang,kategori jenis barang,EDA-06,utama
+rasio_disetujui,Pinjaman,pinjaman disetujui ÷ pinjaman diminta,EDA-06,utama
+rasio_maks,Pinjaman,pinjaman disetujui ÷ pinjaman maksimal acuan,EDA-06,utama
+log_pinjaman,Pinjaman,log pinjaman disetujui (hubungan berbentuk U),EDA-06,pendukung
+bulan_jatuh_tempo,Kalender,bulan kalender jatuh tempo (puncak Juli–September),EDA-03,pendukung
+tanggal_jatuh_tempo,Kalender,tanggal jatuh tempo (1–31),EDA-03,uji coba
