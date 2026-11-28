@@ -519,7 +519,8 @@ paths:
       security: [{ bearerAuth: [] }]
       description: |
         Anggota hanya bisa membuka gadai miliknya (selain itu 404). Balasannya sama dengan item daftar, ditambah
-        ambang_hari, jadwal bunga per bulan (status dibayar/terlewat/berikutnya/akan_datang), dan riwayat pembayaran sah.
+        ambang_hari, jadwal bunga per bulan (status dibayar/terlewat/berikutnya/akan_datang; hanya pembayaran valid), dan riwayat
+        pembayaran termasuk yang dibatalkan (status valid/batal, alasan_batal).
         Pengurus mendapat bentuk pada contoh. Pembayaran berstatus batal tetap tampil tetapi tidak dihitung di ringkasan.
         Khusus pengurus: tebus = rincian penebusan tersimpan (tanggal_tebus, metode, pokok, bunga, biaya_tebus) bila status ditebus, selain itu null.
         bukti_menunggu = bukti transfer berstatus menunggu (bentuk sama dengan item GET /bukti-bayar tanpa transaksi), atau null.
@@ -718,7 +719,8 @@ paths:
         cocok = nominal_transfer sama dengan nominal_tagihan (BR-23). Rekening pengirim tidak disimpan (BR-26).
         Anggota: bukti miliknya sendiri, terbaru dulu, ?transaksi= untuk satu gadai. Item anggota: id, kode, jenis, jumlah_bulan,
         bulan_dari, bulan_sampai, nominal_transfer, tanggal_transfer, catatan, status, alasan_tolak, diverifikasi_pada, dibuat_pada,
-        kode_gadai, nama_barang, rekening ("BRI · 0123456789"), kode_kuitansi.
+        kode_gadai, nama_barang, rekening ("BRI · 0123456789"), kode_kuitansi, pembayaran_dibatalkan
+        (true bila bukti diterima tetapi pembayarannya kemudian dibatalkan pengurus).
       parameters:
         - { in: query, name: status, schema: { type: string, enum: [menunggu, diterima, ditolak], default: menunggu }, description: pengurus saja }
         - { in: query, name: transaksi, schema: { type: string, example: GD-2611-0005 }, description: 'anggota saja, hanya untuk satu gadai' }

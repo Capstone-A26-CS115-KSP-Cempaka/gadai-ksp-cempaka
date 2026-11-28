@@ -152,7 +152,7 @@ export async function daftarGadaiSaya(penggunaId) {
 }
 
 /**
- * Detail satu gadai: ringkasan, jadwal bunga, riwayat pembayaran (A11).
+ * Detail satu gadai: ringkasan, jadwal bunga, riwayat pembayaran termasuk yang dibatalkan (A11).
  * Gadai milik orang lain dibalas 404 supaya kodenya tidak bisa ditebak.
  * @param {number} penggunaId
  * @param {string} kode GD-YYMM-NNNN
@@ -169,14 +169,19 @@ export async function detailGadaiSaya(penggunaId, kode) {
     'ambang_jatuh_tempo_hari',
     'masa_gadai_bulan',
   ]);
+  // Riwayat juga memuat pembayaran yang dibatalkan pengurus (FR-16) beserta alasannya, supaya
+  // anggota tahu kenapa bulan itu kembali belum dibayar; hitungan tetap hanya memakai yang valid.
+  const riwayat = await prisma.pembayaranBunga.findMany({
+    where: { transaksi: { kode, anggota_id: anggota.id } },
+    orderBy: { tanggal_bayar: 'desc' },
+    select: { ...PILIH.pembayaran_bunga.select, status: true, alasan_batal: true },
+  });
   const ringkas = ringkasGadai(t, tanggalWib(new Date()));
   return {
     ...ringkas,
     ambang_hari: ambang_jatuh_tempo_hari,
     jadwal: jadwalBunga(t, ringkas, masa_gadai_bulan),
-    riwayat: t.pembayaran_bunga
-      .map((b) => ({ ...b, nominal: Number(b.nominal) }))
-      .sort((a, b) => b.tanggal_bayar - a.tanggal_bayar),
+    riwayat: riwayat.map((b) => ({ ...b, nominal: Number(b.nominal) })),
   };
 }
 
