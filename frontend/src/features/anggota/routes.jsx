@@ -34,7 +34,6 @@ export const menuAnggota = [
   {
     grup: 'Bantuan',
     item: [
-      // TODO(menunggu back-end asisten): jangan di-merge sebelum POST /asisten/chat berfungsi (NFR-13).
       { to: '/anggota/asisten', label: 'Asisten', ikon: MessageSquareText, hanyaAktif: true },
       { to: '/anggota/profil', label: 'Profil', ikon: User },
     ],

@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Lock, MessageSquareText, Phone, RotateCcw, SendHorizontal } from 'lucide-react';
+import {
+  BookOpen,
+  Lock,
+  MessageSquareText,
+  MessageSquareShare,
+  Phone,
+  RotateCcw,
+  SendHorizontal,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
-import { kirimPesan } from '@/api/asisten';
+import { kirimPesan, teruskanKeluhan } from '@/api/asisten';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
@@ -10,9 +18,15 @@ import { useJudul } from '../useJudul';
 /**
  * A13 Asisten: obrolan tentang ketentuan gadai dan status milik sendiri (FR-26, FR-27).
  * Modul: anggota · Penanggung jawab: Hafizh
- * Tombol "Teruskan ke Pengurus" mengirim persetujuan anggota lewat obrolan; back-end yang meneruskan (FR-29).
- * TODO(menunggu Danillah): bentuk pasti `sumber` dan `intent` keluhan.
+ * Jawaban keluhan memunculkan "Teruskan ke Pengurus"; keluhan baru diteruskan setelah anggota
+ * menekannya (FR-29, keputusan review #47).
  */
+
+/** UUID v4 untuk sesi obrolan. crypto.randomUUID hanya ada di HTTPS/localhost, tidak di http LAN. */
+const uuid = () =>
+  '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
+    (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16),
+  );
 
 const SIBUK = 'Asisten sedang sibuk, coba lagi.';
 const MAKS_PESAN = 500;
@@ -48,6 +62,23 @@ const JAM = new Intl.DateTimeFormat('id-ID', {
 const teksSumber = (s) =>
   typeof s === 'string' ? s : [s?.kode, s?.judul].filter(Boolean).join(' · ');
 
+/**
+ * Jawaban Gemini memakai Markdown ringan: **tebal** jadi tebal, *miring* dan penanda daftar
+ * "* " dirapikan. Teks tetap dirender sebagai teks React (tanpa HTML), jadi aman dari skrip.
+ */
+function TeksJawaban({ teks }) {
+  return teks
+    .replace(/^\s*[*-]\s+/gm, '• ')
+    .split(/(\*\*[^*\n]+\*\*)/)
+    .map((bagian, i) =>
+      bagian.startsWith('**') && bagian.endsWith('**') ? (
+        <strong key={i}>{bagian.slice(2, -2)}</strong>
+      ) : (
+        bagian.replace(/(^|\s)\*(\S(?:[^*\n]*\S)?)\*(?=\s|[.,!?)]|$)/g, '$1$2')
+      ),
+    );
+}
+
 function Gelembung({ p, onUlangi, onTeruskan, onTolak }) {
   const saya = p.dari === 'saya';
   const sumber = (p.sumber ?? []).map(teksSumber).filter(Boolean);
@@ -60,7 +91,9 @@ function Gelembung({ p, onUlangi, onTeruskan, onTolak }) {
           p.galat && 'border border-destructive/30 bg-destructive/10 text-destructive',
         )}
       >
-        <p className="break-words whitespace-pre-line">{p.teks}</p>
+        <p className="wrap-break-word whitespace-pre-line">
+          {saya || p.galat ? p.teks : <TeksJawaban teks={p.teks} />}
+        </p>
         {sumber.length > 0 && (
           <p className="mt-2 flex flex-wrap gap-1.5">
             {sumber.map((s) => (
@@ -78,7 +111,8 @@ function Gelembung({ p, onUlangi, onTeruskan, onTolak }) {
             <button
               type="button"
               onClick={onTeruskan}
-              className="min-h-9 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground"
+              disabled={p.meneruskan}
+              className="min-h-9 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-60"
             >
               Teruskan ke Pengurus
             </button>
@@ -90,6 +124,9 @@ function Gelembung({ p, onUlangi, onTeruskan, onTolak }) {
               Tidak, terima kasih
             </button>
           </div>
+        )}
+        {p.diteruskan && (
+          <p className="mt-2 text-xs font-semibold text-success">Sudah diteruskan ke Pengurus</p>
         )}
         {onUlangi && (
           <button
@@ -129,7 +166,7 @@ function Mengetik() {
 export function AsistenPage() {
   useJudul('Asisten', 'Tanya ketentuan gadai dan status Anda');
   // shortcut: obrolan hilang saat pindah halaman; muat dari server bila endpoint riwayat anggota ada.
-  const [sesiId] = useState(() => crypto.randomUUID());
+  const [sesiId] = useState(uuid);
   const [pesan, setPesan] = useState(() => [
     {
       id: 0,
@@ -141,6 +178,7 @@ export function AsistenPage() {
   const [teks, setTeks] = useState('');
   const [menunggu, setMenunggu] = useState(false);
   const [kontak, setKontak] = useState(false);
+  const [diteruskan, setDiteruskan] = useState(null);
   const layar = useRef(null);
   const nomor = useRef(1);
 
@@ -155,12 +193,14 @@ export function AsistenPage() {
     setMenunggu(true);
     try {
       const j = await kirimPesan({ sesi_id: sesiId, pesan: isi });
-      if (!j?.jawaban) throw new Error(SIBUK);
+      if (!j?.jawaban || j.fallback) throw new Error(SIBUK);
       tambah({
         dari: 'asisten',
         teks: j.jawaban,
         sumber: j.sumber,
-        keluhan: j.intent === 'keluhan',
+        keluhan: j.intent === 'keluhan' && !!j.percakapan_id,
+        percakapanId: j.percakapan_id,
+        pertanyaan: isi,
       });
     } catch (err) {
       // Galat yang bisa diperbaiki anggota ditampilkan apa adanya; sisanya dianggap sibuk.
@@ -168,6 +208,21 @@ export function AsistenPage() {
       tambah({ dari: 'asisten', teks: teksGalat, galat: true, ulangi: isi });
     } finally {
       setMenunggu(false);
+    }
+  };
+
+  const ubahPesan = (id, isi) =>
+    setPesan((lama) => lama.map((x) => (x.id === id ? { ...x, ...isi } : x)));
+
+  const teruskan = async (p) => {
+    ubahPesan(p.id, { meneruskan: true });
+    try {
+      await teruskanKeluhan(p.percakapanId);
+      ubahPesan(p.id, { keluhan: false, meneruskan: false, diteruskan: true });
+      setDiteruskan(p.pertanyaan);
+    } catch (err) {
+      ubahPesan(p.id, { meneruskan: false });
+      tambah({ dari: 'asisten', teks: err.message || SIBUK, galat: true });
     }
   };
 
@@ -205,7 +260,7 @@ export function AsistenPage() {
             </div>
           ))}
         </div>
-        <div className="order-last space-y-3 rounded-3xl bg-background p-4 lg:order-none lg:mt-auto lg:p-0">
+        <div className="order-last space-y-3 rounded-3xl bg-background p-4 lg:order-0 lg:mt-auto lg:p-0">
           <p className="flex gap-2 rounded-xl bg-muted p-3 text-xs">
             <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
             Asisten hanya membaca data milik Anda. Keluhan diteruskan ke Pengurus.
@@ -246,14 +301,8 @@ export function AsistenPage() {
                 key={p.id}
                 p={p}
                 onUlangi={bisa && p.ulangi ? () => tanya(p.ulangi) : undefined}
-                onTeruskan={
-                  bisa && p.keluhan ? () => kirim('Ya, teruskan ke Pengurus.') : undefined
-                }
-                onTolak={() =>
-                  setPesan((lama) =>
-                    lama.map((x) => (x.id === p.id ? { ...x, keluhan: false } : x)),
-                  )
-                }
+                onTeruskan={bisa && p.keluhan ? () => teruskan(p) : undefined}
+                onTolak={() => ubahPesan(p.id, { keluhan: false })}
               />
             );
           })}
@@ -290,6 +339,25 @@ export function AsistenPage() {
         </form>
       </div>
 
+      {diteruskan && (
+        <Modal
+          judul="Diteruskan ke Pengurus"
+          ikon={MessageSquareShare}
+          onTutup={() => setDiteruskan(null)}
+        >
+          <p className="mt-2 text-sm text-muted-foreground">
+            Keluhan Anda sudah diteruskan. Pengurus akan menindaklanjuti langsung di kantor atau
+            menghubungi Anda.
+          </p>
+          <dl className="mt-4 rounded-xl bg-muted p-4 text-left text-sm">
+            <dt className="text-muted-foreground">Keluhan</dt>
+            <dd className="mt-1 line-clamp-3 font-semibold wrap-break-word">{diteruskan}</dd>
+          </dl>
+          <Button className="mt-5 w-full rounded-full" onClick={() => setDiteruskan(null)}>
+            Kembali ke chat
+          </Button>
+        </Modal>
+      )}
       {kontak && (
         <Modal judul="Hubungi Pengurus" ikon={Phone} onTutup={() => setKontak(false)}>
           <p className="mt-2 text-sm text-muted-foreground">
