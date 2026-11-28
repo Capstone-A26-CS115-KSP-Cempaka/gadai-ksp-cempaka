@@ -10,6 +10,7 @@ import path from 'node:path';
 import { bacaCsv, waktu } from '../prisma/seed-data-science.js';
 import {
   BAGIAN,
+  barangMasuk,
   binning,
   gadaiAktifPada,
   infoPeriode,
@@ -24,6 +25,8 @@ import {
   periode,
   persen,
   rfm,
+  rfmAnggota,
+  SEGMEN_KODE,
   transaksiHarian,
   tunggakan,
   wilayah,
@@ -210,12 +213,127 @@ describe('bagian lain (kasus batas)', () => {
     expect(hasil.selisih_persen).toBeNull();
   });
 
+  it('pendapatan bunga bulan berjalan: tidak ikut rata-rata, tertinggi, terendah', () => {
+    const pb = periode('2026-11', 3, SEKARANG); // Sep–Nov, Nov sementara (s.d. 24 Nov 12.00)
+    const t = [trx('G1', '2026-08-01 09:00')];
+    const b = [
+      bayar('G1', '2026-09-05 10:00', 1, 100_000),
+      bayar('G1', '2026-10-05 10:00', 2, 200_000),
+      bayar('G1', '2026-11-05 10:00', 3, 10_000),
+    ];
+    const h = pendapatanBunga({ transaksi: t, pembayaran: b }, pb);
+    expect(h.per_bulan.map((x) => [x.bulan, x.total, x.pertumbuhan_persen])).toEqual([
+      ['2026-09', 100_000, null],
+      ['2026-10', 200_000, 100],
+      ['2026-11', 10_000, null],
+    ]);
+    expect(h.total).toBe(310_000);
+    expect([h.rata_rata, h.tertinggi, h.terendah, h.selisih_persen]).toEqual([
+      150_000,
+      { bulan: '2026-10', total: 200_000 },
+      { bulan: '2026-09', total: 100_000 },
+      100,
+    ]);
+  });
+
+  it('pendapatan bunga hanya bulan berjalan: ringkasan null', () => {
+    const h = pendapatanBunga({ transaksi: [], pembayaran: [] }, periode('2026-11', 1, SEKARANG));
+    expect([h.rata_rata, h.tertinggi, h.terendah, h.selisih_persen]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('barang masuk: gadai baru per jenis dalam periode', () => {
+    const t = [
+      trx('G1', '2026-01-10 09:00', { jenis: 'TV' }), // sebelum periode
+      trx('G2', '2026-02-05 09:00', { jenis: 'TV', pinjaman: 1_000_000 }),
+      trx('G3', '2026-03-01 09:00', { jenis: 'Motor', pinjaman: 10_000_000 }),
+      trx('G4', '2026-03-20 09:00', { jenis: 'TV', pinjaman: 2_000_000 }),
+      trx('G5', '2026-04-02 09:00', { jenis: 'Motor' }), // setelah batas
+    ];
+    const h = barangMasuk({ transaksi: t }, p); // p = Feb–Mar 2026
+    expect([h.total_gadai_baru, h.total_pinjaman, h.lima_teratas_persen]).toEqual([
+      3, 13_000_000, 100,
+    ]);
+    expect(h.per_jenis).toEqual([
+      { jenis_barang: 'TV', gadai_baru: 2, persen: 66.67, pinjaman: 3_000_000, teratas: true },
+      { jenis_barang: 'Motor', gadai_baru: 1, persen: 33.33, pinjaman: 10_000_000, teratas: true },
+    ]);
+  });
+
   it('data kosong tidak membuat galat', () => {
     const kosong = { transaksi: [], pembayaran: [], anggota: [] };
     for (const { hitung } of Object.values(BAGIAN)) expect(() => hitung(kosong, p)).not.toThrow();
     expect(transaksiHarian(kosong, p).tersibuk).toBeNull();
     expect(rfm(kosong, p).batas_recency_hari).toBeNull();
     expect(wilayah(kosong, p).rata_menunggak_persen).toBeNull();
+    expect(barangMasuk(kosong, p)).toMatchObject({
+      total_gadai_baru: 0,
+      per_jenis: [],
+      lima_teratas_persen: null,
+    });
+    expect(rfmAnggota(kosong, p, 'Pasif Bernilai Tinggi')).toMatchObject({
+      jumlah: 0,
+      anggota: [],
+    });
+  });
+
+  it('daftar anggota RFM: profil, gadai aktif per batas, urut total pinjaman', () => {
+    // Acuan 31 Mar 23.59. Median recency 50 hari, median monetary 5,4 juta.
+    // A1 & A2: gadai terakhir Jan, pinjaman besar -> Pasif Bernilai Tinggi; A3 & A4: Aktif Rendah.
+    const t = [
+      trx('G1', '2026-01-05 09:00', {
+        anggota: 'A1',
+        pinjaman: 9_000_000,
+        tebus: '2026-02-01 10:00',
+      }),
+      trx('G2', '2026-01-20 09:00', {
+        anggota: 'A1',
+        pinjaman: 1_000_000,
+        tebus: '2026-04-02 10:00',
+      }),
+      trx('G3', '2026-01-10 09:00', { anggota: 'A2', pinjaman: 12_000_000 }),
+      trx('G4', '2026-03-01 09:00', { anggota: 'A3', pinjaman: 500_000 }),
+      trx('G5', '2026-03-20 09:00', { anggota: 'A4', pinjaman: 800_000 }),
+      trx('G6', '2026-04-05 09:00', { anggota: 'A2', pinjaman: 1_000_000 }), // setelah batas
+    ];
+    const anggota = [
+      { anggota: 'A1', kode: 'AG-1', nama: 'Satu', telepon: '0811' },
+      { anggota: 'A2', kode: 'AG-2', nama: 'Dua', telepon: '0812' },
+    ];
+    const h = rfmAnggota({ transaksi: t, anggota }, p, 'Pasif Bernilai Tinggi');
+    expect(h.periode.sampai).toBe('2026-03');
+    expect(h.anggota).toEqual([
+      {
+        kode_anggota: 'AG-2',
+        nama: 'Dua',
+        nomor_telepon: '0812',
+        gadai_terakhir: '2026-01-10',
+        hari_sejak: 80,
+        jumlah_gadai: 1,
+        total_pinjaman: 12_000_000,
+        gadai_aktif: 1,
+      },
+      {
+        kode_anggota: 'AG-1',
+        nama: 'Satu',
+        nomor_telepon: '0811',
+        gadai_terakhir: '2026-01-20',
+        hari_sejak: 70,
+        jumlah_gadai: 2,
+        total_pinjaman: 10_000_000,
+        gadai_aktif: 1, // G2 ditebus setelah batas -> masih aktif per 31 Mar
+      },
+    ]);
+    // Tanpa profil (anggota tidak ditemukan) tetap tampil dengan kolom profil null.
+    const rendah = rfmAnggota({ transaksi: t, anggota }, p, 'Aktif Bernilai Rendah').anggota;
+    expect(pilih(rendah, 'kode_anggota', 'nama', 'total_pinjaman')).toEqual([
+      [null, null, 800_000],
+      [null, null, 500_000],
+    ]);
   });
 });
 
@@ -381,6 +499,18 @@ describe.skipIf(!fs.existsSync(path.join(DIR_CSV, 'TransaksiGadai.csv')))(
         ['Aktif Bernilai Rendah', 78, 21.61, 35.06, 13.81, 11.72],
         ['Pasif Bernilai Rendah', 102, 28.25, 281.61, 11.57, 13.17],
       ]);
+    });
+
+    it('daftar anggota RFM = jumlah tiap segmen di /rfm', () => {
+      const ringkas = rfm(data, satu).segmen;
+      for (const nama of Object.values(SEGMEN_KODE)) {
+        const h = rfmAnggota({ ...data, anggota: [] }, satu, nama);
+        const s = ringkas.find((x) => x.segmen === nama);
+        expect(h.jumlah).toBe(s.anggota);
+        expect(h.anggota.reduce((n, a) => n + a.total_pinjaman, 0)).toBe(s.pinjaman);
+        const urut = h.anggota.map((a) => a.total_pinjaman);
+        expect(urut).toEqual([...urut].sort((x, y) => y - x));
+      }
     });
 
     it('Binning', () => {

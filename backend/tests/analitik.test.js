@@ -27,6 +27,7 @@ const BAGIAN = [
   'rfm',
   'binning',
   'wilayah',
+  'barang-masuk',
 ];
 
 // Dua gadai: G1 (Motor) ditebus 10 Okt, G2 (TV) masih aktif dan menunggak per 31 Okt 2026.
@@ -63,14 +64,30 @@ const PEMBAYARAN = [
   },
 ];
 const ANGGOTA = [
-  { id: 5, alamat: 'Desa A, Kec. Mejayan, Kab. Madiun' },
-  { id: 6, alamat: 'Desa B, Kec. Wonoasri, Kab. Madiun' },
+  {
+    id: 5,
+    alamat: 'Desa A, Kec. Mejayan, Kab. Madiun',
+    kode_anggota: 'AG-0005',
+    nama_sesuai_ktp: 'Siti',
+    nomor_telepon: '081200000005',
+  },
+  {
+    id: 6,
+    alamat: 'Desa B, Kec. Wonoasri, Kab. Madiun',
+    kode_anggota: 'AG-0006',
+    nama_sesuai_ktp: 'Budi',
+    nomor_telepon: '081200000006',
+  },
 ];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-24T05:00:00Z')); // 24 Nov 2026 12.00 WIB
-  db.transaksiGadai = { findMany: vi.fn().mockResolvedValue(TRANSAKSI) };
+  db.transaksiGadai = {
+    findMany: vi.fn().mockResolvedValue(TRANSAKSI),
+    aggregate: vi.fn().mockResolvedValue({ _min: { tanggal_gadai: TRANSAKSI[0].tanggal_gadai } }),
+    findFirst: vi.fn().mockResolvedValue({ id: 1 }),
+  };
   db.pembayaranBunga = { findMany: vi.fn().mockResolvedValue(PEMBAYARAN) };
   db.anggota = { findMany: vi.fn().mockResolvedValue(ANGGOTA) };
 });
@@ -208,6 +225,12 @@ describe('respons', () => {
     expect(data.total).toBe(480_000);
   });
 
+  it('barang masuk mengikuti jumlah_bulan', async () => {
+    const { data } = (await ambil('/barang-masuk?jumlah_bulan=3')).body;
+    expect(data.periode).toMatchObject({ dari: '2026-08', sampai: '2026-10' });
+    expect(data.total_gadai_baru).toBe(2);
+  });
+
   it('wilayah memakai kecamatan dari alamat', async () => {
     const { data } = (await ambil('/wilayah')).body;
     expect(data.rata_menunggak_persen).toBe(100);
@@ -217,5 +240,87 @@ describe('respons', () => {
   it('galat basis data diteruskan ke penangan galat', async () => {
     db.transaksiGadai.findMany.mockRejectedValue(new Error('koneksi putus'));
     expect((await ambil('/rfm')).status).toBe(500);
+  });
+});
+
+describe('info', () => {
+  it('tanpa token → 401', async () => {
+    expect((await request(app).get('/api/v1/analitik/info')).status).toBe(401);
+  });
+
+  it('bulan pertama dan bulan berjalan', async () => {
+    const res = await ambil('/info');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ bulan_pertama: '2026-08', bulan_berjalan: '2026-11' });
+    expect(db.transaksiGadai.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('basis data kosong', async () => {
+    db.transaksiGadai.aggregate.mockResolvedValue({ _min: { tanggal_gadai: null } });
+    expect((await ambil('/info')).body.data).toEqual({
+      bulan_pertama: null,
+      bulan_berjalan: '2026-11',
+    });
+  });
+
+  it.each(['pengurus', 'anggota'])('peran %s → 403', async (peran) => {
+    expect((await ambil('/info', peran)).status).toBe(403);
+  });
+});
+
+describe('rfm/anggota', () => {
+  it('tanpa token → 401', async () => {
+    const res = await request(app).get('/api/v1/analitik/rfm/anggota?segmen=pasif-tinggi');
+    expect(res.status).toBe(401);
+    expect(db.anggota.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '?segmen=tinggi', '?segmen=pasif-tinggi&bulan_akhir=2026-12'])(
+    'query %s → 400',
+    async (q) => {
+      const res = await ambil(`/rfm/anggota${q}`);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDASI_GAGAL');
+    },
+  );
+
+  it.each(['pengurus', 'anggota'])('peran %s → 403', async (peran) => {
+    expect((await ambil('/rfm/anggota?segmen=pasif-tinggi', peran)).status).toBe(403);
+  });
+
+  it('daftar satu segmen, jumlah sama dengan /rfm', async () => {
+    // Dua anggota: median recency & monetary jatuh di tengah keduanya.
+    // Anggota 5 (gadai Agt, 12 jt) = Pasif Bernilai Tinggi; anggota 6 (Sep, 0,8 jt) = Aktif Rendah.
+    const res = await ambil('/rfm/anggota?segmen=pasif-tinggi');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      periode: {
+        dari: '2026-10',
+        sampai: '2026-10',
+        batas: '2026-10-31T23:59:59+07:00',
+        sementara: false,
+      },
+      segmen: 'Pasif Bernilai Tinggi',
+      jumlah: 1,
+      anggota: [
+        {
+          kode_anggota: 'AG-0005',
+          nama: 'Siti',
+          nomor_telepon: '081200000005',
+          gadai_terakhir: '2026-08-03',
+          hari_sejak: 89,
+          jumlah_gadai: 1,
+          total_pinjaman: 12_000_000,
+          gadai_aktif: 0,
+        },
+      ],
+    });
+    const rfm = (await ambil('/rfm')).body.data.segmen;
+    expect(rfm.find((x) => x.segmen === 'Pasif Bernilai Tinggi').anggota).toBe(1);
+    expect(db.anggota.findMany.mock.calls[0][0]).toMatchObject({
+      where: { transaksi: { some: { tanggal_gadai: { lt: new Date('2026-10-31T17:00:00Z') } } } },
+      select: { id: true, kode_anggota: true, nama_sesuai_ktp: true, nomor_telepon: true },
+    });
+    expect(db.pembayaranBunga.findMany).not.toHaveBeenCalled();
   });
 });

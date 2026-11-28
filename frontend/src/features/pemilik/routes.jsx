@@ -1,11 +1,14 @@
 import { AppLayout } from '@/components/layout/AppLayout';
-import { PemilikBeranda } from './PemilikBeranda';
+import { AnalitikPage } from './analitik/AnalitikPage';
 import { ParameterPage } from './ParameterPage';
+import { PemilikBeranda } from './PemilikBeranda';
+import { TransaksiPemantauanPage } from './TransaksiPemantauanPage';
 
 // Rute peran Pemilik (penanggung jawab: Atfal).
-// Tambahkan halaman baru ke `children` dan ke `menu` setelah fiturnya berfungsi.
 export const menuPemilik = [
   { to: '/pemilik', label: 'Beranda' },
+  { to: '/pemilik/transaksi', label: 'Transaksi & Pemantauan' },
+  { to: '/pemilik/analitik', label: 'Analitik' },
   { to: '/pemilik/parameter', label: 'Parameter Gadai' },
 ];
 
@@ -14,6 +17,8 @@ export const rutePemilik = {
   element: <AppLayout judulPeran="Pemilik" menu={menuPemilik} />,
   children: [
     { index: true, element: <PemilikBeranda /> },
+    { path: 'transaksi', element: <TransaksiPemantauanPage /> },
+    { path: 'analitik', element: <AnalitikPage /> },
     { path: 'parameter', element: <ParameterPage /> },
   ],
 };

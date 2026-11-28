@@ -152,9 +152,10 @@ describe('GET /transaksi/:kode/dokumen/:jenis', () => {
     expect((await ambil('surat-gadai')).text).toContain('DITEBUS');
   });
 
-  it('anggota lain → 403 tanpa isi; pengurus boleh; pemilik → 403; tanpa token → 401', async () => {
+  it('anggota lain → 404 seperti gadai yang tidak ada; pengurus boleh; pemilik → 403; tanpa token → 401', async () => {
     const lain = await ambil('surat-gadai', 'anggota', 4);
-    expect(lain.status).toBe(403);
+    expect(lain.status).toBe(404);
+    expect(lain.body.error.message).toBe('Transaksi tidak ditemukan.');
     expect(lain.text).not.toContain('Budi');
     expect(db.transaksiGadai.findUnique).toHaveBeenCalledTimes(1); // isi tidak ikut dibaca
     expect((await ambil('surat-gadai', 'pengurus', 7)).status).toBe(200);

@@ -47,7 +47,7 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *   POST /api/v1/transaksi/:kode/lelang      (pengurus) tandai Dilelang bila Siap lelang + selisih (FR-21)
  *   PATCH /api/v1/transaksi/:kode/pembayaran/:id/batal (pengurus) batalkan pembayaran terakhir + alasan (FR-16)
  *   POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik) unggah bukti transfer (FR-47)
- *   GET  /api/v1/transaksi/:kode/dokumen/:jenis (pengurus, anggota pemilik; anggota lain 403)
+ *   GET  /api/v1/transaksi/:kode/dokumen/:jenis (pengurus, anggota pemilik; anggota lain 404)
  *        surat-gadai | kuitansi-bayar?kuitansi=KW-… | kuitansi-tebus, HTML siap cetak (FR-17)
  */
 const router = Router();

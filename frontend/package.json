@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "oxlint src",
+    "test": "node --test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

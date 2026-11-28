@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.js';
 import { validate } from '../../middlewares/validate.js';
 import { BAGIAN } from './analitik.hitung.js';
-import { periodeQuery, snapshotQuery } from './analitik.validation.js';
-import { ambilBagian } from './analitik.controller.js';
+import { periodeQuery, rfmAnggotaQuery, snapshotQuery } from './analitik.validation.js';
+import { ambilAnggotaRfm, ambilBagian, ambilInfo } from './analitik.controller.js';
 
 /**
  * Modul: analitik · Penanggung jawab: Patrich (Data Science)
@@ -21,6 +21,9 @@ import { ambilBagian } from './analitik.controller.js';
  *   GET /api/v1/analitik/rfm                segmen anggota RFM (snapshot)
  *   GET /api/v1/analitik/binning            kelompok besar pinjaman & lama tunggakan (snapshot)
  *   GET /api/v1/analitik/wilayah            tunggakan & lelang per kecamatan (snapshot)
+ *   GET /api/v1/analitik/barang-masuk       gadai baru per jenis barang dalam periode
+ *   GET /api/v1/analitik/rfm/anggota        daftar anggota satu segmen RFM (?segmen=pasif-tinggi)
+ *   GET /api/v1/analitik/info               bulan pertama data dan bulan berjalan (pilihan periode)
  *
  * Pola file di folder ini:
  *   analitik.routes.js      -> daftar alamat + middleware (requireAuth, requireRole, validate)
@@ -32,6 +35,9 @@ import { ambilBagian } from './analitik.controller.js';
 const router = Router();
 
 router.use(requireAuth, requireRole('pemilik'));
+
+router.get('/info', ambilInfo);
+router.get('/rfm/anggota', validate({ query: rfmAnggotaQuery }), ambilAnggotaRfm);
 
 for (const [bagian, { snapshot }] of Object.entries(BAGIAN)) {
   const query = snapshot ? snapshotQuery : periodeQuery;
