@@ -69,6 +69,8 @@ export function tahunDiterima(baris, batasUmur, sekarang = tahunIni()) {
 /**
  * Jenis aktif → merek aktif → model aktif → baris tahun aktif dan tahun yang boleh diajukan (BR-29),
  * plus ketentuan umum (bunga, masa gadai) untuk kotak "Ketentuan" di formulir.
+ * Tiap model dan merek tanpa model membawa `kisaran` { pinjaman_min, pinjaman_maks } untuk 1 unit
+ * (per gram untuk emas) dari tahun yang diterima, null bila tidak bisa digadai (Cek Barang, FR-51).
  * @returns {Promise<{ jenis_barang: object[], ketentuan: { bunga_persen: number, masa_gadai_bulan: number } }>}
  */
 export async function daftarJenisBarang() {
@@ -106,11 +108,37 @@ export async function daftarJenisBarang() {
       },
     },
   });
-  const ketentuan = await bacaParameter(['bunga_persen', 'masa_gadai_bulan']);
+  const p = await bacaParameter(['bunga_persen', 'masa_gadai_bulan', 'faktor_pinjaman_min']);
+  const ketentuan = { bunga_persen: p.bunga_persen, masa_gadai_bulan: p.masa_gadai_bulan };
   // Baris nonaktif dibaca untuk menghitung tahun_diterima, tetapi tidak dikirim.
   for (const j of jenis) {
+    // Kisaran = pinjaman min nilai termurah sampai pinjaman maks nilai termahal (rumus BR-01).
+    const kisaran = (nilai) => {
+      if (!nilai.length) return null;
+      const hitung = (n) =>
+        hitungEstimasi({
+          nilaiAcuan: n,
+          jumlah: 1,
+          persen: Number(j.persen_pinjaman_maks),
+          bungaPersen: p.bunga_persen,
+          faktorMin: p.faktor_pinjaman_min,
+        });
+      return {
+        pinjaman_min: hitung(Math.min(...nilai)).pinjaman_min,
+        pinjaman_maks: hitung(Math.max(...nilai)).pinjaman_maks,
+      };
+    };
+    for (const merek of j.merek) {
+      if (!merek.model.length)
+        merek.kisaran = kisaran(merek.nilai_acuan ? [Number(merek.nilai_acuan)] : []);
+    }
     for (const model of j.merek.flatMap((m) => m.model)) {
       model.tahun_diterima = tahunDiterima(model.nilai_acuan, j.batas_umur_tahun);
+      model.kisaran = kisaran(
+        model.tahun_diterima.map((t) =>
+          Number(pilihBarisTahun(model.nilai_acuan, t).baris.nilai_acuan),
+        ),
+      );
       model.nilai_acuan = model.nilai_acuan
         .filter((b) => b.aktif)
         .map(({ tahun, nilai_acuan }) => ({ tahun, nilai_acuan }));

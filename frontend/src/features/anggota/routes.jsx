@@ -9,6 +9,7 @@ import { DetailGadaiPage } from './gadai/DetailGadaiPage';
 import { BayarTransferPage } from './gadai/BayarTransferPage';
 import { NotifikasiPage } from './notifikasi/NotifikasiPage';
 import { AsistenPage } from './asisten/AsistenPage';
+import { CekBarangPage } from './CekBarangPage';
 import { ProfilPage } from './ProfilPage';
 
 // Rute peran Anggota (penanggung jawab: Hafizh).
@@ -47,6 +48,7 @@ export const ruteAnggota = {
     { index: true, element: <AnggotaBeranda /> },
     { path: 'notifikasi', element: <NotifikasiPage /> },
     { path: 'ajukan', element: <AjukanGadaiPage /> },
+    { path: 'ajukan/cek', element: <CekBarangPage /> },
     { path: 'pengajuan', element: <PengajuanSayaPage /> },
     { path: 'pengajuan/:kode', element: <DetailPengajuanPage /> },
     { path: 'gadai', element: <GadaiSayaPage /> },

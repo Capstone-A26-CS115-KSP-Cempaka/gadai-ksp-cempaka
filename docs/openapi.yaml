@@ -308,6 +308,9 @@ paths:
         (tidak diterima) tidak dikirim (BR-29). `batas_umur_tahun` = umur barang maksimal yang diterima
         (null = tidak dibatasi). `tahun_diterima` per model = tahun yang boleh diajukan, terbaru dulu;
         kosong berarti model itu tidak bisa digadai. `ketentuan` diambil dari parameter gadai (FR-05).
+        `kisaran` (per model, atau per merek tanpa model) = pinjaman minimal nilai termurah sampai
+        pinjaman maksimal nilai termahal dari tahun yang diterima, untuk 1 unit (per gram untuk emas);
+        null bila tidak bisa digadai (FR-51).
       responses:
         '200':
           description: Katalog aktif
@@ -327,7 +330,7 @@ paths:
                         nama: Asus
                         nilai_acuan: 5500000
                         model:
-                          - { id: 40, nama: VivoBook Go 14, nilai_acuan: [{ tahun: 2024, nilai_acuan: 4300000 }], tahun_diterima: [2026, 2025, 2024] }
+                          - { id: 40, nama: VivoBook Go 14, nilai_acuan: [{ tahun: 2024, nilai_acuan: 4300000 }], tahun_diterima: [2026, 2025, 2024], kisaran: { pinjaman_min: 3096000, pinjaman_maks: 3440000 } }
                 ketentuan: { bunga_persen: 2, masa_gadai_bulan: 4 }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /katalog/estimasi:
