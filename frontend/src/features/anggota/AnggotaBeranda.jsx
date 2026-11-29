@@ -35,8 +35,7 @@ const TANGGAL_PENDEK = new Intl.DateTimeFormat('id-ID', {
 const pendek = (d) => (d ? TANGGAL_PENDEK.format(new Date(d)) : '-');
 
 const AKSI = [
-  // TODO(menunggu PR cek barang): tambahkan { to: '/anggota/ajukan/cek', label: 'Cek barang & estimasi' }
-  // setelah halamannya ada di main (NFR-13).
+  { to: '/anggota/ajukan/cek', label: 'Cek barang & estimasi' },
   { to: '/anggota/gadai', label: 'Lihat Gadai Saya' },
   { to: '/anggota/asisten', label: 'Tanya asisten' },
 ];
