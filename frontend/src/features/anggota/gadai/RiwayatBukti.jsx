@@ -49,9 +49,14 @@ export function RiwayatBukti({ bukti }) {
             {formatRupiah(b.nominal_transfer)}
           </p>
           {b.status === 'ditolak' && b.alasan_tolak && (
-            <p className="text-xs break-words text-destructive">Alasan: {b.alasan_tolak}</p>
+            <p className="text-xs wrap-break-word text-destructive">Alasan: {b.alasan_tolak}</p>
           )}
           {b.kode_kuitansi && <p className="text-xs">Kuitansi {b.kode_kuitansi}</p>}
+          {b.pembayaran_dibatalkan && (
+            <p className="text-xs text-destructive">
+              Pembayaran dari bukti ini dibatalkan pengurus. Lihat alasannya di riwayat pembayaran.
+            </p>
+          )}
           <GambarBukti id={b.id} kode={b.kode} />
         </li>
       ))}

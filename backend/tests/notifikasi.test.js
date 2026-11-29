@@ -24,12 +24,13 @@ const db = vi.hoisted(() => ({
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 // Kedaluwarsa otomatis dites terpisah di pengajuan-kedaluwarsa.test.js.
 vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', () => ({
-  tandaiKedaluwarsa: vi.fn(),
+  tandaiKedaluwarsa: vi.fn(async () => {}),
 }));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
 const { kirimNotifikasi } = await import('../src/modules/notifikasi/notifikasi.service.js');
+const { tandaiKedaluwarsa } = await import('../src/modules/pengajuan/pengajuan.kedaluwarsa.js');
 
 const app = createApp();
 const token = (peran, id = 3) =>
@@ -212,6 +213,20 @@ describe('GET /notifikasi', () => {
     db.notifikasi.findMany.mockResolvedValue([{ pesan: baru.pesan }]);
     await panggil('get', '/notifikasi');
     expect(db.notifikasi.createMany).not.toHaveBeenCalled();
+  });
+
+  it('anggota: pengajuan lewat batas ditandai kedaluwarsa dulu; gagal pun daftar tetap tampil', async () => {
+    await panggil('get', '/notifikasi');
+    expect(tandaiKedaluwarsa).toHaveBeenCalledWith({ anggota: { pengguna_id: 3 } });
+    // Ditandai sebelum daftar dibaca, supaya notifikasinya ikut terbaca.
+    expect(tandaiKedaluwarsa.mock.invocationCallOrder[0]).toBeLessThan(
+      db.notifikasi.findMany.mock.invocationCallOrder[0],
+    );
+    tandaiKedaluwarsa.mockRejectedValueOnce(new Error('mati'));
+    expect((await panggil('get', '/notifikasi')).status).toBe(200);
+    tandaiKedaluwarsa.mockClear();
+    await panggil('get', '/notifikasi', token('pengurus', 1));
+    expect(tandaiKedaluwarsa).not.toHaveBeenCalled();
   });
 
   it('pengingat gagal → daftar tetap tampil; pengurus tidak dibuatkan pengingat', async () => {

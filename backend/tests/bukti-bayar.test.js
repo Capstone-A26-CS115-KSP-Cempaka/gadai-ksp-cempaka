@@ -304,6 +304,7 @@ describe('GET /bukti-bayar & gambar', () => {
       alasan_tolak: 'Gambar tidak terbaca.',
       kode_gadai: KODE,
       kode_kuitansi: null,
+      pembayaran_dibatalkan: false,
     });
     expect(db.buktiPembayaran.findMany.mock.calls[0][0].where).toEqual({
       transaksi: { anggota: { pengguna_id: 3 }, kode: KODE },

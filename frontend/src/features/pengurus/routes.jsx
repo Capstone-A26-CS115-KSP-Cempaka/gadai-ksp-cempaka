@@ -5,6 +5,7 @@ import {
   HandCoins,
   House,
   Inbox,
+  MessageSquareWarning,
   SlidersHorizontal,
   UserPlus,
 } from 'lucide-react';
@@ -38,8 +39,12 @@ export const menuPengurus = [
     grup: 'Keanggotaan',
     item: [
       { to: '/pengurus/verifikasi', label: 'Pendaftaran', ikon: UserPlus, hitung: 'pendaftaran' },
-      // TODO(menunggu backend asisten): munculkan menu Eskalasi (/pengurus/eskalasi) beserta
-      // jumlah yang baru di PengurusLayout setelah keluhan anggota bisa masuk (NFR-13).
+      {
+        to: '/pengurus/eskalasi',
+        label: 'Eskalasi',
+        ikon: MessageSquareWarning,
+        hitung: 'eskalasi',
+      },
     ],
   },
   {

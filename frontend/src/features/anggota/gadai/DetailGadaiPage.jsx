@@ -174,13 +174,33 @@ export function DetailGadaiPage() {
             {g.riwayat.map((b) => (
               <li key={b.kode_kuitansi} className="flex items-center justify-between gap-3 py-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Bunga bulan ke-{teksBulan(b)}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+                    Bunga bulan ke-{teksBulan(b)}
+                    {b.status === 'batal' && (
+                      <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">
+                        Dibatalkan
+                      </span>
+                    )}
+                  </span>
                   <span className="block text-xs text-muted-foreground">
                     {formatTanggal(b.tanggal_bayar)} · {b.kode_kuitansi} ·{' '}
                     {b.metode === 'tunai' ? 'Tunai' : 'Transfer'}
                   </span>
+                  {b.status === 'batal' && (
+                    <span className="block text-xs wrap-break-word text-destructive">
+                      Dibatalkan pengurus{b.alasan_batal ? `: ${b.alasan_batal}` : ''}. Bulan ini
+                      dihitung belum dibayar.
+                    </span>
+                  )}
                 </span>
-                <span className="font-semibold whitespace-nowrap">{formatRupiah(b.nominal)}</span>
+                <span
+                  className={cn(
+                    'font-semibold whitespace-nowrap',
+                    b.status === 'batal' && 'text-muted-foreground line-through',
+                  )}
+                >
+                  {formatRupiah(b.nominal)}
+                </span>
                 <TombolDokumen
                   kode={g.kode}
                   jenis="kuitansi-bayar"

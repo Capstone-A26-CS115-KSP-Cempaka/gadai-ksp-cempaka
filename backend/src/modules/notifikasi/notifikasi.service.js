@@ -1,6 +1,7 @@
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
+import { tandaiKedaluwarsa } from '../pengajuan/pengajuan.kedaluwarsa.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
 
 /**
@@ -221,6 +222,11 @@ export async function daftarNotifikasi(user) {
     // Pengingat yang gagal dibuat tidak boleh menutup daftar; dicoba lagi pada pembukaan berikutnya.
     await buatPengingat(user.id).catch((err) =>
       console.error('Pengingat jatuh tempo gagal dibuat:', err.message),
+    );
+    // Pengajuan yang lewat batas kedatangan ditandai di sini juga, supaya notifikasi kedaluwarsa
+    // muncul di lonceng tanpa anggota harus membuka Pengajuan Saya dulu (BR-13).
+    await tandaiKedaluwarsa({ anggota: { pengguna_id: user.id } }).catch((err) =>
+      console.error('Penanda kedaluwarsa gagal:', err.message),
     );
   }
   const [data, belum_dibaca] = await Promise.all([

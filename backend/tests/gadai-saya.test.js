@@ -9,6 +9,7 @@ import jwt from 'jsonwebtoken';
 const db = vi.hoisted(() => ({
   anggota: { findUnique: vi.fn() },
   transaksiGadai: { findMany: vi.fn(), findFirst: vi.fn() },
+  pembayaranBunga: { findMany: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
@@ -174,8 +175,12 @@ describe('GET /transaksi & /transaksi/:kode', () => {
     });
   });
 
-  it('detail milik sendiri memuat jadwal dan riwayat', async () => {
+  it('detail milik sendiri memuat jadwal dan riwayat, termasuk pembayaran yang dibatalkan', async () => {
     db.transaksiGadai.findFirst.mockResolvedValue(gadai({ pembayaran_bunga: [bayar(1)] }));
+    db.pembayaranBunga.findMany.mockResolvedValue([
+      { ...bayar(2), kode_kuitansi: 'KW-261011-001', status: 'batal', alasan_batal: 'Salah catat' },
+      { ...bayar(1), status: 'valid', alasan_batal: null },
+    ]);
     const res = await get('/GD-2609-0024');
     expect(res.status).toBe(200);
     expect(db.transaksiGadai.findFirst.mock.calls[0][0].where).toEqual({
@@ -183,7 +188,23 @@ describe('GET /transaksi & /transaksi/:kode', () => {
       anggota_id: 10,
     });
     expect(res.body.jadwal).toHaveLength(4);
-    expect(res.body.riwayat[0]).toMatchObject({ nominal: 70_000, kode_kuitansi: 'KW-261010-001' });
+    // Jadwal tetap dari pembayaran valid saja: bulan 2 yang dibatalkan belum dibayar.
+    expect(res.body.jadwal.map((j) => j.status).slice(0, 2)).toEqual([
+      'dibayar',
+      expect.not.stringMatching(/^dibayar$/),
+    ]);
+    expect(res.body.riwayat).toMatchObject([
+      {
+        kode_kuitansi: 'KW-261011-001',
+        status: 'batal',
+        alasan_batal: 'Salah catat',
+        nominal: 70_000,
+      },
+      { kode_kuitansi: 'KW-261010-001', status: 'valid', nominal: 70_000 },
+    ]);
+    expect(db.pembayaranBunga.findMany.mock.calls[0][0].where).toEqual({
+      transaksi: { kode: 'GD-2609-0024', anggota_id: 10 },
+    });
   });
 
   it('gadai anggota lain → 404', async () => {

@@ -7,7 +7,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
-  jenisBarang: { findMany: vi.fn() },
+  jenisBarang: { findMany: vi.fn(), aggregate: vi.fn() },
   merekBarang: { findUnique: vi.fn() },
   modelBarang: { findFirst: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
@@ -257,13 +257,25 @@ describe('GET /katalog/estimasi', () => {
   });
 });
 
+describe('GET /katalog/ketentuan', () => {
+  it('publik tanpa token: bunga, masa gadai, dan persen tertinggi dari parameter', async () => {
+    db.jenisBarang.aggregate.mockResolvedValue({ _max: { persen_pinjaman_maks: '85' } });
+    const res = await request(app).get('/api/v1/katalog/ketentuan');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ bunga_persen: 2, masa_gadai_bulan: 4, persen_maks_tertinggi: 85 });
+    expect(db.jenisBarang.aggregate.mock.calls[0][0].where).toEqual({ aktif: true });
+    // jalur lain tetap wajib masuk
+    expect((await request(app).get('/api/v1/katalog/jenis-barang')).status).toBe(401);
+  });
+});
+
 describe('GET /katalog/jenis-barang', () => {
   it('nilai BigInt dan Decimal dikirim sebagai angka, plus ketentuan umum', async () => {
     db.jenisBarang.findMany.mockResolvedValue([
       {
         id: 1,
         nama: 'Laptop',
-        persen_pinjaman_maks: { toJSON: () => '80' },
+        persen_pinjaman_maks: { toJSON: () => '80', toString: () => '80' }, // mirip Prisma Decimal
         merek: [{ id: 2, nama: 'Asus', nilai_acuan: 5_500_000n, model: [] }],
       },
     ]);
@@ -272,6 +284,11 @@ describe('GET /katalog/jenis-barang', () => {
     expect(res.body.jenis_barang[0].persen_pinjaman_maks).toBe(80);
     expect(res.body.jenis_barang[0].merek[0].nilai_acuan).toBe(5_500_000);
     expect(res.body.ketentuan).toEqual({ bunga_persen: 2, masa_gadai_bulan: 4 });
+    // Merek tanpa model: 5.500.000 × 80% = 4.400.000, min × 0,9 (BR-01).
+    expect(res.body.jenis_barang[0].merek[0].kisaran).toEqual({
+      pinjaman_min: 3_960_000,
+      pinjaman_maks: 4_400_000,
+    });
   });
 
   it('baris nonaktif tidak dikirim, tahun_diterima dihitung server', async () => {
@@ -296,6 +313,41 @@ describe('GET /katalog/jenis-barang', () => {
       id: 9,
       nilai_acuan: [{ tahun: tahunIni - 1, nilai_acuan: 200 }],
       tahun_diterima: [tahunIni, tahunIni - 1],
+      // Dua tahun diterima sama-sama memakai baris 200 → 160 × 0,9 = 144 sampai 160.
+      kisaran: { pinjaman_min: 144, pinjaman_maks: 160 },
     });
+  });
+
+  it('kisaran model dari nilai termurah dan termahal; tidak diterima → null', async () => {
+    const tahunIni = new Date(Date.now() + 7 * 3600 * 1000).getUTCFullYear();
+    db.jenisBarang.findMany.mockResolvedValue([
+      {
+        id: 1,
+        persen_pinjaman_maks: '80',
+        batas_umur_tahun: null,
+        merek: [
+          {
+            id: 2,
+            nilai_acuan: null,
+            model: [
+              {
+                id: 9,
+                nilai_acuan: [
+                  { tahun: tahunIni, nilai_acuan: 5_000_000n, aktif: true },
+                  { tahun: tahunIni - 1, nilai_acuan: 4_000_000n, aktif: true },
+                ],
+              },
+              { id: 10, nilai_acuan: [{ tahun: tahunIni, nilai_acuan: 1n, aktif: false }] },
+            ],
+          },
+        ],
+      },
+    ]);
+    const res = await request(app).get('/api/v1/katalog/jenis-barang').set('Authorization', token);
+    const [m9, m10] = res.body.jenis_barang[0].merek[0].model;
+    // min: 4.000.000 × 80% × 0,9 = 2.880.000; maks: 5.000.000 × 80% = 4.000.000.
+    expect(m9.kisaran).toEqual({ pinjaman_min: 2_880_000, pinjaman_maks: 4_000_000 });
+    expect(m10.kisaran).toBeNull();
+    expect(res.body.jenis_barang[0].merek[0].kisaran).toBeUndefined();
   });
 });
