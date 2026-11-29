@@ -13,17 +13,17 @@ from lightgbm import LGBMClassifier
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
 from . import config
-from .fitur import FITUR_KATEGORI, FITUR_MODEL, hitung_fitur, pilih_kecamatan, riwayat_label
+from .fitur import (FITUR_KATEGORI, FITUR_MODEL, JENDELA_TERAKHIR, hitung_fitur, pilih_kecamatan,
+                    riwayat_label)
 from .label import buat_label
 
 VERSI = "lgbm-1.0"
 LABEL_RISIKO = ("tinggi", "sedang", "rendah")
-TANPA_ALASAN = "tidak ada faktor yang menaikkan risiko"
 GABUNGAN = "gabungan"
 BENIH = 42
 
 # Dipilih pada data validasi 2025 di 03_model.ipynb.
-# MD-04: pernah_dilelang dibuang (menaikkan PR-AUC hanya 0,002, porsinya bergeser 19% → 37% di data uji).
+# MD-04: pernah_dilelang dibuang (menaikkan PR-AUC hanya 0,0013, porsinya bergeser 19% → 37% di data uji).
 FITUR = [f for f in FITUR_MODEL if f != "pernah_dilelang"]
 # MD-02: terbaik dari 40 kombinasi acak; MD-03: tanpa bobot kelas (peluang sudah terkalibrasi).
 SETELAN = {
@@ -34,8 +34,18 @@ N_POHON = 227  # berhenti otomatis pada data validasi
 # MD-05: tinggi = recall ≥ 75% di validasi (pilihan a); rendah = di bawah setengah rata-rata tunggakan.
 AMBANG = {"tinggi": 0.17, "rendah": 0.10}
 
-BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober",
-         "November", "Desember"]
+# Alasan untuk Pengurus hanya menyebut fakta perilaku bayar (UI tahap 7): fitur lain (wilayah, barang,
+# pinjaman, bulan) tetap dihitung model tetapi terlalu lemah untuk menjelaskan "akan telat atau tidak".
+FITUR_ALASAN = ["tertunggak_saat_prediksi", "rasio_telat_anggota", "rasio_telat_terakhir", "gadai_lain_tertunggak"]
+MAKS_ALASAN = 2
+BATAS_TEPAT_WAKTU = 0.20  # rasio telat ≤ ini boleh disebut "biasa tepat waktu" (rata-rata data latih ±21%)
+# Kolom di luar fitur model yang dipakai kalimat alasan (lihat `alasan`).
+KOLOM_ALASAN = ["jumlah_jt_riwayat"]
+ANGGOTA_BARU = "anggota baru, belum ada riwayat bayar"
+ALASAN_KOSONG = {
+    "naik": "riwayat bayar cukup baik; risiko dari data pinjaman dan barang",  # fakta perilaku tidak menaikkan risiko
+    "turun": "tidak ada tanda risiko dari riwayat bayar",
+}
 
 
 def buat_lgbm(setelan=None, n_pohon=None) -> LGBMClassifier:
@@ -61,12 +71,14 @@ def siapkan_x(fitur_df: pd.DataFrame, kategori: dict, fitur=None) -> pd.DataFram
 
 
 def label_risiko(peluang, ambang=None) -> np.ndarray:
+    """tinggi: peluang ≥ ambang tinggi · sedang: ≥ ambang rendah · rendah: sisanya."""
     ambang = ambang or AMBANG
     p = np.asarray(peluang, dtype=float)
     return np.select([p >= ambang["tinggi"], p >= ambang["rendah"]], ["tinggi", "sedang"], "rendah")
 
 
 def peluang(bundel: dict, fitur_df: pd.DataFrame) -> np.ndarray:
+    """Peluang menunggak (0–1) per baris, tanpa pembulatan."""
     p = bundel["model"].predict_proba(siapkan_x(fitur_df, bundel["kategori"], bundel["fitur"]))[:, 1]
     if bundel.get("kalibrator") is not None:
         p = bundel["kalibrator"].predict(p)
@@ -87,60 +99,70 @@ def kontribusi(bundel: dict, fitur_df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(np.asarray(nilai)[:, :-1], columns=bundel["fitur"], index=fitur_df.index)
 
 
-def _rupiah(x):
-    if x >= 1e6:
-        return "Rp" + f"{x / 1e6:,.1f}".replace(".", ",") + " juta"
-    return f"Rp{round(x / 1e3):,d} ribu".replace(",", ".")
+def _persen(v) -> str:
+    return f"{max(1, round(v * 100))}%" if v > 0 else "0%"
 
 
-def _kalimat(fitur, b) -> str | None:
-    """Kalimat untuk Pengurus dari nilai satu fitur; None bila tidak layak disebut sebagai alasan."""
+def _kalimat(fitur, b, arah: str) -> str | None:
+    """Kalimat satu fakta perilaku bayar. arah "naik" = menjelaskan risiko, "turun" = menjelaskan aman.
+    None bila fakta itu tidak layak disebut ke arah tersebut."""
     v = b[fitur]
     if fitur == "tertunggak_saat_prediksi":
-        return f"{int(v)} bulan bunga belum dibayar" if v > 0 else None
-    if fitur == "bulan_ke":
-        return "jatuh tempo pertama gadai" if v == 1 else f"jatuh tempo ke-{int(v)}"
+        if arah == "naik":
+            return f"{int(v)} bulan bunga belum dibayar" if v > 0 else None
+        return "tidak ada bunga tertunggak" if v == 0 else None
     if fitur == "rasio_telat_anggota":
-        return "anggota belum punya riwayat bayar" if pd.isna(v) else f"telat {round(v * 100)}% dari jatuh tempo sebelumnya"
+        if pd.isna(v):
+            return ANGGOTA_BARU if arah == "naik" else None
+        if arah == "naik":
+            if v <= 0:
+                return None
+            return f"sering telat: {_persen(v)} jatuh tempo sebelumnya" if v >= 0.5 else f"telat {_persen(v)} dari jatuh tempo sebelumnya"
+        if v == 0:
+            return "selalu tepat waktu di jatuh tempo sebelumnya"
+        return f"biasa tepat waktu: telat hanya {_persen(v)}" if v <= BATAS_TEPAT_WAKTU else None
     if fitur == "rasio_telat_terakhir":
-        if pd.isna(v) or v == 0:
+        if pd.isna(v):
             return None
-        n = int(min(6, b.get("jumlah_jt_riwayat", 6)))
-        return f"telat {round(v * n)} dari {n} jatuh tempo terakhir"
-    if fitur == "pernah_dilelang":
-        return "pernah ada barang yang dilelang" if v == 1 else None
+        n = int(min(JENDELA_TERAKHIR, b["jumlah_jt_riwayat"]))
+        if arah == "naik":
+            return f"telat {round(v * n)} dari {n} jatuh tempo terakhir" if v > 0 else None
+        if v > 0 or n == 0 or b["rasio_telat_anggota"] == 0:  # "selalu tepat waktu" sudah disebut
+            return None
+        return "jatuh tempo terakhir tepat waktu" if n == 1 else f"{n} jatuh tempo terakhir selalu tepat waktu"
     if fitur == "gadai_lain_tertunggak":
-        return f"{int(v)} gadai lain sedang menunggak" if v > 0 else None
-    if fitur == "kecamatan":
-        return None if pd.isna(v) or v == GABUNGAN else f"anggota wilayah {v}"
-    if fitur == "jenis_barang":
-        return None if pd.isna(v) else f"barang jaminan {v}"
-    if fitur == "rasio_disetujui":
-        return f"pinjaman disetujui {round(v * 100)}% dari yang diminta"
-    if fitur == "log_pinjaman":
-        return f"pinjaman {_rupiah(float(np.exp(v)))}"
-    if fitur == "bulan_jatuh_tempo":
-        return f"jatuh tempo bulan {BULAN[int(v) - 1]}"
+        return f"{int(v)} gadai lain sedang menunggak" if arah == "naik" and v > 0 else None
     return None
 
 
-def alasan(bundel: dict, fitur_df: pd.DataFrame, maks: int = 3) -> pd.Series:
-    """1–3 alasan terbesar yang menaikkan risiko, digabung dengan " · " (maks. 200 karakter)."""
+def alasan(bundel: dict, fitur_df: pd.DataFrame, maks: int = MAKS_ALASAN) -> pd.Series:
+    """Paling banyak 2 fakta perilaku bayar yang paling menentukan, digabung dengan " · ".
+
+    Arahnya mengikuti label: tinggi/sedang → fakta yang paling MENAIKKAN risiko; rendah → fakta yang
+    paling MENURUNKAN risiko (kenapa diperkirakan aman). Urutan dari sumbangan fitur (pred_contrib).
+    `fitur_df` harus berisi semua kolom `hitung_fitur()`, bukan hanya fitur model: kalimat
+    "telat X dari N jatuh tempo terakhir" butuh `jumlah_jt_riwayat` untuk menentukan N.
+    """
+    kurang = [k for k in KOLOM_ALASAN if k not in fitur_df]
+    if kurang:
+        raise ValueError(f"alasan() butuh semua kolom hitung_fitur(); kurang: {', '.join(kurang)}")
     sumbangan = kontribusi(bundel, fitur_df)
+    fakta = [f for f in FITUR_ALASAN if f in sumbangan.columns]
+    label = prediksi(bundel, fitur_df).label_risiko
     hasil = {}
-    for i, baris in sumbangan.iterrows():
+    for i, baris in sumbangan[fakta].iterrows():
+        arah = "turun" if label[i] == "rendah" else "naik"
+        urut = baris[baris < 0].sort_values() if arah == "turun" else baris[baris > 0].sort_values(ascending=False)
         kalimat = []
-        for fitur in baris[baris > 0].sort_values(ascending=False).index:
-            teks = _kalimat(fitur, fitur_df.loc[i])
+        for fitur in urut.index:
+            teks = _kalimat(fitur, fitur_df.loc[i], arah)
             if teks:
                 kalimat.append(teks)
             if len(kalimat) == maks:
                 break
-        teks = " · ".join(kalimat) or TANPA_ALASAN
-        while len(teks) > 200:
-            kalimat.pop()
-            teks = " · ".join(kalimat)
-        hasil[i] = teks
+        if not kalimat and pd.isna(fitur_df.at[i, "rasio_telat_anggota"]):
+            kalimat = [ANGGOTA_BARU]
+        hasil[i] = " · ".join(kalimat)[:200] or ALASAN_KOSONG[arah]
     return pd.Series(hasil, index=fitur_df.index, dtype=object)
 
 

@@ -11,7 +11,7 @@ yang dikirim backend saat prediksi. Setiap fitur hanya memakai kejadian sebelum 
 import numpy as np
 import pandas as pd
 
-from .label import buat_label
+from .label import SEHARI, buat_label
 
 FITUR_GADAI = ["bulan_ke", "jatuh_tempo_pertama", "tertunggak_saat_prediksi", "menunggak_bulan_lalu"]
 FITUR_RIWAYAT = ["jumlah_jt_riwayat", "rasio_telat_anggota", "rasio_telat_terakhir", "pernah_dilelang",
@@ -35,7 +35,6 @@ FITUR_MODEL = [
 JENDELA_TERAKHIR = 6  # rasio telat dihitung dari 6 jatuh tempo terakhir anggota
 MIN_BARIS_KECAMATAN = 150  # kecamatan dengan data latih lebih sedikit digabung menjadi "gabungan"
 NS = "datetime64[ns]"
-SEHARI = pd.Timedelta(days=1)
 
 
 def _asof(kiri, waktu_kiri, kanan, waktu_kanan, kunci, sama_boleh):
