@@ -4,6 +4,7 @@ import { AppError } from '../../utils/AppError.js';
 import { bungaBulanan, jatuhTempo, pinjamanDisarankan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
+import { perbaruiPrediksi } from '../prediksi/prediksi.service.js';
 import { tanpaBuktiMenunggu } from './transaksi.service.js';
 
 /**
@@ -179,7 +180,7 @@ export async function koreksiTransaksi(pelaku, kode, body) {
   }
 
   const uang = berubah.some((k) => UANG.includes(k));
-  return prisma.$transaction(async (tx) => {
+  const hasil = await prisma.$transaction(async (tx) => {
     if (uang) {
       await tanpaBuktiMenunggu(tx, t); // juga mengunci baris gadai
       const bayar = await tx.pembayaranBunga.findFirst({
@@ -223,6 +224,9 @@ export async function koreksiTransaksi(pelaku, kode, body) {
     });
     return { kode: t.kode, dikoreksi: berubah, ...baru };
   });
+  // FR-19: pinjaman/tanggal gadai mengubah fitur dan periode → prediksi lama dibuang, dihitung ulang.
+  if (uang) perbaruiPrediksi(t.id, { hapusBelumDinilai: true });
+  return hasil;
 }
 
 /** PATCH /api/v1/transaksi/:kode (pengurus, FR-12) */

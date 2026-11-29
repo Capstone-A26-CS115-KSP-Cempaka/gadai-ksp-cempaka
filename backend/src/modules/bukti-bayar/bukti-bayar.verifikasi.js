@@ -1,6 +1,7 @@
 import Joi from 'joi';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
+import { perbaruiPrediksi } from '../prediksi/prediksi.service.js';
 import {
   keJsonBukti,
   PILIH_BUKTI,
@@ -154,7 +155,7 @@ export async function verifikasiBukti(penggunaId, id, body) {
   );
 
   try {
-    return await prisma.$transaction(async (tx) => {
+    const diterima = await prisma.$transaction(async (tx) => {
       await tandai(tx, { status: 'diterima' });
       const hasil =
         b.jenis === 'bunga'
@@ -182,6 +183,8 @@ export async function verifikasiBukti(penggunaId, id, body) {
       );
       return { id, kode: b.kode, status: 'diterima', jenis: b.jenis, hasil };
     });
+    if (b.jenis === 'bunga') perbaruiPrediksi(t.id); // FR-19, tidak ditunggu; tebus = gadai selesai
+    return diterima;
   } catch (err) {
     // Tagihan berubah sejak bukti diunggah (mis. sudah dibayar tunai): arahkan ke tolak.
     if (err.status === 409 && /baru saja berubah/.test(err.message)) {

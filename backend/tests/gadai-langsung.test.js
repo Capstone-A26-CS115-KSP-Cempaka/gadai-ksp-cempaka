@@ -15,6 +15,11 @@ const katalog = vi.hoisted(() => ({ acuanBarang: vi.fn(), bacaParameter: vi.fn()
 const kirimNotifikasi = vi.hoisted(() => vi.fn());
 const tandaiKedaluwarsa = vi.hoisted(() => vi.fn());
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));
+vi.mock('../src/modules/prediksi/prediksi.service.js', async (asli) => ({
+  ...(await asli()),
+  perbaruiPrediksi: pemicu.perbaruiPrediksi, // FR-19: prediksi diperbarui setelah kejadian
+}));
 vi.mock('../src/modules/katalog/katalog.service.js', async (asli) => ({
   ...(await asli()),
   ...katalog,
@@ -137,6 +142,7 @@ describe('POST /transaksi (gadai langsung)', () => {
     expect(tandaiKedaluwarsa).toHaveBeenCalledWith({ anggota_id: 40 });
     expect(kirimNotifikasi).toHaveBeenCalledWith('gadai_aktif', 'GD-2611-0001');
     expect(db.jejakAudit.create).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).toHaveBeenCalledWith(99);
   });
 
   it('BR-13: anggota sudah 3 pengajuan aktif → 409, tidak ada yang dibuat', async () => {
@@ -151,6 +157,7 @@ describe('POST /transaksi (gadai langsung)', () => {
     expect(db.$queryRaw.mock.calls[0][0].join('?')).toMatch(/Anggota WITH \(UPDLOCK, ROWLOCK\)/);
     expect(db.pengajuanGadai.create).not.toHaveBeenCalled();
     expect(db.transaksiGadai.create).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it('BR-08: di atas maks tanpa konfirmasi → 400; dengan konfirmasi → 201 + jejak audit', async () => {

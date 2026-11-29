@@ -3,6 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { biayaTebus, bulanTertunggak, bungaBulanan, jatuhTempo } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
+import { perbaruiPrediksi } from '../prediksi/prediksi.service.js';
 
 /**
  * Pembayaran bunga & riwayat transaksi gadai (FR-13, FR-14, BR-02, BR-03, BR-09).
@@ -352,10 +353,12 @@ export async function simpanTebus(tx, t, { waktu, metode, biayaDiharapkan }) {
 export async function catatPembayaran(penggunaId, kode, body) {
   const t = await transaksiAktif(kode, 'pembayaran bunga tidak bisa dicatat');
   const waktu = waktuSah(body.tanggal_bayar, t, 'tanggal_bayar', 'Tanggal bayar');
-  return prisma.$transaction(async (tx) => {
+  const hasil = await prisma.$transaction(async (tx) => {
     await tanpaBuktiMenunggu(tx, t);
     return simpanBayar(tx, t, { ...body, waktu, penggunaId });
   });
+  perbaruiPrediksi(t.id); // FR-19, tidak ditunggu
+  return hasil;
 }
 
 /**
@@ -509,7 +512,7 @@ export async function lelangTransaksi(pelaku, kode, { tanggal_lelang, hasil_lela
  */
 export async function batalkanPembayaran(pelaku, kode, id, alasan) {
   const t = await transaksiAktif(kode, 'pembayaran tidak bisa dibatalkan');
-  return prisma.$transaction(async (tx) => {
+  const hasil = await prisma.$transaction(async (tx) => {
     await tanpaBuktiMenunggu(tx, t);
     const p = await tx.pembayaranBunga.findFirst({
       where: { id, transaksi_id: t.id },
@@ -568,4 +571,6 @@ export async function batalkanPembayaran(pelaku, kode, id, alasan) {
       jatuh_tempo: iso(tempo),
     };
   });
+  perbaruiPrediksi(t.id); // FR-19, tidak ditunggu
+  return hasil;
 }
