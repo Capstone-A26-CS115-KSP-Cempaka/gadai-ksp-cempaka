@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2, ReceiptText, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Modal } from '@/components/ui/modal';
@@ -308,7 +308,9 @@ export function PembayaranPage() {
   const { kode } = useParams();
   const [data, setData] = useState(null);
   const [galatMuat, setGalatMuat] = useState(null);
-  const [tab, setTab] = useState('catat');
+  const [cari] = useSearchParams();
+  // ?tab=bukti dari Aksi Cepat di Beranda langsung membuka Bukti menunggu.
+  const [tab, setTab] = useState(() => (cari.get('tab') === 'bukti' ? 'bukti' : 'catat'));
   const [terakhir, setTerakhir] = useState(null);
   const [pilih, setPilih] = useState(null);
   const [hasilTebus, setHasilTebus] = useState(null);

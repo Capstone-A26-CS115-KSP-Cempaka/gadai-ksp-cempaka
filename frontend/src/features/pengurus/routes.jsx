@@ -31,7 +31,7 @@ export const menuPengurus = [
     item: [
       { to: '/pengurus/pengajuan', label: 'Pengajuan Masuk', ikon: Inbox, hitung: 'pengajuan' },
       { to: '/pengurus/gadai-langsung', label: 'Gadai Langsung', ikon: HandCoins },
-      { to: '/pengurus/pembayaran', label: 'Pembayaran', ikon: Banknote },
+      { to: '/pengurus/pembayaran', label: 'Pembayaran & Tebus', ikon: Banknote },
       { to: '/pengurus/pemantauan', label: 'Pemantauan', ikon: Activity },
     ],
   },
