@@ -15,7 +15,7 @@ import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
  */
 
 const STATUS_AKTIF = ['diajukan', 'diterima']; // dihitung untuk batas BR-13
-const ENTITAS_BARANG = ['foto_barang', 'dokumen_pendukung']; // KTP sengaja tidak termasuk
+export const ENTITAS_BARANG = ['foto_barang', 'dokumen_pendukung']; // KTP sengaja tidak termasuk
 const rupiah = (n) => `Rp${n.toLocaleString('id-ID')}`;
 
 /**

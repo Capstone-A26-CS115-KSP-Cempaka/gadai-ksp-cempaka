@@ -336,10 +336,11 @@ describe('GET /pengajuan/:kode/berkas/:id', () => {
     expect(db.berkas.findUnique).not.toHaveBeenCalled();
   });
 
-  it('tanpa token → 401, pengurus → 403, id bukan angka → 400', async () => {
+  // Pengurus punya jalur sendiri (tes di pengajuan-berkas-pengurus.test.js).
+  it('tanpa token → 401, pemilik → 403, id bukan angka → 400', async () => {
     const tanpa = await request(app).get('/api/v1/pengajuan/PG-2611-0001/berkas/7');
     expect(tanpa.status).toBe(401);
-    expect((await ambil(7, tokenDari('pengurus'))).status).toBe(403);
+    expect((await ambil(7, tokenDari('pemilik'))).status).toBe(403);
     expect((await ambil('abc')).status).toBe(400);
   });
 });

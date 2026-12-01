@@ -435,9 +435,14 @@ paths:
                 pengajuan: [{ kode: PG-2611-0001, status: diajukan, nama_barang: Laptop Asus VivoBook 14, jenis: Laptop, merek: Asus, satuan: unit, jumlah: 1, persen: 80, nilai_acuan: 5500000, pinjaman_min: 3960000, pinjaman_maks: 4400000, pinjaman_diminta: 4000000, diajukan_pada: '2026-11-20T03:00:00.000Z', batas_kedatangan: null, transaksi: null }]
   /pengajuan/{kode}:
     get:
-      summary: Detail pengajuan milik anggota (A09, FR-04c)
+      summary: Detail pengajuan milik anggota (A09, FR-04c), atau pengajuan mana pun untuk pengurus (FR-35)
       tags: [Pengajuan]
       security: [{ bearerAuth: [] }]
+      description: |
+        Pengurus mendapat bentuk yang sama ditambah anggota { kode_anggota, nama_sesuai_ktp, status_akun },
+        berkas foto & dokumen barang (KTP tidak pernah termasuk), estimasi_taksiran,
+        saran { A|B|C: { faktor, pinjaman } } = pinjaman disarankan per grade (BR-31, final dihitung ulang
+        saat peninjauan), dan pemeriksaan { pengajuan_aktif, maks_pengajuan_aktif, batas_kedatangan_hari }.
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: PG-2611-0001 } }
       responses:
@@ -445,19 +450,20 @@ paths:
         '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pengajuan/{kode}/berkas/{id}:
     get:
-      summary: Isi foto/dokumen barang dari pengajuan sendiri (FR-46, BR-26)
+      summary: Isi foto/dokumen barang dari pengajuan sendiri (FR-46, BR-26) atau untuk review pengurus (FR-35)
       tags: [Pengajuan]
       security: [{ bearerAuth: [] }]
       description: |
-        Khusus anggota pemilik. KTP dan berkas pengajuan lain dibalas 404. Pengurus memakai /berkas/{id}.
+        Anggota: hanya pengajuan miliknya. Pengurus: pengajuan mana pun. Untuk keduanya, id KTP dan
+        berkas pengajuan lain dibalas 404. Pemilik ditolak 403.
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: PG-2611-0001 } }
         - { in: path, name: id, required: true, schema: { type: integer } }
       responses:
         '200': { description: 'Isi berkas (image/jpeg, image/png, atau application/pdf), tidak disimpan peramban' }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '403': { description: 'AKSES_DITOLAK: bukan anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: 'Tidak ada atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'AKSES_DITOLAK: bukan anggota/pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'Tidak ada, bukan berkas barang pengajuan itu, atau (anggota) bukan miliknya', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pengajuan/{kode}/batal:
     patch:
       summary: Batalkan pengajuan sendiri, hanya saat Diajukan (FR-35)

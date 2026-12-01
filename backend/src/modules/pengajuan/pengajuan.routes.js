@@ -12,6 +12,7 @@ import {
 } from './pengajuan.controller.js';
 import {
   daftarQuery,
+  getBerkasPengurus,
   getDaftarPengurus,
   getDetailPengurus,
   patchReview,
@@ -32,6 +33,7 @@ import { peninjauanBody, postPeninjauan } from './pengajuan.peninjauan.js';
  *   GET   /api/v1/pengajuan              (anggota: miliknya)
  *   GET   /api/v1/pengajuan/:kode        (anggota pemilik; selain itu 404)
  *   GET   /api/v1/pengajuan/:kode/berkas/:id  (anggota pemilik: foto & dokumen barang; selain itu 404)
+ *                                       (pengurus: berkas barang pengajuan mana pun, untuk review)
  *   PATCH /api/v1/pengajuan/:kode/batal  (anggota pemilik, hanya saat Diajukan; selain itu 409)
  *   PATCH /api/v1/pengajuan/:kode/review, POST /:kode/peninjauan (pengurus) milik Daniel.
  */
@@ -73,9 +75,9 @@ router.patch(
 );
 router.get(
   '/:kode/berkas/:id',
-  requireRole('anggota'),
+  requireRole('anggota', 'pengurus'),
   validate({ params: berkasParams }),
-  getBerkas,
+  perPeran(getBerkasPengurus, getBerkas),
 );
 router.patch('/:kode/batal', requireRole('anggota'), validate({ params: kodeParams }), patchBatal);
 router.post(
