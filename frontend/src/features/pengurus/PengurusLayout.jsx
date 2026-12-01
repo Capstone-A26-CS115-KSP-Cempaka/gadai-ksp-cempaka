@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { LogOut, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { api } from '@/api/axios';
 import { ambilProfil } from '@/api/auth';
 import { ambilEskalasi } from '@/api/eskalasi';
 import { ModalKeluar } from '@/features/anggota/ModalKeluar';
 import { cn } from '@/lib/utils';
+import { IkonKeluar } from './ikon';
 import { getPendaftaran } from './verifikasi/api';
 
 // Jumlah yang perlu ditindaklanjuti (badge "Count" di Nav Item Pengurus).
@@ -123,7 +124,7 @@ export function PengurusLayout({ menu }) {
         }}
         className="mt-2 flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium text-destructive hover:bg-destructive/10"
       >
-        <LogOut className="size-5" aria-hidden /> Keluar
+        <IkonKeluar className="size-5" /> Keluar
       </button>
     </>
   );

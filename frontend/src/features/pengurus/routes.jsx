@@ -1,15 +1,15 @@
+import { SlidersHorizontal } from 'lucide-react'; // Parameter Gadai belum ada di Figma
 import {
-  Activity,
-  Banknote,
-  Database,
-  HandCoins,
-  House,
-  Inbox,
-  MessageSquareWarning,
-  SlidersHorizontal,
-  UserPlus,
-  Users,
-} from 'lucide-react';
+  IkonAnggota,
+  IkonAsisten,
+  IkonBeranda,
+  IkonGadaiLangsung,
+  IkonMasterData,
+  IkonPemantauan,
+  IkonPembayaran,
+  IkonPendaftaran,
+  IkonPengajuan,
+} from './ikon';
 import { AnggotaPage } from './anggota/AnggotaPage';
 import { ProfilAnggotaPage } from './anggota/ProfilAnggotaPage';
 import { PengurusLayout } from './PengurusLayout';
@@ -27,25 +27,35 @@ import { EskalasiPage } from './eskalasi/EskalasiPage';
 // Grup & urutan mengikuti Sidebar Pengurus di Figma. Tambahkan item HANYA setelah halamannya
 // berfungsi (NFR-13): Transaksi, Laporan, Asisten, Akun menyusul bersama fiturnya.
 export const menuPengurus = [
-  { grup: 'Utama', item: [{ to: '/pengurus', label: 'Beranda', ikon: House }] },
+  { grup: 'Utama', item: [{ to: '/pengurus', label: 'Beranda', ikon: IkonBeranda }] },
   {
     grup: 'Layanan Gadai',
     item: [
-      { to: '/pengurus/pengajuan', label: 'Pengajuan Masuk', ikon: Inbox, hitung: 'pengajuan' },
-      { to: '/pengurus/gadai-langsung', label: 'Gadai Langsung', ikon: HandCoins },
-      { to: '/pengurus/pembayaran', label: 'Pembayaran & Tebus', ikon: Banknote },
-      { to: '/pengurus/pemantauan', label: 'Pemantauan', ikon: Activity },
+      {
+        to: '/pengurus/pengajuan',
+        label: 'Pengajuan Masuk',
+        ikon: IkonPengajuan,
+        hitung: 'pengajuan',
+      },
+      { to: '/pengurus/gadai-langsung', label: 'Gadai Langsung', ikon: IkonGadaiLangsung },
+      { to: '/pengurus/pembayaran', label: 'Pembayaran & Tebus', ikon: IkonPembayaran },
+      { to: '/pengurus/pemantauan', label: 'Pemantauan', ikon: IkonPemantauan },
     ],
   },
   {
     grup: 'Keanggotaan',
     item: [
-      { to: '/pengurus/verifikasi', label: 'Pendaftaran', ikon: UserPlus, hitung: 'pendaftaran' },
-      { to: '/pengurus/anggota', label: 'Anggota', ikon: Users },
+      {
+        to: '/pengurus/verifikasi',
+        label: 'Pendaftaran',
+        ikon: IkonPendaftaran,
+        hitung: 'pendaftaran',
+      },
+      { to: '/pengurus/anggota', label: 'Anggota', ikon: IkonAnggota },
       {
         to: '/pengurus/eskalasi',
         label: 'Eskalasi',
-        ikon: MessageSquareWarning,
+        ikon: IkonAsisten,
         hitung: 'eskalasi',
       },
     ],
@@ -53,7 +63,7 @@ export const menuPengurus = [
   {
     grup: 'Pengaturan',
     item: [
-      { to: '/pengurus/master-data', label: 'Master Data', ikon: Database },
+      { to: '/pengurus/master-data', label: 'Master Data', ikon: IkonMasterData },
       { to: '/pengurus/parameter', label: 'Parameter Gadai', ikon: SlidersHorizontal },
     ],
   },
