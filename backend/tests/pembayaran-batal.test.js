@@ -12,6 +12,11 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));
+vi.mock('../src/modules/prediksi/prediksi.service.js', async (asli) => ({
+  ...(await asli()),
+  perbaruiPrediksi: pemicu.perbaruiPrediksi, // FR-19: prediksi diperbarui setelah kejadian
+}));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
@@ -89,6 +94,7 @@ describe('PATCH /transaksi/:kode/pembayaran/:id/batal', () => {
       aksi: 'batal',
       pelaku_id: 7,
     });
+    expect(pemicu.perbaruiPrediksi).toHaveBeenCalledWith(99);
   });
 
   it('batal satu-satunya pembayaran → jatuh tempo kembali 1 bulan dari gadai', async () => {
@@ -139,6 +145,7 @@ describe('PATCH /transaksi/:kode/pembayaran/:id/batal', () => {
     db.transaksiGadai.updateMany.mockResolvedValue({ count: 0 });
     expect((await batal(alasan)).status).toBe(409);
     expect(db.jejakAudit.create).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it.each([[{}], [{ alasan: 'buru' }], [{ alasan: ' '.repeat(10) }]])(

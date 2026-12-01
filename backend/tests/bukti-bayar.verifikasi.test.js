@@ -11,6 +11,11 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));
+vi.mock('../src/modules/prediksi/prediksi.service.js', async (asli) => ({
+  ...(await asli()),
+  perbaruiPrediksi: pemicu.perbaruiPrediksi, // FR-19: prediksi diperbarui setelah kejadian
+}));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
@@ -104,6 +109,7 @@ describe('PATCH /bukti-bayar/:id — terima', () => {
       pengguna_id: 40,
       judul: 'Bukti transfer diterima',
     });
+    expect(pemicu.perbaruiPrediksi).toHaveBeenCalledWith(99);
   });
 
   it('bukti tebus: transaksi Ditebus via transfer tanpa baris pembayaran', async () => {
@@ -130,6 +136,7 @@ describe('PATCH /bukti-bayar/:id — terima', () => {
       bunga_tebus: 70_000n,
     });
     expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it('BR-23: nominal transfer beda dengan tagihan → 409, tidak ada yang disimpan', async () => {
@@ -199,6 +206,7 @@ describe('PATCH /bukti-bayar/:id — tolak & validasi', () => {
     });
     expect(db.notifikasi.create.mock.calls[0][0].data.pesan).toMatch(/Foto bukti buram/);
     expect(db.transaksiGadai.updateMany).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it.each([

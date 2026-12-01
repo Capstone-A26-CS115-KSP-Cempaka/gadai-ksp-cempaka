@@ -26,6 +26,11 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));
+vi.mock('../src/modules/prediksi/prediksi.service.js', async (asli) => ({
+  ...(await asli()),
+  perbaruiPrediksi: pemicu.perbaruiPrediksi, // FR-19: prediksi diperbarui setelah kejadian
+}));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
@@ -114,6 +119,7 @@ describe('POST /transaksi/:kode/pembayaran', () => {
       metode: 'transfer',
       jatuh_tempo: '2027-05-10', // terbayar 5 bulan → gadai + 6 bulan
     });
+    expect(pemicu.perbaruiPrediksi).toHaveBeenCalledWith(99);
   });
 
   it('BR-03: gadai 31 Jan → jatuh tempo 28 Feb, lalu 31 Mar', async () => {
@@ -143,6 +149,7 @@ describe('POST /transaksi/:kode/pembayaran', () => {
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('KONFLIK');
     expect(db.$transaction).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it('dicatat bersamaan (jatuh tempo sudah berubah) → 409 tanpa membuat pembayaran', async () => {
@@ -150,6 +157,7 @@ describe('POST /transaksi/:kode/pembayaran', () => {
     const res = await bayar({ jumlah_bulan: 1 });
     expect(res.status).toBe(409);
     expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it('masih ada bukti transfer Menunggu → 409, tunai tidak dicatat', async () => {
