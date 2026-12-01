@@ -55,6 +55,6 @@ export function statusGadai(g, hariIni) {
   if (g.status === 'ditebus') return ['Ditebus', 'hijau'];
   if (g.status === 'dilelang') return ['Dilelang', 'gelap'];
   if (g.status === 'gadai_aktif')
-    return g.jatuh_tempo < hariIni ? ['Lewat jatuh tempo', 'merah'] : ['Gadai aktif', 'biru'];
+    return g.jatuh_tempo < hariIni ? ['Menunggak', 'merah'] : ['Gadai aktif', 'biru'];
   return [g.status, 'abu'];
 }

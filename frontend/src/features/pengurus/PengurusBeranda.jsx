@@ -71,7 +71,7 @@ const TINDAK_LANJUT = [
     (p) => p.menunggu_kedatangan,
   ],
   [
-    'Akan kedaluwarsa (≤ 1 hari)',
+    'Akan kedaluwarsa',
     Hourglass,
     GELAP,
     '/pengurus/pengajuan?status=akan_kedaluwarsa',

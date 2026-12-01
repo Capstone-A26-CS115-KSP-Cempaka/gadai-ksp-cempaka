@@ -6,11 +6,11 @@ import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { getPendaftaran } from '../verifikasi/api';
-import { kartu, pill, warna } from '../verifikasi/gaya';
+import { kartu, pill, ukuranAngka, warna } from '../verifikasi/gaya';
 import { Baris, Tag, Memuat } from './bagian';
 import { AKUN, hariIniWib, inisial, sejak, useProfil } from './util';
 
-const layarLebar = () => window.matchMedia('(min-width: 1024px)').matches;
+const layarLebar = () => window.matchMedia('(min-width: 1280px)').matches;
 
 /** Panel kanan Figma 11 "Profil Anggota": ringkasan anggota yang dipilih. */
 function PanelRingkas({ id }) {
@@ -22,7 +22,7 @@ function PanelRingkas({ id }) {
   const [labelAkun, warnaAkun] = AKUN[p.status_akun] ?? [p.status_akun, 'abu'];
   const aktif = p.gadai.filter((g) => g.status === 'gadai_aktif');
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="flex h-full w-full min-w-0 flex-col gap-3">
       <div className="flex items-center gap-3">
         <span className="flex size-13 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] font-heading text-base font-bold text-[#0b5d2a]">
           {inisial(p.nama_sesuai_ktp)}
@@ -43,9 +43,14 @@ function PanelRingkas({ id }) {
             {p.statistik.gadai_aktif}
           </p>
         </div>
-        <div className="rounded-2xl bg-[#f5f7f6] px-3 py-2.5">
+        <div className="min-w-0 rounded-2xl bg-[#f5f7f6] px-3 py-2.5">
           <p className="text-xs font-medium text-[#667085]">Pokok aktif</p>
-          <p className="font-heading text-base font-bold text-[#101828]">
+          <p
+            className={cn(
+              'font-heading font-bold break-words text-[#101828]',
+              ukuranAngka(formatRupiah(p.statistik.pokok_aktif), 'sedang'),
+            )}
+          >
             {formatRupiah(p.statistik.pokok_aktif)}
           </p>
         </div>
@@ -87,7 +92,7 @@ function PanelRingkas({ id }) {
         <Baris label="Status akun">
           <Tag warna={warnaAkun}>{labelAkun}</Tag>
         </Baris>
-        <Baris label="NIK">{p.nik_tersamar}</Baris>
+        <Baris label="NIK">{p.nik_tersamar ?? '–'}</Baris>
       </dl>
       <div className="flex-1" />
       <Link to={`/pengurus/anggota/${p.id}`} className={cn(pill, warna.gelap)}>
@@ -150,7 +155,7 @@ export function AnggotaPage() {
         </label>
       </div>
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <section className={cn(kartu, 'min-w-0 flex-1 space-y-3')} aria-label="Daftar anggota">
           <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
           {galat && <Alert variant="error">{galat}</Alert>}
@@ -163,10 +168,10 @@ export function AnggotaPage() {
           {tersaring?.length > 0 && (
             <div className="overflow-hidden rounded-2xl border border-[#e4e7ec]">
               <div className="hidden h-10 items-center gap-3 border-b border-[#e4e7ec] bg-[#f5f7f6] px-4 text-xs font-semibold tracking-[0.6px] text-[#667085] md:flex">
-                <span className="w-24 shrink-0">KODE</span>
+                <span className="w-20 shrink-0">KODE</span>
                 <span className="min-w-0 flex-1">NAMA SESUAI KTP</span>
-                <span className="w-36 shrink-0">NIK</span>
-                <span className="w-14 shrink-0">AKTIF</span>
+                <span className="w-32 shrink-0">NIK</span>
+                <span className="w-12 shrink-0">AKTIF</span>
                 <span className="w-20 shrink-0">AKUN</span>
               </div>
               <ul className="divide-y divide-[#e4e7ec]">
@@ -185,10 +190,10 @@ export function AnggotaPage() {
                         aria-current={dipilih ? 'true' : undefined}
                         className={cn(
                           'flex min-h-12.5 items-center gap-3 px-4 py-2.5 text-sm hover:bg-[#f5f7f6]',
-                          dipilih && 'lg:bg-[#e7f6ec] lg:hover:bg-[#e7f6ec]',
+                          dipilih && 'xl:bg-[#e7f6ec] xl:hover:bg-[#e7f6ec]',
                         )}
                       >
-                        <span className="hidden w-24 shrink-0 font-semibold text-[#0b5d2a] md:block">
+                        <span className="hidden w-20 shrink-0 font-semibold text-[#0b5d2a] md:block">
                           {a.kode_anggota}
                         </span>
                         <span className="min-w-0 flex-1">
@@ -199,10 +204,10 @@ export function AnggotaPage() {
                             {a.kode_anggota} · {a.gadai_aktif} gadai aktif
                           </span>
                         </span>
-                        <span className="hidden w-36 shrink-0 font-medium text-[#101828] md:block">
-                          {a.nik_tersamar}
+                        <span className="hidden w-32 shrink-0 truncate font-medium text-[#101828] md:block">
+                          {a.nik_tersamar ?? '–'}
                         </span>
-                        <span className="hidden w-14 shrink-0 font-medium text-[#101828] md:block">
+                        <span className="hidden w-12 shrink-0 font-medium text-[#101828] md:block">
                           {a.gadai_aktif}
                         </span>
                         <span className="hidden w-20 shrink-0 md:block">
@@ -223,7 +228,7 @@ export function AnggotaPage() {
 
         {lebar && (
           <aside
-            className={cn(kartu, 'hidden lg:sticky lg:top-6 lg:flex lg:w-90 lg:shrink-0')}
+            className={cn(kartu, 'hidden xl:sticky xl:top-6 xl:flex xl:w-90 xl:shrink-0')}
             aria-label="Ringkasan anggota"
           >
             {terpilih ? (

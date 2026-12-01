@@ -132,10 +132,10 @@ export function PengajuanPage() {
 
       {!kode && (
         <div className="space-y-5">
-          <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
+          <div className="flex flex-col gap-2.5 2xl:flex-row 2xl:items-center">
             <div
               role="tablist"
-              className="flex gap-1 overflow-x-auto rounded-full bg-white p-1 xl:shrink-0"
+              className="flex flex-wrap gap-1 rounded-3xl bg-white p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-full xl:shrink-0"
             >
               {tabTampil.map(([nilai, label, cocok, angka]) => (
                 <button
@@ -163,7 +163,7 @@ export function PengajuanPage() {
                 </button>
               ))}
             </div>
-            <div className="flex flex-1 flex-col gap-2.5 sm:flex-row xl:justify-end">
+            <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:justify-end">
               <label className="flex h-11 items-center gap-2 rounded-full bg-white pl-3.5 sm:w-60">
                 <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
                 <span className="sr-only">Cari pengajuan</span>
@@ -215,7 +215,7 @@ export function PengajuanPage() {
             )}
             {daftar?.length > 0 && (
               <div className="overflow-hidden rounded-2xl border border-[#e4e7ec]">
-                <div className="hidden h-10 items-center gap-3 border-b border-[#e4e7ec] bg-[#f5f7f6] px-4 text-xs font-semibold tracking-[0.6px] text-[#667085] lg:flex">
+                <div className="hidden h-10 items-center gap-3 border-b border-[#e4e7ec] bg-[#f5f7f6] px-4 text-xs font-semibold tracking-[0.6px] text-[#667085] xl:flex">
                   <span className="w-28 shrink-0">NO. PG</span>
                   <span className="min-w-0 flex-1">ANGGOTA</span>
                   <span className="w-44 shrink-0">BARANG</span>
@@ -235,37 +235,37 @@ export function PengajuanPage() {
                         onClick={bukaDetail}
                         className="flex min-h-14.5 items-center gap-3 px-4 py-2.5 hover:bg-[#f9faf9]"
                       >
-                        <span className="w-28 shrink-0 text-sm font-semibold text-[#0b5d2a] max-lg:hidden">
+                        <span className="w-28 shrink-0 text-sm font-semibold text-[#0b5d2a] max-xl:hidden">
                           {p.kode}
                         </span>
                         <span className="min-w-0 flex-1 text-sm font-medium">
                           <span className="block truncate text-[#101828]">
-                            <span className="lg:hidden">{p.nama_barang}</span>
-                            <span className="max-lg:hidden">{p.anggota?.nama_sesuai_ktp}</span>
+                            <span className="xl:hidden">{p.nama_barang}</span>
+                            <span className="max-xl:hidden">{p.anggota?.nama_sesuai_ktp}</span>
                           </span>
                           <span className="block truncate text-xs text-[#667085]">
-                            <span className="lg:hidden">
+                            <span className="xl:hidden">
                               {p.kode} · {p.anggota?.nama_sesuai_ktp}
                             </span>
-                            <span className="max-lg:hidden">{p.anggota?.kode_anggota}</span>
+                            <span className="max-xl:hidden">{p.anggota?.kode_anggota}</span>
                           </span>
                         </span>
-                        <span className="w-44 shrink-0 text-sm font-medium max-lg:hidden">
+                        <span className="w-44 shrink-0 text-sm font-medium max-xl:hidden">
                           <span className="block truncate text-[#101828]">{p.nama_barang}</span>
                           <span className="block truncate text-xs text-[#667085]">
                             {p.deskripsi}
                           </span>
                         </span>
-                        <span className="shrink-0 text-sm font-medium text-[#101828] lg:w-28">
+                        <span className="shrink-0 text-sm font-medium text-[#101828] xl:w-28">
                           {formatRupiah(p.pinjaman_diminta)}
                         </span>
-                        <span className="w-36 shrink-0 text-sm font-medium max-lg:hidden">
+                        <span className="w-36 shrink-0 text-sm font-medium max-xl:hidden">
                           <span className="block text-[#101828]">{rentang(p)}</span>
                           <span className="block text-xs text-[#667085]">
                             acuan Rp {ringkas.format(p.nilai_acuan)} · {p.persen}%
                           </span>
                         </span>
-                        <span className="w-24 shrink-0 max-lg:hidden">
+                        <span className="w-24 shrink-0 max-xl:hidden">
                           <span
                             className={cn(
                               'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs font-semibold',
@@ -276,7 +276,7 @@ export function PengajuanPage() {
                             {STATUS[p.status]?.label ?? p.status}
                           </span>
                         </span>
-                        <span className="w-20 shrink-0 max-lg:hidden">
+                        <span className="w-20 shrink-0 max-xl:hidden">
                           <span
                             className={cn(
                               'inline-flex h-8.5 items-center rounded-full px-3.5 text-xs font-semibold',
@@ -287,7 +287,7 @@ export function PengajuanPage() {
                           </span>
                         </span>
                         <ChevronRight
-                          className="size-4 shrink-0 text-[#667085] lg:hidden"
+                          className="size-4 shrink-0 text-[#667085] xl:hidden"
                           aria-hidden
                         />
                       </Link>

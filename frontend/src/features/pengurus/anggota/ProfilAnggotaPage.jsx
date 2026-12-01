@@ -7,11 +7,18 @@ import { STATUS as STATUS_PENGAJUAN } from '@/features/anggota/pengajuan/status'
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { FotoKtp } from '../verifikasi/FotoKtp';
-import { kartu, pill, warna } from '../verifikasi/gaya';
+import { kartu, pill, ukuranAngka, warna } from '../verifikasi/gaya';
 import { Baris, Tag, Memuat } from './bagian';
 import { AKUN, hariIniWib, inisial, sejak, statusGadai, useProfil } from './util';
 
 const bulan = new Intl.DateTimeFormat('id-ID', {
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'Asia/Jakarta',
+});
+// "25 Nov 2026" untuk kolom tabel yang sempit.
+const tanggalPendek = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
   month: 'short',
   year: 'numeric',
   timeZone: 'Asia/Jakarta',
@@ -32,7 +39,7 @@ function Tabel({ kolom, baris, kosong }) {
     <div className="overflow-hidden rounded-2xl border border-[#e4e7ec]">
       <div className="hidden h-10 items-center gap-2.5 border-b border-[#e4e7ec] bg-[#f5f7f6] px-4 text-xs font-semibold tracking-[0.6px] text-[#667085] md:flex">
         {kolom.map(([judul, lebar]) => (
-          <span key={judul} className={lebar ? `shrink-0 ${lebar}` : 'min-w-0 flex-1'}>
+          <span key={judul} className={lebar ? `shrink-0 ${lebar}` : 'min-w-0 flex-1 truncate'}>
             {judul}
           </span>
         ))}
@@ -44,7 +51,10 @@ function Tabel({ kolom, baris, kosong }) {
               {sel.map((s, i) => (
                 <span
                   key={kolom[i][0]}
-                  className={cn('text-sm md:shrink-0', kolom[i][1] ?? 'min-w-0 md:flex-1')}
+                  className={cn(
+                    'text-sm md:shrink-0',
+                    kolom[i][1] ?? 'min-w-0 md:flex-1 md:truncate',
+                  )}
                 >
                   {s}
                 </span>
@@ -101,8 +111,8 @@ export function ProfilAnggotaPage() {
           ['KODE', 'md:w-28'],
           ['BARANG'],
           ['POKOK', 'md:w-28'],
-          ['PERIODE', 'md:w-36'],
-          ['STATUS', 'md:w-36'],
+          ['PERIODE', 'md:w-28'],
+          ['STATUS', 'md:w-24'],
         ]}
         baris={p.gadai.map((g) => {
           const [label, w] = statusGadai(g, hariIni);
@@ -137,8 +147,8 @@ export function ProfilAnggotaPage() {
           ['KODE', 'md:w-28'],
           ['BARANG'],
           ['DIMINTA', 'md:w-28'],
-          ['DIAJUKAN', 'md:w-36'],
-          ['STATUS', 'md:w-36'],
+          ['DIAJUKAN', 'md:w-28'],
+          ['STATUS', 'md:w-24'],
         ]}
         baris={p.pengajuan.map((q) => ({
           kunci: q.kode,
@@ -154,7 +164,7 @@ export function ProfilAnggotaPage() {
               {formatRupiah(q.pinjaman_diminta)}
             </span>,
             <span key="t" className="text-[#667085]">
-              {formatTanggal(q.diajukan_pada)}
+              {tanggalPendek.format(new Date(q.diajukan_pada))}
             </span>,
             <span
               key="s"
@@ -175,9 +185,9 @@ export function ProfilAnggotaPage() {
         kolom={[
           ['KUITANSI', 'md:w-32'],
           ['GADAI · BULAN'],
-          ['NOMINAL', 'md:w-28'],
-          ['TANGGAL', 'md:w-28'],
-          ['STATUS', 'md:w-24'],
+          ['NOMINAL', 'md:w-24'],
+          ['TANGGAL', 'md:w-24'],
+          ['STATUS', 'md:w-20'],
         ]}
         baris={p.pembayaran.map((b) => ({
           kunci: b.kode_kuitansi,
@@ -194,10 +204,10 @@ export function ProfilAnggotaPage() {
               {formatRupiah(b.nominal)}
             </span>,
             <span key="t" className="text-[#667085]">
-              {formatTanggal(b.tanggal_bayar)}
+              {tanggalPendek.format(new Date(b.tanggal_bayar))}
             </span>,
             <Tag key="s" warna={b.status === 'valid' ? 'hijau' : 'abu'}>
-              {b.status === 'valid' ? 'Sah' : 'Dibatalkan'}
+              {b.status === 'valid' ? 'Sah' : 'Batal'}
             </Tag>,
           ],
         }))}
@@ -219,7 +229,7 @@ export function ProfilAnggotaPage() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-heading text-xl font-bold tracking-[-0.2px] text-[#101828]">
+            <h2 className="font-heading text-lg font-bold tracking-[-0.2px] break-words text-[#101828] sm:text-xl">
               {p.nama_sesuai_ktp}
             </h2>
             <Tag warna={warnaAkun}>Akun {labelAkun.toLowerCase()}</Tag>
@@ -241,11 +251,12 @@ export function ProfilAnggotaPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {statistik.map(([label, nilai, kelas]) => (
-          <div key={label} className="rounded-3xl bg-white p-4">
-            <p className="text-xs font-medium text-[#667085]">{label}</p>
+          <div key={label} className="min-w-0 rounded-3xl bg-white p-4">
+            <p className="truncate text-xs font-medium text-[#667085]">{label}</p>
             <p
               className={cn(
-                'font-heading text-xl font-bold tracking-[-0.2px] text-[#101828]',
+                'font-heading leading-7 font-bold tracking-[-0.2px] break-words text-[#101828]',
+                ukuranAngka(nilai),
                 kelas,
               )}
             >
@@ -255,7 +266,7 @@ export function ProfilAnggotaPage() {
         ))}
       </div>
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-stretch">
         <section className={cn(kartu, 'min-w-0 flex-1 space-y-3')} aria-label="Riwayat">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="flex-1 font-heading text-base font-bold text-[#101828]">
@@ -282,11 +293,11 @@ export function ProfilAnggotaPage() {
           {riwayat[tab]}
         </section>
 
-        <aside className={cn(kartu, 'space-y-2.5 lg:w-75 lg:shrink-0')} aria-label="Data anggota">
+        <aside className={cn(kartu, 'space-y-2.5 xl:w-75 xl:shrink-0')} aria-label="Data anggota">
           <h2 className="font-heading text-base font-bold text-[#101828]">Data pribadi minimal</h2>
           <dl className="space-y-2.5">
             <Baris label="Nama sesuai KTP">{p.nama_sesuai_ktp}</Baris>
-            <Baris label="NIK">{p.nik_tersamar}</Baris>
+            <Baris label="NIK">{p.nik_tersamar ?? '–'}</Baris>
             <Baris label="Alamat">{p.alamat}</Baris>
             <Baris label="Nomor HP">{p.nomor_telepon}</Baris>
           </dl>
@@ -315,7 +326,7 @@ export function ProfilAnggotaPage() {
             <Baris label="Nama pengguna">{p.username ?? '-'}</Baris>
             <Baris label="Terdaftar">{formatTanggal(p.dibuat_pada)}</Baris>
           </dl>
-          <Link to="/pengurus/anggota" className={cn(pill, warna.soft, 'w-full lg:hidden')}>
+          <Link to="/pengurus/anggota" className={cn(pill, warna.soft, 'w-full xl:hidden')}>
             Kembali ke daftar
           </Link>
         </aside>

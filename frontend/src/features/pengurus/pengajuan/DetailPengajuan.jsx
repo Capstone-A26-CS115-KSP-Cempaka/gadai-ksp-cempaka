@@ -63,11 +63,11 @@ function Stepper({ p, kembali }) {
   return (
     <nav
       aria-label="Tahap pengajuan"
-      className="flex flex-col gap-2 rounded-3xl bg-white p-2 sm:flex-row sm:items-center sm:rounded-full"
+      className="flex flex-col gap-2 rounded-3xl bg-white p-2 md:flex-row md:items-center md:rounded-full"
     >
       <Link
         to={kembali}
-        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full bg-[#f5f7f6] px-3.5 text-xs font-semibold text-[#101828] sm:self-auto"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full bg-[#f5f7f6] px-3.5 text-xs font-semibold text-[#101828] md:self-auto"
       >
         <ChevronLeft className="size-4" aria-hidden /> Kembali
       </Link>
@@ -80,7 +80,7 @@ function Stepper({ p, kembali }) {
               key={judul}
               aria-current={aktif ? 'step' : undefined}
               className={cn(
-                'flex flex-1 items-center gap-2.5 rounded-full px-2.5 py-1.5',
+                'flex min-w-0 flex-1 items-center gap-2.5 rounded-full px-2.5 py-1.5',
                 aktif && 'bg-[#e7f6ec]',
               )}
             >
@@ -95,7 +95,7 @@ function Stepper({ p, kembali }) {
                 {selesai ? <Check className="size-4" aria-hidden /> : i + 1}
               </span>
               <span className={cn('min-w-0', !selesai && !aktif && 'text-[#667085]')}>
-                <span className="block text-sm font-semibold">{judul}</span>
+                <span className="block truncate text-sm font-semibold">{judul}</span>
                 <span className="block truncate text-xs font-medium text-[#667085]">{sub}</span>
               </span>
             </div>
@@ -114,7 +114,7 @@ function DataPengajuan({ p, review }) {
     .filter(Boolean)
     .join(' · ');
   return (
-    <section className={cn(kartu, 'space-y-3')} aria-label="Data pengajuan">
+    <section className={cn(kartu, 'h-full space-y-3')} aria-label="Data pengajuan">
       <div className="flex items-center gap-2">
         <h2 className="flex-1 font-heading text-base font-bold text-[#101828]">Data pengajuan</h2>
         <Lencana status={p.status} />
@@ -133,9 +133,15 @@ function DataPengajuan({ p, review }) {
         </span>
       </div>
 
-      {p.berkas && <BerkasBarang kode={p.kode} foto={p.berkas.foto} dokumen={p.berkas.dokumen} />}
+      {p.berkas && (
+        // Figma: satu baris kotak kecil (Foto 1–3 + dokumen). BerkasBarang milik modul anggota
+        // tidak diubah; ukurannya diatur dari sini menjadi grid 4 kolom persegi.
+        <div className="[&>div:first-child]:mt-0 [&>div:first-child]:grid [&>div:first-child]:grid-cols-4 [&>div:first-child>*]:aspect-square [&>div:first-child>*]:h-auto! [&>div:first-child>*]:w-full!">
+          <BerkasBarang kode={p.kode} foto={p.berkas.foto} dokumen={p.berkas.dokumen} />
+        </div>
+      )}
 
-      <dl className={cn('grid gap-x-6 gap-y-2', review && 'lg:grid-cols-2')}>
+      <dl className={cn('grid gap-x-6 gap-y-2', review && 'xl:grid-cols-2')}>
         <div className="space-y-2">
           <Baris label="Jenis barang">
             {p.jenis} ({p.persen}%)
@@ -352,18 +358,18 @@ export function DetailPengajuan({ p, kembali, onReview, onPeninjauanSelesai }) {
     <div className="space-y-4">
       <Stepper p={p} kembali={kembali} />
       {p.status === 'diajukan' ? (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-stretch">
           <div className="min-w-0 flex-1">
             <DataPengajuan p={p} review />
           </div>
-          <div className="flex flex-col gap-4 lg:w-95 lg:shrink-0">
+          <div className="flex flex-col gap-4 xl:w-95 xl:shrink-0">
             <PemeriksaanOtomatis p={p} />
             <Keputusan p={p} onReview={onReview} />
           </div>
         </div>
       ) : p.status === 'diterima' ? (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
-          <div className="lg:w-100 lg:shrink-0">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-stretch">
+          <div className="xl:w-100 xl:shrink-0">
             <DataPengajuan p={p} />
           </div>
           <section className={cn(kartu, 'min-w-0 flex-1')} aria-label="Peninjauan barang">

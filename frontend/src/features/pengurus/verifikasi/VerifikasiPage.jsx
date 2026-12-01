@@ -110,9 +110,9 @@ export function VerifikasiPage() {
     <div className="space-y-5">
       {state?.pesan && <Alert variant="success">{state.pesan}</Alert>}
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         {/* Daftar */}
-        <div className={cn('min-w-0 flex-1 space-y-4', id && 'hidden lg:block')}>
+        <div className={cn('min-w-0 flex-1 space-y-4', id && 'hidden xl:block')}>
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full bg-white p-1">
               {TAB.map(([nilai, label]) => (
@@ -235,13 +235,13 @@ export function VerifikasiPage() {
 
         {/* Panel */}
         <div
-          className={cn('w-full lg:sticky lg:top-20 lg:w-95 lg:shrink-0', !id && 'hidden lg:block')}
+          className={cn('w-full xl:sticky xl:top-20 xl:w-95 xl:shrink-0', !id && 'hidden xl:block')}
         >
           {id ? (
             <>
               <button
                 onClick={() => keDaftar()}
-                className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0b5d2a] lg:hidden"
+                className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0b5d2a] xl:hidden"
               >
                 <ArrowLeft className="size-4" aria-hidden /> Kembali ke daftar
               </button>
