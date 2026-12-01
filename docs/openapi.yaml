@@ -229,7 +229,7 @@ paths:
             application/json:
               example:
                 data:
-                  - { id: 1, kode_pendaftaran: DF-2611-0001, nama_sesuai_ktp: Budi Santoso, nik_tersamar: '3519********0001', status_akun: menunggu, dibuat_pada: '2026-11-18T03:00:00.000Z' }
+                  - { id: 1, kode_pendaftaran: DF-2611-0001, kode_anggota: null, nama_sesuai_ktp: Budi Santoso, nik_tersamar: '3519********0001', status_akun: menunggu, dibuat_pada: '2026-11-18T03:00:00.000Z', gadai_aktif: 0 }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan Pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /anggota/{id}:
@@ -246,6 +246,36 @@ paths:
             application/json:
               example:
                 data: { id: 1, kode_pendaftaran: DF-2611-0001, kode_anggota: null, nama_sesuai_ktp: Budi Santoso, nik_tersamar: '3519********0001', alamat: 'Jl. Melati No. 5, Surabaya', nomor_telepon: '081234567890', ktp_berkas_id: 3, status_akun: menunggu, alasan_tolak: null, diverifikasi_oleh: null, diverifikasi_pada: null, dibuat_pada: '2026-11-18T03:00:00.000Z' }
+        '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /anggota/{id}/profil:
+    get:
+      summary: Profil anggota untuk pengurus (statistik + riwayat gadai, pengajuan, pembayaran)
+      tags: [Anggota]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Hanya Pengurus. Bentuk detail ditambah username, diverifikasi_oleh_nama, statistik
+        { gadai_aktif, total_gadai, ditebus, pokok_aktif }, gadai[], pengajuan[], pembayaran[] (terbaru dulu).
+        NIK hanya tersamar; foto KTP lewat GET /berkas/{ktp_berkas_id}.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              example:
+                data:
+                  id: 1
+                  kode_anggota: AG-0001
+                  nama_sesuai_ktp: Budi Santoso
+                  nik_tersamar: '3519********0001'
+                  status_akun: aktif
+                  username: budi.santoso
+                  statistik: { gadai_aktif: 1, total_gadai: 2, ditebus: 1, pokok_aktif: 3500000 }
+                  gadai: [{ kode: GD-2610-0002, nama_barang: Laptop Asus, pinjaman: 3500000, tanggal_gadai: '2026-10-01T03:00:00.000Z', jatuh_tempo: '2026-11-01', tanggal_selesai: null, status: gadai_aktif }]
+                  pengajuan: [{ kode: PG-2610-0001, nama_barang: Laptop Asus, pinjaman_diminta: 3500000, status: selesai, diajukan_pada: '2026-09-30T03:00:00.000Z' }]
+                  pembayaran: [{ kode_kuitansi: KW-2611-0001, kode_gadai: GD-2610-0002, tanggal_bayar: '2026-11-01T03:00:00.000Z', bulan_dari: 1, bulan_sampai: 1, nominal: 70000, metode: tunai, status: valid }]
+        '403': { description: Bukan Pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /anggota/{id}/verifikasi:
     patch:

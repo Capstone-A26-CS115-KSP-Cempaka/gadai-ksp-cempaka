@@ -1,4 +1,9 @@
-import { daftarAnggota, detailAnggota, verifikasiAnggota } from './anggota.service.js';
+import {
+  daftarAnggota,
+  detailAnggota,
+  profilAnggota,
+  verifikasiAnggota,
+} from './anggota.service.js';
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 
 export async function getDaftar(req, res, next) {
@@ -12,6 +17,15 @@ export async function getDaftar(req, res, next) {
 export async function getDetail(req, res, next) {
   try {
     res.json({ data: await detailAnggota(req.validated.params.id) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /api/v1/anggota/:id/profil (pengurus, Figma 23) */
+export async function getProfil(req, res, next) {
+  try {
+    res.json({ data: await profilAnggota(req.validated.params.id) });
   } catch (err) {
     next(err);
   }
