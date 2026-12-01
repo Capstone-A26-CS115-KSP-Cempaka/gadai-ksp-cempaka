@@ -157,7 +157,6 @@ export function AnggotaPage() {
 
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <section className={cn(kartu, 'min-w-0 flex-1 space-y-3')} aria-label="Daftar anggota">
-          <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
           {galat && <Alert variant="error">{galat}</Alert>}
           {!daftar && !galat && <Memuat />}
           {tersaring?.length === 0 && (
