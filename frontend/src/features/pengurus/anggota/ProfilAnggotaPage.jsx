@@ -229,7 +229,7 @@ export function ProfilAnggotaPage() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-heading text-lg font-bold tracking-[-0.2px] break-words text-[#101828] sm:text-xl">
+            <h2 className="font-heading text-lg font-bold tracking-[-0.2px] wrap-break-word text-[#101828] sm:text-xl">
               {p.nama_sesuai_ktp}
             </h2>
             <Tag warna={warnaAkun}>Akun {labelAkun.toLowerCase()}</Tag>
@@ -255,7 +255,7 @@ export function ProfilAnggotaPage() {
             <p className="truncate text-xs font-medium text-[#667085]">{label}</p>
             <p
               className={cn(
-                'font-heading leading-7 font-bold tracking-[-0.2px] break-words text-[#101828]',
+                'font-heading leading-7 font-bold tracking-[-0.2px] wrap-break-word text-[#101828]',
                 ukuranAngka(nilai),
                 kelas,
               )}

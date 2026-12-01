@@ -197,7 +197,7 @@ export function RekeningTujuan() {
               <Landmark className="size-5 text-[#0e2a1a]" aria-hidden />
             </span>
             <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-sm font-semibold break-words text-[#101828]">{r.nama_bank}</p>
+              <p className="text-sm font-semibold wrap-break-word text-[#101828]">{r.nama_bank}</p>
               <p className="font-mono text-base tracking-wide break-all text-[#101828]">
                 {r.nomor_rekening}
               </p>

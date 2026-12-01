@@ -26,7 +26,7 @@ const Baris = ({ label, children, tebal }) => (
     <dt className="flex-1 text-[#667085]">{label}</dt>
     <dd
       className={cn(
-        'max-w-[65%] text-right break-words text-[#101828]',
+        'max-w-[65%] text-right wrap-break-word text-[#101828]',
         tebal ? 'font-semibold' : 'font-medium',
       )}
     >

@@ -37,7 +37,7 @@ function Keluhan({ e, onSelesai }) {
   return (
     <li className={cn(kartu, 'space-y-3')}>
       <div>
-        <p className="font-semibold break-words text-[#101828]">{e.ringkasan}</p>
+        <p className="font-semibold wrap-break-word text-[#101828]">{e.ringkasan}</p>
         <p className="mt-1 text-xs text-[#667085]">
           {e.anggota.nama} · {e.anggota.kode_anggota ?? '-'} · {formatTanggalJam(e.dibuat_pada)}
         </p>
@@ -53,7 +53,7 @@ function Keluhan({ e, onSelesai }) {
           ].map(([siapa, isi]) => (
             <div key={siapa}>
               <dt className="text-xs font-semibold text-[#667085]">{siapa}</dt>
-              <dd className="break-words whitespace-pre-line text-[#101828]">{isi}</dd>
+              <dd className="wrap-break-word whitespace-pre-line text-[#101828]">{isi}</dd>
             </div>
           ))}
         </dl>

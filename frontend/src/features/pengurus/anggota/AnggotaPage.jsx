@@ -47,7 +47,7 @@ function PanelRingkas({ id }) {
           <p className="text-xs font-medium text-[#667085]">Pokok aktif</p>
           <p
             className={cn(
-              'font-heading font-bold break-words text-[#101828]',
+              'font-heading font-bold wrap-break-word text-[#101828]',
               ukuranAngka(formatRupiah(p.statistik.pokok_aktif), 'sedang'),
             )}
           >
