@@ -1112,7 +1112,7 @@ paths:
         '404': { description: Jenis barang tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /master-data/{entitas}:
     parameters:
-      - { in: path, name: entitas, required: true, schema: { type: string, enum: [merek, model, nilai-acuan] } }
+      - { in: path, name: entitas, required: true, schema: { type: string, enum: [jenis, merek, model, nilai-acuan] } }
     get:
       summary: Daftar Master Data termasuk yang nonaktif (pengurus, FR-04)
       tags: [Master Data]
@@ -1125,7 +1125,7 @@ paths:
         '200': { description: 'OK', content: { application/json: { example: { data: [{ id: 1, jenis_barang_id: 2, nama: Asus, nilai_acuan: 5000000, aktif: true }] } } } }
         '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     post:
-      summary: Tambah merek / model / baris tahun & harga (FR-04)
+      summary: Tambah jenis barang / merek / model / baris tahun & harga (FR-04)
       tags: [Master Data]
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -1133,6 +1133,7 @@ paths:
         content:
           application/json:
             examples:
+              jenis: { value: { nama: Kamera, satuan: unit, persen_pinjaman_maks: 75, dokumen_wajib: Kartu garansi atau nota, pakai_tahun: true, batas_umur_tahun: 5 }, summary: "persen 70–85; hanya saat tambah, ubah lewat PUT /parameter/persen-pinjaman/{id}" }
               merek: { value: { jenis_barang_id: 2, nama: Asus, nilai_acuan: 5000000 } }
               model: { value: { merek_id: 1, nama: VivoBook 14 } }
               nilai-acuan: { value: { model_id: 1, tahun: 2022, nilai_acuan: 5500000, aktif: true, sumber_harga: Harga pasar Nov 2026 } }
@@ -1142,7 +1143,7 @@ paths:
         '409': { description: 'KONFLIK: nama/tahun sudah ada', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /master-data/{entitas}/{id}:
     parameters:
-      - { in: path, name: entitas, required: true, schema: { type: string, enum: [merek, model, nilai-acuan] } }
+      - { in: path, name: entitas, required: true, schema: { type: string, enum: [jenis, merek, model, nilai-acuan] } }
       - { in: path, name: id, required: true, schema: { type: integer } }
     put:
       summary: Ubah atau nonaktifkan (aktif=false); ubah harga wajib alasan dan tercatat di riwayat (FR-04a)

@@ -316,3 +316,194 @@ export function ModalRiwayat({ judul, sumber, onTutup }) {
     </Lembar>
   );
 }
+
+/**
+ * Tambah/ubah jenis barang yang bisa digadai. Persen pinjaman hanya diisi saat tambah;
+ * perubahannya lewat halaman Parameter (tercatat di jejak audit).
+ * @param {{ data?: object, rentang: { min: number, maks: number }, onTutup, onSelesai }} p
+ */
+export function ModalJenis({ data, rentang, onTutup, onSelesai }) {
+  const baru = !data;
+  const [isi, setIsi] = useState(() => ({
+    nama: data?.nama ?? '',
+    satuan: data?.satuan ?? 'unit',
+    persen_pinjaman_maks: data?.persen_pinjaman_maks ?? rentang.maks,
+    dokumen_wajib: data?.dokumen_wajib ?? '',
+    pakai_tahun: data?.pakai_tahun ?? true,
+    batas_umur_tahun: data?.batas_umur_tahun ?? '',
+    aktif: data?.aktif ?? true,
+  }));
+  const [proses, setProses] = useState(null);
+  const [yakinHapus, setYakinHapus] = useState(false);
+  const [galat, setGalat] = useState('');
+  const ubah = (k) => (e) =>
+    setIsi((s) => ({
+      ...s,
+      [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value,
+    }));
+
+  function body() {
+    const b = {
+      nama: isi.nama.trim(),
+      satuan: isi.satuan,
+      dokumen_wajib: isi.dokumen_wajib.trim(),
+      pakai_tahun: isi.pakai_tahun,
+      batas_umur_tahun:
+        isi.pakai_tahun && isi.batas_umur_tahun ? Number(isi.batas_umur_tahun) : null,
+    };
+    return baru
+      ? { ...b, persen_pinjaman_maks: Number(isi.persen_pinjaman_maks) }
+      : { ...b, aktif: isi.aktif };
+  }
+
+  async function jalankan(aksi) {
+    setProses(aksi);
+    setGalat('');
+    try {
+      if (aksi === 'hapus') await hapus('jenis', data.id);
+      else await simpan('jenis', data?.id, body());
+      onSelesai(
+        aksi === 'hapus'
+          ? 'Jenis barang dihapus.'
+          : `Jenis barang ${baru ? 'ditambahkan' : 'disimpan'}.`,
+      );
+    } catch (e) {
+      setGalat(e.details?.[0]?.message ?? e.message);
+      setProses(null);
+    }
+  }
+
+  const persen = Number(isi.persen_pinjaman_maks);
+  const valid =
+    isi.nama.trim() &&
+    isi.dokumen_wajib.trim() &&
+    (!baru || (persen >= rentang.min && persen <= rentang.maks));
+
+  return (
+    <Lembar judul={`${baru ? 'Tambah' : 'Ubah'} jenis barang`} sub={data?.nama} onTutup={onTutup}>
+      <form
+        className="space-y-3.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          jalankan('simpan');
+        }}
+      >
+        <Isian label="Nama jenis">
+          <input
+            className={kolom}
+            value={isi.nama}
+            onChange={ubah('nama')}
+            maxLength={50}
+            placeholder="Contoh: Kamera"
+            required
+          />
+        </Isian>
+        <Isian label="Satuan">
+          <select className={kolom} value={isi.satuan} onChange={ubah('satuan')}>
+            <option value="unit">unit</option>
+            <option value="gram">gram (harga acuan per gram)</option>
+          </select>
+        </Isian>
+        <Isian label={`Pinjaman maksimal dari taksiran, % (${rentang.min}–${rentang.maks})`}>
+          <input
+            type="number"
+            inputMode="decimal"
+            className={kolom}
+            value={isi.persen_pinjaman_maks}
+            onChange={ubah('persen_pinjaman_maks')}
+            min={rentang.min}
+            max={rentang.maks}
+            step={0.01}
+            disabled={!baru}
+            required
+          />
+          {!baru && (
+            <span className="block text-xs text-[#667085]">
+              Ubah persentase di halaman Parameter.
+            </span>
+          )}
+        </Isian>
+        <Isian label="Dokumen wajib">
+          <input
+            className={kolom}
+            value={isi.dokumen_wajib}
+            onChange={ubah('dokumen_wajib')}
+            maxLength={300}
+            placeholder="Contoh: Kartu garansi atau nota pembelian"
+            required
+          />
+        </Isian>
+        <label className="flex min-h-11 items-center gap-3 text-sm text-[#101828]">
+          <input
+            type="checkbox"
+            checked={isi.pakai_tahun}
+            onChange={ubah('pakai_tahun')}
+            className="size-5 accent-[#0e2a1a]"
+          />
+          Harga dibedakan per tahun model
+        </label>
+        {isi.pakai_tahun && (
+          <Isian label="Batas umur barang, tahun (opsional)">
+            <input
+              type="number"
+              inputMode="numeric"
+              className={kolom}
+              value={isi.batas_umur_tahun}
+              onChange={ubah('batas_umur_tahun')}
+              min={1}
+              max={50}
+              placeholder="Kosong = tanpa batas"
+            />
+          </Isian>
+        )}
+        {!baru && (
+          <label className="flex min-h-11 items-center gap-3 text-sm text-[#101828]">
+            <input
+              type="checkbox"
+              checked={isi.aktif}
+              onChange={ubah('aktif')}
+              className="size-5 accent-[#0e2a1a]"
+            />
+            Aktif (bisa dipilih untuk pengajuan baru)
+          </label>
+        )}
+
+        {galat && <Alert variant="error">{galat}</Alert>}
+
+        <div className="flex gap-2.5">
+          {!baru && (
+            <button
+              type="button"
+              onClick={() => (yakinHapus ? jalankan('hapus') : setYakinHapus(true))}
+              disabled={!!proses}
+              aria-label={yakinHapus ? 'Yakin hapus' : 'Hapus'}
+              className={cn(
+                pill,
+                'px-4',
+                yakinHapus ? warna.danger : 'bg-[#fdecec] text-[#dc2626]',
+              )}
+            >
+              {proses === 'hapus' ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-4" aria-hidden />
+              )}
+              {yakinHapus && 'Yakin?'}
+            </button>
+          )}
+          <button type="button" onClick={onTutup} className={cn(pill, warna.soft, 'flex-1 px-3')}>
+            Batal
+          </button>
+          <button
+            type="submit"
+            disabled={!valid || !!proses}
+            className={cn(pill, warna.lime, 'flex-1 px-3')}
+          >
+            {proses === 'simpan' && <Loader2 className="size-4 animate-spin" aria-hidden />}
+            Simpan
+          </button>
+        </div>
+      </form>
+    </Lembar>
+  );
+}
