@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronRight, Gavel, Loader2, Search, Sparkles } from 'lucide-react';
+import { BellRing, ChevronRight, Gavel, Loader2, Search, Sparkles } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
@@ -8,6 +8,7 @@ import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import { ModalLelang } from './Lelang';
+import { chipRisiko, RISIKO, ringkasPrediksi, URUTAN, urutkan } from './prediksi';
 
 // Urutan = tingkat keparahan, sama dengan back-end.
 const PENANDA = {
@@ -36,36 +37,85 @@ function Lencana({ penanda }) {
   );
 }
 
+/** FR-19: perkiraan untuk jatuh tempo berikutnya (berbeda dengan penanda = kondisi sekarang). */
+function BlokPrediksi({ prediksi }) {
+  const r = ringkasPrediksi(prediksi);
+  if (!r) {
+    return (
+      <div className="text-sm">
+        <p className="flex items-center gap-1 text-xs text-[#667085]">
+          <Sparkles className="size-3.5" aria-hidden /> Prediksi
+        </p>
+        <p className="text-xs text-[#667085]">Prediksi belum tersedia</p>
+      </div>
+    );
+  }
+  return (
+    <div className="min-w-0 space-y-1.5 text-sm">
+      <p className="flex items-center gap-1 text-xs text-[#667085]">
+        <Sparkles className="size-3.5" aria-hidden /> Prediksi jatuh tempo {r.tanggal}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs font-semibold whitespace-nowrap',
+            r.gaya,
+          )}
+        >
+          <span className="size-1.5 rounded-full bg-current" aria-hidden />
+          {r.label} · {r.persen}
+          <span className="sr-only"> peluang telat</span>
+        </span>
+        <span className="font-semibold text-[#101828]">{r.judul}</span>
+      </div>
+      <p className="text-xs text-[#667085]">{r.alasan.join(' · ')}</p>
+      {r.saran && (
+        <p className="flex items-center gap-1 text-xs font-semibold text-[#101828]">
+          <BellRing className="size-3.5 shrink-0" aria-hidden /> {r.saran}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const sisa = (n) => (n > 0 ? `${n} hari lagi` : n === 0 ? 'hari ini' : `lewat ${-n} hari`);
 
 /**
  * FR-18 · Pemantauan gadai aktif: penanda jatuh tempo, tunggakan, lelang + filter.
- * BELUM: prediksi risiko (FR-19) menunggu layanan AI/DS; selalu "Prediksi belum tersedia".
+ * FR-19 · Prediksi risiko jatuh tempo berikutnya dari ai-service: lencana + kalimat + alasan + saran,
+ * filter risiko (?risiko=), dan urutan peluang telat (?urut=peluang, diurutkan di sini).
  */
 export function PemantauanPage() {
   useJudul('Pemantauan', 'Gadai aktif yang perlu ditindaklanjuti');
   const [params, setParams] = useSearchParams();
   const penanda = params.get('penanda') ?? '';
   const cari = params.get('cari') ?? '';
+  const risiko = params.get('risiko') ?? '';
+  const urut = params.get('urut') ?? '';
   const [kata, setKata] = useState(cari);
   const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
   const [lelang, setLelang] = useState(null); // gadai yang sedang ditandai dilelang
   const [segar, setSegar] = useState(0);
 
-  const kunci = `${penanda}|${cari}`;
+  const kunci = `${penanda}|${risiko}|${cari}`;
   // Jumlah kartu yang tampil; kembali ke 20 setiap saringan berubah.
   const [batas, setBatas] = useState({ kunci, n: PER_HALAMAN });
   const tampil = batas.kunci === kunci ? batas.n : PER_HALAMAN;
   useEffect(() => {
     let usang = false;
-    ambilPemantauan({ penanda: penanda || undefined, cari: cari || undefined }).then(
-      (d) => !usang && setHasil({ kunci: `${penanda}|${cari}`, d }),
-      (e) => !usang && setHasil({ kunci: `${penanda}|${cari}`, galat: e.message }),
+    const k = `${penanda}|${risiko}|${cari}`;
+    ambilPemantauan({
+      penanda: penanda || undefined,
+      risiko: risiko || undefined,
+      cari: cari || undefined,
+    }).then(
+      (d) => !usang && setHasil({ kunci: k, d }),
+      (e) => !usang && setHasil({ kunci: k, galat: e.message }),
     );
     return () => {
       usang = true;
     };
-  }, [penanda, cari, segar]);
+  }, [penanda, risiko, cari, segar]);
   // Hasil saringan lama tidak ditampilkan saat saringan baru dimuat.
   const kini = hasil?.kunci === kunci ? hasil : null;
 
@@ -76,6 +126,7 @@ export function PemantauanPage() {
     setParams(p, { replace: true });
   };
   const ringkasan = kini?.d?.ringkasan ?? hasil?.d?.ringkasan;
+  const daftar = kini?.d ? urutkan(kini.d.data, urut) : [];
 
   return (
     <div className="space-y-4">
@@ -109,6 +160,46 @@ export function PemantauanPage() {
         ))}
       </div>
 
+      {/* FR-19: chip = filter prediksi risiko (bisa digabung dengan penanda) + urutan. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="flex items-center gap-1 text-xs font-semibold text-[#667085]">
+          <Sparkles className="size-3.5" aria-hidden /> Prediksi bulan depan
+        </span>
+        {chipRisiko(ringkasan).map(([nilai, label, jumlah]) => (
+          <button
+            key={nilai || 'semua'}
+            onClick={() => ubah('risiko', nilai)}
+            aria-pressed={risiko === nilai}
+            className={cn(
+              'inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-xs font-semibold',
+              risiko === nilai ? 'bg-[#0e2a1a] text-white' : 'bg-white text-[#101828]',
+            )}
+          >
+            {RISIKO[nilai] && (
+              <span className={cn('size-2 rounded-full', RISIKO[nilai].titik)} aria-hidden />
+            )}
+            {label}
+            <span className={risiko === nilai ? 'text-[#99ff00]' : 'text-[#667085]'}>
+              {jumlah ?? '–'}
+            </span>
+          </button>
+        ))}
+        <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-[#667085]">
+          Urutkan
+          <select
+            value={urut === 'peluang' ? 'peluang' : 'mendesak'}
+            onChange={(e) => ubah('urut', e.target.value === 'peluang' ? 'peluang' : '')}
+            className="min-h-11 rounded-full bg-white px-4 text-sm font-semibold text-[#101828]"
+          >
+            {Object.entries(URUTAN).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -140,18 +231,20 @@ export function PemantauanPage() {
       {kini?.d?.data.length === 0 && (
         <p className={cn(kartu, 'text-sm text-[#667085]')}>
           Tidak ada gadai aktif{penanda ? ` berpenanda ${PENANDA[penanda][0]}` : ''}
+          {RISIKO[risiko] ? ` dengan prediksi risiko ${RISIKO[risiko].label.toLowerCase()}` : ''}
+          {risiko === 'belum_ada' ? ' yang belum punya prediksi' : ''}
           {cari ? ` untuk "${cari}"` : ''}.
         </p>
       )}
 
       <ul className="grid grid-cols-1 gap-3">
-        {kini?.d?.data.slice(0, tampil).map((t) => (
+        {daftar.slice(0, tampil).map((t) => (
           <li key={t.kode}>
             <Link
               to={`/pengurus/pembayaran/${t.kode}`}
               className={cn(
                 kartu,
-                'grid min-w-0 gap-3 hover:ring-2 hover:ring-[#b6f24a] lg:grid-cols-[1.4fr_1fr_1fr_1.2fr_auto] lg:items-center',
+                'grid min-w-0 gap-3 hover:ring-2 hover:ring-[#b6f24a] lg:grid-cols-[1.3fr_0.9fr_1fr_1.7fr_auto] lg:items-center',
               )}
             >
               <div className="min-w-0 space-y-1">
@@ -181,17 +274,7 @@ export function PemantauanPage() {
                   {t.bulan_tertunggak > 0 && ` · ${t.bulan_tertunggak} bln tertunggak`}
                 </p>
               </div>
-              <div className="text-sm">
-                <p className="flex items-center gap-1 text-xs text-[#667085]">
-                  <Sparkles className="size-3.5" aria-hidden /> Prediksi
-                </p>
-                {/* BELUM: FR-19, tampilkan label + % + alasan saat t.prediksi tersedia. */}
-                <p className="text-xs text-[#667085]">
-                  {t.prediksi
-                    ? `${t.prediksi.label_risiko} · ${Math.round(t.prediksi.probabilitas_menunggak * 100)}% · ${t.prediksi.alasan}`
-                    : 'Prediksi belum tersedia'}
-                </p>
-              </div>
+              <BlokPrediksi prediksi={t.prediksi} />
               <ChevronRight className="hidden size-5 text-[#667085] lg:block" aria-hidden />
             </Link>
             {t.penanda === 'siap_lelang' && (
@@ -218,12 +301,12 @@ export function PemantauanPage() {
         />
       )}
 
-      {kini?.d && kini.d.data.length > tampil && (
+      {daftar.length > tampil && (
         <button
           onClick={() => setBatas({ kunci, n: tampil + PER_HALAMAN })}
           className={cn(pill, warna.soft, 'w-full')}
         >
-          Tampilkan lagi ({kini.d.data.length - tampil} tersisa)
+          Tampilkan lagi ({daftar.length - tampil} tersisa)
         </button>
       )}
     </div>

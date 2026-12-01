@@ -81,20 +81,66 @@ def test_kategori_baru_dan_nilai_kosong(hasil):
                       model.prediksi(bundel, sama).probabilitas_menunggak.iloc[0])
 
 
-def test_alasan(hasil):
+# Alasan hanya boleh menyebut fakta perilaku bayar (bukan wilayah, barang, pinjaman, atau bulan).
+LEMAH = r"barang jaminan|anggota wilayah|pinjaman (Rp|disetujui)|jatuh tempo bulan|jatuh tempo ke-"
+NAIK = r"belum dibayar|telat \d|sering telat|gadai lain|anggota baru|riwayat bayar cukup baik"
+TURUN = r"tidak ada bunga tertunggak|tepat waktu|anggota baru|tidak ada tanda risiko"
+
+
+def test_alasan_singkat_dan_hanya_perilaku_bayar(hasil):
     bundel, tabel = hasil
-    contoh = tabel.sample(400, random_state=1)
+    contoh = tabel.sample(600, random_state=1)
     alasan = model.alasan(bundel, contoh)
+    label = model.prediksi(bundel, contoh).label_risiko
     assert alasan.index.equals(contoh.index)
-    assert alasan.map(len).between(1, 200).all()
-    kontribusi = model.kontribusi(bundel, contoh)
-    for i, teks in alasan.items():
-        naik = kontribusi.loc[i][kontribusi.loc[i] > 0]
-        if naik.empty:
-            assert teks == model.TANPA_ALASAN
+    assert alasan.map(len).between(1, 120).all()
+    assert (alasan.str.count(" · ") <= model.MAKS_ALASAN - 1).all()
+    assert not alasan.str.contains(LEMAH).any()
+    # arah alasan mengikuti label: berisiko → kenapa berisiko; rendah → kenapa aman
+    naik, turun = alasan[label != "rendah"], alasan[label == "rendah"]
+    assert len(naik) > 50 and len(turun) > 50
+    assert naik.str.contains(NAIK).all()
+    assert turun.str.contains(TURUN).all()
+    assert not turun.str.contains(r"belum dibayar|sering telat|gadai lain sedang").any()
     # gadai dengan bunga tertunggak harus menyebut tunggakannya
     tertunggak = tabel[tabel.tertunggak_saat_prediksi >= 2].head(50)
     assert model.alasan(bundel, tertunggak).str.contains("bulan bunga belum dibayar").mean() > 0.9
+
+
+def test_alasan_menolak_kolom_kurang(hasil):
+    # hanya 10 fitur model → N di "telat X dari N" tidak bisa dihitung; harus gagal jelas, bukan menebak 6
+    bundel, tabel = hasil
+    with pytest.raises(ValueError, match="jumlah_jt_riwayat"):
+        model.alasan(bundel, tabel[bundel["fitur"]].head(5))
+
+
+@pytest.mark.parametrize("fitur, nilai, arah, harap", [
+    ("tertunggak_saat_prediksi", {"tertunggak_saat_prediksi": 2}, "naik", "2 bulan bunga belum dibayar"),
+    ("tertunggak_saat_prediksi", {"tertunggak_saat_prediksi": 0}, "naik", None),
+    ("tertunggak_saat_prediksi", {"tertunggak_saat_prediksi": 0}, "turun", "tidak ada bunga tertunggak"),
+    ("rasio_telat_anggota", {"rasio_telat_anggota": 0.52}, "naik", "sering telat: 52% jatuh tempo sebelumnya"),
+    ("rasio_telat_anggota", {"rasio_telat_anggota": 0.3}, "naik", "telat 30% dari jatuh tempo sebelumnya"),
+    ("rasio_telat_anggota", {"rasio_telat_anggota": float("nan")}, "naik", model.ANGGOTA_BARU),
+    ("rasio_telat_anggota", {"rasio_telat_anggota": 0.05}, "turun", "biasa tepat waktu: telat hanya 5%"),
+    ("rasio_telat_anggota", {"rasio_telat_anggota": 0.0}, "turun", "selalu tepat waktu di jatuh tempo sebelumnya"),
+    ("rasio_telat_anggota", {"rasio_telat_anggota": 0.4}, "turun", None),  # 40% telat bukan alasan aman
+    ("rasio_telat_terakhir", {"rasio_telat_terakhir": 1 / 3, "jumlah_jt_riwayat": 3, "rasio_telat_anggota": 0.2},
+     "naik", "telat 1 dari 3 jatuh tempo terakhir"),
+    ("rasio_telat_terakhir", {"rasio_telat_terakhir": 0.5, "jumlah_jt_riwayat": 20, "rasio_telat_anggota": 0.3},
+     "naik", "telat 3 dari 6 jatuh tempo terakhir"),
+    ("rasio_telat_terakhir", {"rasio_telat_terakhir": 0.0, "jumlah_jt_riwayat": 20, "rasio_telat_anggota": 0.1},
+     "turun", "6 jatuh tempo terakhir selalu tepat waktu"),
+    ("rasio_telat_terakhir", {"rasio_telat_terakhir": 0.0, "jumlah_jt_riwayat": 1, "rasio_telat_anggota": 0.5},
+     "turun", "jatuh tempo terakhir tepat waktu"),
+    ("rasio_telat_terakhir", {"rasio_telat_terakhir": 0.0, "jumlah_jt_riwayat": 9, "rasio_telat_anggota": 0.0},
+     "turun", None),  # "selalu tepat waktu" sudah disebut lewat rasio_telat_anggota
+    ("gadai_lain_tertunggak", {"gadai_lain_tertunggak": 1}, "naik", "1 gadai lain sedang menunggak"),
+    ("gadai_lain_tertunggak", {"gadai_lain_tertunggak": 1}, "turun", None),
+    ("kecamatan", {"kecamatan": "Wungu"}, "naik", None),
+    ("jenis_barang", {"jenis_barang": "Motor"}, "turun", None),
+])
+def test_kalimat_alasan(fitur, nilai, arah, harap):
+    assert model._kalimat(fitur, pd.Series(nilai), arah) == harap
 
 
 def test_metrik():

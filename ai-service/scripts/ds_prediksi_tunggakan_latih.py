@@ -42,7 +42,8 @@ def main(argumen=None):
     print(f"dilatih s.d.   : {bundel['batas_latih'].date()} ({bundel['jumlah_baris_latih']} jatuh tempo, "
           f"{bundel['persen_menunggak_latih'] * 100:.2f}% menunggak)")
     print(f"fitur ({len(bundel['fitur'])})     : {', '.join(bundel['fitur'])}")
-    print(f"ambang         : tinggi ≥ {bundel['ambang']['tinggi']}, rendah < {bundel['ambang']['rendah']}")
+    # hanya ASCII: konsol Windows (cp1252) gagal mencetak "≥" saat keluaran dialihkan ke berkas/pipe
+    print(f"ambang         : tinggi >= {bundel['ambang']['tinggi']}, rendah < {bundel['ambang']['rendah']}")
     print(f"berkas         : {a.keluar} ({a.keluar.stat().st_size / 1024:.0f} KB)")
     return bundel
 

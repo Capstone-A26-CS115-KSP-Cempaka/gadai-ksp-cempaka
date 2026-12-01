@@ -12,7 +12,7 @@ Semua angka di bawah dihitung pada **data validasi 2025** (5.832 jatuh tempo, 19
 | Fitur (10) | `tertunggak_saat_prediksi`, `bulan_ke`, `rasio_telat_anggota`, `rasio_telat_terakhir`, `gadai_lain_tertunggak`, `kecamatan`, `jenis_barang`, `rasio_disetujui`, `log_pinjaman`, `bulan_jatuh_tempo` |
 | Setelan | `num_leaves` 7, `learning_rate` 0,05, `min_child_samples` 100, `colsample_bytree` 0,6, `subsample` 0,7, `reg_lambda` 5, 227 pohon |
 | Label risiko | tinggi: peluang ≥ 0,17 · sedang: 0,10 sampai < 0,17 · rendah: < 0,10 |
-| Alasan | 1 sampai 3 faktor yang paling menaikkan risiko gadai itu, maks. 200 karakter |
+| Alasan | Paling banyak 2 fakta perilaku bayar; tinggi/sedang = yang paling menaikkan risiko, rendah = yang paling menurunkan risiko (aturan diperbarui saat tampilan Pengurus) |
 | Berkas | `models/ds_prediksi_tunggakan_v1.joblib` (dilatih s.d. 31 Des 2025, 20.731 jatuh tempo) |
 
 Semua pilihan dikunci di `app/ds_prediksi_tunggakan/model.py`. Berkas model dibuat ulang dengan:
@@ -71,12 +71,14 @@ Saat gadai baru aktif belum ada bunga yang tertunggak, jadi prediksinya lebih ka
 
 | Peluang | Label | Alasan |
 |---|---|---|
-| 0,973 | tinggi | 1 bulan bunga belum dibayar · telat 78% dari jatuh tempo sebelumnya · telat 6 dari 6 jatuh tempo terakhir |
-| 0,086 | rendah | telat 2 dari 6 jatuh tempo terakhir · barang jaminan TV · anggota wilayah Wonoasri |
-| 0,023 | rendah | tidak ada faktor yang menaikkan risiko |
+| 0,965 | tinggi | 2 bulan bunga belum dibayar · sering telat: 86% jatuh tempo sebelumnya |
+| 0,123 | sedang | telat 2 dari 6 jatuh tempo terakhir · 1 gadai lain sedang menunggak |
+| 0,027 | rendah | tidak ada bunga tertunggak · biasa tepat waktu: telat hanya 10% |
+
+Contoh dari model produksi pada data uji 2026, dengan aturan alasan terbaru.
 
 ## Catatan untuk tahap berikutnya
 
-- **Tahap 4 (evaluasi):** nilai `ds_prediksi_tunggakan_v1.joblib` dengan data uji Januari–Oktober 2026 memakai ambang yang sama, pisahkan jatuh tempo pertama dan ke-2 dst., cek kalibrasi 2026, lalu latih ulang dengan `--produksi`.
-- **API:** kirim semua kolom dari `hitung_fitur()` ke `model.alasan()`, bukan hanya 10 fitur model. Kalimat "telat X dari N jatuh tempo terakhir" memakai `jumlah_jt_riwayat` untuk menentukan N.
+- **Tahap 4 (evaluasi): selesai, lolos.** Data uji 2026: PR-AUC 0,753, recall tinggi 77,28%, selisih kalibrasi 1,11 poin. Rinciannya di `../evaluasi/ringkasan_evaluasi.md`. Model untuk API: `models/ds_prediksi_tunggakan_v1_produksi.joblib` (dilatih s.d. 31 Okt 2026).
+- **API:** kirim semua kolom dari `hitung_fitur()` ke `model.alasan()`, bukan hanya 10 fitur model. Kalimat "telat X dari N jatuh tempo terakhir" memakai `jumlah_jt_riwayat` untuk menentukan N; bila kolom itu tidak ada, `alasan()` menolak dengan `ValueError`.
 - **Pemasangan:** `lightgbm==4.7.0` ditambahkan ke `requirements.txt`. Di image Linux slim perlu paket `libgomp1`.

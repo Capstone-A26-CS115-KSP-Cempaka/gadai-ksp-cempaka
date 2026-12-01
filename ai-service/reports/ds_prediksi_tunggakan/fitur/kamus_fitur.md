@@ -8,21 +8,23 @@ Rumus semua fitur ada di `app/ds_prediksi_tunggakan/fitur.py` (`hitung_fitur()`)
 
 > **Pembaruan tahap 3 (`03_model.ipynb`, MD-04):** `pernah_dilelang` akhirnya dibuang dari model final, sehingga model memakai **10 fitur** (`FITUR` di `model.py`). Manfaatnya hanya +0,0013 PR-AUC, sedangkan porsinya terus naik (19% latih → 37% uji). Kalimat alasan dibuat oleh `_kalimat()` di `model.py`.
 
+> **Pembaruan alasan (tampilan Pengurus):** Sejak tampilan Pengurus (29 Nov 2026), alasan hanya menyebut **fakta perilaku bayar** (bunga tertunggak, rasio telat semua dan 6 jatuh tempo terakhir, gadai lain yang menunggak), paling banyak 2, dan arahnya mengikuti label: tinggi/sedang menyebut yang paling menaikkan risiko, rendah menyebut yang paling menurunkan risiko. Wilayah, jenis barang, pinjaman, dan bulan tetap dipakai model tetapi tidak disebut karena terlalu lemah sebagai penjelasan. Kolom "Contoh kalimat alasan" di bawah memperlihatkan kalimat yang masih dipakai; baris bertanda – tidak lagi disebut.
+
 | Fitur | Arti | Cara hitung | Contoh kalimat alasan |
 |---|---|---|---|
-| `tertunggak_saat_prediksi` | Bulan bunga gadai ini yang sudah lewat jatuh tempo tetapi belum dibayar | bulan ke-n − 1 − bulan terbayar terbesar sebelum waktu prediksi (0–4) | "2 bulan bunga belum dibayar" |
-| `bulan_ke` | Urutan jatuh tempo yang diprediksi | 1 = jatuh tempo pertama | "jatuh tempo pertama gadai" |
-| `rasio_telat_anggota` | Seberapa sering anggota menunggak | jatuh tempo menunggak ÷ jatuh tempo yang sudah lewat, semua gadai anggota; kosong bila belum ada riwayat | "telat 42% dari jatuh tempo sebelumnya" |
-| `rasio_telat_terakhir` | Pola telat terbaru | rasio telat 6 jatuh tempo terakhir anggota; kosong bila belum ada riwayat | "telat 3 dari 6 jatuh tempo terakhir" |
-| `pernah_dilelang` | Anggota pernah kehilangan barang karena lelang | 1 bila ada gadai anggota yang dilelang sebelum waktu prediksi | "pernah ada barang yang dilelang" |
+| `tertunggak_saat_prediksi` | Bulan bunga gadai ini yang sudah lewat jatuh tempo tetapi belum dibayar | bulan ke-n − 1 − bulan terbayar terbesar sebelum waktu prediksi (0–4) | naik: "2 bulan bunga belum dibayar" · turun: "tidak ada bunga tertunggak" |
+| `bulan_ke` | Urutan jatuh tempo yang diprediksi | 1 = jatuh tempo pertama | – |
+| `rasio_telat_anggota` | Seberapa sering anggota menunggak | jatuh tempo menunggak ÷ jatuh tempo yang sudah lewat, semua gadai anggota; kosong bila belum ada riwayat | naik: "sering telat: 52% jatuh tempo sebelumnya" / "telat 30% dari jatuh tempo sebelumnya" / "anggota baru, belum ada riwayat bayar" · turun: "biasa tepat waktu: telat hanya 5%" / "selalu tepat waktu di jatuh tempo sebelumnya" |
+| `rasio_telat_terakhir` | Pola telat terbaru | rasio telat 6 jatuh tempo terakhir anggota; kosong bila belum ada riwayat | naik: "telat 3 dari 6 jatuh tempo terakhir" · turun: "6 jatuh tempo terakhir selalu tepat waktu" |
+| `pernah_dilelang` | Anggota pernah kehilangan barang karena lelang | 1 bila ada gadai anggota yang dilelang sebelum waktu prediksi | – (fitur dibuang) |
 | `gadai_lain_tertunggak` | Gadai lain milik anggota yang sedang menunggak | jumlah gadai lain yang aktif dan punya bunga lewat jatuh tempo yang belum dibayar | "1 gadai lain sedang menunggak" |
-| `kecamatan` | Wilayah anggota (kategori) | kecamatan dari alamat; kecamatan dengan < 150 baris latih menjadi `gabungan` | "anggota wilayah Geger" |
-| `jenis_barang` | Jenis barang jaminan (kategori) | jenis barang gadai | "barang jaminan Rice Cooker" |
-| `rasio_disetujui` | Keputusan pengurus atas permintaan pinjaman | pinjaman disetujui ÷ pinjaman diminta | "pinjaman disetujui 75% dari yang diminta" |
-| `log_pinjaman` | Besar pinjaman | log(pinjaman disetujui) | "pinjaman Rp12,5 juta" |
-| `bulan_jatuh_tempo` | Musim | bulan kalender jatuh tempo (1–12) | "jatuh tempo bulan Agustus" |
+| `kecamatan` | Wilayah anggota (kategori) | kecamatan dari alamat; kecamatan dengan < 150 baris latih menjadi `gabungan` | – |
+| `jenis_barang` | Jenis barang jaminan (kategori) | jenis barang gadai | – |
+| `rasio_disetujui` | Keputusan pengurus atas permintaan pinjaman | pinjaman disetujui ÷ pinjaman diminta | – |
+| `log_pinjaman` | Besar pinjaman | log(pinjaman disetujui) | – |
+| `bulan_jatuh_tempo` | Musim | bulan kalender jatuh tempo (1–12) | – |
 
-Kolom `alasan` pada tabel `PrediksiTunggakan` (maksimal 200 karakter) disusun dari 1–3 fitur yang paling menaikkan risiko pada gadai itu, memakai kalimat di atas. Contoh: *"2 bulan bunga belum dibayar · telat 3 dari 6 jatuh tempo terakhir"*.
+Kolom `alasan` pada tabel `PrediksiTunggakan` (maksimal 200 karakter) berisi paling banyak 2 kalimat di atas, sesuai arah label. Contoh tinggi: *"2 bulan bunga belum dibayar · sering telat: 86% jatuh tempo sebelumnya"*; contoh rendah: *"tidak ada bunga tertunggak · biasa tepat waktu: telat hanya 10%"*.
 
 ## Fitur yang dihitung tetapi tidak dipakai (7)
 

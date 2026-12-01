@@ -11,6 +11,7 @@ import {
   simpanPeninjauan,
 } from '../pengajuan/pengajuan.peninjauan.js';
 import { pengajuanBody } from '../pengajuan/pengajuan.validation.js';
+import { perbaruiPrediksi } from '../prediksi/prediksi.service.js';
 
 /**
  * Gadai langsung di kantor tanpa pengajuan online (FR-06). Penanggung jawab: Daniel.
@@ -163,6 +164,7 @@ export async function gadaiLangsung(pelaku, data) {
   }
 
   await kirimNotifikasi('gadai_aktif', t.kode);
+  perbaruiPrediksi(t.id); // FR-19, tidak ditunggu
   const hasil = ringkasanPeninjauan({ ...p, kode: kodePg }, data, h, t, sekarang);
   // Nama anggota di ringkasan supaya pengurus bisa memastikan gadai masuk ke orang yang benar.
   hasil.transaksi.anggota = { kode_anggota: anggota.kode_anggota, nama: anggota.nama_sesuai_ktp };

@@ -22,8 +22,5 @@ BATAS_DATA = pd.Timestamp("2026-10-31 23:59:59")  # data tercatat sampai akhir 3
 AWAL_VALIDASI = pd.Timestamp("2025-01-01")
 AWAL_UJI = pd.Timestamp("2026-01-01")
 
-# K-10: 4 bulan bunga tidak dibayar → masa tenggang 1 bulan → lelang bulan ke-5.
-BATAS_LELANG_BULAN = 4
-
 # 1 Syawal menurut kalender libur nasional (dipakai untuk melihat efek Lebaran, jendela ±30 hari).
 IDUL_FITRI = pd.to_datetime(["2022-05-02", "2023-04-22", "2024-04-10", "2025-03-31", "2026-03-20"])

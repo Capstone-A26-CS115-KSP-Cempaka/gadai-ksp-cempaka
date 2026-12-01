@@ -51,9 +51,10 @@ PR-AUC 0,592 (Januari) sampai 0,836 (September); recall label tinggi 64,8% sampa
 
 ## Alasan
 
-- Peran fitur (rata-rata |sumbangan|): `tertunggak_saat_prediksi` 42,6% · `rasio_telat_anggota` 17,1% · `rasio_telat_terakhir` 9,9% · `jenis_barang` 6,7% · `log_pinjaman` 6,6% · `rasio_disetujui` 6,0% · `bulan_jatuh_tempo` 5,2% · `bulan_ke` 2,5% · `kecamatan` 2,2% · `gadai_lain_tertunggak` 1,2%.
+- Peran fitur (rata-rata |sumbangan|): `tertunggak_saat_prediksi` 42,6% · `rasio_telat_anggota` 17,1% · `rasio_telat_terakhir` 9,9% · `jenis_barang` 6,7% · `log_pinjaman` 6,6% · `rasio_disetujui` 6,0% · `bulan_jatuh_tempo` 5,2% · `bulan_ke` 2,5% · `kecamatan` 2,2% · `gadai_lain_tertunggak` 1,2%. Ukuran ini berbeda dengan tahap 3, yang memakai *gain* (`tertunggak_saat_prediksi` 63,4%), jadi angkanya tidak bisa dibandingkan langsung. Urutan tiga fitur perilaku bayar tetap teratas.
 - Semua gadai berlabel tinggi punya alasan. Alasan pertamanya 62,3% berupa bunga yang belum dibayar dan 29,5% berupa rasio telat anggota.
 - Pada label rendah, alasannya lemah (bulan, wilayah, jenis barang), karena tidak ada faktor kuat yang menaikkan risiko.
+- **Tindak lanjut (tampilan Pengurus, 29 Nov 2026):** temuan ini menjadi dasar aturan alasan baru. Sejak tampilan Pengurus (29 Nov 2026), alasan hanya menyebut **fakta perilaku bayar** (bunga tertunggak, rasio telat semua dan 6 jatuh tempo terakhir, gadai lain yang menunggak), paling banyak 2, dan arahnya mengikuti label: tinggi/sedang menyebut yang paling menaikkan risiko, rendah menyebut yang paling menurunkan risiko. Wilayah, jenis barang, pinjaman, dan bulan tetap dipakai model tetapi tidak disebut karena terlalu lemah sebagai penjelasan. Angka 62,3%/29,5% di atas memakai aturan lama.
 
 ## Catatan untuk tahap berikutnya
 

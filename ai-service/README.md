@@ -17,14 +17,60 @@ Deploy: Hugging Face Spaces (Docker, CPU basic) atau Render.
 | `POST /api/v1/assistant/intent` | Klasifikasi intent pertanyaan nasabah ke 6 kelas resmi |
 | `POST /api/v1/assistant/chat` | Jawaban asisten virtual hybrid RAG + kalkulator simulasi + multi-turn memory & fallback |
 | `POST /api/v1/sentiment` | Sentimen ulasan (Could) |
-| `POST /api/v1/prediction/next-action` | Prediksi risiko tunggakan per gadai aktif: `probabilitas_menunggak` + `label_risiko` (tinggi/sedang/rendah) |
+| `POST /api/v1/prediction/next-action` | Prediksi risiko tunggakan gadai aktif satu anggota: `probabilitas_menunggak` + `label_risiko` (tinggi/sedang/rendah) + `alasan` |
 | `GET /health`, `GET /docs` | Cek status layanan (`vector_mode`, `knowledge_chunks`) dan dokumentasi Swagger UI |
 
 ## Ketentuan Model (v2.3)
 
 - **Intent asisten (6):** `ketentuan_gadai`, `jenis_barang`, `cara_tebus`, `status_transaksi`, `keluhan`, `di_luar_konteks`.
-- **Prediksi tunggakan:** satu hasil per transaksi per periode; back-end menyimpannya di tabel `PrediksiTunggakan` (bukan `PrediksiAksi`). Contoh respons:
-  `{"predictions":[{"transaksi_id":1,"label_risiko":"tinggi","probabilitas_menunggak":0.78,"alasan":"2 kali telat"}],"model_version":"rf-1.0"}`
+- **Prediksi tunggakan:** satu hasil per gadai per periode; back-end menyimpannya di tabel `PrediksiTunggakan` (bukan `PrediksiAksi`). Rincian di bagian "Modul Prediksi Tunggakan" di bawah.
+
+---
+
+## Dokumentasi Modul Prediksi Tunggakan (Data Science — Patrich Moratti)
+
+Model LightGBM v1 (`lgbm-1.0`) memperkirakan peluang sebuah gadai **menunggak pada jatuh tempo berikutnya** (bunga bulan itu belum dibayar sampai akhir hari jatuh tempo). Kode di `app/ds_prediksi_tunggakan/`, laporan di `reports/ds_prediksi_tunggakan/` (`model/ringkasan_model.md`, `evaluasi/ringkasan_evaluasi.md`). Hasil data uji 2026: PR-AUC 0,753, recall label tinggi 77,28%, selisih kalibrasi 1,11 poin.
+
+**Permintaan** (satu anggota; backend mengirim data mentah, ai-service menghitung fitur):
+
+```json
+{
+  "waktu_prediksi": "2026-11-29T10:15:00+07:00",
+  "anggota": { "kode": "AG-0012", "tanggal_daftar": "2023-02-01T09:00:00+07:00", "kecamatan": "Wungu" },
+  "gadai": [
+    { "kode": "GD-2609-0456", "tanggal_gadai": "2026-09-15T09:00:00+07:00", "tanggal_tebus": null, "tanggal_lelang": null,
+      "jenis_barang": "Motor", "pinjaman_diminta": 5000000, "pinjaman_disetujui": 4500000, "pinjaman_maks_acuan": 5200000 }
+  ],
+  "pembayaran": [ { "kode_gadai": "GD-2609-0456", "tanggal_bayar": "2026-10-14T11:00:00+07:00", "bulan_sampai": 1 } ],
+  "target": ["GD-2609-0456"]
+}
+```
+
+- `gadai`: semua gadai anggota, termasuk yang sudah ditebus/dilelang. `pembayaran`: hanya yang berstatus valid.
+- `waktu_prediksi` dan `target` boleh dikosongkan (bawaan: sekarang, dan semua gadai yang masih aktif).
+- Waktu boleh dengan zona apa pun (mis. `...Z` dari Prisma); tanpa zona dianggap WIB.
+
+**Jawaban** (nama kolom = kolom tabel `PrediksiTunggakan`):
+
+```json
+{
+  "versi_model": "lgbm-1.0",
+  "waktu_prediksi": "2026-11-29T10:15:00+07:00",
+  "prediksi": [
+    { "kode": "GD-2609-0456", "bulan_ke": 3, "periode": "2026-11-16", "jatuh_tempo_target": "2026-12-15",
+      "probabilitas_menunggak": 0.687, "label_risiko": "tinggi",
+      "alasan": "1 bulan bunga belum dibayar · sering telat: 50% jatuh tempo sebelumnya" }
+  ]
+}
+```
+
+- Yang diprediksi: **jatuh tempo berikutnya yang belum lewat dan belum dibayar**. Bunga bulan ini sudah dibayar lebih awal → bulan berikutnya.
+- `periode` = awal periode jatuh tempo itu. Simpan per `transaksi_id + periode`; prediksi ulang dalam periode yang sama menimpa baris itu.
+- `label_risiko`: tinggi ≥ 0,17 · sedang 0,10 sampai < 0,17 · rendah < 0,10.
+- `alasan`: paling banyak 2 fakta perilaku bayar. Tinggi/sedang menyebut yang menaikkan risiko; rendah menyebut kenapa aman (mis. "tidak ada bunga tertunggak · biasa tepat waktu: telat hanya 5%").
+- Galat: `401` kunci API salah, `422` data tidak valid (mis. target sudah ditebus), `503` model tidak bisa dimuat.
+
+**Model dan tes:** berkas `models/ds_prediksi_tunggakan_v1_produksi.joblib` (ubah lewat env `DS_MODEL_PREDIKSI`). Latih ulang: `python scripts/ds_prediksi_tunggakan_latih.py --produksi --keluar models/ds_prediksi_tunggakan_v1_produksi.joblib`. Tes: `pip install -r requirements.txt -r requirements-ds.txt`, lalu `python -m pytest tests/ds_prediksi_tunggakan`.
 
 ---
 
@@ -78,5 +124,20 @@ venv\Scripts\activate
 source venv/bin/activate
 
 pip install -r requirements.txt
-cp .env.example .env  # Isi GEMINI_API_KEY
+cp .env.example .env  # Windows: copy .env.example .env
 uvicorn app.main:app --reload --port 8000
+```
+
+Isi `.env`:
+
+| Variabel | Wajib | Keterangan |
+|---|---|---|
+| `GEMINI_API_KEY` | untuk asisten | Kunci Google AI Studio. Prediksi tunggakan tidak membutuhkannya. |
+| `APP_ENV` | tidak | `local` (bawaan) = `AI_SERVICE_API_KEY` boleh kosong; selain itu wajib diisi. |
+| `AI_SERVICE_API_KEY` | di luar lokal | Kunci header `X-API-Key`. **Harus sama persis** dengan `AI_SERVICE_API_KEY` di `backend/.env`; bila beda, backend mendapat `401` dan mencatat `ai-service ... menjawab 401`. |
+| `ALLOWED_ORIGINS` | tidak | Origin CORS dipisah koma; kosong = tertutup (cukup dipanggil backend). |
+| `DS_MODEL_PREDIKSI` | tidak | Lokasi berkas model prediksi; bawaan `models/ds_prediksi_tunggakan_v1_produksi.joblib`. |
+
+Lalu di `backend/.env` isi `AI_SERVICE_URL=http://localhost:8000` dengan kunci yang sama, restart backend, dan jalankan `npm run prediksi:harian` untuk pengisian prediksi pertama.
+
+> `.env` dibaca saat server mulai. Setelah mengubahnya, hentikan uvicorn (Ctrl + C) lalu jalankan lagi; `--reload` tidak membaca ulang `.env`.

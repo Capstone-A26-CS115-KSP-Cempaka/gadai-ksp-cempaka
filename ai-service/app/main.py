@@ -1,8 +1,9 @@
 import os
-from fastapi import FastAPI, HTTPException, Header
+from fastapi import Depends, FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from app.chatbot import KSPAssistant
+from app.ds_prediksi_tunggakan.api import router as prediksi_tunggakan_router
 
 app = FastAPI(
     title="KSP Cempaka Charta Sejahtera — AI Service API",
@@ -87,6 +88,14 @@ class ChatResponse(BaseModel):
     intent: str
     source: str
     reply: str
+
+
+def cek_kunci_api(x_api_key: str | None = Header(default=None)):
+    verify_api_key(x_api_key)
+
+
+# Prediksi risiko tunggakan (tim DS, Patrich): POST /api/v1/prediction/next-action
+app.include_router(prediksi_tunggakan_router, dependencies=[Depends(cek_kunci_api)])
 
 
 @app.get("/", tags=["Health Check"])
