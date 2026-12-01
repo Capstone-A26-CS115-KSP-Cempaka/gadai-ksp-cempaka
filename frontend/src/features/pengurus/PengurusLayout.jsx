@@ -5,7 +5,7 @@ import logo from '@/assets/logo-ksp-cempaka.png';
 import { api } from '@/api/axios';
 import { ambilProfil } from '@/api/auth';
 import { ambilEskalasi } from '@/api/eskalasi';
-import { useAuth } from '@/features/auth/AuthContext';
+import { ModalKeluar } from '@/features/anggota/ModalKeluar';
 import { cn } from '@/lib/utils';
 import { getPendaftaran } from './verifikasi/api';
 
@@ -26,9 +26,9 @@ const HITUNG = {
  * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, hitung?: keyof HITUNG }[] }[] }} props
  */
 export function PengurusLayout({ menu }) {
-  const { logout } = useAuth();
   const { pathname } = useLocation();
   const [terbuka, setTerbuka] = useState(false);
+  const [keluar, setKeluar] = useState(false);
   const [kepala, setKepala] = useState({ judul: '', sub: '' });
   const [profil, setProfil] = useState(null);
   const [jumlah, setJumlah] = useState({});
@@ -117,7 +117,10 @@ export function PengurusLayout({ menu }) {
       </nav>
       <button
         type="button"
-        onClick={logout}
+        onClick={() => {
+          setTerbuka(false);
+          setKeluar(true); // sesi baru dihapus setelah "Ya, keluar" di modal (konfirmasi kedua)
+        }}
         className="mt-2 flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium text-destructive hover:bg-destructive/10"
       >
         <LogOut className="size-5" aria-hidden /> Keluar
@@ -178,6 +181,7 @@ export function PengurusLayout({ menu }) {
           <Outlet context={setKepala} />
         </main>
       </div>
+      {keluar && <ModalKeluar onTutup={() => setKeluar(false)} />}
     </div>
   );
 }
