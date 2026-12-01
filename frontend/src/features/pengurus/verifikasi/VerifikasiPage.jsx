@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Loader2, Lock, Search } from 'lucide-react';
+import { ArrowDownUp, ArrowLeft, ChevronRight, Loader2, Lock, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
@@ -30,6 +30,7 @@ export function VerifikasiPage() {
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? 'menunggu';
   const [cari, setCari] = useState('');
+  const [terbaru, setTerbaru] = useState(false); // backend mengirim terlama dulu
 
   // Hasil muat ditandai kuncinya (status/id) agar data lama tidak tampil saat kunci berganti,
   // tanpa perlu mengosongkan state di dalam effect.
@@ -97,12 +98,13 @@ export function VerifikasiPage() {
   }
 
   const kata = cari.trim().toLowerCase();
-  const tersaring = daftar?.filter(
+  const cocok = daftar?.filter(
     (a) =>
       !kata ||
       a.nama_sesuai_ktp.toLowerCase().includes(kata) ||
       a.kode_pendaftaran?.toLowerCase().includes(kata),
   );
+  const tersaring = terbaru ? cocok?.toReversed() : cocok;
 
   return (
     <div className="space-y-5">
@@ -144,6 +146,14 @@ export function VerifikasiPage() {
                 className="w-full bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
               />
             </label>
+            <button
+              type="button"
+              onClick={() => setTerbaru((t) => !t)}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#e4e7ec] bg-white px-3.5 text-xs font-semibold text-[#101828]"
+            >
+              <ArrowDownUp className="size-4" aria-hidden />
+              {terbaru ? 'Urut terbaru' : 'Urut terlama'}
+            </button>
           </div>
 
           <section className={cn(kartu, 'space-y-3.5')}>
