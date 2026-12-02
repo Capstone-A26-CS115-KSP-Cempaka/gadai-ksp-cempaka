@@ -21,6 +21,10 @@ export const juta = (nilai, desimal = 2) =>
 export const miliar = (nilai, desimal = 2) =>
   nilai == null ? '-' : `Rp${angka(nilai / 1e9, desimal)} miliar`;
 
+/** Rupiah dalam juta, atau miliar bila ≥ Rp1 miliar (mis. "Rp945,65 jt", "Rp1,13 miliar"). */
+export const nominal = (nilai, desimal = 2) =>
+  nilai >= 1e9 ? miliar(nilai) : juta(nilai, desimal);
+
 /** '2026-07' -> "Jul" */
 export const bulanPendek = (kunci) => BULAN[Number(kunci.slice(5, 7)) - 1];
 

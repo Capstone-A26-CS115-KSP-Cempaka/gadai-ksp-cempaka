@@ -2,9 +2,10 @@ import { Line, LineChart, Tooltip, YAxis } from 'recharts';
 import { cn } from '@/lib/utils';
 import {
   angka,
+  bulanPendek,
   juta,
-  miliar,
   namaBulan,
+  nominal,
   persen,
   rentangBulan,
   rupiah,
@@ -17,7 +18,7 @@ import { useKurangiGerak } from './grafik/useKurangiGerak';
 import { WARNA } from './grafik/gaya';
 
 /**
- * Tren ringkas (maks. 6 bulan terakhir). Titik terakhir menandai bulan terbaru.
+ * Tren ringkas (maks. 6 bulan terakhir).
  * Disorot → tooltip bulan + angka persis (`format`).
  * @param {{ baris: Array<{ bulan: string, v: number }>, format: (v: number) => string }} props
  */
@@ -25,14 +26,8 @@ function Sparkline({ baris, format }) {
   const kurangiGerak = useKurangiGerak();
   const data = baris.slice(-6).map((b) => ({ ...b, judulTooltip: namaBulan(b.bulan) }));
   const { selesai, tandaiSelesai } = useAnimasiMasuk(data.length);
-  const titik = ({ cx, cy, index }) =>
-    index === data.length - 1 ? (
-      <circle key={index} cx={cx} cy={cy} r={3} fill={WARNA.gelap} />
-    ) : (
-      <g key={index} />
-    );
   return (
-    <LineChart width={64} height={28} data={data} margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
+    <LineChart width={64} height={28} data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
       <YAxis hide domain={['dataMin', 'dataMax']} />
       <Tooltip
         content={<TooltipGrafik seri={[{ kunci: 'v', judul: 'Nilai', format }]} />}
@@ -42,9 +37,9 @@ function Sparkline({ baris, format }) {
       />
       <Line
         dataKey="v"
-        stroke={WARNA.abu}
+        stroke={WARNA.baik}
         strokeWidth={1.5}
-        dot={titik}
+        dot={false}
         {...opsiAnimasi(kurangiGerak, 0, selesai)}
         onAnimationEnd={tandaiSelesai}
       />
@@ -52,42 +47,75 @@ function Sparkline({ baris, format }) {
   );
 }
 
-function Kotak({ judul, nilai, keterangan, spark, formatSpark, gagal }) {
+function Kotak({ judul, nilai, keterangan, spark, formatSpark, gagal, nada }) {
+  const sorot = nada === 'sorot';
   return (
-    <div className="flex min-w-0 items-start gap-2 rounded-2xl bg-white p-4 sm:items-end">
-      <div className="min-w-0 flex-1">
-        <p className="text-xs text-muted-foreground">{judul}</p>
+    <div className={cn('min-w-0 rounded-2xl p-4', sorot ? 'bg-secondary' : 'bg-white')}>
+      <p className={cn('text-xs font-medium', sorot ? 'text-[#F2FFE0]' : 'text-muted-foreground')}>
+        {judul}
+      </p>
+      <div className="mt-1 flex items-center gap-2">
         {gagal ? (
-          <p className="mt-1 font-heading text-2xl font-bold text-muted-foreground">–</p>
+          <p className="font-heading text-2xl font-bold text-muted-foreground">–</p>
         ) : nilai == null ? (
-          <div className="mt-2 h-7 w-24 animate-pulse rounded-full bg-muted" />
+          <div className="my-1 h-7 w-24 animate-pulse rounded-full bg-muted" />
         ) : (
-          <p className="mt-1 font-heading text-xl font-bold whitespace-nowrap sm:text-2xl">
+          <p
+            className={cn(
+              'min-w-0 flex-1 font-heading text-xl font-bold tracking-[-0.4px] whitespace-nowrap sm:text-2xl',
+              sorot && 'text-[#99FF00]',
+              nada === 'waspada' && 'text-warning',
+              nada === 'jelek' && 'text-destructive',
+            )}
+          >
             {nilai}
+            {nada === 'waspada' && <span className="sr-only"> (waspada)</span>}
+            {nada === 'jelek' && <span className="sr-only"> (tinggi)</span>}
           </p>
         )}
-        <p className={cn('mt-0.5 text-xs text-muted-foreground', !keterangan && 'invisible')}>
-          {keterangan ?? '-'}
-        </p>
+        {/* Grafik garis kecil disembunyikan di hp karena kotaknya sempit. */}
+        {spark && (
+          <div className="hidden shrink-0 sm:block">
+            <Sparkline baris={spark} format={formatSpark} />
+          </div>
+        )}
       </div>
-      {/* Grafik garis kecil disembunyikan di hp karena kotaknya sempit. */}
-      {spark && (
-        <div className="hidden sm:block">
-          <Sparkline baris={spark} format={formatSpark} />
-        </div>
-      )}
+      <p
+        className={cn(
+          'mt-1 text-xs font-medium',
+          sorot ? 'text-[#F2FFE0]' : 'text-muted-foreground',
+          !keterangan && 'invisible',
+        )}
+      >
+        {keterangan ?? '-'}
+      </p>
     </div>
   );
 }
 
 const dengan = (judul, waktu) => (waktu ? `${judul} · ${waktu}` : judul);
 
+/** Selisih bunga bulan terpilih dengan bulan sebelumnya, mis. "Naik Rp4,2 jt dari Okt". */
+function selisihBunga(baris) {
+  if (baris?.length !== 2) return undefined;
+  const [lalu, ini] = baris;
+  const selisih = ini.total - lalu.total;
+  const bulan = bulanPendek(lalu.bulan);
+  // Di bawah Rp50 rb tampil "Rp0,0 jt", jadi dianggap sama.
+  if (Math.abs(selisih) < 5e4) return `Sama dengan ${bulan}`;
+  return `${selisih > 0 ? 'Naik' : 'Turun'} ${juta(Math.abs(selisih), 1)} dari ${bulan}`;
+}
+
+// Angka Menunggak: di bawah 10% hitam, 10–25% amber, di atas 25% merah.
+const nadaMenunggak = (p) => (p == null || p < 10 ? undefined : p <= 25 ? 'waspada' : 'jelek');
+
 /**
- * Empat angka utama di atas grafik, mengikuti periode terpilih (tanpa panah "dari bulan lalu").
+ * Empat angka utama di atas grafik, mengikuti periode terpilih.
  * Menunggak & Gadai aktif = per akhir periode (per hari ini bila berjalan); Bunga = total periode;
- * Berakhir lelang = selama periode. Garis kecil hanya bila periode > 1 bulan.
+ * Berakhir lelang = selama periode. Garis kecil bunga hanya bila periode > 1 bulan.
+ * Keterangan Bunga: satu bulan → selisih dari bulan sebelumnya; lebih → rata-rata per bulan.
  */
-export function BarisKpi({ tunggakan, jenisBarang, pendapatan, penyelesaian }) {
+export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding, penyelesaian }) {
   const tb = tunggakan.data?.per_bulan ?? [];
   const pd = pendapatan.data;
   const pb = pd?.per_bulan ?? [];
@@ -95,7 +123,12 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, penyelesaian }) {
   const jb = jenisBarang.data;
   const ps = penyelesaian.data;
   const batasTunggakan = tunggakan.data && tanggalTanpaTahun(tunggakan.data.periode.batas);
-  const rentangLelang = ps && rentangBulan(ps.periode.dari, ps.periode.sampai);
+
+  const rentangLelang =
+    ps &&
+    (ps.periode.dari.slice(0, 4) === ps.periode.sampai.slice(0, 4)
+      ? rentangBulan(ps.periode.dari, ps.periode.sampai).slice(0, -5)
+      : rentangBulan(ps.periode.dari, ps.periode.sampai));
   // Garis kecil bunga tanpa bulan berjalan yang belum lengkap.
   const pbLengkap = pd?.periode.sementara ? pb.slice(0, -1) : pb;
 
@@ -110,20 +143,27 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, penyelesaian }) {
             ? 'Belum ada gadai aktif'
             : `${angka(t1.menunggak)} dari ${angka(t1.gadai_aktif)} gadai aktif`)
         }
-        spark={tb.length > 1 ? tb.map((b) => ({ bulan: b.bulan, v: b.persen })) : null}
-        formatSpark={(v) => persen(v, 2)}
+        nada={nadaMenunggak(t1?.persen)}
         gagal={!!tunggakan.galat}
       />
       <Kotak
         judul={dengan('Gadai aktif', jb && tanggalTanpaTahun(jb.periode.batas))}
         nilai={jb && angka(jb.total_gadai_aktif)}
-        keterangan={jb && `Pinjaman beredar ${miliar(jb.total_pinjaman)}`}
+        keterangan={jb && `Pinjaman beredar ${nominal(jb.total_pinjaman, 1)}`}
+        nada="sorot"
         gagal={!!jenisBarang.galat}
       />
       <Kotak
         judul={dengan('Bunga', pd && rentangBulan(pd.periode.dari, pd.periode.sampai))}
         nilai={pd && juta(pd.total, 1)}
-        keterangan={pd?.periode.sementara && `s.d. ${tanggalTanpaTahun(pd.periode.batas)}`}
+        keterangan={
+          pd &&
+          (pd.periode.sementara && pb.length === 1
+            ? `s.d. ${tanggalTanpaTahun(pd.periode.batas)}`
+            : pb.length === 1
+              ? selisihBunga(pendapatanBanding?.data?.per_bulan)
+              : pd.rata_rata != null && `Rata-rata ${juta(pd.rata_rata, 1)} / bulan`)
+        }
         spark={pbLengkap.length > 1 ? pbLengkap.map((b) => ({ bulan: b.bulan, v: b.total })) : null}
         formatSpark={rupiah}
         gagal={!!pendapatan.galat}
@@ -131,7 +171,12 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, penyelesaian }) {
       <Kotak
         judul={dengan('Berakhir lelang', rentangLelang)}
         nilai={ps && persen(ps.persen_dilelang)}
-        keterangan={ps && `${ps.dilelang} dari ${ps.selesai} gadai selesai`}
+        keterangan={
+          ps &&
+          (ps.selesai
+            ? `${angka(ps.dilelang)} dari ${angka(ps.selesai)} gadai selesai`
+            : 'Belum ada gadai selesai')
+        }
         gagal={!!penyelesaian.galat}
       />
     </div>
