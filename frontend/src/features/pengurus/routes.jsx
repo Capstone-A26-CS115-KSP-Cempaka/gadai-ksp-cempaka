@@ -1,4 +1,4 @@
-import { SlidersHorizontal } from 'lucide-react'; // Parameter Gadai belum ada di Figma
+import { SlidersHorizontal, UserRound } from 'lucide-react'; // Parameter Gadai & Akun belum ada ikonnya di Figma
 import {
   IkonAnggota,
   IkonAsisten,
@@ -22,10 +22,11 @@ import { PemantauanPage } from './pemantauan/PemantauanPage';
 import { GadaiLangsungPage } from './gadai-langsung/GadaiLangsungPage';
 import { ParameterPage } from './parameter/ParameterPage';
 import { EskalasiPage } from './eskalasi/EskalasiPage';
+import { AkunPage } from './akun/AkunPage';
 
 // Rute peran Pengurus (penanggung jawab: Daniel).
 // Grup & urutan mengikuti Sidebar Pengurus di Figma. Tambahkan item HANYA setelah halamannya
-// berfungsi (NFR-13): Transaksi, Laporan, Asisten, Akun menyusul bersama fiturnya.
+// berfungsi (NFR-13): Transaksi, Laporan, Asisten menyusul bersama fiturnya.
 export const menuPengurus = [
   { grup: 'Utama', item: [{ to: '/pengurus', label: 'Beranda', ikon: IkonBeranda }] },
   {
@@ -65,6 +66,7 @@ export const menuPengurus = [
     item: [
       { to: '/pengurus/master-data', label: 'Master Data', ikon: IkonMasterData },
       { to: '/pengurus/parameter', label: 'Parameter Gadai', ikon: SlidersHorizontal },
+      { to: '/pengurus/akun', label: 'Akun', ikon: UserRound },
     ],
   },
 ];
@@ -87,5 +89,6 @@ export const rutePengurus = {
     { path: 'eskalasi', element: <EskalasiPage /> },
     { path: 'master-data', element: <MasterDataPage /> },
     { path: 'parameter', element: <ParameterPage /> },
+    { path: 'akun', element: <AkunPage /> },
   ],
 };
