@@ -158,11 +158,24 @@ export async function daftarJenisBarang() {
  * @returns {Promise<{ bunga_persen: number, masa_gadai_bulan: number, persen_maks_tertinggi: number }>}
  */
 export async function ketentuanUmum() {
-  const [p, tertinggi] = await Promise.all([
-    bacaParameter(['bunga_persen', 'masa_gadai_bulan']),
-    prisma.jenisBarang.aggregate({ where: { aktif: true }, _max: { persen_pinjaman_maks: true } }),
+  const [p, jenis] = await Promise.all([
+    bacaParameter([
+      'bunga_persen',
+      'masa_gadai_bulan',
+      'batas_kedatangan_hari',
+      'batas_lelang_bulan',
+    ]),
+    prisma.jenisBarang.aggregate({
+      where: { aktif: true },
+      _max: { persen_pinjaman_maks: true },
+      _count: { _all: true },
+    }),
   ]);
-  return { ...p, persen_maks_tertinggi: Number(tertinggi._max.persen_pinjaman_maks ?? 0) };
+  return {
+    ...p,
+    persen_maks_tertinggi: Number(jenis._max.persen_pinjaman_maks ?? 0),
+    jumlah_jenis: jenis._count?._all ?? 0,
+  };
 }
 
 /**
