@@ -118,7 +118,7 @@ export function PemilikBeranda() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className={kartu} aria-labelledby="judul-risiko">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 id="judul-risiko" className="font-heading font-bold text-[#101828]">

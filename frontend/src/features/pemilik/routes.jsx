@@ -1,7 +1,7 @@
 import { PengurusLayout } from '@/features/pengurus/PengurusLayout';
 import { IkonAnalitik, IkonBeranda, IkonMasterData, IkonTransaksi } from '@/features/pengurus/ikon';
 import { AnalitikPage } from './analitik/AnalitikPage';
-import { ParameterPage } from './ParameterPage';
+import { KetentuanPage } from './KetentuanPage';
 import { PemilikBeranda } from './PemilikBeranda';
 import { TransaksiPage } from './TransaksiPage';
 
@@ -42,6 +42,6 @@ export const rutePemilik = {
     { index: true, element: <PemilikBeranda /> },
     { path: 'transaksi', element: <TransaksiPage /> },
     { path: 'analitik', element: <AnalitikPage /> },
-    { path: 'ketentuan', element: <ParameterPage /> },
+    { path: 'ketentuan', element: <KetentuanPage /> },
   ],
 };
