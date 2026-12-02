@@ -68,7 +68,7 @@ export function KartuBukti({ b, onSelesai }) {
           ].map(([k, v]) => (
             <div key={k}>
               <dt className="text-xs text-[#667085]">{k}</dt>
-              <dd className="font-medium break-words text-[#101828]">{v}</dd>
+              <dd className="font-medium wrap-break-word text-[#101828]">{v}</dd>
             </div>
           ))}
           <p

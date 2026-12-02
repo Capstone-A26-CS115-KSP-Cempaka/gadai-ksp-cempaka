@@ -28,6 +28,8 @@ const kirim = (method, url, body, peran) =>
 
 beforeEach(() => {
   for (const t of [
+    'jenisBarang',
+    'transaksiGadai',
     'merekBarang',
     'modelBarang',
     'nilaiAcuanModel',
@@ -224,5 +226,54 @@ describe('riwayat harga (FR-04b)', () => {
     expect(db.riwayatNilaiAcuan.findMany.mock.calls[0][0].where).toEqual({
       nilai_acuan_model_id: 3,
     });
+  });
+});
+
+describe('jenis barang', () => {
+  const baru = {
+    nama: 'Kamera',
+    satuan: 'unit',
+    persen_pinjaman_maks: 75,
+    dokumen_wajib: 'Kartu garansi atau nota',
+    pakai_tahun: true,
+    batas_umur_tahun: 5,
+  };
+  it('daftar mengubah persen Decimal ke angka', async () => {
+    db.jenisBarang.findMany.mockResolvedValue([
+      { id: 1, nama: 'Laptop', persen_pinjaman_maks: '80.00' },
+    ]);
+    const res = await kirim('get', '/jenis');
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].persen_pinjaman_maks).toBe(80);
+  });
+  it('tambah jenis → 201', async () => {
+    db.jenisBarang.create.mockResolvedValue({ id: 11, ...baru, aktif: true });
+    const res = await kirim('post', '/jenis', baru);
+    expect(res.status).toBe(201);
+    expect(db.jenisBarang.create).toHaveBeenCalledWith({ data: baru });
+  });
+  it('persen di luar rentang parameter → 400', async () => {
+    const res = await kirim('post', '/jenis', { ...baru, persen_pinjaman_maks: 95 });
+    expect(res.status).toBe(400);
+  });
+  it('nama ganda → 409', async () => {
+    db.jenisBarang.create.mockRejectedValue(Object.assign(new Error('dup'), { code: 'P2002' }));
+    const res = await kirim('post', '/jenis', baru);
+    expect(res.status).toBe(409);
+  });
+  it('ubah persen lewat master data → 400 (pakai halaman Parameter)', async () => {
+    const res = await kirim('put', '/jenis/1', { persen_pinjaman_maks: 75 });
+    expect(res.status).toBe(400);
+  });
+  it('jenis yang sudah dipakai transaksi → 409', async () => {
+    db.jenisBarang.findUnique.mockResolvedValue({ id: 1 });
+    db.transaksiGadai.count.mockResolvedValue(1);
+    const res = await kirim('delete', '/jenis/1');
+    expect(res.status).toBe(409);
+    expect(db.jenisBarang.delete).not.toHaveBeenCalled();
+  });
+  it('anggota tidak bisa menambah jenis → 403', async () => {
+    const res = await kirim('post', '/jenis', baru, 'anggota');
+    expect(res.status).toBe(403);
   });
 });

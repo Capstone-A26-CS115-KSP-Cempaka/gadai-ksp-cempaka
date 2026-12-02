@@ -9,17 +9,11 @@ import {
   idParams,
   riwayatQuery,
 } from './master-data.validation.js';
-import {
-  deleteHapus,
-  getDaftar,
-  getRiwayat,
-  postBuat,
-  putUbah,
-} from './master-data.controller.js';
+import { deleteHapus, getDaftar, getRiwayat, postBuat, putUbah } from './master-data.controller.js';
 
 /**
  * Modul: master-data · Penanggung jawab: Daniel · FR-04 (ubah), FR-04a, FR-04b
- * :entitas = merek | model | nilai-acuan (baris tahun & harga model)
+ * :entitas = jenis | merek | model | nilai-acuan (baris tahun & harga model)
  *   GET    /api/v1/master-data/riwayat-harga?entitas=merek|model_tahun&entitas_id
  *   GET    /api/v1/master-data/:entitas?jenis_barang_id|merek_id|model_id  (termasuk nonaktif)
  *   POST   /api/v1/master-data/:entitas

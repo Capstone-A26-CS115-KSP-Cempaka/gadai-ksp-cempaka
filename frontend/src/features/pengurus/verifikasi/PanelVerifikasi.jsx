@@ -13,7 +13,9 @@ const TAG = {
 const Baris = ({ label, children, className }) => (
   <div className="flex items-start gap-2 text-sm">
     <dt className="flex-1 text-[#667085]">{label}</dt>
-    <dd className={cn('max-w-[60%] text-right font-medium break-words text-[#101828]', className)}>
+    <dd
+      className={cn('max-w-[60%] text-right font-medium wrap-break-word text-[#101828]', className)}
+    >
       {children}
     </dd>
   </div>

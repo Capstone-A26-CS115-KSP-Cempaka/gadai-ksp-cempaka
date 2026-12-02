@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { api } from '@/api/axios';
 import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
@@ -42,7 +43,9 @@ export function GadaiLangsungPage() {
   useJudul('Gadai Langsung', 'Anggota datang membawa barang tanpa pengajuan online');
   const [katalog, setKatalog] = useState(null);
   const [galatMuat, setGalatMuat] = useState('');
-  const [isi, setIsi] = useState(KOSONG);
+  const [cari] = useSearchParams();
+  // ?anggota=AG-… dari tombol "Gadai langsung" di Profil Anggota.
+  const [isi, setIsi] = useState(() => ({ ...KOSONG, kode_anggota: cari.get('anggota') ?? '' }));
   const [estimasi, setEstimasi] = useState(null); // { kunci, d } | { kunci, galat }
   const [ulang, setUlang] = useState(0); // naik → panel peninjauan baru
   const [selesai, setSelesai] = useState(false); // GD dibuat: isian dikunci, ringkasan tetap tampil

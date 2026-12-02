@@ -1,9 +1,11 @@
 import Joi from 'joi';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
+import { pinjamanDisarankan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
-import { PILIH, keJson } from './pengajuan.service.js';
+import { ambilBerkasPrivat } from '../berkas/berkas.service.js';
+import { ENTITAS_BARANG, PILIH, keJson } from './pengajuan.service.js';
 import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
 
 /**
@@ -72,6 +74,79 @@ export async function detailPengajuan(kode) {
   return keJsonPengurus(p);
 }
 
+const GRADE = ['A', 'B', 'C'];
+const AKTIF = ['diajukan', 'diterima'];
+
+/**
+ * Detail untuk layar Review (Figma 16) & Peninjauan Barang (Figma 05):
+ * - berkas: id foto & dokumen barang (BR-15), dimuat terpisah lewat GET /:kode/berkas/:id; tanpa KTP.
+ * - saran: pinjaman disarankan per grade (BR-31, rumus hitung.js) supaya pengurus melihatnya
+ *   sebelum menyimpan; angka final tetap dihitung ulang saat POST /:kode/peninjauan.
+ * - pemeriksaan: status akun, pengajuan aktif vs maks (BR-13), batas hari kedatangan.
+ */
+export async function detailPengajuanDenganBerkas(kode) {
+  await tandaiKedaluwarsa({ kode });
+  const p = await prisma.pengajuanGadai.findUnique({
+    where: { kode },
+    select: {
+      ...PILIH_PENGURUS,
+      anggota_id: true,
+      estimasi_taksiran: true,
+      anggota: { select: { kode_anggota: true, nama_sesuai_ktp: true, status_akun: true } },
+    },
+  });
+  if (!p) throw AppError.notFound('Pengajuan tidak ditemukan.');
+  const [berkas, aktif, param] = await Promise.all([
+    prisma.berkas.findMany({
+      where: { entitas_id: p.id, entitas: { in: ENTITAS_BARANG } },
+      orderBy: { id: 'asc' },
+      select: { id: true, entitas: true, mime: true },
+    }),
+    prisma.pengajuanGadai.count({ where: { anggota_id: p.anggota_id, status: { in: AKTIF } } }),
+    bacaParameter([
+      ...GRADE.map((g) => `faktor_grade_${g.toLowerCase()}`),
+      'batas_kedatangan_hari',
+      'maks_pengajuan_aktif',
+    ]),
+  ]);
+  const pilih = (e) => berkas.filter((b) => b.entitas === e).map(({ id, mime }) => ({ id, mime }));
+  const saran = Object.fromEntries(
+    GRADE.map((g) => {
+      const faktor = param[`faktor_grade_${g.toLowerCase()}`];
+      const nilai = [Number(p.nilai_acuan_snap), Number(p.jumlah), faktor, Number(p.persen_snap)];
+      return [g, { faktor, pinjaman: pinjamanDisarankan(...nilai) }];
+    }),
+  );
+  return {
+    ...keJsonPengurus(p),
+    estimasi_taksiran: Number(p.estimasi_taksiran),
+    berkas: { foto: pilih('foto_barang'), dokumen: pilih('dokumen_pendukung') },
+    saran,
+    pemeriksaan: {
+      pengajuan_aktif: aktif,
+      maks_pengajuan_aktif: param.maks_pengajuan_aktif,
+      batas_kedatangan_hari: param.batas_kedatangan_hari,
+    },
+  };
+}
+
+/**
+ * Isi satu foto/dokumen barang dari pengajuan mana pun (pengurus memeriksa sebelum review).
+ * entitas & entitas_id dicek: id KTP atau berkas pengajuan lain dibalas 404.
+ * @throws {AppError} 404 pengajuan/berkas tidak cocok
+ */
+export async function berkasPengajuan(kode, id) {
+  const p = await prisma.pengajuanGadai.findUnique({ where: { kode }, select: { id: true } });
+  const berkas =
+    p &&
+    (await prisma.berkas.findFirst({
+      where: { id, entitas_id: p.id, entitas: { in: ENTITAS_BARANG } },
+      select: { id: true },
+    }));
+  if (!berkas) throw AppError.notFound('Berkas tidak ditemukan.');
+  return ambilBerkasPrivat(berkas.id);
+}
+
 /**
  * Terima → Diterima + batas kedatangan; Tolak → Ditolak (tahap review) + alasan.
  * @throws {AppError} 404 tidak ada, 409 status bukan Diajukan (sudah final/dibatalkan)
@@ -113,7 +188,23 @@ export const getDaftarPengurus = async (req, res, next) => {
 };
 export const getDetailPengurus = async (req, res, next) => {
   try {
-    res.json(await detailPengajuan(req.validated.params.kode));
+    res.json(await detailPengajuanDenganBerkas(req.validated.params.kode));
+  } catch (err) {
+    next(err);
+  }
+};
+/** GET /api/v1/pengajuan/:kode/berkas/:id (pengurus): header sama dengan versi anggota. */
+export const getBerkasPengurus = async (req, res, next) => {
+  try {
+    const { kode, id } = req.validated.params;
+    const berkas = await berkasPengajuan(kode, id);
+    res.set({
+      'Content-Type': berkas.mime,
+      'Content-Disposition': `inline; filename="berkas-${berkas.id}"`,
+      'Cache-Control': 'no-store, private',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(berkas.buffer);
   } catch (err) {
     next(err);
   }
