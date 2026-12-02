@@ -29,6 +29,12 @@ const uuid = () =>
   );
 
 const SIBUK = 'Asisten sedang sibuk, coba lagi.';
+const SAPAAN =
+  'Halo, ada yang bisa dibantu? Anda bisa bertanya tentang ketentuan gadai atau status gadai Anda.';
+/** Sapaan pembuka "diketik": titik-titik dulu, lalu huruf demi huruf (±1,5 detik). */
+const JEDA_TITIK = 800;
+const JEDA_HURUF = 30;
+const HURUF_PER_LANGKAH = 2;
 const MAKS_PESAN = 500;
 const CHIP = [
   [
@@ -79,7 +85,11 @@ function TeksJawaban({ teks }) {
     );
 }
 
-function Gelembung({ p, onUlangi, onTeruskan, onTolak }) {
+/**
+ * @param {{ ketik?: number }} props `ketik` = jumlah huruf yang sudah tampil saat sapaan sedang diketik.
+ *   Pembaca layar langsung mendapat kalimat utuh, bukan per huruf.
+ */
+function Gelembung({ p, ketik, onUlangi, onTeruskan, onTolak }) {
   const saya = p.dari === 'saya';
   const sumber = (p.sumber ?? []).map(teksSumber).filter(Boolean);
   return (
@@ -92,7 +102,16 @@ function Gelembung({ p, onUlangi, onTeruskan, onTolak }) {
         )}
       >
         <p className="wrap-break-word whitespace-pre-line">
-          {saya || p.galat ? p.teks : <TeksJawaban teks={p.teks} />}
+          {ketik != null ? (
+            <>
+              <span className="sr-only">{p.teks}</span>
+              <span aria-hidden>{p.teks.slice(0, ketik)}</span>
+            </>
+          ) : saya || p.galat ? (
+            p.teks
+          ) : (
+            <TeksJawaban teks={p.teks} />
+          )}
         </p>
         {sumber.length > 0 && (
           <p className="mt-2 flex flex-wrap gap-1.5">
@@ -171,10 +190,14 @@ export function AsistenPage() {
     {
       id: 0,
       dari: 'asisten',
-      teks: 'Halo, ada yang bisa dibantu? Anda bisa bertanya tentang ketentuan gadai atau status gadai Anda.',
+      teks: SAPAAN,
       waktu: new Date(),
     },
   ]);
+  // -1 = titik "sedang mengetik"; tanpa animasi (reduce motion) sapaan langsung utuh.
+  const [hurufSapaan, setHurufSapaan] = useState(() =>
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? SAPAAN.length : -1,
+  );
   const [teks, setTeks] = useState('');
   const [menunggu, setMenunggu] = useState(false);
   const [kontak, setKontak] = useState(false);
@@ -185,6 +208,15 @@ export function AsistenPage() {
   useEffect(() => {
     layar.current.scrollTop = layar.current.scrollHeight;
   }, [pesan, menunggu]);
+
+  useEffect(() => {
+    if (hurufSapaan >= SAPAAN.length) return;
+    const t = setTimeout(
+      () => setHurufSapaan((n) => Math.min(SAPAAN.length, Math.max(0, n) + HURUF_PER_LANGKAH)),
+      hurufSapaan < 0 ? JEDA_TITIK : JEDA_HURUF,
+    );
+    return () => clearTimeout(t);
+  }, [hurufSapaan]);
 
   const tambah = (isi) =>
     setPesan((lama) => [...lama, { id: nomor.current++, waktu: new Date(), ...isi }]);
@@ -229,6 +261,7 @@ export function AsistenPage() {
   const kirim = (isi) => {
     const bersih = isi.trim();
     if (!bersih || menunggu) return;
+    setHurufSapaan(SAPAAN.length); // anggota tidak perlu menunggu sapaan selesai diketik
     tambah({ dari: 'saya', teks: bersih });
     setTeks('');
     tanya(bersih);
@@ -296,10 +329,13 @@ export function AsistenPage() {
           {pesan.map((p) => {
             // Tombol hanya di pesan terakhir, supaya pilihan lama tidak bisa ditekan lagi.
             const bisa = p === terakhir && !menunggu;
+            const sapaanDiketik = p.id === 0 && hurufSapaan < SAPAAN.length;
+            if (sapaanDiketik && hurufSapaan < 0) return <Mengetik key={p.id} />;
             return (
               <Gelembung
                 key={p.id}
                 p={p}
+                ketik={sapaanDiketik ? hurufSapaan : undefined}
                 onUlangi={bisa && p.ulangi ? () => tanya(p.ulangi) : undefined}
                 onTeruskan={bisa && p.keluhan ? () => teruskan(p) : undefined}
                 onTolak={() => ubahPesan(p.id, { keluhan: false })}
