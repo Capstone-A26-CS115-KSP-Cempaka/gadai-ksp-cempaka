@@ -62,7 +62,6 @@ export function DaftarAnggotaRfm({ bulanAkhir, versi = 0, onTutup }) {
         opsi={SEGMEN}
         onUbah={setSegmen}
         label="Pilih segmen"
-        kecil
         className="mt-3 w-fit max-w-full flex-wrap"
       />
 
