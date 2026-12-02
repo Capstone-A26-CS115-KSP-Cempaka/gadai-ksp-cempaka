@@ -118,7 +118,9 @@ export function AkunPage() {
                 >
                   <span className="text-muted-foreground">{formatTanggalJam(a.waktu)}</span>
                   <span className="font-medium text-[#101828]">{a.aksi}</span>
-                  <span className="font-semibold wrap-break-word text-[#0b5d2a]">{a.objek ?? '-'}</span>
+                  <span className="font-semibold wrap-break-word text-[#0b5d2a]">
+                    {a.objek ?? '-'}
+                  </span>
                 </li>
               ))}
             </ul>
