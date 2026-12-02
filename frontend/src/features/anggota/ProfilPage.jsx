@@ -8,7 +8,6 @@ import {
   Inbox,
   Info,
   Lock,
-  LogOut,
   MessageSquareText,
 } from 'lucide-react';
 import { ambilProfil, ubahKataSandi } from '@/api/auth';
@@ -17,11 +16,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { ModalKeluar } from './ModalKeluar';
 import { useJudul } from './useJudul';
 
 /**
- * Halaman Profil anggota (Figma A14): data diri, ubah kata sandi, FAQ, dan keluar.
+ * Halaman Profil anggota (Figma A14): data diri, ubah kata sandi, dan FAQ. Keluar lewat sidebar/laci.
  * Modul: anggota · Penanggung jawab: Hafizh
  * Data diri hanya dibaca; perubahan dilakukan di kantor dengan KTP asli.
  */
@@ -279,7 +277,6 @@ export function ProfilPage() {
   useJudul('Profil', 'Akun dan keamanan');
   const [profil, setProfil] = useState(null);
   const [galat, setGalat] = useState(null);
-  const [keluar, setKeluar] = useState(false);
   const [faqBuka, setFaqBuka] = useState(null);
 
   useEffect(() => {
@@ -369,21 +366,7 @@ export function ProfilPage() {
             ))}
           </ul>
         </section>
-
-        <section className="flex flex-wrap items-center gap-3 rounded-2xl bg-background p-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-destructive/10">
-            <LogOut className="size-5 text-destructive" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Keluar dari portal</p>
-            <p className="text-xs text-muted-foreground">Keluar dari akun di perangkat ini</p>
-          </div>
-          <Button variant="destructive" className="rounded-full" onClick={() => setKeluar(true)}>
-            Keluar
-          </Button>
-        </section>
       </div>
-      {keluar && <ModalKeluar onTutup={() => setKeluar(false)} />}
     </div>
   );
 }
