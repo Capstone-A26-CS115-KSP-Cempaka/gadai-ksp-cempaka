@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
@@ -19,18 +19,28 @@ const HITUNG = {
 };
 
 /**
- * Kerangka halaman Pengurus: sidebar kiri + topbar (Figma "Komponen Halaman Pengurus" 58:67).
- * Modul: pengurus · Penanggung jawab: Daniel. AppLayout (bersama Pemilik) tidak disentuh.
+ * Kerangka halaman Pengurus & Pemilik: sidebar kiri + topbar (Figma "Komponen Halaman Pengurus" 58:67,
+ * "Komponen Halaman Pemilik" 98:3316). Penanggung jawab: Daniel.
  * Judul topbar diisi halaman lewat useJudul. Kotak cari & lonceng di Figma belum dipasang
  * karena fiturnya (pencarian global, notifikasi) belum ada (NFR-13).
  *
- * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, hitung?: keyof HITUNG }[] }[] }} props
+ * Halaman tanpa useJudul memakai label menunya sebagai judul topbar, kecuali item `judulSendiri`
+ * (halaman yang menulis judulnya sendiri, mis. Analitik milik DS).
+ * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, hitung?: string, judulSendiri?: boolean }[] }[],
+ *   panel?: string, hitung?: Record<string, () => Promise<number>>, akun?: string }} props
  */
-export function PengurusLayout({ menu }) {
+export function PengurusLayout({
+  menu,
+  panel = 'Pengurus',
+  hitung: penghitung = HITUNG,
+  akun = '/pengurus/akun',
+}) {
   const { pathname } = useLocation();
   const [terbuka, setTerbuka] = useState(false);
   const [keluar, setKeluar] = useState(false);
-  const [kepala, setKepala] = useState({ judul: '', sub: '' });
+  const [kepala, setKepala] = useState({ judul: '', sub: '', path: '' });
+  // Judul diikat ke path supaya halaman tanpa useJudul tidak mewarisi judul halaman sebelumnya.
+  const aturKepala = useCallback((k) => setKepala({ ...k, path: pathname }), [pathname]);
   const [profil, setProfil] = useState(null);
   const [jumlah, setJumlah] = useState({});
 
@@ -42,14 +52,20 @@ export function PengurusLayout({ menu }) {
 
   // Dimuat ulang tiap pindah halaman supaya badge ikut berkurang setelah verifikasi/review.
   useEffect(() => {
-    for (const [kunci, ambil] of Object.entries(HITUNG))
+    for (const [kunci, ambil] of Object.entries(penghitung))
       ambil().then(
         (n) => setJumlah((j) => ({ ...j, [kunci]: n })),
         () => {}, // badge disembunyikan bila gagal; halaman tetap bisa dipakai
       );
-  }, [pathname]);
+  }, [pathname, penghitung]);
 
-  const nama = profil?.username ?? 'Pengurus'; // pengurus belum punya kolom nama lengkap
+  const beranda = menu[0].item[0].to;
+  const itemAktif = menu
+    .flatMap((g) => g.item)
+    .find((m) => m.to !== beranda && pathname.startsWith(m.to));
+  const judulMenu = itemAktif?.judulSendiri ? '' : itemAktif?.label;
+  const kepalaIni = kepala.path === pathname ? kepala : { judul: judulMenu, sub: '' };
+  const nama = profil?.username ?? panel; // pengurus & pemilik belum punya kolom nama lengkap
   const inisial = nama
     .split(/[\s._-]+/)
     .map((k) => k[0])
@@ -65,10 +81,10 @@ export function PengurusLayout({ menu }) {
         </span>
         <span className="leading-tight">
           <span className="block font-heading text-base font-bold">KSP Cempaka</span>
-          <span className="block text-xs font-medium text-[#0b5d2a]">Panel Pengurus</span>
+          <span className="block text-xs font-medium text-[#0b5d2a]">Panel {panel}</span>
         </span>
       </div>
-      <nav className="flex-1" aria-label="Menu pengurus">
+      <nav className="flex-1" aria-label={`Menu ${panel.toLowerCase()}`}>
         {menu.map(({ grup, item }) => (
           <div key={grup}>
             <p className="pt-2.5 pb-1 pl-3.5 text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase">
@@ -78,7 +94,7 @@ export function PengurusLayout({ menu }) {
               <NavLink
                 key={to}
                 to={to}
-                end={to === '/pengurus'}
+                end={to === beranda}
                 onClick={() => setTerbuka(false)}
                 className={({ isActive }) =>
                   cn(
@@ -164,12 +180,14 @@ export function PengurusLayout({ menu }) {
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-heading text-xl font-bold tracking-[-0.4px] lg:text-2xl">
-              {kepala.judul}
+              {kepalaIni.judul}
             </h1>
-            {kepala.sub && <p className="truncate text-sm text-muted-foreground">{kepala.sub}</p>}
+            {kepalaIni.sub && (
+              <p className="truncate text-sm text-muted-foreground">{kepalaIni.sub}</p>
+            )}
           </div>
           <Link
-            to="/pengurus/akun"
+            to={akun}
             aria-label={`Akun ${nama}`}
             className="flex shrink-0 items-center gap-2.5 rounded-full bg-background p-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:pr-4"
           >
@@ -178,12 +196,12 @@ export function PengurusLayout({ menu }) {
             </span>
             <span className="hidden leading-tight sm:block">
               <span className="block text-sm font-semibold">{nama}</span>
-              <span className="block text-xs font-medium text-muted-foreground">Pengurus</span>
+              <span className="block text-xs font-medium text-muted-foreground">{panel}</span>
             </span>
           </Link>
         </header>
         <main className="p-4 lg:p-0">
-          <Outlet context={setKepala} />
+          <Outlet context={aturKepala} />
         </main>
       </div>
       {keluar && <ModalKeluar onTutup={() => setKeluar(false)} />}

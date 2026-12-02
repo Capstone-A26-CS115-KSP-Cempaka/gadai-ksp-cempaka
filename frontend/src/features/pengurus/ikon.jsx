@@ -1,4 +1,5 @@
 import akun from '@/assets/ikon-pengurus/akun.svg';
+import analitik from '@/assets/ikon-pengurus/analitik.svg';
 import anggota from '@/assets/ikon-pengurus/anggota.svg';
 import asisten from '@/assets/ikon-pengurus/asisten.svg';
 import beranda from '@/assets/ikon-pengurus/beranda.svg';
@@ -12,6 +13,7 @@ import pendaftaran from '@/assets/ikon-pengurus/pendaftaran.svg';
 import pengajuan from '@/assets/ikon-pengurus/pengajuan.svg';
 import peringatan from '@/assets/ikon-pengurus/peringatan.svg';
 import permata from '@/assets/ikon-pengurus/permata.svg';
+import transaksi from '@/assets/ikon-pengurus/transaksi.svg';
 import { cn } from '@/lib/utils';
 
 // Ikon SVG dari Figma dipakai sebagai mask supaya warnanya ikut `text-*` (abu → lime saat menu aktif),
@@ -38,6 +40,8 @@ export const IkonAnggota = buat(anggota);
 export const IkonAsisten = buat(asisten);
 export const IkonMasterData = buat(masterData);
 export const IkonAkun = buat(akun);
+export const IkonAnalitik = buat(analitik);
+export const IkonTransaksi = buat(transaksi);
 export const IkonKeluar = buat(keluar);
 export const IkonJam = buat(jam);
 export const IkonPeringatan = buat(peringatan);
