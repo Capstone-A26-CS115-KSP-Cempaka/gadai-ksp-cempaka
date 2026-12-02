@@ -192,7 +192,6 @@ export function DaftarParameter({ bisaUbah = false }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
       {pesan && <Alert variant="success">{pesan}</Alert>}
       {galat && <Alert variant="error">{galat}</Alert>}
       {!data && !galat && (
