@@ -318,7 +318,7 @@ export function TransaksiPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" className="flex gap-1 rounded-full bg-white p-1">
+        <div role="tablist" className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1">
           {TAB.map(([nilai, label, n]) => (
             <button
               key={nilai}
@@ -327,7 +327,7 @@ export function TransaksiPage() {
               aria-selected={tab === nilai}
               onClick={() => setParam(nilai === 'daftar' ? {} : { tab: nilai })}
               className={cn(
-                'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium',
+                'inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium sm:gap-2 sm:px-4',
                 tab === nilai ? 'bg-secondary text-white' : 'hover:bg-muted',
               )}
             >
