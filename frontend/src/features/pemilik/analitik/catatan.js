@@ -1,4 +1,4 @@
-import { angka, bulanPendek, juta, persen, waktuBatas } from './format.js';
+import { angka, bulanPendek, juta, nominal, persen, waktuBatas } from './format.js';
 
 /**
  * Kalimat saran di bawah tiap grafik, dihitung dari data API.
@@ -36,6 +36,13 @@ export const catatan = {
     // Hanya bulan berjalan (belum lengkap): ringkasan dari API null.
     if (!d.tertinggi)
       return `Bulan berjalan baru ${juta(d.total, 1)} s.d. ${waktuBatas(d.periode)}; belum ada bulan lengkap untuk dibandingkan`;
+    // Satu bulan lengkap: rata-rata tidak berarti, jadi sebutkan sumber terbesarnya.
+    if (d.per_bulan?.length === 1) {
+      const p = d.porsi_bayar_bunga_persen;
+      return p >= 50
+        ? `Sebagian besar dari bayar bunga (${persen(p)})`
+        : `Sebagian besar dari bunga saat tebus (${persen(100 - p)})`;
+    }
     const rata = `Rata-rata ${juta(d.rata_rata, 1)}/bulan`;
     if (d.tertinggi.bulan === d.terendah.bulan) return rata;
     return `${rata}. Tertinggi ${bulanPendek(d.tertinggi.bulan)} (${juta(d.tertinggi.total, 1)}), terendah ${bulanPendek(d.terendah.bulan)} (${juta(d.terendah.total, 1)})`;
@@ -50,7 +57,7 @@ export const catatan = {
   jenisBarang(d) {
     const top = d.per_jenis[0];
     if (!top) return 'Belum ada gadai aktif';
-    return `Prioritaskan ruang gudang ${top.jenis_barang.toLowerCase()}, pinjamannya ${juta(top.pinjaman)}`;
+    return `Prioritaskan ruang gudang ${top.jenis_barang.toLowerCase()}, pinjamannya ${nominal(top.pinjaman)}`;
   },
 
   /** @param {'jenis'|'pinjaman'} tampilan */

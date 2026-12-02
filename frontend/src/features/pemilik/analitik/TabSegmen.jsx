@@ -27,7 +27,7 @@ export function TabSegmen({ api, versi, bulanPertama }) {
       </div>
       <div className="grid gap-4 lg:grid-cols-[5fr_7fr]">
         <KartuRfm hasil={rfm} onLihatDaftar={() => setDaftar(true)} />
-        <KartuWilayah hasil={wilayah} bulanPertama={bulanPertama} />
+        <KartuWilayah hasil={wilayah} />
       </div>
       {daftar && (
         <DaftarAnggotaRfm

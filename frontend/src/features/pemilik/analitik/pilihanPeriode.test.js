@@ -91,6 +91,15 @@ test('paramsApi per mode', () => {
   });
 });
 
+test('paramsApi tidak mundur melewati bulan pertama data', () => {
+  assert.equal(paramsApi(baca('tahun=2021'), '2021-11').berperiode.jumlah_bulan, 2);
+  assert.equal(paramsApi(baca('tahun=2022'), '2021-11').berperiode.jumlah_bulan, 12);
+  const awal = { bulanBerjalan: '2022-02', bulanPertama: '2021-11' };
+  assert.equal(paramsApi(baca('rentang=12', awal), '2021-11').berperiode.jumlah_bulan, 4);
+  // Tanpa info bulan pertama (belum dimuat): tidak dipotong.
+  assert.equal(paramsApi(baca('tahun=2021')).berperiode.jumlah_bulan, 12);
+});
+
 test('opsiPeriode', () => {
   const o = opsiPeriode(INFO);
   assert.deepEqual(
@@ -181,6 +190,10 @@ test('keteranganPeriode: tab Ringkasan mengikuti mode', () => {
   );
   assert.equal(keteranganPeriode(baca('bulan=2026-10'), '2021-11'), 'Hanya Okt 2026');
   assert.equal(keteranganPeriode(baca('tahun=2025'), '2021-11'), 'Jan–Des 2025 (setahun penuh)');
+  assert.equal(
+    keteranganPeriode(baca('tahun=2021'), '2021-11'),
+    'Nov–Des 2021 (data mulai Nov 2021)',
+  );
 });
 
 test('tab Segmen selalu per hari ini dan selalu diperbarui', () => {

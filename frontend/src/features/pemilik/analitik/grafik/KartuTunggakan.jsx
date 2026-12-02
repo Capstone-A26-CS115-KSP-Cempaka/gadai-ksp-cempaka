@@ -1,6 +1,6 @@
 import { KartuAnalitik } from '../KartuAnalitik';
 import { catatan } from '../catatan';
-import { persen, rentangBulan, waktuBatas } from '../format';
+import { persen, waktuBatas } from '../format';
 import { BatangH } from './Batang';
 import { WARNA } from './gaya';
 import { detailTunggakan } from './tooltip.js';
@@ -17,7 +17,7 @@ export function KartuTunggakan({ hasil, className }) {
       keterangan={(d) =>
         d.periode.dari === d.periode.sampai
           ? `Per ${waktuBatas(d.periode)}`
-          : `Rata-rata akhir bulan ${rentangBulan(d.periode.dari, d.periode.sampai)}: ${persen(d.rata_rata_persen)}`
+          : `Rata-rata akhir bulan ${persen(d.rata_rata_persen)}`
       }
       saran={catatan.tunggakan}
       hasil={hasil}
@@ -37,19 +37,16 @@ export function KartuTunggakan({ hasil, className }) {
           gadai_aktif: j.gadai_aktif,
           i,
         }));
-        data.forEach((b) => (b.redup = warna(b) === WARNA.abu));
         return (
           <BatangH
             data={data}
-            tinggiBaris={22}
-            kanan={44}
             seri={[
               {
                 kunci: 'nilai',
                 judul: 'Menunggak',
                 format: (v) => persen(v, 2),
                 warna,
-                label: (b) => !b.redup && persen(b.nilai),
+                label: (b) => persen(b.nilai),
               },
             ]}
             detail={(b) => detailTunggakan(b, d.per_bulan.length)}
