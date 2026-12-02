@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronLeft, Lock, PlusCircle } from 'lucide-react';
+import { ChevronLeft, Lock } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { STATUS as STATUS_PENGAJUAN } from '@/features/anggota/pengajuan/status';
@@ -239,14 +239,6 @@ export function ProfilAnggotaPage() {
             {p.diverifikasi_oleh_nama && ` · diterima oleh ${p.diverifikasi_oleh_nama}`}
           </p>
         </div>
-        {p.status_akun === 'aktif' && (
-          <Link
-            to={`/pengurus/gadai-langsung?anggota=${p.kode_anggota}`}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#b6f24a] px-3.5 text-xs font-semibold text-[#0e2a1a] hover:brightness-95"
-          >
-            <PlusCircle className="size-4" aria-hidden /> Gadai langsung
-          </Link>
-        )}
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

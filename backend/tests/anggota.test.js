@@ -45,18 +45,6 @@ describe('GET /anggota', () => {
     expect(arg.where).toEqual({ status_akun: 'menunggu' });
     expect(arg.select.nik_hmac).toBeUndefined();
   });
-  it('cari kode anggota (gadai langsung): tanpa saring status, kode dikapitalkan', async () => {
-    db.findMany.mockResolvedValue([]);
-    await request(app).get('/api/v1/anggota?kode=ag-0191').set('Authorization', token('pengurus'));
-    const arg = db.findMany.mock.calls[0][0];
-    expect(arg.where).toEqual({ kode_anggota: 'AG-0191' });
-    expect(arg.select).toMatchObject({
-      kode_anggota: true,
-      nama_sesuai_ktp: true,
-      status_akun: true,
-    });
-    expect(arg.select.nik_hmac).toBeUndefined();
-  });
   it('detail tidak ada → 404', async () => {
     db.findUnique.mockResolvedValue(null);
     const res = await request(app)

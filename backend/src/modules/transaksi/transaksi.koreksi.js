@@ -124,8 +124,8 @@ export async function koreksiTransaksi(pelaku, kode, body) {
     const p = body.pinjaman_disetujui;
     const diminta = Number(t.pinjaman_diminta);
     const maks = Number(t.pinjaman_maks_acuan);
-    // Gadai langsung (FR-06) dibuat dengan diajukan = diterima pada saat yang sama, dan di sana
-    // yang diminta = yang disetujui; koreksinya ikut menggeser pinjaman_diminta.
+    // Transaksi gadai langsung lama (FR-06, kini di luar lingkup) dibuat dengan diajukan = diterima
+    // pada saat yang sama, dan di sana yang diminta = yang disetujui; koreksinya ikut menggeser pinjaman_diminta.
     const langsung =
       t.pengajuan?.diterima_pada?.getTime() === t.pengajuan?.diajukan_pada?.getTime();
     // CHECK DB: pinjaman_disetujui ≤ pinjaman_diminta (pengajuan online: yang diminta anggota).

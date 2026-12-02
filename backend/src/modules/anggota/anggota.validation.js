@@ -12,8 +12,6 @@ export const daftarQuery = Joi.object({
   status_akun: Joi.string().valid('menunggu', 'aktif', 'ditolak').default('menunggu').messages({
     '*': 'status_akun harus menunggu, aktif, atau ditolak.',
   }),
-  // Cari satu anggota dari kodenya (gadai langsung, FR-06); bila diisi, status_akun diabaikan.
-  kode: Joi.string().trim().uppercase().max(20).messages({ '*': 'Kode anggota tidak valid.' }),
 });
 
 export const verifikasiBody = Joi.object({
