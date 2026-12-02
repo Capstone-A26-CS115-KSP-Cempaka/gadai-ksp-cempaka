@@ -82,13 +82,12 @@ beforeEach(() => {
 });
 
 describe('GET /transaksi/:kode/dokumen/:jenis', () => {
-  it('surat gadai: HTML berisi data gadai, DATA CONTOH, tanpa cache', async () => {
+  it('surat gadai: HTML berisi data gadai tanpa label contoh, tanpa cache', async () => {
     const res = await ambil('surat-gadai');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/^text\/html/);
     expect(res.headers['cache-control']).toBe('no-store');
     for (const isi of [
-      'DATA CONTOH',
       'GADAI AKTIF',
       KODE,
       'K7P2QA',
@@ -102,6 +101,7 @@ describe('GET /transaksi/:kode/dokumen/:jenis', () => {
       '10 Desember 2026', // jatuh tempo pertama, bukan jatuh tempo berjalan
     ])
       expect(res.text).toContain(isi);
+    expect(res.text).not.toContain('DATA CONTOH');
     expect(res.text).not.toContain('RAK-A1'); // lokasi simpan hanya untuk pengurus
   });
 
@@ -122,7 +122,6 @@ describe('GET /transaksi/:kode/dokumen/:jenis', () => {
       'Bunga bulan 1–2',
       'Rp 140.000',
       'Transfer',
-      'DATA CONTOH',
     ])
       expect(text).toContain(isi);
     expect(text).not.toContain('KW-270105-001');
