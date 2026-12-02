@@ -28,7 +28,6 @@ export const KuitansiDokumen = forwardRef(function KuitansiDokumen({ isi }, ref)
       aria-label={isi.judul}
       className="w-full max-w-105 rounded-md bg-white px-6.5 py-5.5 text-xs leading-4 shadow-[0_8px_24px_rgba(0,0,0,0.1)]"
     >
-      <p className="mb-2 text-[10px] font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
       <header className="flex items-center gap-2.5">
         <img src={logo} alt="" className="size-7 object-contain" />
         <div className="min-w-0 flex-1">
