@@ -1,6 +1,6 @@
 import { KartuAnalitik } from '../KartuAnalitik';
 import { catatan } from '../catatan';
-import { angka, waktuBatas } from '../format';
+import { angka } from '../format';
 import { BatangV } from './Batang';
 import { WARNA } from './gaya';
 
@@ -11,7 +11,7 @@ export function KartuLamaTunggakan({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Lama Tunggakan"
-      keterangan={(d) => `${d.total_menunggak} gadai menunggak per ${waktuBatas(d.periode)}`}
+      keterangan={(d) => `${angka(d.total_menunggak)} gadai menunggak`}
       saran={catatan.lamaTunggakan}
       hasil={hasil}
       className={className}
@@ -21,13 +21,11 @@ export function KartuLamaTunggakan({ hasil, className }) {
           nama: k.kelompok,
           nilai: k.gadai,
           i,
-          redup: i === 0,
         }));
         return (
           <BatangV
             data={data}
-            tinggi={230}
-            lebarBatang={52}
+            lebarBatang={44}
             seri={[
               {
                 kunci: 'nilai',
