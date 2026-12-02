@@ -50,7 +50,7 @@ export function AkunPage() {
                   {inisial}
                 </span>
                 <div className="min-w-0 space-y-1">
-                  <p className="font-heading font-bold break-words text-[#101828]">{nama}</p>
+                  <p className="font-heading font-bold wrap-break-word text-[#101828]">{nama}</p>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary py-1 pr-3 pl-2.5 text-xs font-semibold text-white">
                     <span className="size-1.5 rounded-full bg-[#99ff00]" aria-hidden /> Pengurus
                   </span>
@@ -66,7 +66,7 @@ export function AkunPage() {
                 ].map(([label, nilai]) => (
                   <div key={label} className="flex gap-2">
                     <dt className="flex-1 text-muted-foreground">{label}</dt>
-                    <dd className="min-w-0 text-right font-medium break-words text-[#101828]">
+                    <dd className="min-w-0 text-right font-medium wrap-break-word text-[#101828]">
                       {nilai}
                     </dd>
                   </div>
@@ -118,7 +118,7 @@ export function AkunPage() {
                 >
                   <span className="text-muted-foreground">{formatTanggalJam(a.waktu)}</span>
                   <span className="font-medium text-[#101828]">{a.aksi}</span>
-                  <span className="font-semibold break-words text-[#0b5d2a]">{a.objek ?? '-'}</span>
+                  <span className="font-semibold wrap-break-word text-[#0b5d2a]">{a.objek ?? '-'}</span>
                 </li>
               ))}
             </ul>

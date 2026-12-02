@@ -42,7 +42,7 @@ async function kodeObjek(baris) {
 }
 
 /**
- * Login terakhir + 20 jejak audit terbaru milik pengguna yang sedang masuk (halaman Akun pengurus).
+ * Login sebelum sesi ini (null bila baru sekali login) + 20 jejak audit terbaru milik pengguna yang sedang masuk (halaman Akun pengurus).
  * nilai_lama/nilai_baru dan IP sengaja tidak dikirim.
  * @param {number} penggunaId
  */
@@ -57,6 +57,7 @@ export async function aktivitasSaya(penggunaId) {
     prisma.jejakAudit.findFirst({
       where: { pelaku_id: penggunaId, aksi: 'login' },
       orderBy: { waktu: 'desc' },
+      skip: 1, // login terbaru = sesi yang sedang dipakai; tampilkan login sebelumnya
       select: { waktu: true },
     }),
   ]);

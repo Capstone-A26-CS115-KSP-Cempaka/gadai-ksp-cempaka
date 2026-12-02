@@ -55,11 +55,17 @@ describe('GET /api/v1/jejak-audit', () => {
       where: { pelaku_id: 7 },
       take: 20,
     });
+    // login terakhir = login sebelum sesi ini, bukan login yang barusan
+    expect(db.jejakAudit.findFirst.mock.calls[0][0]).toMatchObject({
+      where: { pelaku_id: 7, aksi: 'login' },
+      orderBy: { waktu: 'desc' },
+      skip: 1,
+    });
     // IP & isi perubahan tidak ikut dikirim
     expect(db.jejakAudit.findMany.mock.calls[0][0].select).not.toHaveProperty('ip');
   });
 
-  it('belum pernah login tercatat -> login_terakhir null', async () => {
+  it('baru sekali login (belum ada login sebelumnya) -> login_terakhir null', async () => {
     db.jejakAudit.findFirst.mockResolvedValue(null);
     db.jejakAudit.findMany.mockResolvedValue([]);
     const res = await ambil();
