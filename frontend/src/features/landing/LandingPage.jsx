@@ -1089,9 +1089,9 @@ function Kaki() {
   return (
     <footer
       id="kontak"
-      className="mx-auto mt-20 max-w-340 scroll-mt-28 rounded-[40px] bg-primary p-6 text-secondary sm:p-10 lg:mt-28 lg:p-16"
+      className="mt-20 scroll-mt-28 bg-primary px-4 py-8 text-secondary sm:px-6 lg:mt-28 lg:px-10 lg:py-10"
     >
-      <div className="grid gap-10 lg:grid-cols-[1fr_auto]">
+      <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[1fr_auto] lg:gap-12">
         <Muncul>
           <div className="flex items-center gap-3">
             <span className="flex size-12 items-center justify-center rounded-full bg-white p-2">
@@ -1102,12 +1102,12 @@ function Kaki() {
               <span className="block text-sm font-semibold text-success">Charta Sejahtera</span>
             </span>
           </div>
-          <p className="mt-5 max-w-85 text-sm">
+          <p className="mt-3 max-w-85 text-sm">
             Platform pencatatan dan pemantauan transaksi gadai yang terpusat untuk pelayanan
             koperasi yang lebih cepat, akurat, dan transparan.
           </p>
         </Muncul>
-        <div className="grid gap-8 sm:grid-cols-3 lg:gap-14">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:gap-10">
           {kolom.map(([judul, isi]) => (
             <Muncul key={judul}>
               <h3 className="text-xs font-bold tracking-wider uppercase">{judul}</h3>
@@ -1125,17 +1125,17 @@ function Kaki() {
               </ul>
             </Muncul>
           ))}
-          <Muncul>
+          <Muncul className="col-span-2 sm:col-span-1">
             <h3 className="text-xs font-bold tracking-wider uppercase">Kontak</h3>
             {/* Nomor WhatsApp & email belum ada datanya dari koperasi. */}
-            <address className="mt-3 max-w-55 space-y-2 text-sm not-italic">
+            <address className="mt-3 space-y-1 text-sm not-italic sm:max-w-55">
               <p>{ALAMAT_KANTOR}</p>
               <p>{JAM_KANTOR}</p>
             </address>
           </Muncul>
         </div>
       </div>
-      <p className="mt-10 border-t border-secondary/15 pt-6 text-xs">
+      <p className="mx-auto mt-6 max-w-7xl border-t border-secondary/15 pt-4 text-xs">
         © {TAHUN} KSP Cempaka Charta Sejahtera. Seluruh hak dilindungi.
       </p>
     </footer>
@@ -1201,10 +1201,10 @@ export function LandingPage() {
           <CaraKerja k={k} />
         </div>
         <Pita k={k} />
-        <div className="px-4 pb-6 sm:px-6 lg:px-10 lg:pb-10">
+        <div className="px-4 sm:px-6 lg:px-10">
           <Ajakan />
-          <Kaki />
         </div>
+        <Kaki />
       </main>
     </div>
   );
