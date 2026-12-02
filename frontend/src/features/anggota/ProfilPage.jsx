@@ -205,7 +205,7 @@ function Baris({ label, nilai, className }) {
   );
 }
 
-function FormKataSandi() {
+export function FormKataSandi() {
   const [isi, setIsi] = useState({ kata_sandi_lama: '', kata_sandi_baru: '' });
   const [galat, setGalat] = useState({});
   const [pesan, setPesan] = useState(null);

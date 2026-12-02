@@ -15,6 +15,9 @@ const db = vi.hoisted(() => ({
   anggota: {
     findUnique: vi.fn(),
   },
+  jejakAudit: {
+    create: vi.fn(),
+  },
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 
@@ -48,6 +51,12 @@ describe('POST /api/v1/auth/login', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ peran: 'pengurus', status_akun: 'aktif' });
     expect(res.body.token).toBeTruthy();
+    expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
+      entitas: 'Pengguna',
+      entitas_id: 1,
+      aksi: 'login',
+      pelaku_id: 1,
+    });
   });
 
   it('sandi salah pada percobaan ke-1 mengembalikan 401 dan menambah gagal_login', async () => {
@@ -67,6 +76,7 @@ describe('POST /api/v1/auth/login', () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('BELUM_MASUK');
+    expect(db.jejakAudit.create).not.toHaveBeenCalled(); // login gagal tidak dicatat sebagai login
     expect(db.pengguna.update).toHaveBeenCalledWith({
       where: { id: 2 },
       data: { gagal_login: 1, terkunci_sampai: null },

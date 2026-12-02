@@ -161,6 +161,37 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /jejak-audit:
+    get:
+      summary: Jejak audit (FR-31) - saat ini hanya pengurus, untuk aktivitas akunnya sendiri
+      description: >-
+        20 baris JejakAudit terbaru dengan pelaku = pengguna ini (termasuk aksi login yang dicatat
+        oleh POST /auth/login). `objek` berisi kode GD-/KW- bila ada, selain itu nama entitas;
+        null untuk login. IP dan isi perubahan tidak dikirim. Akses pemilik + filter menyusul (FR-31).
+        `login_terakhir` = login sebelum sesi ini (null bila baru sekali login).
+      tags: [Jejak Audit]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Data aktivitas akun
+          content:
+            application/json:
+              example:
+                data:
+                  login_terakhir: '2026-12-02T00:58:00.000Z'
+                  aktivitas:
+                    - { id: '41', waktu: '2026-12-02T03:12:00.000Z', aksi: Koreksi data transaksi, objek: GD-2611-0042 }
+                    - { id: '40', waktu: '2026-12-02T00:58:00.000Z', aksi: Masuk ke aplikasi, objek: null }
+        '401':
+          description: 'BELUM_MASUK: Token tidak ada atau kedaluwarsa'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: 'AKSES_DITOLAK: Hanya pengurus'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /pendaftaran:
     post:
       summary: Daftar sebagai anggota baru (publik)

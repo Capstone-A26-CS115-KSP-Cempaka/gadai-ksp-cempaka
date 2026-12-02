@@ -1,3 +1,4 @@
+import akun from '@/assets/ikon-pengurus/akun.svg';
 import anggota from '@/assets/ikon-pengurus/anggota.svg';
 import asisten from '@/assets/ikon-pengurus/asisten.svg';
 import beranda from '@/assets/ikon-pengurus/beranda.svg';
@@ -36,6 +37,7 @@ export const IkonPendaftaran = buat(pendaftaran);
 export const IkonAnggota = buat(anggota);
 export const IkonAsisten = buat(asisten);
 export const IkonMasterData = buat(masterData);
+export const IkonAkun = buat(akun);
 export const IkonKeluar = buat(keluar);
 export const IkonJam = buat(jam);
 export const IkonPeringatan = buat(peringatan);

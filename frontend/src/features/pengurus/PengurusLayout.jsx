@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { api } from '@/api/axios';
@@ -168,7 +168,11 @@ export function PengurusLayout({ menu }) {
             </h1>
             {kepala.sub && <p className="truncate text-sm text-muted-foreground">{kepala.sub}</p>}
           </div>
-          <div className="flex shrink-0 items-center gap-2.5 rounded-full bg-background p-1 sm:pr-4">
+          <Link
+            to="/pengurus/akun"
+            aria-label={`Akun ${nama}`}
+            className="flex shrink-0 items-center gap-2.5 rounded-full bg-background p-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:pr-4"
+          >
             <span className="flex size-10 items-center justify-center rounded-full bg-[#e7f6ec] text-sm font-semibold text-[#0b5d2a]">
               {inisial}
             </span>
@@ -176,7 +180,7 @@ export function PengurusLayout({ menu }) {
               <span className="block text-sm font-semibold">{nama}</span>
               <span className="block text-xs font-medium text-muted-foreground">Pengurus</span>
             </span>
-          </div>
+          </Link>
         </header>
         <main className="p-4 lg:p-0">
           <Outlet context={setKepala} />

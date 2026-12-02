@@ -7,7 +7,7 @@ import { AppError } from '../../utils/AppError.js';
 const MAKS_GAGAL_LOGIN = 5;
 const DURASI_KUNCI_MS = 15 * 60 * 1000; // 15 menit
 
-export async function loginPengguna({ username, password }) {
+export async function loginPengguna({ username, password }, ip = '') {
   const pengguna = await prisma.pengguna.findUnique({
     where: { username },
     select: {
@@ -68,6 +68,17 @@ export async function loginPengguna({ username, password }) {
       data: { gagal_login: 0, terkunci_sampai: null },
     });
   }
+
+  // Jejak login (FR-31): dipakai "Login terakhir" & jejak audit di halaman Akun pengurus.
+  await prisma.jejakAudit.create({
+    data: {
+      entitas: 'Pengguna',
+      entitas_id: pengguna.id,
+      aksi: 'login',
+      pelaku_id: pengguna.id,
+      ip,
+    },
+  });
 
   const status_akun =
     pengguna.peran === 'anggota' ? (pengguna.anggota?.status_akun ?? 'menunggu') : 'aktif';
