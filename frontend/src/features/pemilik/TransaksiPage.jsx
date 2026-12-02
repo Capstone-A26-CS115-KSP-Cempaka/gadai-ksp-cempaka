@@ -318,7 +318,10 @@ export function TransaksiPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1">
+        <div
+          role="tablist"
+          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1"
+        >
           {TAB.map(([nilai, label, n]) => (
             <button
               key={nilai}
