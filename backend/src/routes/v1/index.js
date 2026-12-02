@@ -17,6 +17,7 @@ import ringkasanRoutes from '../../modules/ringkasan/ringkasan.routes.js';
 import masterDataRoutes from '../../modules/master-data/master-data.routes.js';
 import analitikRoutes from '../../modules/analitik/analitik.routes.js';
 import parameterRoutes from '../../modules/parameter/parameter.routes.js';
+import jejakAuditRoutes from '../../modules/jejak-audit/jejak-audit.routes.js';
 
 // Semua alamat API diawali /api/v1 (lihat src/app.js).
 const router = Router();
@@ -39,6 +40,7 @@ router.use('/ringkasan', ringkasanRoutes);
 router.use('/master-data', masterDataRoutes);
 router.use('/analitik', analitikRoutes);
 router.use('/parameter', parameterRoutes);
+router.use('/jejak-audit', jejakAuditRoutes);
 // Catatan: modul bukti-bayar juga punya alamat di bawah /transaksi/:kode/bukti-bayar.
 // Daftarkan route itu di dalam modul transaksi atau bukti-bayar saat fiturnya dibuat.
 

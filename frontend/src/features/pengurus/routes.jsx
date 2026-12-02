@@ -1,5 +1,6 @@
-import { SlidersHorizontal, UserRound } from 'lucide-react'; // Parameter Gadai & Akun belum ada ikonnya di Figma
+import { SlidersHorizontal } from 'lucide-react'; // Parameter Gadai belum ada di Figma
 import {
+  IkonAkun,
   IkonAnggota,
   IkonAsisten,
   IkonBeranda,
@@ -66,7 +67,7 @@ export const menuPengurus = [
     item: [
       { to: '/pengurus/master-data', label: 'Master Data', ikon: IkonMasterData },
       { to: '/pengurus/parameter', label: 'Parameter Gadai', ikon: SlidersHorizontal },
-      { to: '/pengurus/akun', label: 'Akun', ikon: UserRound },
+      { to: '/pengurus/akun', label: 'Akun', ikon: IkonAkun },
     ],
   },
 ];

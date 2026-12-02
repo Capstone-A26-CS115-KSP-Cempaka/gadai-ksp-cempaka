@@ -2,7 +2,7 @@ import { loginPengguna, profilSaya, ubahKataSandi } from './auth.service.js';
 
 export async function postLogin(req, res, next) {
   try {
-    const hasil = await loginPengguna(req.body);
+    const hasil = await loginPengguna(req.body, req.ip ?? '');
     res.json(hasil);
   } catch (err) {
     next(err);
