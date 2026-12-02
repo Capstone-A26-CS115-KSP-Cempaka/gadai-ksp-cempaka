@@ -1,5 +1,12 @@
 import { PengurusLayout } from '@/features/pengurus/PengurusLayout';
-import { IkonAnalitik, IkonBeranda, IkonMasterData, IkonTransaksi } from '@/features/pengurus/ikon';
+import {
+  IkonAkun,
+  IkonAnalitik,
+  IkonBeranda,
+  IkonMasterData,
+  IkonTransaksi,
+} from '@/features/pengurus/ikon';
+import { AkunPage } from './AkunPage';
 import { AnalitikPage } from './analitik/AnalitikPage';
 import { KetentuanPage } from './KetentuanPage';
 import { PemilikBeranda } from './PemilikBeranda';
@@ -27,7 +34,10 @@ export const menuPemilik = [
   },
   {
     grup: 'Lainnya',
-    item: [{ to: '/pemilik/ketentuan', label: 'Ketentuan', ikon: IkonMasterData }],
+    item: [
+      { to: '/pemilik/ketentuan', label: 'Ketentuan', ikon: IkonMasterData },
+      { to: '/pemilik/akun', label: 'Akun', ikon: IkonAkun },
+    ],
   },
 ];
 
@@ -36,12 +46,13 @@ const TANPA_BADGE = {};
 export const rutePemilik = {
   path: '/pemilik',
   element: (
-    <PengurusLayout menu={menuPemilik} panel="Pemilik" hitung={TANPA_BADGE} akun="/pemilik" />
+    <PengurusLayout menu={menuPemilik} panel="Pemilik" hitung={TANPA_BADGE} akun="/pemilik/akun" />
   ),
   children: [
     { index: true, element: <PemilikBeranda /> },
     { path: 'transaksi', element: <TransaksiPage /> },
     { path: 'analitik', element: <AnalitikPage /> },
     { path: 'ketentuan', element: <KetentuanPage /> },
+    { path: 'akun', element: <AkunPage /> },
   ],
 };
