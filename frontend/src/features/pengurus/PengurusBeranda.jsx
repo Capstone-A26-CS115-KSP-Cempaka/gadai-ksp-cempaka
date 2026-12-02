@@ -125,6 +125,7 @@ export function PengurusBeranda() {
 
   return (
     <div className="space-y-5">
+      <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
       {pesanGalat.map((p) => (
         <Alert key={p} variant="error">
           {p}

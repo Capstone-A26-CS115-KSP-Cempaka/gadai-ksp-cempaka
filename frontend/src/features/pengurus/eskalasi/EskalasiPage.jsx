@@ -101,6 +101,7 @@ export function EskalasiPage() {
 
   return (
     <div className="space-y-4">
+      <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
       <div role="tablist" className="flex gap-1 rounded-full bg-white p-1 sm:w-fit">
         {TAB.map(([nilai, label]) => (
           <button

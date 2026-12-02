@@ -148,6 +148,7 @@ export function GadaiLangsungPage() {
 
   return (
     <div className="space-y-4">
+      <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <fieldset disabled={selesai} className={cn(kartu, 'min-w-0 space-y-3 lg:flex-1')}>
           <h2 className="font-heading font-bold text-[#101828]">Anggota & barang</h2>
