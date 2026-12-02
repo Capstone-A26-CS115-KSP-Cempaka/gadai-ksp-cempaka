@@ -3,7 +3,7 @@ import { IkonAnalitik, IkonBeranda, IkonMasterData, IkonTransaksi } from '@/feat
 import { AnalitikPage } from './analitik/AnalitikPage';
 import { ParameterPage } from './ParameterPage';
 import { PemilikBeranda } from './PemilikBeranda';
-import { TransaksiPemantauanPage } from './TransaksiPemantauanPage';
+import { TransaksiPage } from './TransaksiPage';
 
 // Rute peran Pemilik (penanggung jawab: Daniel sejak 2 Des 2026; Analitik: tim DS).
 // Grup & urutan mengikuti Sidebar Pemilik di Figma (98:3317). Anggota, Rekap & Ekspor, Jejak Audit
@@ -40,7 +40,7 @@ export const rutePemilik = {
   ),
   children: [
     { index: true, element: <PemilikBeranda /> },
-    { path: 'transaksi', element: <TransaksiPemantauanPage /> },
+    { path: 'transaksi', element: <TransaksiPage /> },
     { path: 'analitik', element: <AnalitikPage /> },
     { path: 'ketentuan', element: <ParameterPage /> },
   ],
