@@ -114,7 +114,6 @@ export const bentrokGd = (err) =>
 
 /**
  * Hitungan peninjauan sebelum disimpan (BR-02, BR-08, BR-31): bunga, grade, pinjaman disarankan.
- * Dipakai peninjauan pengajuan online dan gadai langsung (FR-06).
  * @throws {AppError} 400 pinjaman di atas maks tanpa konfirmasi
  */
 export async function siapkanPeninjauan(p, body) {

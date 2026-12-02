@@ -26,10 +26,10 @@ const kolomDetail = {
 
 const AKTIF = 'gadai_aktif';
 
-/** Daftar per status (atau satu kode), dengan jumlah gadai aktif (kolom AKTIF di Figma 11). */
-export async function daftarAnggota({ status_akun, kode }) {
+/** Daftar per status, dengan jumlah gadai aktif (kolom AKTIF di Figma 11). */
+export async function daftarAnggota({ status_akun }) {
   const baris = await prisma.anggota.findMany({
-    where: kode ? { kode_anggota: kode } : { status_akun },
+    where: { status_akun },
     select: {
       ...kolomDaftar,
       kode_anggota: true,

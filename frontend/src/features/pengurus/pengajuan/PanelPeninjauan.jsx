@@ -32,13 +32,12 @@ const Langkah = ({ no, children }) => (
  * FR-36 · Figma "05 Peninjauan Barang": cek fisik (sesuai? grade A/B/C) → tentukan pinjaman
  * (saran sistem BR-31 dari back-end bila ada) → Simpan membuat transaksi GD, atau Tolak.
  * Setelah tersimpan menampilkan ringkasan siap cetak.
- * Gadai langsung (FR-06) memakai panel yang sama dengan `simpan` sendiri, tanpa Tolak & tanpa saran.
  * @param {{ pengajuan: { kode?: string, pinjaman_diminta: number, pinjaman_min: number,
  *   pinjaman_maks: number, saran?: Record<'A'|'B'|'C', { faktor: number, pinjaman: number }>,
  *   estimasi_taksiran?: number, persen?: number, jenis?: string },
- *   onSelesai: Function, simpan?: (body: object) => Promise<{ transaksi: object|null }>, bisaTolak?: boolean }} p
+ *   onSelesai: Function }} p
  */
-export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true }) {
+export function PanelPeninjauan({ pengajuan, onSelesai }) {
   const [pinjaman, setPinjaman] = useState(String(pengajuan.pinjaman_diminta));
   const [lokasi, setLokasi] = useState('');
   const [grade, setGrade] = useState('A');
@@ -53,16 +52,14 @@ export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true
   const nominal = Number(pinjaman.replace(/\D/g, ''));
   const diAtasMaks = nominal > pengajuan.pinjaman_maks;
   // Pengajuan online: tidak boleh melebihi yang diminta anggota (back-end menolak dengan 400).
-  const lewatDiminta = !simpan && nominal > pengajuan.pinjaman_diminta;
+  const lewatDiminta = nominal > pengajuan.pinjaman_diminta;
   const bisaSimpan = nominal > 0 && lokasi.trim() && !lewatDiminta && (!diAtasMaks || konfirmasi);
 
   async function kirim(body) {
     setProses(true);
     setGalat('');
     try {
-      const data = simpan
-        ? await simpan(body)
-        : (await api.post(`/pengajuan/${pengajuan.kode}/peninjauan`, body)).data;
+      const data = (await api.post(`/pengajuan/${pengajuan.kode}/peninjauan`, body)).data;
       if (data.transaksi) setHasil(data.transaksi);
       onSelesai(data);
     } catch (e) {
@@ -108,36 +105,34 @@ export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true
   return (
     <div className="flex h-full flex-col gap-3">
       <Langkah no={2}>Cek fisik barang</Langkah>
-      {bisaTolak && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="mr-auto text-sm text-[#101828]">Barang sesuai foto & dokumen?</p>
-          {[
-            [false, 'Sesuai'],
-            [true, 'Tidak sesuai'],
-          ].map(([nilai, label]) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={tolak === nilai}
-              onClick={() => {
-                setTolak(nilai);
-                setGalat('');
-              }}
-              className={cn(
-                'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold',
-                tolak === nilai
-                  ? nilai
-                    ? 'bg-[#fdecec] text-[#dc2626]'
-                    : 'bg-[#e7f6ec] text-[#059638]'
-                  : 'bg-[#f5f7f6] text-[#667085]',
-              )}
-            >
-              {tolak === nilai && !nilai && <Check className="size-3.5" aria-hidden />}
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-sm text-[#101828]">Barang sesuai foto & dokumen?</p>
+        {[
+          [false, 'Sesuai'],
+          [true, 'Tidak sesuai'],
+        ].map(([nilai, label]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={tolak === nilai}
+            onClick={() => {
+              setTolak(nilai);
+              setGalat('');
+            }}
+            className={cn(
+              'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold',
+              tolak === nilai
+                ? nilai
+                  ? 'bg-[#fdecec] text-[#dc2626]'
+                  : 'bg-[#e7f6ec] text-[#059638]'
+                : 'bg-[#f5f7f6] text-[#667085]',
+            )}
+          >
+            {tolak === nilai && !nilai && <Check className="size-3.5" aria-hidden />}
+            {label}
+          </button>
+        ))}
+      </div>
 
       {tolak ? (
         <div className="space-y-1.5">
@@ -299,7 +294,7 @@ export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true
       {galat && <Alert variant="error">{galat}</Alert>}
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-        {bisaTolak && !tolak && (
+        {!tolak && (
           <p className="text-xs font-medium text-[#667085] sm:flex-1">
             Tidak sesuai, rusak, atau anggota tidak setuju? Pilih Tidak sesuai.
           </p>
@@ -325,7 +320,7 @@ export function PanelPeninjauan({ pengajuan, onSelesai, simpan, bisaTolak = true
               })
             }
             disabled={!bisaSimpan || proses}
-            className={cn(pill, warna.lime, !bisaTolak && 'w-full')}
+            className={cn(pill, warna.lime)}
           >
             {proses && <Loader2 className="size-4 animate-spin" aria-hidden />}
             Simpan Transaksi

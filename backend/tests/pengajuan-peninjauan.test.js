@@ -119,7 +119,7 @@ describe('POST /pengajuan/:kode/peninjauan — simpan', () => {
   });
 
   // Pengajuan online: diminta ≤ maks (CHECK pengajuan) dan disetujui ≤ diminta (CHECK transaksi),
-  // jadi di atas maks tidak mungkin di sini; jalur BR-08 dites di gadai-langsung.test.js.
+  // jadi di atas maks tidak mungkin di sini; jalur BR-08 dites di koreksi-transaksi.test.js.
   it('melebihi pinjaman yang diminta → 400, walau dengan konfirmasi', async () => {
     for (const ubah of [
       { pinjaman_disetujui: 3_600_000 },

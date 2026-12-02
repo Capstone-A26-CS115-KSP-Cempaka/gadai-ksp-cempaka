@@ -206,9 +206,6 @@ export function PengurusBeranda() {
           aria-label="Aksi Cepat"
         >
           <h2 className="font-heading text-base font-bold text-[#101828]">Aksi Cepat</h2>
-          <Link to="/pengurus/gadai-langsung" className={cn(pill, warna.lime)}>
-            + Gadai Langsung
-          </Link>
           <Link to="/pengurus/pengajuan" className={cn(pill, warna.gelap)}>
             Tinjau Pengajuan
           </Link>

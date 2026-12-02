@@ -3,7 +3,6 @@ import analitik from '@/assets/ikon-pengurus/analitik.svg';
 import anggota from '@/assets/ikon-pengurus/anggota.svg';
 import asisten from '@/assets/ikon-pengurus/asisten.svg';
 import beranda from '@/assets/ikon-pengurus/beranda.svg';
-import gadaiLangsung from '@/assets/ikon-pengurus/gadai-langsung.svg';
 import jam from '@/assets/ikon-pengurus/jam.svg';
 import keluar from '@/assets/ikon-pengurus/keluar.svg';
 import masterData from '@/assets/ikon-pengurus/master-data.svg';
@@ -32,7 +31,6 @@ const buat = (src) =>
 
 export const IkonBeranda = buat(beranda);
 export const IkonPengajuan = buat(pengajuan);
-export const IkonGadaiLangsung = buat(gadaiLangsung);
 export const IkonPembayaran = buat(pembayaran);
 export const IkonPemantauan = buat(pemantauan);
 export const IkonPendaftaran = buat(pendaftaran);

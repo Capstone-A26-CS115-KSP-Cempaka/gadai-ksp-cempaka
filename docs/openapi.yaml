@@ -249,10 +249,6 @@ paths:
         - in: query
           name: status_akun
           schema: { type: string, enum: [menunggu, aktif, ditolak], default: menunggu }
-        - in: query
-          name: kode
-          schema: { type: string, example: AG-0001 }
-          description: 'Cari satu anggota dari kode anggota (gadai langsung, FR-06); bila diisi, status_akun diabaikan.'
       responses:
         '200':
           description: Daftar, urut dari pendaftaran terlama
@@ -553,42 +549,6 @@ paths:
                 ambang_hari: 7
                 transaksi: [{ kode: GD-2609-0024, nama_barang: Laptop Asus, jenis: Laptop, satuan: unit, jumlah: 1, status: gadai_aktif, pinjaman: 3500000, bunga_persen: 2, bunga_per_bulan: 70000, tanggal_gadai: '2026-09-10', jatuh_tempo: '2026-10-10', bulan_terbayar: 0, hari_ke_jatuh_tempo: 5, jatuh_tempo_terlewat: 0, bulan_belum_dibayar: 1, tagihan_bunga: 70000, biaya_tebus: 3570000, tanggal_tebus: null, total_tebus: null, tanggal_lelang: null, bukti_menunggu: false }]
         '403': { description: 'AKSES_DITOLAK: bukan anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    post:
-      summary: Gadai langsung di kantor tanpa pengajuan online (pengurus, FR-06)
-      tags: [Transaksi]
-      security: [{ bearerAuth: [] }]
-      description: |
-        Satu transaksi basis data: pengajuan PG dibuat langsung berstatus diterima (snapshot acuan sama dengan
-        pengajuan online), lalu logika peninjauan yang sama membuat GD Gadai Aktif dan pengajuan → selesai.
-        Anggota harus aktif. Kuota maks_pengajuan_aktif (3) tetap berlaku: pengajuan Diajukan/Diterima anggota
-        dihitung (setelah yang lewat batas ditandai kedaluwarsa). Di atas maks wajib konfirmasi + JejakAudit (BR-08).
-        Tanpa unggah foto/dokumen barang. Respons sama dengan POST /pengajuan/{kode}/peninjauan (aksi simpan).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [kode_anggota, jenis_barang_id, merek_id, jumlah, deskripsi, pinjaman_disetujui, lokasi_barang]
-              properties:
-                kode_anggota: { type: string, example: AG-0001 }
-                jenis_barang_id: { type: integer }
-                merek_id: { type: integer }
-                model_id: { type: integer }
-                tahun_barang: { type: integer }
-                jumlah: { type: number }
-                deskripsi: { type: string, minLength: 10, maxLength: 500 }
-                pinjaman_disetujui: { type: integer, minimum: 1 }
-                lokasi_barang: { type: string, maxLength: 30 }
-                grade_kondisi: { type: string, enum: [A, B, C], default: A }
-                konfirmasi_di_atas_maks: { type: boolean, default: false }
-            example: { kode_anggota: AG-0001, jenis_barang_id: 1, merek_id: 2, model_id: 3, tahun_barang: 2024, jumlah: 1, deskripsi: 'Laptop mulus, charger lengkap', pinjaman_disetujui: 3500000, lokasi_barang: Rak A1, grade_kondisi: A }
-      responses:
-        '201': { description: GD dibuat, content: { application/json: { example: { pengajuan: { kode: PG-2611-0001, status: selesai }, transaksi: { kode: GD-2611-0001, status: gadai_aktif, kode_verifikasi: K7P2QA, nama_barang: Laptop Asus VivoBook 14, lokasi_barang: Rak A1, grade_kondisi: A, pinjaman_disarankan: 4400000, pinjaman_disetujui: 3500000, di_atas_maks: false, bunga_persen: 2, bunga_per_bulan: 70000, tanggal_gadai: '2026-11-10', jatuh_tempo: '2026-12-10', anggota: { kode_anggota: AG-0001, nama: Budi Contoh } } } } } }
-        '400': { description: 'Isian tidak sesuai, merek bukan dari jenis, atau di atas maks tanpa konfirmasi', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '403': { description: Bukan pengurus atau anggota belum aktif, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: Anggota atau merek/model tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: Kuota pengajuan aktif anggota penuh atau nomor bentrok, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}:
     get:
       summary: Detail transaksi gadai + riwayat pembayaran bunga (FR-14, FR-39), bentuk balasan mengikuti peran
@@ -618,8 +578,8 @@ paths:
         - pinjaman_disetujui / tanggal_gadai: hanya selama belum ada pembayaran valid (batalkan dulu lewat
           PATCH /transaksi/{kode}/pembayaran/{id}/batal) dan tanpa bukti transfer Menunggu → bunga_per_bulan
           (BR-02) dan jatuh tempo +1 bulan dari tanggal baru (BR-03) dihitung ulang; jam gadai dipertahankan.
-          Pinjaman tidak boleh melebihi pinjaman_diminta (CHECK DB), kecuali gadai langsung (FR-06) yang
-          pinjaman_diminta-nya ikut dikoreksi; di atas maks acuan wajib konfirmasi (BR-08); bunga Rp0 → 400.
+          Pinjaman tidak boleh melebihi pinjaman_diminta (CHECK DB), kecuali transaksi gadai langsung lama
+          (FR-06, kini di luar lingkup) yang pinjaman_diminta-nya ikut dikoreksi; di atas maks acuan wajib konfirmasi (BR-08); bunga Rp0 → 400.
           tanggal_gadai harus tanggal yang ada di kalender dan tidak sebelum pengajuan diterima.
         - deskripsi / lokasi_barang / grade_kondisi: kapan saja; grade menghitung ulang pinjaman disarankan.
         Nilai lama & baru + alasan tercatat di JejakAudit (aksi koreksi).

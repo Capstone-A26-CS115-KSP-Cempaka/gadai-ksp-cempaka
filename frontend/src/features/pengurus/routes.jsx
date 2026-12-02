@@ -4,7 +4,6 @@ import {
   IkonAnggota,
   IkonAsisten,
   IkonBeranda,
-  IkonGadaiLangsung,
   IkonMasterData,
   IkonPemantauan,
   IkonPembayaran,
@@ -20,7 +19,6 @@ import { MasterDataPage } from './master-data/MasterDataPage';
 import { PengajuanPage } from './pengajuan/PengajuanPage';
 import { PembayaranPage } from './pembayaran/PembayaranPage';
 import { PemantauanPage } from './pemantauan/PemantauanPage';
-import { GadaiLangsungPage } from './gadai-langsung/GadaiLangsungPage';
 import { ParameterPage } from './parameter/ParameterPage';
 import { EskalasiPage } from './eskalasi/EskalasiPage';
 import { AkunPage } from './akun/AkunPage';
@@ -39,7 +37,6 @@ export const menuPengurus = [
         ikon: IkonPengajuan,
         hitung: 'pengajuan',
       },
-      { to: '/pengurus/gadai-langsung', label: 'Gadai Langsung', ikon: IkonGadaiLangsung },
       { to: '/pengurus/pembayaran', label: 'Pembayaran & Tebus', ikon: IkonPembayaran },
       { to: '/pengurus/pemantauan', label: 'Pemantauan', ikon: IkonPemantauan },
     ],
@@ -83,7 +80,6 @@ export const rutePengurus = {
     { path: 'pengajuan/:kode', element: <PengajuanPage /> },
     { path: 'pembayaran', element: <PembayaranPage /> },
     { path: 'pembayaran/:kode', element: <PembayaranPage /> },
-    { path: 'gadai-langsung', element: <GadaiLangsungPage /> },
     { path: 'pemantauan', element: <PemantauanPage /> },
     { path: 'anggota', element: <AnggotaPage /> },
     { path: 'anggota/:id', element: <ProfilAnggotaPage /> },
