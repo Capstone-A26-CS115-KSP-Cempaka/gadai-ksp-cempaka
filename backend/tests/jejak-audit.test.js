@@ -72,8 +72,13 @@ describe('GET /api/v1/jejak-audit', () => {
     expect(res.body.data).toEqual({ login_terakhir: null, aktivitas: [] });
   });
 
-  it.each(['anggota', 'pemilik'])('%s -> 403', async (peran) => {
-    expect((await ambil(peran)).status).toBe(403);
+  it('anggota -> 403', async () => {
+    expect((await ambil('anggota')).status).toBe(403);
+  });
+
+  it('pemilik -> 200, tetap hanya aktivitas akunnya sendiri', async () => {
+    expect((await ambil('pemilik')).status).toBe(200);
+    expect(db.jejakAudit.findMany.mock.calls[0][0].where).toEqual({ pelaku_id: 7 });
   });
 
   it('tanpa token -> 401', async () => {

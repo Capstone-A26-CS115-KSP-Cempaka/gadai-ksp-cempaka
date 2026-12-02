@@ -79,7 +79,7 @@ const KOLOM =
 
 const ambilPemantauan = (params) => api.get('/pemantauan', { params }).then((r) => r.data);
 
-function Lencana({ penanda }) {
+export function Lencana({ penanda }) {
   const [label, gaya, titik] = PENANDA[penanda] ?? LANCAR;
   return (
     <span

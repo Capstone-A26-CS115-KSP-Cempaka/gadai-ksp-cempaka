@@ -1,159 +1,271 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Banknote, Eye, FileCheck2, TrendingUp } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { ambilRingkasanDasbor } from '@/api/ringkasan';
+import { Link } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import { ambilProfil } from '@/api/auth';
+import { ambilRingkasan, ambilRingkasanDasbor } from '@/api/ringkasan';
 import { Alert } from '@/components/ui/alert';
-import { Card } from '@/components/ui/card';
-import { formatRupiah } from '@/lib/format';
+import { useJudul } from '@/features/anggota/useJudul';
+import { IkonJam, IkonPeringatan, IkonPermata } from '@/features/pengurus/ikon';
+import { kartu } from '@/features/pengurus/verifikasi/gaya';
+import { cn } from '@/lib/utils';
+import { rupiahRingkas } from './format';
 
+// Sorotan risiko (Figma P02): [kunci berisiko, judul, keterangan, ikon, gaya ikon]
+const RISIKO = [
+  [
+    'mendekati_jatuh_tempo',
+    'Jatuh tempo dekat',
+    'dalam 7 hari',
+    IkonJam,
+    'bg-[#fef4e2] text-[#d97706]',
+  ],
+  ['menunggak', 'Menunggak', '1–2 jatuh tempo', IkonPeringatan, 'bg-[#fdecec] text-[#dc2626]'],
+  [
+    'mendekati_lelang',
+    'Batas lelang',
+    '3 jatuh tempo',
+    IkonPeringatan,
+    'bg-[#fdecec] text-[#dc2626]',
+  ],
+  [
+    'siap_lelang',
+    'Siap lelang',
+    '4 jatuh tempo atau lebih',
+    IkonPermata,
+    'bg-white/12 text-[#99ff00]',
+  ],
+];
+
+const hariIni = () =>
+  new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date());
+
+function Kpi({ judul, nilai, sub, gelap }) {
+  return (
+    <div className={cn('min-w-0 rounded-3xl p-4', gelap ? 'bg-secondary text-white' : 'bg-white')}>
+      <p className={cn('text-xs', gelap ? 'text-white/75' : 'text-muted-foreground')}>{judul}</p>
+      <p
+        className={cn(
+          'mt-2 font-heading text-xl font-bold wrap-break-word',
+          gelap ? 'text-[#99ff00]' : 'text-[#101828]',
+        )}
+      >
+        {nilai}
+      </p>
+      <p className={cn('mt-1 text-xs', gelap ? 'text-white/75' : 'text-muted-foreground')}>{sub}</p>
+    </div>
+  );
+}
+
+/** Beranda Pemilik (Figma "P02 Beranda — Pemilik" 99:3413). Hanya baca. */
 export function PemilikBeranda() {
-  const [data, setData] = useState(null);
-  const [memuat, setMemuat] = useState(true);
+  const [nama, setNama] = useState('');
+  useJudul(nama ? `Halo, ${nama}` : 'Beranda', hariIni());
+  const [dasbor, setDasbor] = useState(null);
+  const [berisiko, setBerisiko] = useState(null);
   const [galat, setGalat] = useState('');
 
   useEffect(() => {
-    let aktif = true;
-    ambilRingkasanDasbor()
-      .then((res) => {
-        if (aktif) setData(res);
-      })
-      .catch((err) => {
-        if (aktif) setGalat(err.message || 'Gagal memuat ringkasan dasbor.');
-      })
-      .finally(() => {
-        if (aktif) setMemuat(false);
-      });
-    return () => {
-      aktif = false;
-    };
+    ambilProfil().then(
+      (p) => setNama(p.username),
+      () => {},
+    );
+    ambilRingkasanDasbor().then(setDasbor, (err) => setGalat(err.message));
+    ambilRingkasan().then(
+      (d) => setBerisiko(d.peringatan.berisiko),
+      (err) => setGalat(err.message),
+    );
   }, []);
 
-  const kartuMetrik = [
-    {
-      judul: 'Jumlah Gadai Aktif',
-      nilai: memuat ? '...' : `${data?.jumlah_gadai_aktif ?? 0} Transaksi`,
-      keterangan: 'Gadai berjalan & menunggak',
-      ikon: FileCheck2,
-      warnaIkon: 'bg-emerald-100 text-emerald-700',
-    },
-    {
-      judul: 'Total Pinjaman Beredar',
-      nilai: memuat ? '...' : formatRupiah(data?.total_pinjaman_beredar ?? 0),
-      keterangan: 'Akumulasi pokok pinjaman aktif',
-      ikon: Banknote,
-      warnaIkon: 'bg-sky-100 text-sky-700',
-    },
-    {
-      judul: 'Bunga Diterima Bulan Ini',
-      nilai: memuat ? '...' : formatRupiah(data?.bunga_diterima_bulan_ini ?? 0),
-      keterangan: 'Pendapatan bunga sah bulan berjalan',
-      ikon: TrendingUp,
-      warnaIkon: 'bg-amber-100 text-amber-700',
-    },
-    {
-      judul: 'Jumlah Menunggak',
-      nilai: memuat ? '...' : `${data?.jumlah_menunggak ?? 0} Transaksi`,
-      keterangan: 'Melewati tanggal jatuh tempo',
-      ikon: AlertTriangle,
-      warnaIkon: 'bg-rose-100 text-rose-700',
-    },
+  const bulan = dasbor?.grafik_bulanan ?? [];
+  const [lalu, ini] = bulan.slice(-2);
+  const maksBunga = Math.max(1, ...bulan.map((b) => b.bunga_diterima));
+  const banding = ini && [
+    ['Pinjaman cair', ini.pinjaman_cair, lalu.pinjaman_cair],
+    ['Bunga diterima', ini.bunga_diterima, lalu.bunga_diterima],
   ];
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Dasbor Ringkasan Pemilik</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Pantauan kinerja gadai dan arus bunga KSP Cempaka secara waktu nyata.
-          </p>
-        </div>
+    <div className="space-y-4">
+      {galat && <Alert variant="error">{galat}</Alert>}
 
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-          <Eye className="h-3.5 w-3.5" />
-          Mode Baca Saja (Hanya Lihat)
-        </span>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi
+          gelap
+          judul="Transaksi aktif"
+          nilai={dasbor ? dasbor.jumlah_gadai_aktif : '…'}
+          sub="gadai berjalan"
+        />
+        <Kpi
+          judul="Pokok beredar"
+          nilai={dasbor ? rupiahRingkas(dasbor.total_pinjaman_beredar) : '…'}
+          sub="pinjaman aktif"
+        />
+        <Kpi
+          judul="Bunga bulan ini"
+          nilai={dasbor ? rupiahRingkas(dasbor.bunga_diterima_bulan_ini) : '…'}
+          sub="bunga diterima"
+        />
+        <Kpi
+          judul="Menunggak"
+          nilai={dasbor ? dasbor.jumlah_menunggak : '…'}
+          sub="lewat jatuh tempo"
+        />
       </div>
 
-      {galat && <Alert variant="destructive">{galat}</Alert>}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section className={kartu} aria-labelledby="judul-risiko">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 id="judul-risiko" className="font-heading font-bold text-[#101828]">
+              Sorotan risiko
+            </h2>
+            <Link
+              to="/pemilik/transaksi?tab=pemantauan"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#0b5d2a] hover:underline"
+            >
+              Buka Pemantauan <ChevronRight className="size-4" aria-hidden />
+            </Link>
+          </div>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {RISIKO.map(([kunci, judul, sub, Ikon, gayaIkon]) => {
+              const gelap = kunci === 'siap_lelang';
+              return (
+                <li
+                  key={kunci}
+                  className={cn('rounded-2xl p-3', gelap ? 'bg-secondary text-white' : 'bg-muted')}
+                >
+                  <span
+                    className={cn('flex size-8 items-center justify-center rounded-full', gayaIkon)}
+                  >
+                    <Ikon className="size-4" />
+                  </span>
+                  <p
+                    className={cn(
+                      'mt-3 font-heading text-xl font-bold',
+                      gelap ? 'text-[#99ff00]' : 'text-[#101828]',
+                    )}
+                  >
+                    {berisiko ? (berisiko[kunci] ?? 0) : '…'}
+                  </p>
+                  <p className="text-sm font-medium">{judul}</p>
+                  <p className={cn('text-xs', gelap ? 'text-white/75' : 'text-muted-foreground')}>
+                    {sub}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-      {/* 4 Kartu Angka Ringkasan */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {kartuMetrik.map((item) => {
-          const Ikon = item.ikon;
-          return (
-            <Card key={item.judul} className="p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">{item.judul}</p>
-                  <p className="mt-2 text-2xl font-bold tracking-tight">{item.nilai}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{item.keterangan}</p>
-                </div>
-                <div className={`rounded-lg p-2.5 ${item.warnaIkon}`}>
-                  <Ikon className="h-5 w-5" />
-                </div>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Grafik Sederhana 6 Bulan Terakhir */}
-      <Card className="p-6">
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold">Tren Pinjaman Cair & Bunga Diterima (6 Bulan)</h2>
-          <p className="text-xs text-muted-foreground">
-            Perbandingan total pencairan pokok gadai dengan pendapatan bunga bulanan.
-          </p>
-        </div>
-
-        <div className="h-72 w-full">
-          {memuat ? (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-              Memuat grafik ringkasan...
-            </div>
+        <section className={kartu} aria-labelledby="judul-banding">
+          <h2 id="judul-banding" className="font-heading font-bold text-[#101828]">
+            Bulan ini vs bulan lalu
+          </h2>
+          {banding ? (
+            <>
+              <p className="mt-1 mb-4 flex flex-wrap gap-x-4 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-[#16a34a]" aria-hidden />
+                  {ini.periode} (berjalan)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-[#e4e7ec]" aria-hidden />
+                  {lalu.periode}
+                </span>
+              </p>
+              <dl className="space-y-4">
+                {banding.map(([label, a, b]) => {
+                  const maks = Math.max(1, a, b);
+                  return (
+                    <div key={label}>
+                      <div className="flex justify-between gap-2 text-sm">
+                        <dt className="text-[#101828]">{label}</dt>
+                        <dd className="font-semibold text-[#101828]">
+                          {rupiahRingkas(a)} vs {rupiahRingkas(b)}
+                        </dd>
+                      </div>
+                      <div className="mt-1.5 space-y-1" aria-hidden>
+                        <div
+                          className="h-1.5 rounded-full bg-[#16a34a]"
+                          style={{ width: `${(a / maks) * 100}%` }}
+                        />
+                        <div
+                          className="h-1.5 rounded-full bg-[#e4e7ec]"
+                          style={{ width: `${(b / maks) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </dl>
+            </>
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={data?.grafik_bulanan ?? []}
-                margin={{ top: 10, right: 16, left: 8, bottom: 4 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="periode" tick={{ fontSize: 12 }} />
-                <YAxis
-                  tick={{ fontSize: 12 }}
-                  tickFormatter={(val) =>
-                    val >= 1_000_000 ? `${(val / 1_000_000).toFixed(1)} Jt` : `${val / 1000} rb`
-                  }
-                />
-                <Tooltip formatter={(value) => formatRupiah(value)} />
-                <Legend />
-                <Bar
-                  dataKey="pinjaman_cair"
-                  name="Pinjaman Cair"
-                  fill="#0284c7"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="bunga_diterima"
-                  name="Bunga Diterima"
-                  fill="#10b981"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            <p className="mt-3 text-sm text-muted-foreground">
+              {dasbor ? 'Belum ada data.' : 'Memuat…'}
+            </p>
           )}
+        </section>
+      </div>
+
+      <section className={kartu} aria-labelledby="judul-bunga">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="judul-bunga" className="font-heading font-bold text-[#101828]">
+              Pendapatan bunga 6 bulan
+            </h2>
+            {bulan.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {rupiahRingkas(bulan.reduce((n, b) => n + b.bunga_diterima, 0))} ·{' '}
+                {bulan[0].periode} – {bulan.at(-1).periode}
+              </p>
+            )}
+          </div>
+          <Link
+            to="/pemilik/analitik"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-[#0b5d2a] hover:underline"
+          >
+            Lihat analitik <ChevronRight className="size-4" aria-hidden />
+          </Link>
         </div>
-      </Card>
-    </section>
+        {bulan.length > 0 ? (
+          <ul className="mt-4 flex h-52 items-end gap-2 sm:gap-4">
+            {bulan.map((b, i) => {
+              const terakhir = i === bulan.length - 1;
+              return (
+                <li
+                  key={b.periode}
+                  className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5"
+                >
+                  <span className="text-xs font-semibold text-[#101828]">
+                    {rupiahRingkas(b.bunga_diterima, false)}
+                  </span>
+                  <span className="flex w-full flex-1 items-end">
+                    <span
+                      className={cn(
+                        'block w-full rounded-lg',
+                        terakhir ? 'bg-[#b6f24a]' : 'bg-[#e7f6ec]',
+                      )}
+                      style={{ height: `${Math.max(2, (b.bunga_diterima / maksBunga) * 100)}%` }}
+                    />
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {b.periode.split(' ')[0]}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {dasbor ? 'Belum ada data.' : 'Memuat…'}
+          </p>
+        )}
+      </section>
+    </div>
   );
 }

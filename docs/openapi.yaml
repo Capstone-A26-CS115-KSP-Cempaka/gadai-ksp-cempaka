@@ -163,11 +163,11 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
   /jejak-audit:
     get:
-      summary: Jejak audit (FR-31) - saat ini hanya pengurus, untuk aktivitas akunnya sendiri
+      summary: Jejak audit (FR-31) - pengurus & pemilik, untuk aktivitas akunnya sendiri
       description: >-
         20 baris JejakAudit terbaru dengan pelaku = pengguna ini (termasuk aksi login yang dicatat
         oleh POST /auth/login). `objek` berisi kode GD-/KW- bila ada, selain itu nama entitas;
-        null untuk login. IP dan isi perubahan tidak dikirim. Akses pemilik + filter menyusul (FR-31).
+        null untuk login. IP dan isi perubahan tidak dikirim. Jejak semua pengguna + filter untuk pemilik menyusul (FR-31).
         `login_terakhir` = login sebelum sesi ini (null bila baru sekali login).
       tags: [Jejak Audit]
       security: [{ bearerAuth: [] }]
@@ -188,7 +188,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '403':
-          description: 'AKSES_DITOLAK: Hanya pengurus'
+          description: 'AKSES_DITOLAK: Hanya pengurus dan pemilik'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
