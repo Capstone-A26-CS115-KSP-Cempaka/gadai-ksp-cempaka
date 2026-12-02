@@ -368,7 +368,7 @@ paths:
           description: Bunga dan masa gadai dari parameter, persen pinjaman tertinggi dari jenis barang aktif
           content:
             application/json:
-              example: { bunga_persen: 2, masa_gadai_bulan: 4, persen_maks_tertinggi: 85 }
+              example: { bunga_persen: 2, masa_gadai_bulan: 4, batas_kedatangan_hari: 7, batas_lelang_bulan: 4, persen_maks_tertinggi: 85, jumlah_jenis: 9 }
   /katalog/jenis-barang:
     get:
       summary: Daftar jenis → merek → model → tahun beserta nilai acuan (FR-04)

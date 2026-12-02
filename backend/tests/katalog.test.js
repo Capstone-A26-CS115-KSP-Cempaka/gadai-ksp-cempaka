@@ -32,6 +32,8 @@ beforeEach(() => {
     { kunci: 'bunga_persen', nilai: '2' },
     { kunci: 'faktor_pinjaman_min', nilai: '0.9' },
     { kunci: 'masa_gadai_bulan', nilai: '4' },
+    { kunci: 'batas_kedatangan_hari', nilai: '7' },
+    { kunci: 'batas_lelang_bulan', nilai: '4' },
   ]);
   db.merekBarang.findUnique.mockResolvedValue({
     nilai_acuan: 5_500_000n,
@@ -259,10 +261,20 @@ describe('GET /katalog/estimasi', () => {
 
 describe('GET /katalog/ketentuan', () => {
   it('publik tanpa token: bunga, masa gadai, dan persen tertinggi dari parameter', async () => {
-    db.jenisBarang.aggregate.mockResolvedValue({ _max: { persen_pinjaman_maks: '85' } });
+    db.jenisBarang.aggregate.mockResolvedValue({
+      _max: { persen_pinjaman_maks: '85' },
+      _count: { _all: 9 },
+    });
     const res = await request(app).get('/api/v1/katalog/ketentuan');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ bunga_persen: 2, masa_gadai_bulan: 4, persen_maks_tertinggi: 85 });
+    expect(res.body).toEqual({
+      bunga_persen: 2,
+      masa_gadai_bulan: 4,
+      batas_kedatangan_hari: 7,
+      batas_lelang_bulan: 4,
+      persen_maks_tertinggi: 85,
+      jumlah_jenis: 9,
+    });
     expect(db.jenisBarang.aggregate.mock.calls[0][0].where).toEqual({ aktif: true });
     // jalur lain tetap wajib masuk
     expect((await request(app).get('/api/v1/katalog/jenis-barang')).status).toBe(401);

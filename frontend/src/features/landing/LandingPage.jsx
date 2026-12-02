@@ -1,0 +1,1211 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Bell,
+  Check,
+  ChevronRight,
+  FileText,
+  Menu,
+  MessageSquareText,
+  Sparkle,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { ambilKetentuan } from '@/api/katalog';
+import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
+import { cn } from '@/lib/utils';
+import logo from '@/assets/logo-ksp-cempaka.png';
+import heroOrang from '@/assets/landing/hero-orang.webp';
+import ctaOrang from '@/assets/landing/cta-orang.webp';
+import fotoKantor from '@/assets/landing/foto-kantor.webp';
+import pengingat from '@/assets/landing/pengingat.png';
+import laptop from '@/assets/landing/barang-laptop.png';
+import smartphone from '@/assets/landing/barang-smartphone.png';
+import motor from '@/assets/landing/barang-motor.png';
+import sepeda from '@/assets/landing/barang-sepeda.png';
+import emas from '@/assets/landing/barang-emas.png';
+import kulkas from '@/assets/landing/barang-kulkas.png';
+import kompor from '@/assets/landing/barang-kompor.png';
+import kipas from '@/assets/landing/barang-kipas-ac.png';
+import riceCooker from '@/assets/landing/barang-rice-cooker.png';
+import langkah1 from '@/assets/landing/langkah-1.png';
+import langkah2 from '@/assets/landing/langkah-2.png';
+import langkah3 from '@/assets/landing/langkah-3.png';
+import langkah4 from '@/assets/landing/langkah-4.png';
+
+/**
+ * Landing page publik (Figma "L01 Landing Page — Web"). Penanggung jawab: Hafizh.
+ * Angka ketentuan dari GET /katalog/ketentuan (publik); alamat & jam dari lib/kantor.
+ * Navbar menempel; pill highlight bergeser ke bagian yang sedang terlihat.
+ */
+
+const MENU = [
+  ['beranda', 'Beranda'],
+  ['barang', 'Barang'],
+  ['layanan', 'Layanan'],
+  ['cara-kerja', 'Cara Kerja'],
+  ['kontak', 'Kontak'],
+];
+
+const BARANG = [
+  ['Laptop', laptop],
+  ['Smartphone', smartphone],
+  ['Motor', motor],
+  ['Sepeda', sepeda],
+  ['Perhiasan Emas', emas],
+  ['Kulkas', kulkas],
+  ['Kompor Gas', kompor],
+  ['Kipas / AC', kipas],
+  ['Rice Cooker', riceCooker],
+];
+
+const CEK = '/anggota/ajukan/cek';
+const TAHUN = new Date().getFullYear();
+const kurangiGerak = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** Angka dari server, "–" bila belum/gagal dimuat (tidak menebak nilai). */
+const angka = (k, kunci) => (k?.[kunci] != null ? String(k[kunci]).replace('.', ',') : '–');
+
+function gulirKe(id) {
+  document.getElementById(id)?.scrollIntoView({ behavior: kurangiGerak() ? 'auto' : 'smooth' });
+  window.history.replaceState(null, '', `#${id}`);
+}
+
+/** Cincin putus-putus yang garisnya berjalan; elemennya tidak diputar, jadi tidak melebar keluar layar. */
+function Cincin({ className }) {
+  return (
+    <svg aria-hidden viewBox="0 0 100 100" className={cn('aspect-square', className)}>
+      <circle
+        cx="50"
+        cy="50"
+        r="49.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="0.35"
+        strokeDasharray="1.6 1.6"
+        className="animate-cincin motion-reduce:animate-none"
+      />
+    </svg>
+  );
+}
+
+/** Muncul pelan dari bawah saat terlihat di layar. */
+function Muncul({ as: Tag = 'div', jeda = 0, className, children, ...rest }) {
+  const ref = useRef(null);
+  const [lihat, setLihat] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        setLihat(true);
+        io.disconnect();
+      },
+      { rootMargin: '0px 0px -8% 0px' },
+    );
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <Tag
+      ref={ref}
+      style={{ transitionDelay: `${jeda}ms` }}
+      className={cn(
+        'transition duration-700 ease-out motion-reduce:transition-none',
+        lihat
+          ? 'translate-y-0 opacity-100'
+          : 'translate-y-8 opacity-0 motion-reduce:translate-y-0 motion-reduce:opacity-100',
+        className,
+      )}
+      {...rest}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+function Sorot({ children, gelap = false }) {
+  return (
+    <span
+      className={cn(
+        'inline-block rounded-xl px-2.5',
+        gelap ? 'bg-[#99ff00] text-secondary' : 'bg-primary text-secondary',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+function KartuMelayang({ ikon: Ikon, judul, sub, jeda = 0, className, warnaIkon }) {
+  return (
+    <div
+      style={{ animationDelay: `${jeda}ms` }}
+      className={cn(
+        'flex animate-melayang items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-[0_12px_32px_rgba(14,42,26,0.12)] motion-reduce:animate-none',
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          'flex size-10 shrink-0 items-center justify-center rounded-full',
+          warnaIkon ?? 'bg-[#e7f6ec] text-secondary',
+        )}
+      >
+        <Ikon className="size-4" aria-hidden />
+      </span>
+      <span className="min-w-0 text-left">
+        <span className="block text-sm font-semibold text-foreground">{judul}</span>
+        <span className="block text-xs text-muted-foreground">{sub}</span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Tiruan layar Beranda anggota (Figma MW04) di HP foto hero. Digambar di kanvas tetap 360×780 lalu
+ * diperkecil mengikuti lebar layar foto, jadi tetap tajam di semua ukuran. Angkanya contoh tampilan.
+ */
+function LayarHp() {
+  const ref = useRef(null);
+  const [skala, setSkala] = useState(0);
+  useLayoutEffect(() => {
+    const ro = new ResizeObserver(([e]) => setSkala(e.contentRect.width / 360));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="size-full">
+      <div
+        style={{ transform: `scale(${skala})` }}
+        className="w-90 origin-top-left bg-[#f5f7f6] font-sans text-foreground"
+      >
+        <div className="flex items-center gap-3 bg-white px-5 pt-9 pb-4">
+          <span className="flex size-11 items-center justify-center rounded-full bg-white">
+            <img src={logo} alt="" className="size-10" />
+          </span>
+          <span className="flex-1">
+            <span className="block font-heading text-lg font-bold">KSP Cempaka</span>
+            <span className="block text-sm text-success">Portal Anggota</span>
+          </span>
+          <span className="relative flex size-11 items-center justify-center rounded-full bg-muted">
+            <Bell className="size-5" />
+            <span className="absolute top-2.5 right-3 size-2 rounded-full bg-destructive" />
+          </span>
+          <span className="flex size-11 items-center justify-center rounded-full bg-secondary">
+            <Menu className="size-5 text-primary" />
+          </span>
+        </div>
+        <div className="space-y-3 px-4 pt-4 pb-6">
+          <div>
+            <p className="font-heading text-2xl font-bold">Halo, Budi</p>
+            <p className="text-sm text-muted-foreground">Selasa, 3 November 2026</p>
+          </div>
+          <div className="rounded-3xl bg-secondary p-4 text-white">
+            <p className="text-sm text-white/70">Total sisa pokok</p>
+            <p className="font-heading text-3xl font-bold text-primary">Rp 12.900.000</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {[
+                ['Gadai aktif', '2 barang'],
+                ['Bunga bulan ini', 'Rp 258.000'],
+              ].map(([a, b]) => (
+                <div key={a} className="rounded-2xl bg-white/10 p-3">
+                  <p className="text-xs text-white/70">{a}</p>
+                  <p className="font-semibold">{b}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 flex items-center gap-2 rounded-full bg-primary px-3 py-2 text-sm font-semibold text-secondary">
+              <Bell className="size-4" /> Jatuh tempo 8 Nov · 5 hari lagi
+              <ChevronRight className="ml-auto size-4" />
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              ['Ajukan gadai', true],
+              ['Gadai Saya', false],
+              ['Tanya asisten', false],
+            ].map(([t, utama]) => (
+              <div key={t} className="rounded-2xl bg-white py-3 text-center">
+                <span
+                  className={cn(
+                    'mx-auto flex size-10 items-center justify-center rounded-full',
+                    utama ? 'bg-primary' : 'bg-[#e7f6ec]',
+                  )}
+                >
+                  <Check className="size-4 text-secondary" />
+                </span>
+                <p className="mt-2 text-xs font-semibold">{t}</p>
+              </div>
+            ))}
+          </div>
+          <div className="rounded-2xl bg-white p-4">
+            <p className="flex items-center justify-between font-semibold">
+              Pengajuan berjalan
+              <span className="rounded-full bg-[#f1eafe] px-2.5 py-0.5 text-xs text-[#7c3aed]">
+                ● Diterima
+              </span>
+            </p>
+            <p className="text-xs text-muted-foreground">PG-2611-0020 · Motor Vixion</p>
+            <div className="mt-3 grid grid-cols-4 gap-1">
+              {[1, 1, 0, 0].map((x, i) => (
+                <span
+                  key={i}
+                  className={cn('h-1.5 rounded-full', x ? 'bg-success' : 'bg-border')}
+                />
+              ))}
+            </div>
+            <p className="mt-3 rounded-xl bg-[#fef3e2] p-3 text-xs">
+              Bawa motor, BPKB & KTP ke kantor sebelum 9 Nov. Sebutkan PG-2611-0020.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-white p-4">
+            <p className="font-semibold">Gadai aktif</p>
+            <p className="mt-2 text-sm font-semibold">Gelang emas 4 gr</p>
+            <p className="text-xs text-muted-foreground">Rp 3.400.000 · JT 8 Nov</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Navbar({ aktif, onPilih }) {
+  const daftar = useRef(null);
+  const [pill, setPill] = useState(null);
+  const [buka, setBuka] = useState(false);
+  const [turun, setTurun] = useState(false);
+
+  // Pill highlight mengikuti posisi menu aktif (diukur ulang saat ukuran layar berubah).
+  useLayoutEffect(() => {
+    const ukur = () => {
+      const el = daftar.current?.querySelector(`[data-id="${aktif}"]`)?.closest('li');
+      if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
+    };
+    ukur();
+    window.addEventListener('resize', ukur);
+    return () => window.removeEventListener('resize', ukur);
+  }, [aktif]);
+
+  useEffect(() => {
+    const cek = () => setTurun(window.scrollY > 12);
+    cek();
+    window.addEventListener('scroll', cek, { passive: true });
+    return () => window.removeEventListener('scroll', cek);
+  }, []);
+
+  const pilih = (id) => {
+    setBuka(false);
+    onPilih(id);
+  };
+
+  return (
+    <header className="fixed inset-x-0 top-0 z-50 px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5">
+      <div
+        className={cn(
+          'mx-auto flex max-w-7xl items-center gap-3 transition duration-500 motion-reduce:transition-none',
+          turun && '-translate-y-1',
+        )}
+      >
+        <nav
+          aria-label="Menu utama"
+          className={cn(
+            'flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-full bg-secondary py-2 pr-2 pl-2.5 text-white transition-shadow duration-500 sm:min-h-16',
+            turun && 'shadow-[0_16px_40px_rgba(14,42,26,0.35)]',
+          )}
+        >
+          <a
+            href="#beranda"
+            onClick={(e) => {
+              e.preventDefault();
+              pilih('beranda');
+            }}
+            className="flex min-w-0 items-center gap-2.5 rounded-full pr-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white p-1.5">
+              <img src={logo} alt="" className="size-full object-contain" />
+            </span>
+            <span className="truncate font-heading text-base font-bold sm:text-lg">
+              KSP Cempaka
+            </span>
+          </a>
+          <ul ref={daftar} className="relative ml-auto hidden items-center lg:flex">
+            {pill && (
+              <li
+                aria-hidden
+                style={{ transform: `translateX(${pill.left}px)`, width: pill.width }}
+                className="absolute top-0 left-0 h-full rounded-full bg-primary shadow-[0_6px_18px_rgba(182,242,74,0.35)] transition-[transform,width] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none"
+              />
+            )}
+            {MENU.map(([id, label]) => (
+              <li key={id} className="relative">
+                <a
+                  href={`#${id}`}
+                  data-id={id}
+                  aria-current={aktif === id ? 'location' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    pilih(id);
+                  }}
+                  className={cn(
+                    'flex min-h-11 items-center rounded-full px-5 text-sm font-medium transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
+                    aktif === id ? 'text-secondary' : 'text-white/80 hover:text-white',
+                  )}
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            aria-label={buka ? 'Tutup menu' : 'Buka menu'}
+            aria-expanded={buka}
+            onClick={() => setBuka(!buka)}
+            className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 lg:hidden"
+          >
+            {buka ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+          </button>
+        </nav>
+        <div className="hidden shrink-0 items-center gap-2 sm:flex">
+          <Link
+            to="/daftar"
+            className="flex min-h-14 items-center rounded-full border border-secondary bg-white px-6 text-sm font-semibold text-secondary transition hover:-translate-y-0.5 sm:min-h-16 sm:px-8"
+          >
+            Daftar
+          </Link>
+          <Link
+            to="/masuk"
+            className="flex min-h-14 items-center rounded-full bg-primary px-6 text-sm font-semibold text-secondary transition hover:-translate-y-0.5 sm:min-h-16 sm:px-8"
+          >
+            Masuk
+          </Link>
+        </div>
+      </div>
+
+      {/* Ponsel/tablet: daftar menu turun di bawah navbar, highlight ikut bagian aktif. */}
+      <div
+        className={cn(
+          'mx-auto mt-2 max-w-7xl origin-top rounded-3xl bg-secondary p-2 shadow-[0_16px_40px_rgba(14,42,26,0.35)] transition duration-300 lg:hidden',
+          buka ? 'scale-y-100 opacity-100' : 'pointer-events-none scale-y-95 opacity-0',
+        )}
+        inert={buka ? undefined : ''}
+      >
+        <ul className="space-y-1">
+          {MENU.map(([id, label]) => (
+            <li key={id}>
+              <a
+                href={`#${id}`}
+                aria-current={aktif === id ? 'location' : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  pilih(id);
+                }}
+                className={cn(
+                  'flex min-h-12 items-center rounded-full px-5 text-sm font-medium transition-colors duration-300',
+                  aktif === id ? 'bg-primary text-secondary' : 'text-white/80',
+                )}
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:hidden">
+          <Link
+            to="/daftar"
+            className="flex min-h-12 items-center justify-center rounded-full bg-white text-sm font-semibold text-secondary"
+          >
+            Daftar
+          </Link>
+          <Link
+            to="/masuk"
+            className="flex min-h-12 items-center justify-center rounded-full bg-primary text-sm font-semibold text-secondary"
+          >
+            Masuk
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Hero({ k }) {
+  return (
+    <section
+      id="beranda"
+      className="relative overflow-hidden rounded-b-[40px] bg-white px-4 pt-28 sm:px-6 lg:rounded-b-[64px] lg:pt-36"
+    >
+      <div className="mx-auto max-w-7xl">
+        <Muncul
+          as="h1"
+          className="text-center text-[34px] leading-tight font-bold tracking-tight text-foreground sm:text-5xl lg:text-[64px] lg:leading-[1.1]"
+        >
+          <Sparkle
+            className="mr-2 inline size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none lg:size-14"
+            aria-hidden
+          />
+          Butuh Dana Cepat?
+          <br />
+          Gadai Barangmu, <Sorot gelap>Tanpa Ribet</Sorot>
+        </Muncul>
+
+        <div className="relative mt-8 grid items-center gap-8 lg:mt-4 lg:grid-cols-[1fr_600px_1fr]">
+          <Muncul jeda={150} className="order-2 text-center lg:order-1 lg:text-left">
+            <p className="text-base text-muted-foreground lg:max-w-75">
+              Ajukan dari HP, cek perkiraan pinjaman sebelum ke kantor, dan pantau jatuh tempo tanpa
+              takut lupa. Bunga cuma {angka(k, 'bunga_persen')}% per bulan, tanpa biaya admin &
+              denda.
+            </p>
+            <button
+              type="button"
+              onClick={() => gulirKe('cara-kerja')}
+              className="mt-5 min-h-11 rounded-full border border-border px-6 text-sm font-semibold text-success transition hover:-translate-y-0.5 hover:border-success"
+            >
+              Lihat Cara Kerja
+            </button>
+          </Muncul>
+
+          <div className="relative order-1 mx-auto w-full max-w-150 lg:order-2">
+            <Cincin className="absolute inset-x-[2%] top-[14%] aspect-square text-success/30" />
+            <div
+              aria-hidden
+              className="absolute inset-x-[8%] top-[20%] aspect-square rounded-full bg-[#e7f6ec]"
+            />
+            <div className="relative mx-auto -mb-1 w-[88%] max-w-120">
+              <img
+                src={heroOrang}
+                alt="Anggota koperasi menunjukkan aplikasi KSP Cempaka di HP"
+                className="w-full"
+              />
+              {/* Layar HP digambar ulang (HTML) di atas layar hijau foto supaya tetap tajam. */}
+              <div
+                aria-hidden
+                className="absolute top-[27.2%] left-[14.6%] h-[23.9%] w-[15.2%] overflow-hidden rounded-[16%/7.5%] bg-white"
+              >
+                <LayarHp />
+              </div>
+            </div>
+            <KartuMelayang
+              ikon={Check}
+              judul="Pengajuan diterima"
+              sub={`Bawa barang dalam ${angka(k, 'batas_kedatangan_hari')} hari`}
+              className="absolute bottom-[22%] hidden sm:left-0 sm:flex lg:left-[-28%]"
+            />
+            <KartuMelayang
+              ikon={Bell}
+              judul="Pengingat jatuh tempo"
+              sub="Diingatkan sebelum jatuh tempo"
+              jeda={1500}
+              className="absolute top-[64%] hidden sm:right-0 sm:flex lg:right-[-24%]"
+            />
+          </div>
+
+          <Muncul jeda={300} className="order-3 text-center lg:text-right">
+            <p aria-hidden className="mb-2 flex justify-center gap-1.5 lg:justify-end">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <span
+                  key={i}
+                  className={cn('size-2.5 rounded-full', i < 4 ? 'bg-[#99ff00]' : 'bg-success')}
+                />
+              ))}
+            </p>
+            <p className="font-heading text-5xl font-bold text-foreground">
+              s.d. {angka(k, 'persen_maks_tertinggi')}%
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              dana cair dari nilai taksiran barang
+            </p>
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#f2ffe0] px-3 py-1 text-xs font-semibold text-secondary">
+              <Check className="size-3.5 text-success" aria-hidden /> Rp0 biaya admin & denda
+            </p>
+          </Muncul>
+
+          <div className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 gap-2 rounded-full bg-secondary p-2 shadow-xl lg:flex">
+            <Link
+              to="/masuk"
+              className="flex min-h-12 items-center rounded-full bg-primary px-6 text-sm font-semibold whitespace-nowrap text-secondary transition hover:-translate-y-0.5"
+            >
+              Ajukan Gadai Sekarang
+            </Link>
+            <Link
+              to={CEK}
+              className="flex min-h-12 items-center rounded-full border border-white/20 px-6 text-sm font-semibold whitespace-nowrap text-white transition hover:-translate-y-0.5"
+            >
+              Cek Estimasi Barang
+            </Link>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 pb-10 sm:flex-row sm:justify-center lg:hidden">
+          <Link
+            to="/masuk"
+            className="flex min-h-12 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-secondary"
+          >
+            Ajukan Gadai Sekarang
+          </Link>
+          <Link
+            to={CEK}
+            className="flex min-h-12 items-center justify-center rounded-full bg-secondary px-6 text-sm font-semibold text-white"
+          >
+            Cek Estimasi Barang
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Statistik({ k }) {
+  const isi = [
+    [`${angka(k, 'bunga_persen')}`, '%', 'bunga per bulan'],
+    ['Rp', '0', 'biaya admin & denda'],
+    [`${angka(k, 'persen_maks_tertinggi')}`, '%', 'maks. pinjaman dari taksiran'],
+    [`${angka(k, 'jumlah_jenis')}`, ' jenis', 'barang bisa digadaikan'],
+  ];
+  return (
+    <Muncul className="mx-auto mt-10 grid max-w-7xl grid-cols-2 gap-y-6 rounded-[28px] border border-white/10 px-4 py-6 md:grid-cols-4 lg:mt-14">
+      {isi.map(([a, b, ket]) => (
+        <div key={ket} className="text-center">
+          <p className="font-heading text-3xl font-bold text-white lg:text-4xl">
+            {a}
+            <span className="text-[#99ff00]">{b}</span>
+          </p>
+          <p className="mt-1 text-xs text-white/70 sm:text-sm">{ket}</p>
+        </div>
+      ))}
+    </Muncul>
+  );
+}
+
+function Tentang({ k }) {
+  return (
+    <div className="mx-auto mt-16 max-w-300 lg:mt-24">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
+        <Muncul as="h2" className="text-3xl leading-tight font-bold text-white lg:text-[40px]">
+          Pinjaman Cepat,
+          <br />
+          Biaya Jelas dari Awal
+        </Muncul>
+        <Muncul as="p" jeda={150} className="text-sm leading-relaxed text-white/75 lg:text-base">
+          Tidak ada biaya tersembunyi. Sebelum mengajukan, Anda sudah tahu kisaran pinjaman dan
+          bunga per bulannya. Setelah dana cair, tagihan, jatuh tempo, dan kuitansi tercatat rapi di
+          akun Anda.
+        </Muncul>
+      </div>
+
+      <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_380px]">
+        <Muncul className="flex flex-col rounded-4xl bg-[#0b5d2a] p-6 sm:p-10">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm text-white/75">
+                Contoh perkiraan pinjaman · Asus VivoBook 14 (2023)
+              </p>
+              <p className="mt-1 font-heading text-4xl font-bold text-[#99ff00] sm:text-5xl">
+                Rp3,7 – 4,2 juta
+              </p>
+            </div>
+            <span className="flex size-14 shrink-0 animate-melayang items-center justify-center rounded-full bg-[#99ff00] motion-reduce:animate-none">
+              <Wallet className="size-6 text-secondary" aria-hidden />
+            </span>
+          </div>
+          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            {[
+              ['Bunga per bulan', `${angka(k, 'bunga_persen')}% dari pinjaman`],
+              ['Biaya admin', 'Rp0'],
+              ['Masa gadai', `${angka(k, 'masa_gadai_bulan')} bulan`],
+            ].map(([a, b]) => (
+              <div key={a} className="rounded-2xl bg-white/10 px-5 py-4">
+                <p className="text-xs text-white/70">{a}</p>
+                <p className="mt-1 font-heading text-lg font-bold text-white">{b}</p>
+              </div>
+            ))}
+          </div>
+          <Link
+            to={CEK}
+            className="mt-8 flex min-h-12 items-center gap-2 rounded-2xl bg-[#99ff00] px-6 text-xs font-bold tracking-wider text-secondary uppercase transition hover:-translate-y-0.5"
+          >
+            <Check className="size-4" aria-hidden /> Cek gratis sebelum datang ke kantor
+          </Link>
+        </Muncul>
+        <Muncul jeda={150} className="flex flex-col rounded-4xl bg-primary p-6 sm:p-9">
+          <img
+            src={pengingat}
+            alt=""
+            className="w-55 max-w-full animate-melayang motion-reduce:animate-none"
+          />
+          <h3 className="mt-4 text-2xl leading-tight font-bold text-secondary">
+            Telat bayar? Barang tidak langsung dilelang
+          </h3>
+          <p className="mt-3 text-sm text-secondary/80">
+            Anda diingatkan sebelum jatuh tempo. Barang baru bisa dilelang jika{' '}
+            {angka(k, 'batas_lelang_bulan')} kali jatuh tempo terlewat.
+          </p>
+        </Muncul>
+      </div>
+
+      <Muncul className="relative mt-6 overflow-hidden rounded-4xl bg-[#0b5d2a]">
+        <img
+          src={fotoKantor}
+          alt="Pengurus koperasi memeriksa barang anggota di kantor"
+          className="h-60 w-full object-cover sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[60%]"
+        />
+        <div
+          aria-hidden
+          className="absolute inset-y-0 left-[38%] hidden w-[22%] bg-linear-to-r from-[#0b5d2a] to-transparent lg:block"
+        />
+        <div className="relative p-6 sm:p-10 lg:w-[42%] lg:py-16">
+          <span className="inline-block rounded-full bg-[#99ff00] px-3 py-1 text-xs font-bold tracking-wider text-secondary uppercase">
+            Dilayani langsung
+          </span>
+          <h3 className="mt-4 text-3xl leading-tight font-bold text-white">
+            Barang Anda diperiksa langsung oleh pengurus
+          </h3>
+          <p className="mt-3 text-sm text-white/75">
+            Datang ke kantor koperasi cukup sekali — saat membawa barang. Selebihnya, pantau dari
+            HP.
+          </p>
+        </div>
+      </Muncul>
+    </div>
+  );
+}
+
+function Barang({ k }) {
+  return (
+    <section id="barang" className="mx-auto max-w-300 scroll-mt-28 pt-20 lg:pt-28">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
+        <Muncul as="h2" className="text-3xl leading-tight font-bold text-white lg:text-[40px]">
+          Barang Apa Saja
+          <br />
+          yang <Sorot gelap>Bisa Digadai?</Sorot>
+        </Muncul>
+        <Muncul jeda={150} className="lg:text-right">
+          <p className="text-sm leading-relaxed text-white/75 lg:ml-auto lg:max-w-105 lg:text-left lg:text-base">
+            Barang elektronik, kendaraan, sampai perhiasan emas. Cek dulu kisaran pinjamannya
+            berdasarkan merek, model, dan tahun — gratis.
+          </p>
+          <Link
+            to={CEK}
+            className="mt-5 inline-flex min-h-11 items-center rounded-full bg-primary px-6 text-sm font-semibold text-secondary transition hover:-translate-y-0.5"
+          >
+            Cek Estimasi Barang
+          </Link>
+        </Muncul>
+      </div>
+      <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+        {BARANG.map(([nama, gambar], i) => (
+          <Muncul as="li" key={nama} jeda={i * 60}>
+            <Link
+              to={CEK}
+              className="group flex h-full min-h-44 flex-col rounded-3xl border border-white/10 bg-[#1c3727] p-5 transition duration-300 hover:-translate-y-1.5 hover:border-primary/60 hover:shadow-[0_16px_32px_rgba(0,0,0,0.25)]"
+            >
+              <span className="flex items-start justify-between">
+                <img
+                  src={gambar}
+                  alt=""
+                  className="h-16 w-18 object-contain transition duration-300 group-hover:scale-110 group-hover:-rotate-3"
+                />
+                <ChevronRight
+                  className="size-5 text-white transition group-hover:translate-x-1"
+                  aria-hidden
+                />
+              </span>
+              <span className="mt-auto pt-4">
+                <span className="block font-heading text-lg leading-tight font-bold text-white">
+                  {nama}
+                </span>
+                <span className="mt-1 block text-xs text-white/60">Lihat kisaran pinjaman</span>
+              </span>
+            </Link>
+          </Muncul>
+        ))}
+        <Muncul as="li" jeda={540}>
+          <Link
+            to="/anggota/asisten"
+            className="flex h-full min-h-44 flex-col rounded-3xl bg-[#99ff00] p-5 transition duration-300 hover:-translate-y-1.5"
+          >
+            <span className="flex size-10 items-center justify-center rounded-full bg-secondary">
+              <MessageSquareText className="size-4 text-[#99ff00]" aria-hidden />
+            </span>
+            <span className="mt-auto pt-4">
+              <span className="block font-heading text-lg font-bold text-secondary">
+                Barang lain?
+              </span>
+              <span className="mt-1 block text-xs text-secondary/80">Tanya asisten virtual</span>
+            </span>
+          </Link>
+        </Muncul>
+      </ul>
+      <p className="mt-6 text-xs text-white/55">
+        Pinjaman maks. berbeda per jenis barang, s.d. {angka(k, 'persen_maks_tertinggi')}% dari
+        nilai taksiran. Angka di aplikasi adalah perkiraan; nilai akhir ditentukan setelah barang
+        diperiksa di kantor.
+      </p>
+    </section>
+  );
+}
+
+const OBROLAN = [
+  ['saya', 'Barang apa saja yang bisa digadai?'],
+  [
+    'asisten',
+    'Laptop, smartphone, motor, sepeda, perhiasan emas, sampai kulkas & AC. Cek kisaran pinjamannya di menu Cek Barang & Estimasi.',
+  ],
+  ['saya', 'Oke, saya cek dulu!'],
+];
+
+function Layanan() {
+  const layanan = [
+    ['Ajukan Gadai dari HP', '/masuk'],
+    ['Cek Estimasi Pinjaman, Gratis', CEK],
+    ['Bayar Bunga via Transfer', '/masuk'],
+    ['Tebus Kapan Saja + Kuitansi Digital', '/masuk'],
+  ];
+  return (
+    <section
+      id="layanan"
+      className="mx-auto mt-20 max-w-7xl scroll-mt-28 rounded-[40px] border border-white/10 bg-white/4 p-5 sm:p-10 lg:mt-28 lg:p-14"
+    >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)_230px]">
+        <Muncul>
+          <h2 className="text-3xl font-bold text-white lg:text-[40px]">
+            Layanan <Sorot gelap>Kami</Sorot>
+          </h2>
+          <p className="mt-4 text-sm text-white/75">
+            Dari pengajuan sampai barang kembali ke tangan Anda — semuanya bisa dipantau dari HP.
+          </p>
+          <ol className="mt-6 space-y-3">
+            {layanan.map(([teks, ke], i) => (
+              <li key={teks}>
+                <Link
+                  to={ke}
+                  className="group flex min-h-14 items-center gap-4 rounded-full border border-white/15 px-6 text-sm font-semibold text-white transition hover:border-primary/60 hover:bg-white/5"
+                >
+                  <span className="font-heading text-[#99ff00]">0{i + 1}</span>
+                  <span className="min-w-0 flex-1">{teks}</span>
+                  <ChevronRight
+                    className="size-5 shrink-0 transition group-hover:translate-x-1"
+                    aria-hidden
+                  />
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </Muncul>
+
+        <Muncul jeda={150} className="rounded-4xl bg-white p-5 sm:p-7">
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 items-center justify-center rounded-full bg-[#e7f6ec]">
+              <MessageSquareText className="size-5 text-success" aria-hidden />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-foreground">Asisten Cempaka</span>
+              <span className="flex items-center gap-1.5 text-xs text-success">
+                <span className="size-2 rounded-full bg-success" /> Online · balas otomatis
+              </span>
+            </span>
+          </div>
+          <ul className="mt-5 space-y-3 text-sm">
+            {OBROLAN.map(([dari, teks], i) => (
+              <Muncul
+                as="li"
+                key={teks}
+                jeda={400 + i * 600}
+                className={cn('flex', dari === 'saya' ? 'justify-end' : 'justify-start')}
+              >
+                <span
+                  className={cn(
+                    'max-w-[85%] rounded-2xl px-4 py-3',
+                    dari === 'saya' ? 'bg-secondary text-white' : 'bg-muted text-foreground',
+                  )}
+                >
+                  {teks}
+                </span>
+              </Muncul>
+            ))}
+          </ul>
+        </Muncul>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <Muncul jeda={300}>
+            <button
+              type="button"
+              onClick={() => gulirKe('cara-kerja')}
+              className="group flex h-full min-h-44 w-full flex-col rounded-[28px] bg-white/10 p-6 text-left transition hover:-translate-y-1"
+            >
+              <span className="text-sm text-white/70">Penasaran alur gadainya?</span>
+              <span className="mt-auto flex items-end justify-between gap-3 pt-6">
+                <span className="font-heading text-lg leading-tight font-bold text-white">
+                  Lihat cara kerjanya
+                </span>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white transition group-hover:translate-x-1">
+                  <ChevronRight className="size-5 text-secondary" aria-hidden />
+                </span>
+              </span>
+            </button>
+          </Muncul>
+          <Muncul jeda={450}>
+            <Link
+              to={CEK}
+              className="group flex h-full min-h-44 flex-col rounded-[28px] bg-[#99ff00] p-6 transition hover:-translate-y-1"
+            >
+              <span className="text-sm text-secondary/80">
+                Ingin tahu berapa nilai barang Anda?
+              </span>
+              <span className="mt-auto flex items-end justify-between gap-3 pt-6">
+                <span className="font-heading text-lg leading-tight font-bold text-secondary">
+                  Cek estimasi sekarang
+                </span>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white transition group-hover:translate-x-1">
+                  <ChevronRight className="size-5 text-secondary" aria-hidden />
+                </span>
+              </span>
+            </Link>
+          </Muncul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Tagline() {
+  return (
+    <Muncul className="mx-auto mt-20 max-w-7xl text-center lg:mt-28">
+      <p className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-heading text-5xl font-bold text-white sm:text-6xl lg:text-[88px]">
+        Cepat
+        <Sparkle
+          className="size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none"
+          aria-hidden
+        />
+        Akurat
+        <Sparkle
+          className="size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none"
+          aria-hidden
+        />
+        Transparan
+      </p>
+      <div aria-hidden className="mt-8 flex items-center gap-4">
+        <span className="h-px flex-1 bg-white/15" />
+        <Sparkle className="size-4 fill-white text-white" />
+        <span className="h-px flex-1 bg-white/15" />
+      </div>
+    </Muncul>
+  );
+}
+
+function CaraKerja({ k }) {
+  const langkah = [
+    [
+      langkah1,
+      'Daftar & ajukan dari HP',
+      'Daftar sekali pakai KTP (verifikasi biasanya 1 hari kerja), lalu ajukan barang beserta fotonya.',
+    ],
+    [
+      langkah2,
+      'Ditinjau pengurus',
+      'Anda dapat notifikasi saat pengajuan diterima — tanpa perlu bolak-balik ke kantor.',
+    ],
+    [
+      langkah3,
+      'Bawa barang ke kantor',
+      `Paling lambat ${angka(k, 'batas_kedatangan_hari')} hari setelah diterima. Barang diperiksa langsung di tempat.`,
+    ],
+    [
+      langkah4,
+      'Dana cair',
+      `Transaksi langsung tercatat. Tebus kapan saja dalam masa gadai ${angka(k, 'masa_gadai_bulan')} bulan.`,
+    ],
+  ];
+  return (
+    <section
+      id="cara-kerja"
+      className="mx-auto mt-16 max-w-7xl scroll-mt-28 rounded-[40px] border border-white/10 bg-white/4 p-5 sm:p-10 lg:p-14"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Muncul as="h2" className="text-3xl font-bold text-white lg:text-[40px]">
+          Cara <Sorot gelap>Kerjanya</Sorot>
+        </Muncul>
+        <span className="inline-flex min-h-11 items-center gap-3 rounded-full bg-white px-5 text-xs font-semibold text-secondary">
+          4 langkah, tanpa antre lama
+          <span className="flex size-7 items-center justify-center rounded-full bg-[#99ff00]">
+            <Check className="size-4" aria-hidden />
+          </span>
+        </span>
+      </div>
+      <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {langkah.map(([gambar, judul, isi], i) => (
+          <Muncul
+            as="li"
+            key={judul}
+            jeda={i * 120}
+            className="group rounded-[28px] bg-white p-6 transition duration-300 hover:-translate-y-1.5"
+          >
+            <div className="flex items-start justify-between">
+              <img
+                src={gambar}
+                alt=""
+                className="size-24 object-contain transition duration-300 group-hover:scale-105"
+              />
+              <span className="rounded-full bg-secondary px-3 py-1 font-heading text-xs font-bold text-[#99ff00]">
+                0{i + 1}
+              </span>
+            </div>
+            <h3 className="mt-4 text-lg font-bold text-foreground">{judul}</h3>
+            <p className="mt-2 text-sm text-muted-foreground">{isi}</p>
+          </Muncul>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Pita({ k }) {
+  const isi = [
+    'Tanpa Biaya Admin',
+    `Bunga ${angka(k, 'bunga_persen')}% per Bulan`,
+    'Cek Estimasi Gratis',
+    'Pengingat Jatuh Tempo',
+    'Bayar via Transfer',
+    'Kuitansi Digital',
+  ];
+  const baris = (terang) =>
+    [0, 1].map((salinan) => (
+      <span
+        key={salinan}
+        aria-hidden={salinan === 1 || !terang}
+        className="flex shrink-0 items-center"
+      >
+        {isi.map((t) => (
+          <span key={t} className="flex items-center gap-8 pr-8 whitespace-nowrap">
+            {t}
+            <Sparkle className="size-4" aria-hidden />
+          </span>
+        ))}
+      </span>
+    ));
+  return (
+    <div className="relative my-20 overflow-hidden py-10 lg:my-28">
+      <div className="-rotate-2 bg-[#99ff00] py-3 font-heading text-lg font-bold text-secondary sm:text-xl">
+        <div className="flex w-max animate-berjalan motion-reduce:animate-none">{baris(true)}</div>
+      </div>
+      <div
+        aria-hidden
+        className="mt-1 rotate-1 bg-white/5 py-3 font-heading text-lg font-bold text-white/30 sm:text-xl"
+      >
+        <div className="flex w-max animate-berjalan [animation-direction:reverse] motion-reduce:animate-none">
+          {baris(false)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Ajakan() {
+  return (
+    <section className="mx-auto grid max-w-300 items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
+      <Muncul className="text-center lg:text-left">
+        <h2 className="text-4xl leading-tight font-bold text-white lg:text-5xl xl:whitespace-nowrap">
+          Ubah Barangmu Jadi Dana
+        </h2>
+        <p className="mt-4 text-sm text-white/75 lg:max-w-115 lg:text-base">
+          Daftar sekali pakai KTP, cek perkiraan pinjamannya, lalu ajukan dari HP. Tanpa biaya
+          admin, tanpa denda.
+        </p>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
+          <Link
+            to="/masuk"
+            className="flex min-h-12 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-secondary transition hover:-translate-y-0.5"
+          >
+            Ajukan Gadai Sekarang
+          </Link>
+          <Link
+            to="/daftar"
+            className="flex min-h-12 items-center justify-center rounded-full border border-white/30 px-6 text-sm font-semibold text-white transition hover:-translate-y-0.5"
+          >
+            Daftar dengan KTP
+          </Link>
+        </div>
+      </Muncul>
+      <Muncul jeda={150} className="relative mx-auto w-full max-w-140">
+        <Cincin className="absolute top-[4%] left-1/2 aspect-square -translate-x-1/2 sm:right-0 sm:left-auto sm:translate-x-0 w-[78%] max-w-110 text-primary/40" />
+        <div
+          aria-hidden
+          className="absolute top-[10%] left-1/2 aspect-square -translate-x-1/2 sm:right-[5%] sm:left-auto sm:translate-x-0 w-[68%] max-w-96 rounded-full bg-[#0b5d2a]"
+        />
+        <div className="relative mx-auto w-[70%] max-w-97 sm:mr-0">
+          <img src={ctaOrang} alt="Anggota koperasi tersenyum memegang HP" className="w-full" />
+          <div
+            aria-hidden
+            className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-secondary to-transparent"
+          />
+        </div>
+        <div className="relative mt-4 space-y-2.5 sm:absolute sm:top-[34%] sm:left-0 sm:mt-0 sm:w-[64%] sm:max-w-82">
+          <KartuMelayang
+            ikon={Check}
+            judul="Pengajuan diterima"
+            sub="PG-2611-0020 · Motor Vixion · baru saja"
+            className="py-2.5"
+          />
+          <KartuMelayang
+            ikon={Bell}
+            judul="Jatuh tempo 5 hari lagi"
+            sub="Bayar bunga sebelum 5 Des 2026"
+            jeda={800}
+            className="py-2.5"
+            warnaIkon="bg-[#fef3e2] text-warning"
+          />
+          <KartuMelayang
+            ikon={FileText}
+            judul="Kuitansi tersimpan"
+            sub="Pembayaran bunga Rp 258.000"
+            jeda={1600}
+            className="py-2.5"
+            warnaIkon="bg-[#f2ffe0] text-success"
+          />
+        </div>
+      </Muncul>
+    </section>
+  );
+}
+
+function Kaki() {
+  const kolom = [
+    [
+      'Layanan',
+      [
+        ['Pengajuan Gadai', '/anggota/ajukan'],
+        ['Cek Estimasi Barang', CEK],
+        ['Pembayaran Bunga', '/anggota/gadai'],
+        ['Penebusan Barang', '/anggota/gadai'],
+      ],
+    ],
+    [
+      'Akun',
+      [
+        ['Masuk Anggota', '/masuk'],
+        ['Daftar dengan KTP', '/daftar'],
+        ['Asisten Virtual', '/anggota/asisten'],
+      ],
+    ],
+  ];
+  return (
+    <footer
+      id="kontak"
+      className="mx-auto mt-20 max-w-340 scroll-mt-28 rounded-[40px] bg-primary p-6 text-secondary sm:p-10 lg:mt-28 lg:p-16"
+    >
+      <div className="grid gap-10 lg:grid-cols-[1fr_auto]">
+        <Muncul>
+          <div className="flex items-center gap-3">
+            <span className="flex size-12 items-center justify-center rounded-full bg-white p-2">
+              <img src={logo} alt="" className="size-full object-contain" />
+            </span>
+            <span>
+              <span className="block font-heading text-2xl font-bold">KSP Cempaka</span>
+              <span className="block text-sm font-semibold text-success">Charta Sejahtera</span>
+            </span>
+          </div>
+          <p className="mt-5 max-w-85 text-sm">
+            Platform pencatatan dan pemantauan transaksi gadai yang terpusat untuk pelayanan
+            koperasi yang lebih cepat, akurat, dan transparan.
+          </p>
+        </Muncul>
+        <div className="grid gap-8 sm:grid-cols-3 lg:gap-14">
+          {kolom.map(([judul, isi]) => (
+            <Muncul key={judul}>
+              <h3 className="text-xs font-bold tracking-wider uppercase">{judul}</h3>
+              <ul className="mt-3 space-y-1">
+                {isi.map(([teks, ke]) => (
+                  <li key={teks}>
+                    <Link
+                      to={ke}
+                      className="inline-flex min-h-8 items-center text-sm hover:underline"
+                    >
+                      {teks}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Muncul>
+          ))}
+          <Muncul>
+            <h3 className="text-xs font-bold tracking-wider uppercase">Kontak</h3>
+            {/* Nomor WhatsApp & email belum ada datanya dari koperasi. */}
+            <address className="mt-3 max-w-55 space-y-2 text-sm not-italic">
+              <p>{ALAMAT_KANTOR}</p>
+              <p>{JAM_KANTOR}</p>
+            </address>
+          </Muncul>
+        </div>
+      </div>
+      <p className="mt-10 border-t border-secondary/15 pt-6 text-xs">
+        © {TAHUN} KSP Cempaka Charta Sejahtera. Seluruh hak dilindungi.
+      </p>
+    </footer>
+  );
+}
+
+export function LandingPage() {
+  const [k, setK] = useState(null);
+  const [aktif, setAktif] = useState('beranda');
+
+  useEffect(() => {
+    document.title = 'KSP Cempaka · Gadai Tanpa Ribet';
+    ambilKetentuan().then(setK, () => {});
+  }, []);
+
+  // Scroll spy: bagian terakhir yang atasnya sudah melewati 45% layar; di dasar halaman = Kontak.
+  // Saat gulir karena klik menu, highlight dikunci ke tujuan sampai guliran berhenti.
+  const kunci = useRef(null);
+  useEffect(() => {
+    let jeda;
+    const cek = () => {
+      clearTimeout(jeda);
+      jeda = setTimeout(() => (kunci.current = null), 150);
+      if (kunci.current) return;
+      const dasar =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const lewat = MENU.filter(([id]) => {
+        const el = document.getElementById(id);
+        return el && el.getBoundingClientRect().top <= window.innerHeight * 0.45;
+      });
+      setAktif(dasar ? MENU.at(-1)[0] : (lewat.at(-1)?.[0] ?? MENU[0][0]));
+    };
+    window.addEventListener('scroll', cek, { passive: true });
+    return () => {
+      clearTimeout(jeda);
+      window.removeEventListener('scroll', cek);
+    };
+  }, []);
+
+  const pilih = (id) => {
+    kunci.current = id;
+    setAktif(id);
+    gulirKe(id);
+  };
+
+  return (
+    <div className="min-h-dvh overflow-x-clip bg-secondary">
+      <a
+        href="#isi"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded-full focus:bg-white focus:px-4 focus:py-2"
+      >
+        Lewati ke isi
+      </a>
+      <Navbar aktif={aktif} onPilih={pilih} />
+      <main id="isi">
+        <Hero k={k} />
+        <div className="px-4 sm:px-6 lg:px-10">
+          <Statistik k={k} />
+          <Tentang k={k} />
+          <Barang k={k} />
+          <Layanan />
+          <Tagline />
+          <CaraKerja k={k} />
+        </div>
+        <Pita k={k} />
+        <div className="px-4 pb-6 sm:px-6 lg:px-10 lg:pb-10">
+          <Ajakan />
+          <Kaki />
+        </div>
+      </main>
+    </div>
+  );
+}
