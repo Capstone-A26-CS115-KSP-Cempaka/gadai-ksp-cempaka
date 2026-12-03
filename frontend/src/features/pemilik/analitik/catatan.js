@@ -97,10 +97,12 @@ export const catatan = {
     if (!d.kecamatan.length)
       return `Belum ada kecamatan dengan minimal ${d.minimal_anggota} anggota`;
     if (!urut.length || !urut[0].persen_dilelang) return 'Belum ada gadai yang berakhir lelang';
-    const nama = urut
-      .slice(0, 2)
-      .map((k) => k.kecamatan)
-      .join(' dan ');
-    return `Periksa taksiran di ${nama} (lelang tertinggi)`;
+    // Lebih dari dua di atas rata-rata: sebut dua tertinggi, sisanya cukup jumlahnya.
+    const rata = d.rata_dilelang_persen;
+    const diAtas = rata == null ? 0 : urut.filter((k) => k.persen_dilelang > rata).length;
+    const [a, b] = urut.map((k) => k.kecamatan);
+    if (diAtas > 2)
+      return `Periksa taksiran di ${a}, ${b}, dan ${diAtas - 2} kecamatan lain di atas rata-rata`;
+    return `Periksa taksiran di ${b ? `${a} dan ${b}` : a} (lelang tertinggi)`;
   },
 };

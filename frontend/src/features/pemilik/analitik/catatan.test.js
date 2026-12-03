@@ -70,3 +70,30 @@ test('barang masuk', () => {
     'Belum ada barang masuk pada periode ini',
   );
 });
+
+test('wilayah: dua tertinggi, sisanya di atas rata-rata cukup jumlahnya', () => {
+  const kec = (kecamatan, persen_dilelang) => ({ kecamatan, persen_dilelang });
+  const d = {
+    minimal_anggota: 10,
+    rata_dilelang_persen: 6.97,
+    kecamatan: [
+      kec('Mejayan', 6.88),
+      kec('Wonoasri', 7.09),
+      kec('Pilangkenceng', 8.92),
+      kec('Saradan', 8.36),
+      kec('Gemarang', 3.42),
+    ],
+  };
+  assert.equal(
+    catatan.wilayah(d),
+    'Periksa taksiran di Pilangkenceng, Saradan, dan 1 kecamatan lain di atas rata-rata',
+  );
+  assert.equal(
+    catatan.wilayah({ ...d, rata_dilelang_persen: 7.5 }),
+    'Periksa taksiran di Pilangkenceng dan Saradan (lelang tertinggi)',
+  );
+  assert.equal(
+    catatan.wilayah({ ...d, kecamatan: [kec('Kare', 6.37)] }),
+    'Periksa taksiran di Kare (lelang tertinggi)',
+  );
+});
