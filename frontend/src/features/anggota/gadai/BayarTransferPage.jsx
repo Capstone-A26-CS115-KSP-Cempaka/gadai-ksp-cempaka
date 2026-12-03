@@ -261,8 +261,8 @@ function LangkahTransfer({ g, t, rekening, rekId, onRekening, onKembali, onLanju
 function LangkahUnggah({ g, t, rekening, onKembali, onTerkirim }) {
   const [gambar, setGambar] = useState(null);
   const [galatGambar, setGalatGambar] = useState(null);
-  const [catatanBuka, setCatatanBuka] = useState(false);
-  const [catatan, setCatatan] = useState('');
+  const [detailBuka, setDetailBuka] = useState(false);
+  const [isian, setIsian] = useState({ nama_pengirim: '', no_referensi: '', catatan: '' });
   const [galat, setGalat] = useState(null);
   const [proses, setProses] = useState(false);
 
@@ -289,7 +289,7 @@ function LangkahUnggah({ g, t, rekening, onKembali, onTerkirim }) {
     fd.append('rekening_tujuan_id', rekening.id);
     fd.append('nominal_transfer', t.nominal);
     fd.append('tanggal_transfer', t.tanggal);
-    fd.append('catatan', catatan.trim());
+    for (const [k, v] of Object.entries(isian)) fd.append(k, v.trim());
     fd.append('gambar', gambar);
     setProses(true);
     setGalat(null);
@@ -378,23 +378,33 @@ function LangkahUnggah({ g, t, rekening, onKembali, onTerkirim }) {
               </li>
             ))}
           </ul>
-          {catatanBuka ? (
-            <Input
-              aria-label="Catatan (opsional)"
-              className="mt-4"
-              maxLength={200}
-              placeholder="Catatan untuk Pengurus, tanpa nomor rekening Anda"
-              value={catatan}
-              onChange={(e) => setCatatan(e.target.value)}
-              autoFocus
-            />
+          {detailBuka ? (
+            <div className="mt-4 space-y-3">
+              {[
+                ['nama_pengirim', 'Nama pengirim', 100, 'Sesuai bukti transfer'],
+                ['no_referensi', 'No. referensi', 40, 'Ada di bukti transfer'],
+                ['catatan', 'Catatan', 200, 'Catatan untuk Pengurus, tanpa nomor rekening Anda'],
+              ].map(([k, label, maks, contoh], i) => (
+                <label key={k} className="block">
+                  <span className="text-xs text-muted-foreground">{label} (opsional)</span>
+                  <Input
+                    className="mt-1"
+                    maxLength={maks}
+                    placeholder={contoh}
+                    value={isian[k]}
+                    onChange={(e) => setIsian((s) => ({ ...s, [k]: e.target.value }))}
+                    autoFocus={i === 0}
+                  />
+                </label>
+              ))}
+            </div>
           ) : (
             <button
               type="button"
-              onClick={() => setCatatanBuka(true)}
+              onClick={() => setDetailBuka(true)}
               className="mt-2 min-h-11 text-xs font-semibold text-success hover:underline"
             >
-              + Tambah catatan (opsional)
+              + Tambah detail transfer atau catatan (opsional)
             </button>
           )}
         </div>

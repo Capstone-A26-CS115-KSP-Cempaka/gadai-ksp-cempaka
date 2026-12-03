@@ -47,13 +47,16 @@ export function RiwayatBukti({ bukti }) {
           <p className="text-xs text-muted-foreground">
             {formatTanggal(b.tanggal_transfer)}, {keterangan(b)}, {formatRupiah(b.nominal_transfer)}
           </p>
+          {b.sumber === 'loket' && <p className="text-xs">Dicatat di kantor</p>}
           {b.status === 'ditolak' && b.alasan_tolak && (
             <p className="text-xs wrap-break-word text-destructive">Alasan: {b.alasan_tolak}</p>
           )}
           {b.kode_kuitansi && <p className="text-xs">Kuitansi {b.kode_kuitansi}</p>}
           {b.pembayaran_dibatalkan && (
             <p className="text-xs text-destructive">
-              Pembayaran dari bukti ini dibatalkan pengurus. Lihat alasannya di riwayat pembayaran.
+              {b.jenis === 'tebus'
+                ? 'Penebusan dari bukti ini dibatalkan pengurus. Gadai aktif kembali.'
+                : 'Pembayaran dari bukti ini dibatalkan pengurus. Lihat alasannya di riwayat pembayaran.'}
             </p>
           )}
           <GambarBukti id={b.id} kode={b.kode} />
