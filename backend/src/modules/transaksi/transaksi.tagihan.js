@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import { bulanBerjalan, tambahBulan } from '../../utils/hitung.js';
+import { biayaTebus, bungaBulanan, tambahBulan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
 import { daftarPemantauan } from '../pemantauan/pemantauan.service.js';
@@ -31,13 +31,21 @@ export function barisTagihan(t, hari, batasLelang) {
   const lelang = t.penanda === 'siap_lelang' || t.penanda === 'mendekati_lelang';
   const dari = t.bulan_terbayar + 1;
   const bulan = Math.max(1, t.bulan_tertunggak);
-  // BR-05 (sama dengan biayaTebus): pokok + bunga semua bulan berjalan yang belum dibayar.
-  const belumDibayar = Math.max(0, bulanBerjalan(tanggalGadai, hari) - t.bulan_terbayar);
+  // Rumus yang sama dengan simpan bayar (bungaBulanan) dan simpan tebus (biayaTebus, BR-05).
   const tagihan = lelang
-    ? { jenis: 'tebus', nominal: t.pinjaman + belumDibayar * t.bunga_per_bulan }
+    ? {
+        jenis: 'tebus',
+        nominal: biayaTebus({
+          pinjaman: t.pinjaman,
+          bungaPersen: t.bunga_persen,
+          tanggalGadai,
+          hari,
+          bulanTerbayar: t.bulan_terbayar,
+        }).biaya,
+      }
     : {
         jenis: 'bunga',
-        nominal: t.bunga_per_bulan * bulan,
+        nominal: bungaBulanan(t.pinjaman, t.bunga_persen) * bulan,
         bulan_dari: dari,
         bulan_sampai: dari + bulan - 1,
       };

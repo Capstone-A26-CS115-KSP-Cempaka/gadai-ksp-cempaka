@@ -715,7 +715,8 @@ paths:
       tags: [Transaksi]
       security: [{ bearerAuth: [] }]
       description: |
-        Pengurus: rincian biaya tebus sebelum konfirmasi, hanya memakai ?tanggal=.
+        Pengurus: rincian biaya tebus sebelum konfirmasi (?tanggal=) plus `bayar_bunga`, pratinjau bayar bunga
+        ?jumlah_bulan= bulan berikutnya (bawaan 1): nominal dan jatuh tempo baru dihitung server.
         Anggota pemilik: tagihan bunga atau tebus untuk bukti transfer, memakai ?jenis=, ?jumlah_bulan=, dan ?tanggal=.
         biaya tebus = pokok + bunga penuh semua bulan belum dibayar sampai bulan berjalan pada tanggal itu;
         tanpa pro-rata, denda, atau admin. Tepat di hari jatuh tempo masih dihitung bulan itu.
@@ -723,14 +724,14 @@ paths:
         - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
         - { in: query, name: tanggal, schema: { type: string, format: date }, description: 'Bawaan hari ini (WIB); tidak boleh melewati hari ini atau sebelum tanggal gadai' }
         - { in: query, name: jenis, schema: { type: string, enum: [bunga, tebus] }, description: 'anggota saja, wajib' }
-        - { in: query, name: jumlah_bulan, schema: { type: integer, minimum: 1, maximum: 12 }, description: 'anggota saja, wajib untuk jenis bunga' }
+        - { in: query, name: jumlah_bulan, schema: { type: integer, minimum: 1, maximum: 12 }, description: 'Anggota: wajib untuk jenis bunga. Pengurus: opsional (bawaan 1), untuk bayar_bunga' }
       responses:
         '200':
           description: Rincian sesuai peran
           content:
             application/json:
               examples:
-                pengurus: { value: { data: { kode: GD-2611-0005, jenis: tebus, tanggal: '2026-12-09', pokok: 3500000, bulan_terbayar: 0, bulan_belum_dibayar: 1, bunga_per_bulan: 70000, bunga: 70000, biaya_tebus: 3570000 } } }
+                pengurus: { value: { data: { kode: GD-2611-0005, jenis: tebus, tanggal: '2026-12-09', pokok: 3500000, bulan_terbayar: 0, bulan_belum_dibayar: 1, bunga_per_bulan: 70000, bunga: 70000, biaya_tebus: 3570000, bayar_bunga: { jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1, nominal: 70000, jatuh_tempo_baru: '2027-01-05' } } } }
                 anggota: { value: { kode: GD-2611-0005, jenis: bunga, tanggal: '2026-12-09', pokok: 0, bunga: 70000, nominal: 70000, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1 } }
         '400': { description: 'VALIDASI_GAGAL: jenis, jumlah bulan, atau tanggal tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'AKSES_DITOLAK: bukan pengurus atau anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }

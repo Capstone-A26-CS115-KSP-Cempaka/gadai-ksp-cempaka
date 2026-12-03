@@ -27,9 +27,16 @@ const db = vi.hoisted(() => ({
   penebusan: { findFirst: vi.fn(), create: vi.fn() },
   buktiPembayaran: { findFirst: vi.fn() },
   jejakAudit: { create: vi.fn() },
-  kunciIdempoten: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  kunciIdempoten: {
+    create: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(), // sp_getapplock nomor kuitansi
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));
@@ -89,6 +96,7 @@ beforeEach(() => {
   db.kunciIdempoten.create.mockResolvedValue({});
   db.kunciIdempoten.update.mockResolvedValue({});
   db.kunciIdempoten.delete.mockResolvedValue({});
+  db.kunciIdempoten.deleteMany.mockResolvedValue({ count: 0 });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -209,6 +217,7 @@ describe('POST /transaksi/:kode/pembayaran', () => {
       pengguna_id: 7,
       rute: `POST /api/v1/transaksi/${KODE}/pembayaran`,
       status_http: null,
+      dibuat_pada: new Date(),
     });
     expect((await bayar({ jumlah_bulan: 1 }, 'pengurus', 'klik-bayar-0002')).status).toBe(409);
     expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
@@ -216,6 +225,26 @@ describe('POST /transaksi/:kode/pembayaran', () => {
     db.transaksiGadai.updateMany.mockResolvedValue({ count: 0 });
     expect((await bayar({ jumlah_bulan: 1 }, 'pengurus', 'klik-bayar-0003')).status).toBe(409);
     expect(db.kunciIdempoten.delete).toHaveBeenCalledWith({ where: { kunci: 'klik-bayar-0003' } });
+  });
+
+  it('Idempotency-Key macet > 2 menit (server mati di tengah) → diambil alih dan diproses', async () => {
+    const lama = new Date(Date.now() - 3 * 60_000);
+    db.kunciIdempoten.create
+      .mockRejectedValueOnce(Object.assign(new Error('unik'), { code: 'P2002' }))
+      .mockResolvedValueOnce({});
+    db.kunciIdempoten.findUnique.mockResolvedValue({
+      kunci: 'klik-bayar-0004',
+      pengguna_id: 7,
+      rute: `POST /api/v1/transaksi/${KODE}/pembayaran`,
+      status_http: null,
+      dibuat_pada: lama,
+    });
+    const res = await bayar({ jumlah_bulan: 1 }, 'pengurus', 'klik-bayar-0004');
+    expect(res.status).toBe(201);
+    expect(db.kunciIdempoten.deleteMany).toHaveBeenCalledWith({
+      where: { kunci: 'klik-bayar-0004', status_http: null, dibuat_pada: lama },
+    });
+    expect(db.pembayaranBunga.create).toHaveBeenCalledTimes(1);
   });
 
   it('BR-03: gadai 31 Jan → jatuh tempo 28 Feb, lalu 31 Mar', async () => {
@@ -455,6 +484,8 @@ describe('Penebusan (FR-15, BR-05)', () => {
       bunga_tebus: 70_000n,
     });
     expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
+    // Nomor KW dikunci lintas tabel bayar & tebus (sp_getapplock) supaya tidak kembar.
+    expect(db.$executeRaw.mock.calls[0][0].join('')).toContain('sp_getapplock');
     expect(db.penebusan.create.mock.calls[0][0].data).toMatchObject({
       transaksi_id: 99,
       kode_kuitansi: 'KW-261209-001',
@@ -502,6 +533,23 @@ describe('Penebusan (FR-15, BR-05)', () => {
       bunga: 280_000,
       biaya_tebus: 3_780_000,
     });
+  });
+
+  it('pratinjau bayar bunga dari server: nominal & jatuh tempo baru per jumlah bulan', async () => {
+    // Gadai 10 Nov, belum bayar: bulan 1 → jatuh tempo 10 Jan; bulan 1–2 → 10 Feb.
+    expect((await tagihan()).body.data.bayar_bunga).toEqual({
+      jumlah_bulan: 1,
+      bulan_dari: 1,
+      bulan_sampai: 1,
+      nominal: 70_000,
+      jatuh_tempo_baru: '2027-01-10',
+    });
+    expect((await tagihan('?jumlah_bulan=2')).body.data.bayar_bunga).toMatchObject({
+      bulan_sampai: 2,
+      nominal: 140_000,
+      jatuh_tempo_baru: '2027-02-10',
+    });
+    expect((await tagihan('?jumlah_bulan=13')).status).toBe(400);
   });
 
   it('tepat di hari jatuh tempo masih bulan itu; sehari setelahnya bulan berikutnya ikut', async () => {

@@ -7,8 +7,27 @@ import { AppError } from '../utils/AppError.js';
  * Kunci dipesan dulu (PK), jadi dua permintaan bersamaan → yang kedua 409 "sedang diproses".
  * Respons gagal (4xx/5xx) tidak disimpan: kuncinya dilepas supaya bisa dicoba lagi.
  * Tanpa header → diproses biasa (klien lama / tes).
+ * Pesanan yang macet (server mati sebelum respons) dianggap kedaluwarsa setelah MACET_MS lalu
+ * diambil alih; kunci lebih tua dari SIMPAN_MS dibersihkan paling sering sekali per jam.
  */
-export function idempoten(req, res, next) {
+export const MACET_MS = 2 * 60_000;
+const SIMPAN_MS = 24 * 3_600_000;
+let bersihTerakhir = 0;
+
+function bersihkanLama(kini) {
+  if (kini - bersihTerakhir < 3_600_000) return;
+  bersihTerakhir = kini;
+  // Pembersihan gagal tidak boleh menggagalkan aksi.
+  Promise.resolve()
+    .then(() =>
+      prisma.kunciIdempoten.deleteMany({
+        where: { dibuat_pada: { lt: new Date(kini - SIMPAN_MS) } },
+      }),
+    )
+    .catch(() => {});
+}
+
+export function idempoten(req, res, next, ambilAlih = true) {
   const kunci = req.get('Idempotency-Key');
   if (!kunci) return next();
   if (!/^[\w-]{8,64}$/.test(kunci)) {
@@ -22,6 +41,8 @@ export function idempoten(req, res, next) {
     );
   }
   const rute = `${req.method} ${req.baseUrl}${req.path}`.slice(0, 120);
+  const kini = Date.now();
+  bersihkanLama(kini);
 
   const lanjut = () => {
     const kirim = res.json.bind(res);
@@ -50,6 +71,14 @@ export function idempoten(req, res, next) {
         return next(AppError.conflict('Idempotency-Key sudah dipakai untuk permintaan lain.'));
       }
       if (ada.status_http == null) {
+        const macet = kini - new Date(ada.dibuat_pada).getTime() > MACET_MS;
+        if (macet && ambilAlih) {
+          // Hapus hanya bila masih pesanan macet yang sama, lalu pesan ulang (sekali saja).
+          await prisma.kunciIdempoten.deleteMany({
+            where: { kunci, status_http: null, dibuat_pada: ada.dibuat_pada },
+          });
+          return idempoten(req, res, next, false);
+        }
         return next(AppError.conflict('Permintaan yang sama sedang diproses. Tunggu sebentar.'));
       }
       res.set('Idempotent-Replay', 'true');
