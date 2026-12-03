@@ -3,8 +3,15 @@ import { api } from '@/api/axios';
 // API Pembayaran & Tebus (Pengurus). Penanggung jawab: Daniel.
 // Aksi simpan mengirim Idempotency-Key: klik ganda / retry jaringan hanya mencatat sekali.
 
-/** Satu kunci per aksi simpan; buat sekali per isian, kirim ulang kunci yang sama saat retry. */
-export const kunciBaru = () => crypto.randomUUID();
+/**
+ * Satu kunci per aksi simpan; buat sekali per isian, kirim ulang kunci yang sama saat retry.
+ * randomUUID hanya ada di HTTPS/localhost; demo lewat http + IP LAN memakai getRandomValues.
+ */
+export const kunciBaru = () =>
+  crypto.randomUUID?.() ??
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
 const denganKunci = (kunci) => ({ headers: { 'Idempotency-Key': kunci } });
 
 /** @param {{ filter?: 'semua'|'menunggak'|'tujuh_hari', cari?: string }} params */
@@ -18,9 +25,11 @@ export async function ambilTransaksi(kode) {
   return data.data;
 }
 
-/** Rincian tebus hari ini (BR-05). */
-export async function ambilTagihanTebus(kode) {
-  const { data } = await api.get(`/transaksi/${kode}/tagihan`);
+/** Rincian tebus hari ini (BR-05) + `bayar_bunga`: nominal & jatuh tempo baru untuk n bulan. */
+export async function ambilTagihanTebus(kode, jumlahBulan = 1) {
+  const { data } = await api.get(`/transaksi/${kode}/tagihan`, {
+    params: { jumlah_bulan: jumlahBulan },
+  });
   return data.data;
 }
 

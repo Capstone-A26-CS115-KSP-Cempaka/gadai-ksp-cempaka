@@ -1,16 +1,5 @@
-// Hitungan tampilan panel Pembayaran & Tebus. Angka yang disimpan tetap dihitung ulang server;
-// di sini hanya untuk pratinjau (jatuh tempo baru, kembalian, kecocokan bukti).
-
-/** Tambah n bulan ke tanggal 'YYYY-MM-DD'; tanggal 31 → hari terakhir bulan tujuan (BR-03). */
-export function tambahBulan(iso, n) {
-  const [y, m, d] = iso.split('-').map(Number);
-  const akhir = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, akhir))).toISOString().slice(0, 10);
-}
-
-/** Jatuh tempo setelah bulan 1..terbayar lunas (sama dengan jatuhTempo di backend). */
-export const jatuhTempoSetelah = (tanggalGadai, terbayar) =>
-  tambahBulan(tanggalGadai, terbayar + 1);
+// Bantuan tampilan panel Pembayaran & Tebus. Nominal & jatuh tempo dihitung server (GET /tagihan);
+// di sini hanya teks dan kecocokan bukti.
 
 /** "1" atau "1–3". */
 export const teksBulan = (dari, sampai) => (dari === sampai ? `${dari}` : `${dari}–${sampai}`);
