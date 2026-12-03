@@ -1,7 +1,8 @@
 import os
+from collections import Counter
 from fastapi import Depends, FastAPI, HTTPException, Header, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from app.chatbot import KSPAssistant
 from app.ds_prediksi_tunggakan.api import router as prediksi_tunggakan_router
 
@@ -11,7 +12,7 @@ app = FastAPI(
         "Layanan FastAPI untuk asisten virtual hybrid (Linear SVM Intent Router + FAISS Vector DB "
         "+ Kalkulator Deterministik + Gemini Multimodal RAG) dan prediksi risiko tunggakan KSP Cempaka Charta Sejahtera."
     ),
-    version="2.10.0",
+    version="2.10.1",
 )
 
 # Layanan ini dipanggil backend Node.js (server-to-server), sehingga tidak membuka CORS wildcard (*).
@@ -32,6 +33,13 @@ INTERNAL_API_KEY = os.getenv("AI_SERVICE_API_KEY", "").strip()
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_IMAGE_FIELD_NAMES = {"file", "file_2", "file_3", "file_4"}
+ALLOWED_RATE_CATEGORIES = {
+    "emas",
+    "elektronik_gadget",
+    "sepeda",
+    "elektronik_rumah_tangga",
+    "umum",
+}
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB per file
 
 
@@ -66,8 +74,24 @@ class RatesOverride(BaseModel):
     )
     category_percentages: dict[str, float] | None = Field(
         default=None,
-        description="Opsional: persentase plafon kategori dari Parameter Gadai backend.",
+        description="Opsional: persentase plafon kategori dari Parameter Gadai backend (rentang 0.10 - 1.00).",
     )
+
+    @field_validator("category_percentages")
+    @classmethod
+    def validate_category_percentages(cls, value: dict[str, float] | None) -> dict[str, float] | None:
+        if value is None:
+            return None
+        for cat_key, pct in value.items():
+            if cat_key not in ALLOWED_RATE_CATEGORIES:
+                raise ValueError(
+                    f"Kategori '{cat_key}' tidak dikenal. Pilih dari: {', '.join(sorted(ALLOWED_RATE_CATEGORIES))}."
+                )
+            if not (0.10 <= float(pct) <= 1.00):
+                raise ValueError(
+                    f"Persentase plafon untuk '{cat_key}' harus berada di antara 0.10 (10%) dan 1.00 (100%)."
+                )
+        return value
 
 
 class ChatRequest(BaseModel):
@@ -145,7 +169,7 @@ def health_check():
     return {
         "status": "ok",
         "service": "KSP Cempaka AI Assistant",
-        "version": "2.10.0",
+        "version": "2.10.1",
         "vector_mode": assistant.embedding_mode,
         "knowledge_chunks": len(assistant.knowledge_chunks),
     }
@@ -191,6 +215,10 @@ async def chat_image_endpoint(
     request: Request,
     user_id: str = Form(..., min_length=1, max_length=100),
     message: str = Form(default="", max_length=500),
+    rates_override: str | None = Form(
+        default=None,
+        description="Opsional: JSON string override tarif dari Parameter Gadai backend.",
+    ),
     file: UploadFile = File(..., description="Foto barang utama (wajib — JPG, PNG, WEBP, maks 5 MB)."),
     file_2: UploadFile | None = File(default=None, description="Foto barang ke-2 (opsional)."),
     file_3: UploadFile | None = File(default=None, description="Foto barang ke-3 (opsional)."),
@@ -203,13 +231,30 @@ async def chat_image_endpoint(
     if not cleaned_user_id:
         raise HTTPException(status_code=400, detail="user_id tidak boleh kosong.")
 
-    # Tolak jika klien mengirim field file berlebih (misal file_5 atau daftar files > 4)
+    # Parse & validasi rates_override jika dikirim via form-data
+    rates_dict: dict | None = None
+    if rates_override and rates_override.strip():
+        try:
+            parsed_rates = RatesOverride.model_validate_json(rates_override)
+            rates_dict = parsed_rates.model_dump(exclude_none=True)
+        except ValidationError as ve:
+            raise HTTPException(status_code=422, detail=ve.errors())
+
+    # Tolak field tidak dikenal maupun field duplikat (misal field 'file' dikirim 2x)
     form_data = await request.form()
-    for field_name in form_data.keys():
-        if field_name not in {"user_id", "message"} | ALLOWED_IMAGE_FIELD_NAMES:
+    allowed_form_fields = {"user_id", "message", "rates_override"} | ALLOWED_IMAGE_FIELD_NAMES
+    field_counts = Counter(field_name for field_name, _ in form_data.multi_items())
+
+    for field_name, count in field_counts.items():
+        if field_name not in allowed_form_fields:
             raise HTTPException(
                 status_code=400,
                 detail=f"Field '{field_name}' tidak didukung. Maksimal unggah 4 foto (file, file_2, file_3, file_4).",
+            )
+        if count > 1:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Field '{field_name}' dikirim lebih dari satu kali ({count}x). Gunakan file, file_2, file_3, dan file_4 secara terpisah.",
             )
 
     uploaded_files = [f for f in (file, file_2, file_3, file_4) if f is not None and f.filename]
@@ -244,6 +289,7 @@ async def chat_image_endpoint(
             images=processed_images,
             user_id=cleaned_user_id,
             user_message=message,
+            rates_override=rates_dict,
         )
         return ImageAnalysisResponse(
             status="success",
