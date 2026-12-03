@@ -64,7 +64,8 @@ const CHECKS = [
   ['PercakapanAsisten', 'status', `[status] IN ('ok', 'fallback', 'galat')`],
   ['PercakapanAsisten', 'sentimen', `[sentimen] IN ('positif', 'negatif')`],
 
-  ['Eskalasi', 'status', `[status] IN ('baru', 'ditindaklanjuti')`],
+  ['Eskalasi', 'status', `[status] IN ('menunggu', 'aktif', 'selesai', 'kedaluwarsa')`],
+  ['PesanEskalasi', 'dari', `[dari] IN ('anggota', 'pengurus')`],
 
   // 2. Rentang nilai
   ['Berkas', 'ukuran', `[ukuran] > 0 AND [ukuran] <= 2097152`],

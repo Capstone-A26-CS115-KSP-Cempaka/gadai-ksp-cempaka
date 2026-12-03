@@ -7,12 +7,16 @@ const db = vi.hoisted(() => ({
   anggota: { findUnique: vi.fn() },
   pengajuanGadai: { findMany: vi.fn() },
   percakapanAsisten: { create: vi.fn(), findFirst: vi.fn() },
-  eskalasi: { upsert: vi.fn() },
   $transaction: vi.fn(),
 }));
 const ai = vi.hoisted(() => ({ callAiService: vi.fn() }));
+const esk = vi.hoisted(() => ({ bukaSesi: vi.fn() }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 vi.mock('../src/lib/aiClient.js', () => ai);
+vi.mock('../src/modules/eskalasi/eskalasi.service.js', async (asli) => ({
+  ...(await asli()),
+  bukaSesi: esk.bukaSesi,
+}));
 vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', async (asli) => ({
   ...(await asli()),
   tandaiKedaluwarsa: async () => {},
@@ -65,7 +69,6 @@ beforeEach(() => {
   ]);
   db.percakapanAsisten.create.mockResolvedValue({ id: 900 });
   db.$transaction.mockImplementation((fn) => fn(db));
-  db.eskalasi.upsert.mockResolvedValue({ id: 31, status: 'baru' });
 });
 
 describe('POST /asisten/chat', () => {
@@ -151,7 +154,12 @@ describe('POST /asisten/chat', () => {
 });
 
 describe('POST /asisten/teruskan', () => {
-  it('meneruskan keluhan milik sendiri menjadi eskalasi', async () => {
+  beforeEach(() => {
+    db.anggota.findUnique.mockResolvedValue({ id: 42, pengguna_id: 7, status_akun: 'aktif' });
+    esk.bukaSesi.mockResolvedValue({ id: 31, status: 'menunggu' });
+  });
+
+  it('dari jawaban asisten: pertanyaannya menjadi pesan pertama (intent apa pun)', async () => {
     db.percakapanAsisten.findFirst.mockResolvedValue({
       id: 900,
       pertanyaan: 'Antrean lama sekali',
@@ -159,23 +167,31 @@ describe('POST /asisten/teruskan', () => {
     const res = await teruskan({ percakapan_id: 900 });
 
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ id: 31, status: 'baru' });
+    expect(res.body.data).toEqual({ id: 31, status: 'menunggu' });
     expect(db.percakapanAsisten.findFirst.mock.calls[0][0].where).toEqual({
       id: 900,
-      intent: 'keluhan',
-      anggota: { pengguna_id: 7 },
+      anggota_id: 42,
     });
-    expect(db.eskalasi.upsert.mock.calls[0][0].create).toMatchObject({
-      percakapan_id: 900,
-      ringkasan: 'Antrean lama sekali',
-      status: 'baru',
+    expect(esk.bukaSesi).toHaveBeenCalledWith(
+      { id: 42, pengguna_id: 7, status_akun: 'aktif' },
+      { percakapanId: 900, isi: 'Antrean lama sekali' },
+    );
+  });
+
+  it('tanpa percakapan (asisten sibuk / tombol umum): pakai pesan anggota', async () => {
+    const res = await teruskan({ pesan: '  Saya mau tanya langsung  ' });
+    expect(res.status).toBe(200);
+    expect(esk.bukaSesi.mock.calls[0][1]).toEqual({
+      percakapanId: null,
+      isi: 'Saya mau tanya langsung',
     });
   });
 
-  it('percakapan orang lain atau bukan keluhan → 404; id tidak valid → 400', async () => {
+  it('percakapan orang lain → 404; body kosong atau id tidak valid → 400', async () => {
     db.percakapanAsisten.findFirst.mockResolvedValue(null);
     expect((await teruskan({ percakapan_id: 901 })).status).toBe(404);
+    expect((await teruskan({})).status).toBe(400);
     expect((await teruskan({ percakapan_id: 'x' })).status).toBe(400);
-    expect(db.eskalasi.upsert).not.toHaveBeenCalled();
+    expect(esk.bukaSesi).not.toHaveBeenCalled();
   });
 });

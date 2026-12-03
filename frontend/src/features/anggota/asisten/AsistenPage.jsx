@@ -1,16 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  Headset,
+  Loader2,
   Lock,
   MessageSquareText,
-  MessageSquareShare,
-  Phone,
   RotateCcw,
   SendHorizontal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
-import { kirimPesan, teruskanKeluhan } from '@/api/asisten';
+import {
+  ambilPesanPengurus,
+  kirimPesan,
+  kirimPesanPengurus,
+  teruskanKePengurus,
+} from '@/api/asisten';
+import { sisaWaktu } from '@/features/pengurus/waktu';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
@@ -18,8 +24,10 @@ import { useJudul } from '../useJudul';
 /**
  * A13 Asisten: obrolan tentang ketentuan gadai dan status milik sendiri (FR-26, FR-27).
  * Modul: anggota · Penanggung jawab: Hafizh
- * Jawaban keluhan memunculkan "Teruskan ke Pengurus"; keluhan baru diteruskan setelah anggota
- * menekannya (FR-29, keputusan review #47).
+ * Pertanyaan yang tidak bisa dijawab asisten bisa diteruskan ke Pengurus atas persetujuan anggota
+ * (FR-29, keputusan review #47): selama sesi terbuka (jam kerja, maks 2 jam) obrolan berpindah ke
+ * Pengurus; setelah ditandai selesai atau waktunya habis, anggota kembali ke asisten.
+ * Sesi Pengurus: Daniel.
  */
 
 /** UUID v4 untuk sesi obrolan. crypto.randomUUID hanya ada di HTTPS/localhost, tidak di http LAN. */
@@ -36,6 +44,12 @@ const JEDA_TITIK = 800;
 const JEDA_HURUF = 30;
 const HURUF_PER_LANGKAH = 2;
 const MAKS_PESAN = 500;
+const MAKS_PESAN_PENGURUS = 1000;
+const TERBUKA = ['menunggu', 'aktif'];
+const JEDA_PENGURUS = 5000;
+const SESI_SELESAI =
+  'Pengurus menandai pertanyaan Anda sudah terjawab. Anda kembali mengobrol dengan Asisten.';
+const SESI_HABIS = 'Waktu sesi dengan Pengurus sudah habis. Anda kembali mengobrol dengan Asisten.';
 const CHIP = [
   [
     'Ketentuan gadai',
@@ -101,13 +115,14 @@ function Gelembung({ p, ketik, onUlangi, onTeruskan, onTolak }) {
           p.galat && 'border border-destructive/30 bg-destructive/10 text-destructive',
         )}
       >
+        {p.dariPengurus && <p className="mb-1 text-xs font-semibold text-success">Pengurus</p>}
         <p className="wrap-break-word whitespace-pre-line">
           {ketik != null ? (
             <>
               <span className="sr-only">{p.teks}</span>
               <span aria-hidden>{p.teks.slice(0, ketik)}</span>
             </>
-          ) : saya || p.galat ? (
+          ) : saya || p.galat || p.dariPengurus ? (
             p.teks
           ) : (
             <TeksJawaban teks={p.teks} />
@@ -133,7 +148,7 @@ function Gelembung({ p, ketik, onUlangi, onTeruskan, onTolak }) {
               disabled={p.meneruskan}
               className="min-h-9 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-60"
             >
-              Teruskan ke Pengurus
+              Chat dengan Pengurus
             </button>
             <button
               type="button"
@@ -143,9 +158,6 @@ function Gelembung({ p, ketik, onUlangi, onTeruskan, onTolak }) {
               Tidak, terima kasih
             </button>
           </div>
-        )}
-        {p.diteruskan && (
-          <p className="mt-2 text-xs font-semibold text-success">Sudah diteruskan ke Pengurus</p>
         )}
         {onUlangi && (
           <button
@@ -182,6 +194,79 @@ function Mengetik() {
   );
 }
 
+/** Isi modal "Chat dengan Pengurus": tulis pesan pertama, atau info jam kerja bila kantor tutup. */
+function FormPengurus({ jamKerja, jamLayanan, onKirim, onTutup }) {
+  const [isi, setIsi] = useState('');
+  const [proses, setProses] = useState(false);
+  const [galat, setGalat] = useState('');
+
+  async function kirim(e) {
+    e.preventDefault();
+    if (!isi.trim() || proses) return;
+    setProses(true);
+    setGalat('');
+    try {
+      await onKirim({ pesan: isi.trim() });
+    } catch (err) {
+      setGalat(err.message || SIBUK);
+      setProses(false);
+    }
+  }
+
+  return (
+    <Modal judul="Chat dengan Pengurus" ikon={Headset} onTutup={onTutup}>
+      {jamKerja ? (
+        <form onSubmit={kirim} className="mt-2 text-left">
+          <p className="text-sm text-muted-foreground">
+            Tulis pertanyaan Anda. Pengurus membalas langsung di sini selama paling lama 2 jam, lalu
+            Anda kembali ke Asisten.
+          </p>
+          <label htmlFor="pesan-pengurus" className="mt-4 block text-sm font-semibold">
+            Pesan untuk Pengurus
+          </label>
+          <textarea
+            id="pesan-pengurus"
+            rows={3}
+            value={isi}
+            maxLength={MAKS_PESAN_PENGURUS}
+            onChange={(e) => setIsi(e.target.value)}
+            className="mt-1 w-full resize-none rounded-xl border border-border p-3 text-base focus:ring-2 focus:ring-ring focus:outline-none"
+          />
+          {galat && <p className="mt-2 text-sm text-destructive">{galat}</p>}
+          <Button
+            type="submit"
+            className="mt-4 w-full rounded-full"
+            disabled={!isi.trim() || proses}
+          >
+            {proses && <Loader2 className="size-4 animate-spin" aria-hidden />}
+            Kirim ke Pengurus
+          </Button>
+        </form>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Pengurus hanya bisa membalas pada jam kerja {jamLayanan}. Silakan coba lagi nanti atau
+            datang ke kantor.
+          </p>
+          <dl className="mt-4 space-y-2 rounded-xl bg-muted p-4 text-left text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted-foreground">Alamat</dt>
+              <dd className="text-right font-semibold">{ALAMAT_KANTOR}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="shrink-0 text-muted-foreground">Jam layanan</dt>
+              <dd className="text-right font-semibold">{JAM_KANTOR}</dd>
+            </div>
+          </dl>
+          <Button className="mt-5 w-full rounded-full" onClick={onTutup}>
+            Mengerti
+          </Button>
+        </>
+      )}
+    </Modal>
+  );
+}
+
 export function AsistenPage() {
   useJudul('Asisten', 'Tanya ketentuan gadai dan status Anda');
   // shortcut: obrolan hilang saat pindah halaman; muat dari server bila endpoint riwayat anggota ada.
@@ -200,14 +285,18 @@ export function AsistenPage() {
   );
   const [teks, setTeks] = useState('');
   const [menunggu, setMenunggu] = useState(false);
-  const [kontak, setKontak] = useState(false);
-  const [diteruskan, setDiteruskan] = useState(null);
+  const [formPengurus, setFormPengurus] = useState(false);
+  // { sesi, jam_kerja, jam_layanan } dari GET /asisten/pesan-pengurus
+  const [pengurus, setPengurus] = useState(null);
+  const idSesiBuka = useRef(null);
   const layar = useRef(null);
   const nomor = useRef(1);
 
+  const sesiBuka = pengurus?.sesi && TERBUKA.includes(pengurus.sesi.status) ? pengurus.sesi : null;
+
   useEffect(() => {
     layar.current.scrollTop = layar.current.scrollHeight;
-  }, [pesan, menunggu]);
+  }, [pesan, menunggu, sesiBuka?.pesan.length]);
 
   useEffect(() => {
     if (hurufSapaan >= SAPAAN.length) return;
@@ -218,8 +307,37 @@ export function AsistenPage() {
     return () => clearTimeout(t);
   }, [hurufSapaan]);
 
-  const tambah = (isi) =>
-    setPesan((lama) => [...lama, { id: nomor.current++, waktu: new Date(), ...isi }]);
+  const tambah = useCallback(
+    (isi) => setPesan((lama) => [...lama, { id: nomor.current++, waktu: new Date(), ...isi }]),
+    [],
+  );
+
+  /** Simpan keadaan sesi; sesi yang tadi terbuka lalu tertutup → kembali ke asisten dengan pemberitahuan. */
+  const terima = useCallback(
+    (d) => {
+      const buka = d.sesi && TERBUKA.includes(d.sesi.status) ? d.sesi.id : null;
+      if (idSesiBuka.current && idSesiBuka.current !== buka) {
+        tambah({ dari: 'asisten', teks: d.sesi?.status === 'selesai' ? SESI_SELESAI : SESI_HABIS });
+      }
+      idSesiBuka.current = buka;
+      setPengurus(d);
+    },
+    [tambah],
+  );
+  const muatPengurus = useCallback(
+    () => ambilPesanPengurus().then(terima, () => {}), // gagal dibaca: asisten tetap jalan
+    [terima],
+  );
+
+  useEffect(() => {
+    muatPengurus();
+  }, [muatPengurus]);
+  // Selama sesi terbuka: ambil balasan pengurus & cek waktu habis secara berkala.
+  useEffect(() => {
+    if (!sesiBuka) return;
+    const t = setInterval(muatPengurus, JEDA_PENGURUS);
+    return () => clearInterval(t);
+  }, [sesiBuka, muatPengurus]);
 
   const tanya = async (isi) => {
     setMenunggu(true);
@@ -230,6 +348,7 @@ export function AsistenPage() {
         dari: 'asisten',
         teks: j.jawaban,
         sumber: j.sumber,
+        // Keluhan langsung ditawari Pengurus; jawaban lain lewat tombol "Chat dengan Pengurus" di atas.
         keluhan: j.intent === 'keluhan' && !!j.percakapan_id,
         percakapanId: j.percakapan_id,
         pertanyaan: isi,
@@ -246,28 +365,59 @@ export function AsistenPage() {
   const ubahPesan = (id, isi) =>
     setPesan((lama) => lama.map((x) => (x.id === id ? { ...x, ...isi } : x)));
 
+  /** Buka sesi Pengurus; galat dilempar ke pemanggil. */
+  const bukaPengurus = async (body) => {
+    const sesi = await teruskanKePengurus(body);
+    terima({ ...pengurus, sesi });
+    setFormPengurus(false);
+  };
+
+  // Dari gelembung (keluhan atau asisten sibuk): pertanyaannya menjadi pesan pertama.
   const teruskan = async (p) => {
     ubahPesan(p.id, { meneruskan: true });
     try {
-      await teruskanKeluhan(p.percakapanId);
-      ubahPesan(p.id, { keluhan: false, meneruskan: false, diteruskan: true });
-      setDiteruskan(p.pertanyaan);
+      await bukaPengurus(p.percakapanId ? { percakapan_id: p.percakapanId } : { pesan: p.ulangi });
+      ubahPesan(p.id, { keluhan: false, ulangi: undefined, meneruskan: false });
     } catch (err) {
       ubahPesan(p.id, { meneruskan: false });
       tambah({ dari: 'asisten', teks: err.message || SIBUK, galat: true });
     }
   };
 
+  const kePengurus = async (isi) => {
+    setMenunggu(true);
+    try {
+      terima({ ...pengurus, sesi: await kirimPesanPengurus(isi) });
+    } catch (err) {
+      if (err.status === 409)
+        await muatPengurus(); // sesi baru saja tertutup → kembali ke asisten
+      else tambah({ dari: 'asisten', teks: err.message || SIBUK, galat: true });
+    } finally {
+      setMenunggu(false);
+    }
+  };
+
   const kirim = (isi) => {
     const bersih = isi.trim();
     if (!bersih || menunggu) return;
+    setTeks('');
+    if (sesiBuka) return kePengurus(bersih);
     setHurufSapaan(SAPAAN.length); // anggota tidak perlu menunggu sapaan selesai diketik
     tambah({ dari: 'saya', teks: bersih });
-    setTeks('');
     tanya(bersih);
   };
 
   const terakhir = pesan.at(-1);
+  const jamKerja = pengurus?.jam_kerja ?? true;
+  // Pesan sesi pengurus dalam bentuk gelembung yang sama.
+  const pesanPengurus = sesiBuka?.pesan.map((p) => ({
+    id: `p${p.id}`,
+    dari: p.dari === 'anggota' ? 'saya' : 'pengurus',
+    dariPengurus: p.dari === 'pengurus',
+    pengirim: p.pengirim,
+    teks: p.isi,
+    waktu: new Date(p.dibuat_pada),
+  }));
 
   return (
     <section className="grid gap-4 lg:h-[calc(100dvh-7rem)] lg:min-h-120 lg:grid-cols-[300px_1fr]">
@@ -282,7 +432,7 @@ export function AsistenPage() {
                   <button
                     key={label}
                     type="button"
-                    disabled={menunggu}
+                    disabled={menunggu || !!sesiBuka}
                     onClick={() => kirim(tanyaan)}
                     className="min-h-9 shrink-0 rounded-full bg-muted px-3 text-xs font-semibold hover:bg-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
                   >
@@ -296,14 +446,16 @@ export function AsistenPage() {
         <div className="order-last space-y-3 rounded-3xl bg-background p-4 lg:order-0 lg:mt-auto lg:p-0">
           <p className="flex gap-2 rounded-xl bg-muted p-3 text-xs">
             <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-            Asisten hanya membaca data milik Anda. Keluhan diteruskan ke Pengurus.
+            Asisten hanya membaca data milik Anda. Pertanyaan yang tidak bisa dijawab asisten bisa
+            ditanyakan ke Pengurus pada jam kerja {pengurus?.jam_layanan ?? '07.00–19.00 WIB'}.
           </p>
           <Button
             variant="secondary"
             className="w-full rounded-full"
-            onClick={() => setKontak(true)}
+            disabled={!!sesiBuka}
+            onClick={() => setFormPengurus(true)}
           >
-            Hubungi Pengurus
+            {sesiBuka ? 'Sedang chat dengan Pengurus' : 'Chat dengan Pengurus'}
           </Button>
         </div>
       </aside>
@@ -311,11 +463,19 @@ export function AsistenPage() {
       <div className="flex h-[calc(100dvh-18rem)] min-h-80 min-w-0 flex-col rounded-3xl bg-background p-3 sm:p-4 lg:h-auto lg:min-h-0">
         <div className="flex items-center gap-3 pb-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary">
-            <MessageSquareText className="size-5 text-primary" aria-hidden />
+            {sesiBuka ? (
+              <Headset className="size-5 text-primary" aria-hidden />
+            ) : (
+              <MessageSquareText className="size-5 text-primary" aria-hidden />
+            )}
           </span>
-          <div className="min-w-0">
-            <p className="font-bold">Asisten KSP Cempaka</p>
-            <p className="text-xs text-muted-foreground">Menjawab ketentuan & status gadai Anda</p>
+          <div className="min-w-0" aria-live="polite">
+            <p className="font-bold">{sesiBuka ? 'Pengurus KSP Cempaka' : 'Asisten KSP Cempaka'}</p>
+            <p className="text-xs text-muted-foreground">
+              {!sesiBuka
+                ? 'Menjawab ketentuan & status gadai Anda'
+                : `${sesiBuka.status === 'menunggu' ? 'Menunggu balasan' : 'Terhubung'}, sisa ${sisaWaktu(sesiBuka.berakhir_pada)}`}
+            </p>
           </div>
         </div>
 
@@ -326,23 +486,27 @@ export function AsistenPage() {
           aria-busy={menunggu}
           className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl bg-muted p-3 sm:p-4"
         >
-          {pesan.map((p) => {
-            // Tombol hanya di pesan terakhir, supaya pilihan lama tidak bisa ditekan lagi.
-            const bisa = p === terakhir && !menunggu;
-            const sapaanDiketik = p.id === 0 && hurufSapaan < SAPAAN.length;
-            if (sapaanDiketik && hurufSapaan < 0) return <Mengetik key={p.id} />;
-            return (
-              <Gelembung
-                key={p.id}
-                p={p}
-                ketik={sapaanDiketik ? hurufSapaan : undefined}
-                onUlangi={bisa && p.ulangi ? () => tanya(p.ulangi) : undefined}
-                onTeruskan={bisa && p.keluhan ? () => teruskan(p) : undefined}
-                onTolak={() => ubahPesan(p.id, { keluhan: false })}
-              />
-            );
-          })}
-          {menunggu && <Mengetik />}
+          {sesiBuka
+            ? pesanPengurus.map((p) => <Gelembung key={p.id} p={p} />)
+            : pesan.map((p) => {
+                // Tombol hanya di pesan terakhir, supaya pilihan lama tidak bisa ditekan lagi.
+                const bisa = p === terakhir && !menunggu;
+                const sapaanDiketik = p.id === 0 && hurufSapaan < SAPAAN.length;
+                if (sapaanDiketik && hurufSapaan < 0) return <Mengetik key={p.id} />;
+                // Ditawari Pengurus: jawaban keluhan, atau asisten sibuk (jam kerja saja).
+                const tawari = bisa && jamKerja && (p.keluhan || (p.galat && p.ulangi && !p.tolak));
+                return (
+                  <Gelembung
+                    key={p.id}
+                    p={p}
+                    ketik={sapaanDiketik ? hurufSapaan : undefined}
+                    onUlangi={bisa && p.ulangi ? () => tanya(p.ulangi) : undefined}
+                    onTeruskan={tawari ? () => teruskan(p) : undefined}
+                    onTolak={() => ubahPesan(p.id, { keluhan: false, tolak: true })}
+                  />
+                );
+              })}
+          {menunggu && !sesiBuka && <Mengetik />}
         </ul>
 
         <form
@@ -353,14 +517,14 @@ export function AsistenPage() {
           className="mt-3 flex items-center gap-2 rounded-full border border-border p-1.5 pl-4 focus-within:ring-2 focus-within:ring-ring"
         >
           <label htmlFor="pertanyaan" className="sr-only">
-            Tulis pertanyaan
+            {sesiBuka ? 'Tulis pesan untuk Pengurus' : 'Tulis pertanyaan'}
           </label>
           <input
             id="pertanyaan"
             value={teks}
             onChange={(e) => setTeks(e.target.value)}
-            maxLength={MAKS_PESAN}
-            placeholder="Tulis pertanyaan…"
+            maxLength={sesiBuka ? MAKS_PESAN_PENGURUS : MAKS_PESAN}
+            placeholder={sesiBuka ? 'Tulis pesan untuk Pengurus…' : 'Tulis pertanyaan…'}
             autoComplete="off"
             className="min-h-11 min-w-0 flex-1 bg-transparent text-base focus:outline-none"
           />
@@ -370,49 +534,22 @@ export function AsistenPage() {
             disabled={!teks.trim() || menunggu}
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-60"
           >
-            <SendHorizontal className="size-5" aria-hidden />
+            {menunggu && sesiBuka ? (
+              <Loader2 className="size-5 animate-spin" aria-hidden />
+            ) : (
+              <SendHorizontal className="size-5" aria-hidden />
+            )}
           </button>
         </form>
       </div>
 
-      {diteruskan && (
-        <Modal
-          judul="Diteruskan ke Pengurus"
-          ikon={MessageSquareShare}
-          onTutup={() => setDiteruskan(null)}
-        >
-          <p className="mt-2 text-sm text-muted-foreground">
-            Keluhan Anda sudah diteruskan. Pengurus akan menindaklanjuti langsung di kantor atau
-            menghubungi Anda.
-          </p>
-          <dl className="mt-4 rounded-xl bg-muted p-4 text-left text-sm">
-            <dt className="text-muted-foreground">Keluhan</dt>
-            <dd className="mt-1 line-clamp-3 font-semibold wrap-break-word">{diteruskan}</dd>
-          </dl>
-          <Button className="mt-5 w-full rounded-full" onClick={() => setDiteruskan(null)}>
-            Kembali ke chat
-          </Button>
-        </Modal>
-      )}
-      {kontak && (
-        <Modal judul="Hubungi Pengurus" ikon={Phone} onTutup={() => setKontak(false)}>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Datang ke kantor koperasi untuk bertanya atau menyampaikan keluhan.
-          </p>
-          <dl className="mt-4 space-y-2 rounded-xl bg-muted p-4 text-left text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Alamat</dt>
-              <dd className="text-right font-semibold">{ALAMAT_KANTOR}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="shrink-0 text-muted-foreground">Jam layanan</dt>
-              <dd className="text-right font-semibold">{JAM_KANTOR}</dd>
-            </div>
-          </dl>
-          <Button className="mt-5 w-full rounded-full" onClick={() => setKontak(false)}>
-            Mengerti
-          </Button>
-        </Modal>
+      {formPengurus && (
+        <FormPengurus
+          jamKerja={jamKerja}
+          jamLayanan={pengurus?.jam_layanan ?? '07.00–19.00 WIB'}
+          onKirim={bukaPengurus}
+          onTutup={() => setFormPengurus(false)}
+        />
       )}
     </section>
   );

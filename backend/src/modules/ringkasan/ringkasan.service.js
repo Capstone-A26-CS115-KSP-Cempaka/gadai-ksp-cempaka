@@ -37,7 +37,7 @@ const SELECT_TRANSAKSI_PEMANTAUAN = {
   },
 };
 
-function rentangBulanWib(referensiTanggal, geserBulan = 0) {
+export function rentangBulanWib(referensiTanggal, geserBulan = 0) {
   const waktuWib = new Date(referensiTanggal.getTime() + OFFSET_WIB_MS);
   const tahun = waktuWib.getUTCFullYear();
   const bulan = waktuWib.getUTCMonth() + geserBulan;

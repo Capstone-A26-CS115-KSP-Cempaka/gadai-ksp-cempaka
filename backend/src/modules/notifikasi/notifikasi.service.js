@@ -28,7 +28,7 @@ const bulan = (b) =>
 const ANGGOTA = { select: { pengguna_id: true } };
 const TRANSAKSI = { select: { kode: true, nama_barang_snap: true, anggota: ANGGOTA } };
 
-/** Cara membaca data kejadian dari kuncinya (id anggota, kode PG/GD, atau kode kuitansi). */
+/** Cara membaca data kejadian dari kuncinya (id anggota, kode PG/GD, kode kuitansi, atau id sesi pesan). */
 const MUAT = {
   anggota: (id) =>
     prisma.anggota.findUnique({
@@ -69,6 +69,8 @@ const MUAT = {
         transaksi: TRANSAKSI,
       },
     }),
+  eskalasi: (id) =>
+    prisma.eskalasi.findUnique({ where: { id }, select: { ringkasan: true, anggota: ANGGOTA } }),
 };
 
 const alasan = (d) => (d.alasan_tolak ? ` Alasan: ${d.alasan_tolak}` : '');
@@ -143,6 +145,14 @@ const JENIS = {
       `Jatuh tempo dalam ${ambang} hari`,
       `${t.kode} jatuh tempo ${tanggal(t.jatuh_tempo)}. Bayar bunga ${rupiah(t.bunga_per_bulan)} di kantor atau via transfer.`,
       keGadai(t),
+    ],
+  ],
+  pesan_pengurus: [
+    'eskalasi',
+    (e) => [
+      'Pengurus membalas pesan Anda',
+      `Pertanyaan Anda "${e.ringkasan}" sudah dibalas. Buka Asisten untuk melanjutkan obrolan.`,
+      '/anggota/asisten',
     ],
   ],
 };
