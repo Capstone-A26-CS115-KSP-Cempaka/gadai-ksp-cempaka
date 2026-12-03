@@ -1,20 +1,18 @@
 import os
-from fastapi import Depends, FastAPI, HTTPException, Header
+from fastapi import FastAPI, HTTPException, Header, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from app.chatbot import KSPAssistant
-from app.ds_prediksi_tunggakan.api import router as prediksi_tunggakan_router
 
 app = FastAPI(
     title="KSP Cempaka Charta Sejahtera — AI Service API",
     description=(
         "Layanan FastAPI untuk asisten virtual hybrid (Linear SVM Intent Router + FAISS Vector DB "
-        "+ Kalkulator Deterministik + Gemini RAG) KSP Cempaka Charta Sejahtera."
+        "+ Kalkulator Deterministik + Gemini Multimodal Multi-Item RAG + Dynamic Rates Config) KSP Cempaka Charta Sejahtera."
     ),
-    version="2.5.0",
+    version="2.9.0",
 )
 
-# Layanan ini dipanggil backend Node.js (server-to-server), sehingga tidak membuka CORS wildcard (*).
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
 if allowed_origins_env:
     origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
@@ -29,6 +27,9 @@ if allowed_origins_env:
 assistant = KSPAssistant()
 APP_ENV = os.getenv("APP_ENV", "local").strip().lower()
 INTERNAL_API_KEY = os.getenv("AI_SERVICE_API_KEY", "").strip()
+
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB per file
 
 
 def verify_api_key(x_api_key: str | None):
@@ -83,6 +84,21 @@ class IntentRequest(BaseModel):
         return cleaned
 
 
+class RatesUpdateRequest(BaseModel):
+    monthly_interest_rate: float | None = Field(
+        default=None,
+        gt=0,
+        le=0.20,
+        description="Suku bunga per bulan dalam desimal (contoh: 0.02 untuk 2%).",
+        examples=[0.02],
+    )
+    category_percentages: dict[str, float] | None = Field(
+        default=None,
+        description="Mapping kategori ke persentase plafon desimal (contoh: {'emas': 0.85, 'elektronik_gadget': 0.80}).",
+        examples=[{"emas": 0.85, "elektronik_gadget": 0.80}],
+    )
+
+
 class ChatResponse(BaseModel):
     status: str
     intent: str
@@ -90,12 +106,13 @@ class ChatResponse(BaseModel):
     reply: str
 
 
-def cek_kunci_api(x_api_key: str | None = Header(default=None)):
-    verify_api_key(x_api_key)
-
-
-# Prediksi risiko tunggakan (tim DS, Patrich): POST /api/v1/prediction/next-action
-app.include_router(prediksi_tunggakan_router, dependencies=[Depends(cek_kunci_api)])
+class ImageAppraisalResponse(BaseModel):
+    status: str
+    intent: str
+    source: str
+    appraisals: list[dict] = []
+    followup_template: str = ""
+    reply: str
 
 
 @app.get("/", tags=["Health Check"])
@@ -104,7 +121,7 @@ def health_check():
     return {
         "status": "ok",
         "service": "KSP Cempaka AI Assistant",
-        "version": "2.5.0",
+        "version": "2.9.0",
         "vector_mode": assistant.embedding_mode,
         "knowledge_chunks": len(assistant.knowledge_chunks),
     }
@@ -141,3 +158,92 @@ def chat_endpoint(payload: ChatRequest, x_api_key: str | None = Header(default=N
             status_code=500,
             detail=f"Terjadi gangguan internal pada layanan AI: {type(e).__name__}",
         )
+
+
+@app.post("/api/v1/assistant/chat/image", response_model=ImageAppraisalResponse, tags=["Assistant"])
+async def chat_image_endpoint(
+    user_id: str = Form(..., min_length=1, max_length=100),
+    message: str = Form(default="", max_length=500),
+    file: UploadFile = File(..., description="Foto barang utama (wajib — JPG, PNG, WEBP)."),
+    file_2: UploadFile | None = File(default=None, description="Foto barang ke-2 (opsional)."),
+    file_3: UploadFile | None = File(default=None, description="Foto barang ke-3 (opsional)."),
+    file_4: UploadFile | None = File(default=None, description="Foto barang ke-4 (opsional)."),
+    x_api_key: str | None = Header(default=None),
+):
+    verify_api_key(x_api_key)
+
+    cleaned_user_id = user_id.strip()
+    if not cleaned_user_id:
+        raise HTTPException(status_code=400, detail="user_id tidak boleh kosong.")
+
+    uploaded_files = [f for f in (file, file_2, file_3, file_4) if f is not None and f.filename]
+    if not uploaded_files:
+        raise HTTPException(status_code=400, detail="Minimal unggah 1 file gambar.")
+
+    processed_images: list[tuple[bytes, str]] = []
+    for f in uploaded_files:
+        if f.content_type not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Format file '{f.filename}' tidak didukung. Gunakan JPG, PNG, atau WEBP.",
+            )
+        img_bytes = await f.read()
+        if not img_bytes:
+            raise HTTPException(status_code=400, detail=f"File '{f.filename}' kosong.")
+        if len(img_bytes) > MAX_IMAGE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Ukuran file '{f.filename}' melebihi batas maksimal 5 MB.",
+            )
+        processed_images.append((img_bytes, f.content_type))
+
+    try:
+        hasil = assistant.estimate_from_images(
+            images=processed_images,
+            user_id=cleaned_user_id,
+            user_message=message,
+        )
+        return ImageAppraisalResponse(
+            status="success",
+            intent=hasil["intent"],
+            source=hasil["source"],
+            appraisals=hasil.get("appraisals", []),
+            followup_template=hasil.get("followup_template", ""),
+            reply=hasil["reply"],
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Terjadi gangguan internal saat menganalisis gambar: {type(e).__name__}",
+        )
+
+
+@app.get("/api/v1/assistant/config/rates", tags=["Configuration"])
+def get_rates_config(x_api_key: str | None = Header(default=None)):
+    verify_api_key(x_api_key)
+    return {
+        "status": "success",
+        "rates": assistant.get_rates(),
+    }
+
+
+@app.post("/api/v1/assistant/config/rates", tags=["Configuration"])
+def update_rates_config(
+    payload: RatesUpdateRequest,
+    x_api_key: str | None = Header(default=None),
+):
+    verify_api_key(x_api_key)
+    try:
+        updated = assistant.update_rates(
+            monthly_interest_rate=payload.monthly_interest_rate,
+            category_percentages=payload.category_percentages,
+        )
+        return {
+            "status": "success",
+            "message": "Konfigurasi tarif gadai berhasil diperbarui secara real-time.",
+            "rates": updated,
+        }
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
