@@ -13,11 +13,11 @@ const OPSI = [
   ['pinjaman', 'Per pinjaman'],
 ];
 
-/** Per jenis: maksimal tiga teratas di atas rata-rata lelang merah, yang terendah hijau. */
+/** Per jenis: semua di atas rata-rata lelang merah, yang terendah hijau. */
 function PerJenis({ d }) {
   const akhir = d.per_jenis.length - 1;
   const warna = (b) => {
-    if (b.i < 3 && b.nilai > d.persen_dilelang) return WARNA.jelek;
+    if (b.nilai > d.persen_dilelang) return WARNA.jelek;
     if (b.i === akhir && b.nilai < d.persen_dilelang) return WARNA.baik;
     return WARNA.abu;
   };
@@ -37,16 +37,15 @@ function PerJenis({ d }) {
   );
 }
 
-/** Per besar pinjaman: kelompok dengan persen lelang tertinggi merah. */
+/** Per besar pinjaman: semua kelompok di atas rata-rata lelang merah. */
 function PerPinjaman({ d }) {
-  const maks = Math.max(...d.per_kelompok.map((k) => k.persen_dilelang ?? 0));
   const data = d.per_kelompok.map((k) => ({
     nama: k.kelompok.replace(' juta', ' jt'),
     judulTooltip: `Pinjaman ${k.kelompok}`,
     nilai: k.persen_dilelang,
     dilelang: k.dilelang,
     selesai: k.selesai,
-    tertinggi: maks > 0 && k.persen_dilelang === maks,
+    diAtas: d.persen_dilelang != null && k.persen_dilelang > d.persen_dilelang,
   }));
   return (
     <>
@@ -57,7 +56,7 @@ function PerPinjaman({ d }) {
           {
             kunci: 'nilai',
             ...SERI_LELANG,
-            warna: (b) => (b.tertinggi ? WARNA.jelek : WARNA.abu),
+            warna: (b) => (b.diAtas ? WARNA.jelek : WARNA.abu),
             label: (b) => persen(b.nilai),
           },
         ]}
