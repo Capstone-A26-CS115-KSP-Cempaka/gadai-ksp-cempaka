@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireActiveMember, requireAuth, requireRole } from '../../middlewares/auth.js';
 import { upload } from '../../middlewares/upload.js';
 import { validate } from '../../middlewares/validate.js';
+import { idempoten } from '../../middlewares/idempoten.js';
 import {
   batalBody,
   kodeParams,
@@ -15,6 +16,7 @@ import {
   getDetail,
   getTagihan,
   patchBatalPembayaran,
+  patchBatalTebus,
   postLelang,
   postPembayaran,
   postTebus,
@@ -27,6 +29,8 @@ import {
   tagihanQuery as tagihanSayaQuery,
 } from '../bukti-bayar/bukti-bayar.validation.js';
 import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-bayar.controller.js';
+import { loketBody, postBayarTransfer } from '../bukti-bayar/bukti-bayar.loket.js';
+import { getDaftarTagihan, tagihanDaftarQuery } from './transaksi.tagihan.js';
 
 /**
  * Modul: transaksi
@@ -34,16 +38,24 @@ import { getTagihan as getTagihanSaya, postBukti } from '../bukti-bayar/bukti-ba
  *
  * Sudah dibuat:
  *   GET  /api/v1/transaksi                   (anggota: miliknya) Gadai Saya (FR-39)
+ *                                            (pengurus) daftar Tagihan ?filter=semua|menunggak|tujuh_hari&cari=
+ *                                            -> { jumlah: { semua, menunggak, tujuh_hari }, data }
  *   GET  /api/v1/transaksi/:kode             (pengurus) detail + riwayat pembayaran (FR-14)
  *                                            (anggota pemilik; selain itu 404) detail Gadai Saya
  *   PATCH /api/v1/transaksi/:kode            (pengurus) koreksi data salah input + alasan (FR-12)
- *   POST /api/v1/transaksi/:kode/pembayaran  (pengurus) catat bayar bunga + kuitansi KW (FR-13)
- *        400 VALIDASI_GAGAL, 404 TIDAK_DITEMUKAN, 409 KONFLIK (bukan Gadai Aktif / bentrok)
+ *   POST /api/v1/transaksi/:kode/pembayaran  (pengurus) catat bayar bunga tunai + kuitansi KW (FR-13)
+ *        body { jumlah_bulan, nominal, uang_diterima? } → nominal dihitung ulang, kembalian
+ *        400 VALIDASI_GAGAL / uang kurang, 404, 409 KONFLIK (bukan Gadai Aktif / bentrok / nominal beda)
+ *   POST /api/v1/transaksi/:kode/bayar-transfer (pengurus, multipart `gambar`) transfer di tempat:
+ *        simpan bukti (sumber loket) + terima; wajib konfirmasi mutasi + jam mutasi
+ *   Aksi simpan uang menerima header Idempotency-Key (klik ganda / retry → respons pertama).
  *   GET  /api/v1/transaksi/:kode/tagihan     (pengurus) rincian biaya tebus per ?tanggal= (BR-05)
  *                                            (anggota pemilik) bunga/tebus per ?jenis=&jumlah_bulan=&tanggal= (FR-47)
- *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus (FR-15); 409 bila bukan Gadai Aktif
+ *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus + kuitansi KW (FR-15); 409 bila bukan Gadai Aktif
+ *        body { nominal, uang_diterima?, serah_terima: { identitas, barang, kondisi } }
+ *   PATCH /api/v1/transaksi/:kode/tebus/batal (pengurus) batalkan tebus tidak valid, hari yang sama + alasan
  *   POST /api/v1/transaksi/:kode/lelang      (pengurus) tandai Dilelang bila Siap lelang + selisih (FR-21)
- *   PATCH /api/v1/transaksi/:kode/pembayaran/:id/batal (pengurus) batalkan pembayaran terakhir + alasan (FR-16)
+ *   PATCH /api/v1/transaksi/:kode/pembayaran/:id/batal (pengurus) batalkan pembayaran terakhir, hari yang sama + alasan (FR-16)
  *   POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik) unggah bukti transfer (FR-47)
  *   GET  /api/v1/transaksi/:kode/dokumen/:jenis (pengurus, anggota pemilik; anggota lain 404)
  *        surat-gadai | kuitansi-bayar?kuitansi=KW-… | kuitansi-tebus, HTML siap cetak (FR-17)
@@ -56,8 +68,12 @@ router.use(requireAuth);
 const perPeran = (pengurus, anggota) => (req, res, next) =>
   (req.user.peran === 'pengurus' ? pengurus : anggota)(req, res, next);
 
-// TODO(Daniel): daftar versi pengurus/pemilik di alamat yang sama.
-router.get('/', requireRole('anggota'), getDaftarSaya);
+router.get(
+  '/',
+  requireRole('anggota', 'pengurus'),
+  perPeran(validate({ query: tagihanDaftarQuery }), (_req, _res, next) => next()),
+  perPeran(getDaftarTagihan, getDaftarSaya),
+);
 router.get(
   '/:kode',
   requireRole('anggota', 'pengurus'),
@@ -74,6 +90,7 @@ router.post(
   '/:kode/pembayaran',
   requireRole('pengurus'),
   validate({ params: kodeParams, body: pembayaranBody }),
+  idempoten,
   postPembayaran,
 );
 
@@ -87,6 +104,7 @@ router.patch(
   '/:kode/pembayaran/:id/batal',
   requireRole('pengurus'),
   validate({ params: pembayaranParams, body: batalBody }),
+  idempoten,
   patchBatalPembayaran,
 );
 
@@ -104,7 +122,23 @@ router.post(
   '/:kode/tebus',
   requireRole('pengurus'),
   validate({ params: kodeParams, body: tebusBody }),
+  idempoten,
   postTebus,
+);
+router.patch(
+  '/:kode/tebus/batal',
+  requireRole('pengurus'),
+  validate({ params: kodeParams, body: batalBody }),
+  idempoten,
+  patchBatalTebus,
+);
+router.post(
+  '/:kode/bayar-transfer',
+  requireRole('pengurus'),
+  upload.single('gambar'),
+  validate({ params: kodeParams, body: loketBody }),
+  idempoten,
+  postBayarTransfer,
 );
 router.get(
   '/:kode/dokumen/:jenis',

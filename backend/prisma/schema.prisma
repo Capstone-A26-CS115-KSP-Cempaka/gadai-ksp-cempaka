@@ -29,6 +29,8 @@ model Pengguna {
   pengajuan_ditinjau   PengajuanGadai[]
   transaksi_dibuat     TransaksiGadai[]
   pembayaran_dicatat   PembayaranBunga[]
+  penebusan_dicatat    Penebusan[]
+  kunci_idempoten      KunciIdempoten[]
   bukti_diverifikasi   BuktiPembayaran[]
   notifikasi           Notifikasi[]
   parameter_diubah     ParameterGadai[]
@@ -294,6 +296,7 @@ model TransaksiGadai {
   merek              MerekBarang         @relation(fields: [merek_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   pembuat            Pengguna            @relation(fields: [dibuat_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
   pembayaran_bunga   PembayaranBunga[]
+  penebusan          Penebusan[]
   bukti_pembayaran   BuktiPembayaran[]
   prediksi_tunggakan PrediksiTunggakan[]
 
@@ -334,10 +337,18 @@ model BuktiPembayaran {
   nominal_transfer     BigInt
   tanggal_transfer     DateTime  @db.Date
   catatan              String?   @db.NVarChar(200)
+  // Isi bukti untuk dicocokkan pengurus; dari anggota (opsional) atau dari loket.
+  nama_pengirim        String?   @db.NVarChar(100)
+  no_referensi         String?   @db.VarChar(40)
+  // anggota = unggah dari aplikasi; loket = difoto pengurus saat anggota datang
+  sumber               String    @default("anggota") @db.VarChar(7)
   status               String    @db.VarChar(9)
   alasan_tolak         String?   @db.NVarChar(200)
   diverifikasi_oleh    Int?
   diverifikasi_pada    DateTime? @db.DateTime2
+  // Saat diterima: pengurus memastikan dana masuk di mutasi rekening + jam di mutasi (HH:mm).
+  mutasi_dikonfirmasi  Boolean   @default(false)
+  jam_mutasi           String?   @db.Char(5)
   dibuat_pada          DateTime  @default(now()) @db.DateTime2
 
   transaksi        TransaksiGadai   @relation(fields: [transaksi_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -345,9 +356,11 @@ model BuktiPembayaran {
   berkas           Berkas           @relation(fields: [berkas_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   verifikator      Pengguna?        @relation(fields: [diverifikasi_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
   pembayaran_bunga PembayaranBunga?
+  penebusan        Penebusan?
 
   @@index([transaksi_id])
   @@index([status, dibuat_pada])
+  @@index([nominal_transfer, tanggal_transfer, no_referensi])
 }
 
 model PembayaranBunga {
@@ -363,6 +376,8 @@ model PembayaranBunga {
   status        String   @db.VarChar(6)
   alasan_batal  String?  @db.NVarChar(200)
   dicatat_oleh  Int
+  // Kapan disimpan (tanggal_bayar bisa tanggal transfer lampau); pembatalan hanya di hari yang sama.
+  dicatat_pada  DateTime @default(now()) @db.DateTime2
 
   transaksi TransaksiGadai   @relation(fields: [transaksi_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   bukti     BuktiPembayaran? @relation(fields: [bukti_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -370,6 +385,42 @@ model PembayaranBunga {
 
   @@index([transaksi_id, tanggal_bayar])
   @@index([tanggal_bayar])
+}
+
+// Kuitansi penebusan. Rincian aktif tetap di TransaksiGadai (*_tebus); baris ini menyimpan nomor
+// kuitansi dan riwayatnya, termasuk penebusan yang dibatalkan (status batal + alasan).
+model Penebusan {
+  id            Int      @id @default(autoincrement())
+  transaksi_id  Int
+  bukti_id      Int?     @unique
+  kode_kuitansi String   @unique @db.VarChar(20)
+  tanggal_tebus DateTime @db.DateTime2
+  pokok         BigInt
+  bunga         BigInt
+  metode        String   @db.VarChar(8)
+  status        String   @db.VarChar(6)
+  alasan_batal  String?  @db.NVarChar(200)
+  dicatat_oleh  Int
+  dicatat_pada  DateTime @default(now()) @db.DateTime2
+
+  transaksi TransaksiGadai   @relation(fields: [transaksi_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bukti     BuktiPembayaran? @relation(fields: [bukti_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pencatat  Pengguna         @relation(fields: [dicatat_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([transaksi_id])
+  @@index([dicatat_pada])
+}
+
+// Idempotency-Key aksi simpan: klik ganda / retry jaringan mendapat respons pertama, tidak mencatat ulang.
+model KunciIdempoten {
+  kunci       String   @id @db.VarChar(64)
+  pengguna_id Int
+  rute        String   @db.VarChar(120)
+  status_http Int?     @db.SmallInt
+  respons     String?  @db.NVarChar(Max)
+  dibuat_pada DateTime @default(now()) @db.DateTime2
+
+  pengguna Pengguna @relation(fields: [pengguna_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
 // ---------------------------------------------------------------------------

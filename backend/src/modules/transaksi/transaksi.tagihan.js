@@ -1,0 +1,82 @@
+import Joi from 'joi';
+import { bulanBerjalan, tambahBulan } from '../../utils/hitung.js';
+import { bacaParameter } from '../katalog/katalog.service.js';
+import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
+import { daftarPemantauan } from '../pemantauan/pemantauan.service.js';
+
+/**
+ * Daftar Tagihan untuk tab Tagihan di Pembayaran & Tebus (Pengurus). Penanggung jawab: Daniel.
+ * Hanya gadai yang perlu ditagih: "Perlu segera" (menunggak / mendekati / siap lelang) dan
+ * "Jatuh tempo ≤ ambang hari" (bawaan 7). Penanda & urutan dipakai ulang dari Pemantauan (FR-18).
+ */
+
+export const FILTER = ['semua', 'menunggak', 'tujuh_hari'];
+const HARI = 86_400_000;
+const PERLU_SEGERA = ['siap_lelang', 'mendekati_lelang', 'menunggak'];
+
+export const tagihanDaftarQuery = Joi.object({
+  filter: Joi.string()
+    .valid(...FILTER)
+    .default('semua'),
+  cari: Joi.string().trim().max(100).allow(''),
+});
+
+/**
+ * Satu baris tagihan. Mendekati/siap lelang → tagihan = total tebus + sisa hari sebelum siap
+ * lelang; lainnya → bunga bulan tertua yang belum dibayar sampai bulan tertunggak terakhir.
+ */
+export function barisTagihan(t, hari, batasLelang) {
+  const tanggalGadai = new Date(`${t.tanggal_gadai}T00:00:00Z`);
+  const grup = PERLU_SEGERA.includes(t.penanda) ? 'perlu_segera' : 'tujuh_hari';
+  const lelang = t.penanda === 'siap_lelang' || t.penanda === 'mendekati_lelang';
+  const dari = t.bulan_terbayar + 1;
+  const bulan = Math.max(1, t.bulan_tertunggak);
+  // BR-05 (sama dengan biayaTebus): pokok + bunga semua bulan berjalan yang belum dibayar.
+  const belumDibayar = Math.max(0, bulanBerjalan(tanggalGadai, hari) - t.bulan_terbayar);
+  const tagihan = lelang
+    ? { jenis: 'tebus', nominal: t.pinjaman + belumDibayar * t.bunga_per_bulan }
+    : {
+        jenis: 'bunga',
+        nominal: t.bunga_per_bulan * bulan,
+        bulan_dari: dari,
+        bulan_sampai: dari + bulan - 1,
+      };
+  // Hari terakhir sebelum tertunggak mencapai batas lelang (tambahBulan, lihat bulanTertunggak).
+  const batasTebus = tambahBulan(tanggalGadai, t.bulan_terbayar + batasLelang);
+  return {
+    kode: t.kode,
+    nama_barang: t.nama_barang,
+    anggota: t.anggota,
+    grup,
+    penanda: t.penanda,
+    jatuh_tempo: t.jatuh_tempo,
+    sisa_hari: t.sisa_hari,
+    bulan_tertunggak: t.bulan_tertunggak,
+    sisa_hari_lelang: lelang ? Math.round((batasTebus - hari) / HARI) : null,
+    ada_bukti_menunggu: t.ada_bukti_menunggu,
+    tagihan,
+  };
+}
+
+/** @param {{ filter: string, cari?: string }} q */
+export async function daftarTagihan({ filter, cari }, sekarang = new Date()) {
+  const { batas_lelang_bulan: batasLelang } = await bacaParameter(['batas_lelang_bulan']);
+  const { data } = await daftarPemantauan({ cari }, sekarang);
+  const hari = tanggalWib(sekarang);
+  const semua = data.filter((t) => t.penanda).map((t) => barisTagihan(t, hari, batasLelang));
+  const jumlah = {
+    semua: semua.length,
+    menunggak: semua.filter((t) => t.grup === 'perlu_segera').length,
+    tujuh_hari: semua.filter((t) => t.grup === 'tujuh_hari').length,
+  };
+  const grup = filter === 'menunggak' ? 'perlu_segera' : filter;
+  return { jumlah, data: filter === 'semua' ? semua : semua.filter((t) => t.grup === grup) };
+}
+
+export async function getDaftarTagihan(req, res, next) {
+  try {
+    res.json(await daftarTagihan(req.validated.query));
+  } catch (err) {
+    next(err);
+  }
+}

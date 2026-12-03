@@ -122,7 +122,7 @@ describe('GET /pemantauan', () => {
     expect(res.body.ringkasan.total_aktif).toBe(5);
   });
 
-  it('cari: kode, barang, atau nama anggota', async () => {
+  it('cari: kode, barang, nama anggota, atau no. HP', async () => {
     await ambil('?cari=%20budi%20');
     expect(db.transaksiGadai.findMany.mock.calls[0][0].where).toEqual({
       status: 'gadai_aktif',
@@ -131,6 +131,7 @@ describe('GET /pemantauan', () => {
         { nama_barang_snap: { contains: 'budi' } },
         { anggota: { nama_sesuai_ktp: { contains: 'budi' } } },
         { anggota: { kode_anggota: { contains: 'budi' } } },
+        { anggota: { nomor_telepon: { contains: 'budi' } } },
       ],
     });
   });
