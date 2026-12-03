@@ -1124,33 +1124,32 @@ function Ajakan() {
       </Muncul>
       {/* Lingkaran, model, lalu kartu naik dengan jarak berbeda (Figma CTA A → B). */}
       <div className="relative mx-auto w-full max-w-140">
-        <Muncul
-          aria-hidden
-          jeda={250}
-          jarak={136}
-          className="absolute top-[4%] left-1/2 w-[78%] max-w-110 -translate-x-1/2 sm:right-0 sm:left-auto sm:translate-x-0"
+        {/*
+          Kotak selebar cincin (foto 5/6 lebarnya) karena mask memotong isi di luar kotak.
+          Lingkaran diukur dari foto (896×1200): berakhir di 86% tinggi, di belakang badan, jadi
+          tetap bulat. Bagian bawah semuanya memudar (mask) ke latar asli bagian ini.
+        */}
+        <div
+          style={{ maskImage: 'linear-gradient(to bottom, #000 84%, transparent)' }}
+          className="relative mx-auto w-[84%] max-w-116.5 sm:mr-0"
         >
-          <Cincin className="w-full text-primary/40" />
-        </Muncul>
-        <Muncul
-          aria-hidden
-          jeda={250}
-          jarak={114}
-          className="absolute top-[10%] left-1/2 aspect-square w-[68%] max-w-96 -translate-x-1/2 rounded-full bg-[#0b5d2a] sm:right-[5%] sm:left-auto sm:translate-x-0"
-        />
-        <Muncul jeda={400} jarak={158} className="relative mx-auto w-[70%] max-w-97 sm:mr-0">
-          {/* Foto memudar (mask), bukan ditutup gradasi gelap, supaya lingkaran di belakang tetap bulat. */}
-          <img
-            src={ctaOrang}
-            alt="Anggota koperasi tersenyum memegang HP"
-            style={{ maskImage: 'linear-gradient(to bottom, #000 72%, transparent)' }}
-            className="w-full"
+          <Muncul aria-hidden jeda={250} jarak={136} className="absolute top-[1%] left-0 w-full">
+            <Cincin className="w-full text-primary/40" />
+          </Muncul>
+          <Muncul
+            aria-hidden
+            jeda={250}
+            jarak={114}
+            className="absolute top-[6%] left-[5.4%] aspect-square w-[89.2%] rounded-full bg-[#0b5d2a]"
           />
-        </Muncul>
+          <Muncul jeda={400} jarak={158} className="relative mx-auto w-5/6">
+            <img src={ctaOrang} alt="Anggota koperasi tersenyum memegang HP" className="w-full" />
+          </Muncul>
+        </div>
         <Muncul
           jeda={600}
           jarak={202}
-          className="relative mt-4 space-y-2.5 sm:absolute sm:top-[34%] sm:left-0 sm:mt-0 sm:w-[64%] sm:max-w-82"
+          className="relative mt-4 space-y-2.5 sm:absolute sm:top-[50%] sm:left-0 sm:mt-0 lg:-left-[9%] sm:w-[64%] sm:max-w-82"
         >
           <KartuMelayang
             ikon={Check}
