@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
 import { Modal } from '@/components/ui/modal';
+import { KembaliKeLanding } from '@/components/layout/KembaliKeLanding';
 import { Merek } from '@/components/layout/Merek';
 import { ambilKetentuan } from '@/api/katalog';
 import { formatPersen } from '@/lib/format';
@@ -77,6 +78,9 @@ export function LoginPage() {
       </section>
 
       <div className="flex min-h-full flex-col items-center justify-center py-6">
+        <div className="mb-4 w-full max-w-100">
+          <KembaliKeLanding />
+        </div>
         <div className="mb-8 w-full max-w-100 rounded-2xl bg-secondary p-5 md:hidden">
           <Merek subjudul="Charta Sejahtera" />
         </div>

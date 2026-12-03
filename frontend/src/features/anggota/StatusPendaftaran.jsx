@@ -1,4 +1,5 @@
-import { Check, CircleAlert, Clock, Info, LogOut, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Check, CircleAlert, Clock, Globe, Info, LogOut, X } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -116,6 +117,14 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
         <img src={logo} alt="" className="size-8 shrink-0 object-contain" />
         <span className="min-w-0 flex-1 text-sm font-semibold">KSP Cempaka · Portal Anggota</span>
         <span className="hidden truncate text-sm sm:block">{anggota?.nama_sesuai_ktp}</span>
+        <Link
+          to="/"
+          aria-label="Halaman depan"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-semibold hover:bg-muted"
+        >
+          <Globe className="size-4" aria-hidden />{' '}
+          <span className="max-sm:hidden">Halaman depan</span>
+        </Link>
         <Button variant="ghost" className="rounded-full bg-muted" onClick={onKeluar}>
           <LogOut className="size-4" aria-hidden /> Keluar
         </Button>
