@@ -5,6 +5,7 @@ import re
 import time
 from collections import OrderedDict
 from pathlib import Path
+from typing import Literal
 import numpy as np
 import joblib
 import pandas as pd
@@ -27,7 +28,6 @@ MODEL_PATH = BASE_DIR / "models" / "intent_model.joblib"
 CACHE_PATH = BASE_DIR / "models" / "vector_cache.npz"
 DATA_DIR = BASE_DIR / "data" / "asisten"
 
-# Konfigurasi default tarif gadai (bisa di-override dinamis via env atau endpoint API)
 DEFAULT_RATES_CONFIG = {
     "emas": {"pct": 0.85, "label": "Perhiasan Emas"},
     "elektronik_gadget": {"pct": 0.80, "label": "Laptop / Smartphone / Motor"},
@@ -36,6 +36,14 @@ DEFAULT_RATES_CONFIG = {
     "umum": {"pct": 0.80, "label": "Standar / Kategori Umum"},
     "monthly_interest_rate": float(os.getenv("PAWN_MONTHLY_RATE", "0.02")),
 }
+
+AllowedCategoryKey = Literal[
+    "emas",
+    "elektronik_gadget",
+    "sepeda",
+    "elektronik_rumah_tangga",
+    "bukan_barang_gadai",
+]
 
 
 def clean_text(text: str) -> str:
@@ -50,7 +58,7 @@ def format_rupiah(amount: float | int) -> str:
 
 
 class SingleCollateralItem(BaseModel):
-    category_key: str = Field(
+    category_key: AllowedCategoryKey = Field(
         description=(
             "Pilih TEPAT SATU dari: 'emas', 'elektronik_gadget', 'sepeda', 'elektronik_rumah_tangga', "
             "atau 'bukan_barang_gadai'."
@@ -58,38 +66,30 @@ class SingleCollateralItem(BaseModel):
     )
     item_name: str = Field(
         description=(
-            "Nama umum barang dan merek (jika logo/tulisan merek terlihat jelas). "
-            "Jangan mengarang tipe/seri spesifik jika tidak terlihat jelas di foto."
+            "Nama umum barang dan merek jika tulisan/logo merek terlihat jelas. "
+            "Jangan mengarang seri spesifik jika tidak terlihat."
         )
     )
     visual_condition: str = Field(
         description=(
-            "1 kalimat singkat dan natural mengenai kondisi fisik utama yang relevan untuk penilaian gadai "
-            "(misal: 'Bodi tampak utuh dan bersih' atau 'Tampak bagian belakang dengan casing terpasang'). "
-            "Hindari detail remeh seperti motif stiker atau aksesori tidak relevan."
+            "1 kalimat singkat dan natural tentang kondisi fisik utama yang relevan untuk gadai "
+            "(misal: 'Bodi tampak utuh dan bersih'). Hindari detail remeh seperti stiker atau aksesori."
         )
-    )
-    market_price_min: int = Field(
-        description="Perkiraan batas bawah harga pasar bekas wajar di Indonesia dalam Rupiah (bilangan bulat)."
-    )
-    market_price_max: int = Field(
-        description="Perkiraan batas atas harga pasar bekas wajar di Indonesia dalam Rupiah (bilangan bulat)."
     )
     follow_up_fields: list[str] = Field(
         description=(
-            "3 sampai 4 poin isian singkat spesifik untuk jenis barang ini yang perlu dilengkapi nasabah agar taksiran akurat "
-            "(contoh untuk HP/Laptop: ['Merek & Tipe lengkap', 'Kapasitas RAM / Memori', 'Kondisi layar & fungsi (normal/minus)', 'Kelengkapan (dus, charger, nota)']; "
-            "contoh untuk Rice Cooker/Elektronik: ['Merek & Kapasitas (liter/ukuran)', 'Fungsi pemanas/mesin (normal/minus)', 'Kelengkapan (panci dalam, kabel, dus)'])."
+            "3 poin isian singkat spesifik untuk jenis barang ini agar anggota mudah melengkapi data di Cek Barang "
+            "(contoh: ['Merek & Tipe lengkap', 'Kapasitas / Spesifikasi utama', 'Kelengkapan & kondisi fungsi'])."
         )
     )
 
 
 class MultiVisualAppraisalSchema(BaseModel):
     items: list[SingleCollateralItem] = Field(
-        description="Daftar semua barang fisik yang terlihat di seluruh foto yang dikirimkan (pisahkan setiap barang menjadi elemen tersendiri)."
+        description="Daftar barang fisik yang terlihat di foto (pisahkan tiap barang menjadi elemen tersendiri)."
     )
     rejection_reason: str = Field(
-        description="Jika tidak ada satu pun barang yang valid digadaikan, jelaskan singkat isi fotonya. Jika ada barang valid, isi string kosong."
+        description="Alasan singkat jika tidak ada barang valid yang bisa digadaikan; kosongkan jika valid."
     )
 
 
@@ -125,36 +125,24 @@ class KSPAssistant:
             self.chat_histories.move_to_end(user_id)
         return self.chat_histories[user_id]
 
-    def get_rates(self) -> dict:
-        """Mengembalikan konfigurasi tarif taksiran & suku bunga aktif saat ini."""
-        return {
-            "categories": {
-                k: dict(v) for k, v in self.rates.items() if k != "monthly_interest_rate"
-            },
-            "monthly_interest_rate": self.rates["monthly_interest_rate"],
+    def _resolve_effective_rates(self, rates_override: dict | None = None) -> dict:
+        effective = {
+            k: (dict(v) if isinstance(v, dict) else v)
+            for k, v in self.rates.items()
         }
+        if not rates_override:
+            return effective
 
-    def update_rates(
-        self,
-        monthly_interest_rate: float | None = None,
-        category_percentages: dict[str, float] | None = None,
-    ) -> dict:
-        """Memperbarui suku bunga bulanan dan/atau persentase plafon kategori secara dinamis."""
-        if monthly_interest_rate is not None:
-            if not (0.001 <= monthly_interest_rate <= 0.20):
-                raise ValueError("monthly_interest_rate harus berada di antara 0.001 (0.1%) hingga 0.20 (20%).")
-            self.rates["monthly_interest_rate"] = round(float(monthly_interest_rate), 6)
+        m_rate = rates_override.get("monthly_interest_rate")
+        if m_rate is not None and 0.001 <= float(m_rate) <= 0.20:
+            effective["monthly_interest_rate"] = float(m_rate)
 
-        if category_percentages:
-            valid_keys = {"emas", "elektronik_gadget", "sepeda", "elektronik_rumah_tangga", "umum"}
-            for key, pct_val in category_percentages.items():
-                if key not in valid_keys:
-                    raise ValueError(f"Kategori '{key}' tidak dikenali. Pilih dari: {', '.join(sorted(valid_keys))}.")
-                if not (0.10 <= pct_val <= 1.00):
-                    raise ValueError(f"Persentase untuk '{key}' harus di antara 0.10 (10%) hingga 1.00 (100%).")
-                self.rates[key]["pct"] = round(float(pct_val), 4)
-
-        return self.get_rates()
+        cat_pcts = rates_override.get("category_percentages")
+        if isinstance(cat_pcts, dict):
+            for k, v in cat_pcts.items():
+                if k in effective and isinstance(effective[k], dict) and 0.10 <= float(v) <= 1.00:
+                    effective[k]["pct"] = float(v)
+        return effective
 
     def _load_knowledge_base(self) -> list[dict]:
         chunks = []
@@ -304,14 +292,13 @@ class KSPAssistant:
         if not is_hypothetical_question and re.search(ambiguous_complaint_pattern, cleaned):
             return "keluhan"
 
-        # Jika user membalas isian detail barang setelah kirim foto, arahkan ke ketentuan_gadai (simulasi taksiran)
         is_detail_followup = bool(
             re.search(r"\b(?:merek|merk|tipe|ram|rom|kelengkapan|kondisi|kapasitas|liter|normal|minus|dus|charger)\b", cleaned)
         )
         if user_id:
             hist = self._get_history(user_id)
             if hist and "[Mengirim" in hist[-2]["text"] and is_detail_followup:
-                return "ketentuan_gadai"
+                return "jenis_barang"
 
         if intent == "keluhan" and is_hypothetical_question:
             intent = "cara_tebus" if any(k in cleaned for k in ["nebus", "tebus"]) else "ketentuan_gadai"
@@ -356,36 +343,47 @@ class KSPAssistant:
                 nominals.append(val)
         return nominals
 
-    def _match_item_category(self, text: str) -> tuple[float, str] | None:
+    def _match_item_category(self, text: str, effective_rates: dict) -> tuple[float, str] | None:
         t = text.lower()
         if re.search(r"\b(?:perhiasan\s+)?emas\b|\bkalung\b|\bcincin\b|\bgelang\b|\bliontin\b|\banting\b", t):
-            cfg = self.rates["emas"]
+            cfg = effective_rates["emas"]
             return cfg["pct"], cfg["label"]
         if re.search(r"\bsepeda\b", t) and "motor" not in t:
-            cfg = self.rates["sepeda"]
+            cfg = effective_rates["sepeda"]
             return cfg["pct"], cfg["label"]
         if re.search(r"\btv\b|\bkulkas\b|\bkompor\b|\bkipas\b|\bac\b|\brice cooker\b|\bdispenser\b", t):
-            cfg = self.rates["elektronik_rumah_tangga"]
+            cfg = effective_rates["elektronik_rumah_tangga"]
             return cfg["pct"], cfg["label"]
         if re.search(r"\blaptop\b|\bhp\b|\bhandphone\b|\bsmartphone\b|\bmotor\b|\bsepeda motor\b", t):
-            cfg = self.rates["elektronik_gadget"]
+            cfg = effective_rates["elektronik_gadget"]
             return cfg["pct"], cfg["label"]
         return None
 
-    def _detect_item_pct(self, user_message: str, history_text: str, use_history: bool) -> tuple[float, str]:
-        current_match = self._match_item_category(user_message)
+    def _detect_item_pct(
+        self,
+        user_message: str,
+        history_text: str,
+        use_history: bool,
+        effective_rates: dict,
+    ) -> tuple[float, str]:
+        current_match = self._match_item_category(user_message, effective_rates)
         if current_match:
             return current_match
 
         if use_history and history_text != "(Belum ada percakapan sebelumnya)":
-            hist_match = self._match_item_category(history_text)
+            hist_match = self._match_item_category(history_text, effective_rates)
             if hist_match:
                 return hist_match
 
-        cfg = self.rates["umum"]
+        cfg = effective_rates["umum"]
         return cfg["pct"], cfg["label"]
 
-    def _compute_pawn_math(self, user_message: str, history_text: str) -> str:
+    def _compute_pawn_math(
+        self,
+        user_message: str,
+        history_text: str,
+        rates_override: dict | None = None,
+    ) -> str:
         msg_low = user_message.lower()
         nominals = self._extract_nominals(msg_low)
 
@@ -399,11 +397,17 @@ class KSPAssistant:
         if not nominals:
             return ""
 
+        effective_rates = self._resolve_effective_rates(rates_override)
         m_bulan = re.search(r"bulan\s*(?:ke[-\s]*)?(\d+)|(\d+)\s*bulan", msg_low)
         bulan = int(m_bulan.group(1) or m_bulan.group(2)) if m_bulan else 1
-        pct, item_label = self._detect_item_pct(user_message, history_text, use_history=from_history)
+        pct, item_label = self._detect_item_pct(
+            user_message,
+            history_text,
+            use_history=from_history,
+            effective_rates=effective_rates,
+        )
         pct_int = int(round(pct * 100))
-        monthly_rate = self.rates["monthly_interest_rate"]
+        monthly_rate = effective_rates["monthly_interest_rate"]
         rate_pct_str = f"{monthly_rate * 100:g}%"
 
         lines = ["HASIL KALKULATOR PASTI (WAJIB TAMPILKAN ANGKA INI):"]
@@ -440,7 +444,7 @@ class KSPAssistant:
             lines.append(f"  * Total bunga selama {bulan} bulan: {format_rupiah(total_bunga_pokok)}")
             lines.append(f"  * Total biaya tebus pada bulan ke-{bulan} (pokok + bunga belum dibayar, tanpa denda): {format_rupiah(tebus_pokok)}")
             lines.append(f"- Skenario B — Jika {format_rupiah(nominal)} adalah **Nilai Taksiran Barang** ({pct_int}% — {item_label}):")
-            lines.append(f"  * Pinjaman maksimal ({pct_int}% dari taksiran): {format_rupiah(max_loan)} | Pinjaman minimal: {format_rupiah(min_loan)}")
+            lines.append(f"  * Pinjaman maksimal ({pct_int}% dari taksiran): {format_rupiah(max_loan)} | Pinjaman minimal (90% dari maks): {format_rupiah(min_loan)}")
             lines.append(f"  * Jika ambil pinjaman maksimal {format_rupiah(max_loan)}: bunga = {format_rupiah(bunga_max)}/bulan, total tebus di bulan ke-{bulan} = {format_rupiah(tebus_max)}")
 
         return "\n".join(lines)
@@ -482,7 +486,7 @@ class KSPAssistant:
                     err_str = str(e)
                     last_err = f"{model_name}: {type(e).__name__}"
                     if "503" in err_str and attempt == 0:
-                        time.sleep(1.2)
+                        time.sleep(0.8)
                         continue
                     break
         return None, last_err
@@ -521,13 +525,17 @@ class KSPAssistant:
         if len(hist) > 12:
             self.chat_histories[user_id] = hist[-12:]
 
-    def estimate_from_images(
+    def analyze_collateral_images(
         self,
         images: list[tuple[bytes, str]],
         user_id: str,
         user_message: str = "",
+        rates_override: dict | None = None,
     ) -> dict:
-        """Menganalisis 1 atau beberapa foto barang & menyediakan template isian lanjutan untuk nasabah."""
+        """
+        Mengidentifikasi jenis, kategori, kondisi fisik, dan template spesifikasi barang dari 1–4 foto.
+        Tidak menebak harga/pinjaman secara mandiri agar nilai resmi tetap mengikuti master data Cek Barang backend.
+        """
         if not user_id or not str(user_id).strip():
             raise ValueError("user_id wajib diisi dan tidak boleh kosong.")
 
@@ -536,33 +544,23 @@ class KSPAssistant:
 
         if not self.gemini_client:
             return {
-                "intent": "estimasi_gambar",
+                "intent": "jenis_barang",
                 "source": "vision_unavailable",
-                "appraisals": [],
+                "items": [],
                 "followup_template": "",
                 "reply": (
-                    "Maaf, fitur analisis foto sedang tidak tersedia karena layanan AI belum terhubung. "
-                    "Anda bisa menuliskan nama barang dan perkiraan harganya di kolom chat supaya saya hitungkan simulasinya ya!"
+                    "Maaf, pengecekan foto otomatis sedang tidak tersedia. "
+                    "Anda bisa langsung membuka menu **Cek Barang** di aplikasi atau menuliskan nama serta spesifikasi barangnya di sini ya!"
                 ),
             }
 
-        vision_prompt = f"""Kamu adalah asisten penaksir awal untuk KSP Cempaka Charta Sejahtera yang ramah, teliti, dan natural.
-Nasabah mengirimkan {len(images)} foto barang. Identifikasi SEMUA barang fisik yang terlihat secara terpisah per barang.
+        vision_prompt = f"""Identifikasi semua barang fisik pada {len(images)} foto ini untuk pengecekan awal jaminan KSP Cempaka Charta Sejahtera.
+Catatan anggota: "{user_note if user_note else '-'}"
 
-Catatan tambahan dari nasabah: "{user_note if user_note else 'Tidak ada catatan tambahan'}"
-
-ATURAN IDENTIFIKASI VISUAL (WAJIB DIPATUHI):
-1. Amati bentuk keseluruhan, proporsi, tutup, tombol, layar, dan fungsi alat dengan teliti sebelum menamai barang:
-   - Tabung/oval dengan tutup berengsel di atas dan tombol Cook/Warm adalah **Rice Cooker / Magic Com** (BUKAN dispenser air).
-   - Galon atau kotak tinggi dengan keran air adalah **Dispenser Air**.
-   - Jangan menebak merek atau seri spesifik jika logo/tulisannya tidak terbaca jelas di foto; cukup tulis jenis barangnya secara akurat (misal: "Rice Cooker", "Smartphone Android", "Laptop").
-2. Pada `visual_condition`, tulis 1 kalimat yang natural, singkat, dan fokus pada kondisi fisik yang berpengaruh ke harga gadai (seperti bodi, layar, kebersihan). JANGAN menyebutkan motif stiker, warna casing lucu, atau aksesori kecil yang tidak memengaruhi nilai gadai.
-3. Pilih `category_key`:
-   - 'emas': perhiasan emas atau logam mulia.
-   - 'elektronik_gadget': laptop, HP/smartphone, tablet, kamera, monitor, atau sepeda motor.
-   - 'sepeda': sepeda kayuh / lipat / MTB.
-   - 'elektronik_rumah_tangga': rice cooker, TV, kulkas, AC, dispenser, kipas angin, kompor.
-   - 'bukan_barang_gadai': HANYA jika foto berupa selfie wajah, meme, tangkapan layar teks, atau objek non-gadai."""
+Aturan singkat:
+1. Kenali bentuk alat dengan tepat (misal: tabung/oval tutup berengsel + tombol Cook/Warm = Rice Cooker, bukan dispenser). Jangan mengarang seri/tipe jika tidak terlihat jelas.
+2. `visual_condition`: 1 kalimat ringkas soal kondisi fisik utama (bodi/layar). Abaikan stiker atau aksesori tidak relevan.
+3. `category_key` wajib salah satu dari: 'emas', 'elektronik_gadget', 'sepeda', 'elektronik_rumah_tangga', atau 'bukan_barang_gadai' (jika selfie/meme/screenshot)."""
 
         contents_payload = [
             types.Part.from_bytes(data=img_bytes, mime_type=mime_type)
@@ -570,11 +568,10 @@ ATURAN IDENTIFIKASI VISUAL (WAJIB DIPATUHI):
         ]
         contents_payload.append(vision_prompt)
 
-        # Prioritaskan gemini-3.8-flash agar pengenalan objek rumah tangga & gadget lebih akurat
         candidate_models = [
-            "gemini-3.8-flash",
             "gemini-3.5-flash-lite",
             "gemini-3.1-flash-lite",
+            "gemini-3.8-flash",
         ]
 
         parsed_data = None
@@ -582,47 +579,43 @@ ATURAN IDENTIFIKASI VISUAL (WAJIB DIPATUHI):
         last_err = ""
 
         for model_name in candidate_models:
-            for attempt in range(2):
-                try:
-                    response = self.gemini_client.models.generate_content(
-                        model=model_name,
-                        contents=contents_payload,
-                        config=types.GenerateContentConfig(
-                            response_mime_type="application/json",
-                            response_schema=MultiVisualAppraisalSchema,
-                            temperature=0.0,
-                        ),
-                    )
-                    if response.text:
-                        parsed_data = json.loads(response.text)
-                        model_used = model_name
-                        break
-                except Exception as e:
-                    err_str = str(e)
-                    last_err = f"{model_name}: {type(e).__name__}"
-                    if "503" in err_str and attempt == 0:
-                        time.sleep(1.2)
-                        continue
+            try:
+                response = self.gemini_client.models.generate_content(
+                    model=model_name,
+                    contents=contents_payload,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=MultiVisualAppraisalSchema,
+                        temperature=0.0,
+                        max_output_tokens=450,
+                    ),
+                )
+                if response.text:
+                    parsed_data = json.loads(response.text)
+                    model_used = model_name
                     break
-            if parsed_data:
-                break
+            except Exception as e:
+                last_err = f"{model_name}: {type(e).__name__}"
 
         if not parsed_data:
             return {
-                "intent": "estimasi_gambar",
+                "intent": "jenis_barang",
                 "source": f"vision_error ({last_err})",
-                "appraisals": [],
+                "items": [],
                 "followup_template": "",
                 "reply": (
-                    "Maaf, sistem mengalami kendala saat memproses foto tersebut. "
-                    "Silakan unggah ulang foto dengan ukuran lebih ringan atau tuliskan nama serta perkiraan harga barangnya di sini ya."
+                    "Maaf, sistem sedang sibuk memproses foto tersebut. "
+                    "Silakan buka menu **Cek Barang** di aplikasi untuk memilih kategori barang secara langsung, atau tuliskan nama barangnya di sini ya."
                 ),
             }
+
+        effective_rates = self._resolve_effective_rates(rates_override)
+        valid_categories = {"emas", "elektronik_gadget", "sepeda", "elektronik_rumah_tangga"}
 
         raw_items = parsed_data.get("items", [])
         valid_items = [
             it for it in raw_items
-            if it.get("category_key") and it.get("category_key") != "bukan_barang_gadai"
+            if it.get("category_key") in valid_categories
         ]
 
         if not valid_items:
@@ -630,127 +623,95 @@ ATURAN IDENTIFIKASI VISUAL (WAJIB DIPATUHI):
             detail_alasan = f" ({alasan})" if alasan else ""
             reply_invalid = (
                 f"Maaf, foto yang dikirim belum dapat diproses sebagai jaminan gadai{detail_alasan}. "
-                "Pastikan foto menampilkan fisik barang seperti laptop, HP, kendaraan, atau perhiasan emas dengan jelas ya."
+                "Pastikan foto menampilkan fisik barang seperti laptop, HP, kendaraan, elektronik rumah tangga, atau perhiasan emas dengan jelas ya."
             )
             self._record_turn(user_id, f"[Mengirim {len(images)} Foto] {user_note}".strip(), reply_invalid)
             return {
-                "intent": "estimasi_gambar",
+                "intent": "jenis_barang",
                 "source": f"vision_rejected_{model_used}",
-                "appraisals": [],
+                "items": [],
                 "followup_template": "",
                 "reply": reply_invalid,
             }
 
-        monthly_rate = self.rates["monthly_interest_rate"]
-        rate_pct_str = f"{monthly_rate * 100:g}%"
-
-        appraisals_output = []
+        items_output = []
         detail_sections = []
         template_blocks = []
 
-        total_price_min = 0
-        total_price_max = 0
-        total_loan_min = 0.0
-        total_loan_max = 0.0
-        total_interest_max = 0.0
-
         for idx, item in enumerate(valid_items, 1):
-            cat_key = item.get("category_key", "umum")
-            cat_cfg = self.rates.get(cat_key, self.rates["umum"])
+            cat_key = item["category_key"]
+            cat_cfg = effective_rates.get(cat_key, effective_rates["umum"])
             pct = cat_cfg["pct"]
             pct_int = int(round(pct * 100))
 
-            p_min = max(0, int(item.get("market_price_min", 0)))
-            p_max = max(p_min, int(item.get("market_price_max", p_min)))
-            l_min = p_min * pct
-            l_max = p_max * pct
-            bunga_max = l_max * monthly_rate
-
-            total_price_min += p_min
-            total_price_max += p_max
-            total_loan_min += l_min
-            total_loan_max += l_max
-            total_interest_max += bunga_max
-
             fields_list = item.get("follow_up_fields") or [
                 "Merek & Tipe lengkap",
-                "Spesifikasi utama / Kapasitas",
-                "Kondisi fungsi (normal / ada minus)",
-                "Kelengkapan (dus, charger/kabel, nota)",
+                "Kapasitas / Spesifikasi utama",
+                "Kelengkapan & kondisi fungsi (normal/minus)",
             ]
 
-            appraisals_output.append({
+            items_output.append({
                 "item_number": idx,
                 "item_name": item["item_name"],
                 "category_key": cat_key,
                 "category_label": cat_cfg["label"],
                 "visual_condition": item["visual_condition"],
-                "market_price_min": p_min,
-                "market_price_max": p_max,
-                "loan_percentage": pct,
-                "loan_min": round(l_min),
-                "loan_max": round(l_max),
-                "monthly_interest_max": round(bunga_max),
+                "max_loan_percentage": pct,
                 "follow_up_fields": fields_list,
             })
 
-            prefix_judul = f"### Barang {idx}: {item['item_name']}" if len(valid_items) > 1 else f"### Hasil Pengecekan Awal: {item['item_name']}"
+            prefix_judul = (
+                f"### Barang {idx}: {item['item_name']}"
+                if len(valid_items) > 1
+                else f"### Hasil Identifikasi Awal: {item['item_name']}"
+            )
             detail_sections.append(
                 f"{prefix_judul}\n"
-                f"- **Kategori & Plafon Maksimal:** {cat_cfg['label']} ({pct_int}%)\n"
-                f"- **Kondisi Terlihat:** {item['visual_condition']}\n"
-                f"- **Perkiraan Nilai Taksiran:** {format_rupiah(p_min)} – {format_rupiah(p_max)}\n"
-                f"- **Estimasi Dana Pinjaman Cair:** **{format_rupiah(l_min)} – {format_rupiah(l_max)}**\n"
-                f"- **Estimasi Bunga ({rate_pct_str}/bulan):** {format_rupiah(bunga_max)}/bulan (untuk plafon maksimal)"
+                f"- **Kategori Jaminan:** {cat_cfg['label']} (plafon maksimal {pct_int}% dari nilai taksiran)\n"
+                f"- **Kondisi Terlihat:** {item['visual_condition']}"
             )
 
-            header_tpl = f"[Barang {idx}: {item['item_name']}]" if len(valid_items) > 1 else f"[Detail {item['item_name']}]"
+            header_tpl = (
+                f"[Barang {idx}: {item['item_name']}]"
+                if len(valid_items) > 1
+                else f"[Detail {item['item_name']}]"
+            )
             field_lines = "\n".join(f"- {fld}: " for fld in fields_list)
             template_blocks.append(f"{header_tpl}\n{field_lines}")
 
-        multi_note = ""
-        if len(valid_items) > 1:
-            multi_note = (
-                f"\n---\n**Total Gabungan ({len(valid_items)} Barang — dibuat {len(valid_items)} transaksi terpisah):**\n"
-                f"- **Total Nilai Taksiran:** {format_rupiah(total_price_min)} – {format_rupiah(total_price_max)}\n"
-                f"- **Total Estimasi Pinjaman Cair:** **{format_rupiah(total_loan_min)} – {format_rupiah(total_loan_max)}**\n"
-                f"- **Total Estimasi Bunga ({rate_pct_str}/bulan):** {format_rupiah(total_interest_max)}/bulan\n"
-            )
-
         followup_template_str = "\n\n".join(template_blocks)
-        followup_instruction_block = (
-            "\n---\n**Lengkapi Detail Barang untuk Analisis Lebih Akurat:**\n"
-            "Karena foto hanya menampilkan tampilan luar, silakan salin dan isi format singkat di bawah ini lalu kirim balik di chat ya supaya saya hitungkan estimasi yang lebih presisi:\n"
+        multi_tx_note = (
+            f"\n*Catatan: Karena terdeteksi {len(valid_items)} barang berbeda, pengajuan dibuat dalam {len(valid_items)} transaksi terpisah (1 transaksi untuk 1 barang).*\n"
+            if len(valid_items) > 1
+            else "\n"
+        )
+
+        intro_text = (
+            f"Halo! Saya mendeteksi **{len(valid_items)} barang** dari foto yang Anda kirimkan:\n\n"
+            if len(valid_items) > 1
+            else "Halo! Berikut hasil identifikasi awal dari foto barang yang Anda kirimkan:\n\n"
+        )
+
+        reply_text = (
+            intro_text
+            + "\n\n".join(detail_sections)
+            + multi_tx_note
+            + "\n---\n**Langkah Selanjutnya (Cek Nilai Taksiran Resmi):**\n"
+            "Untuk melihat perkiraan harga taksiran dan dana pinjaman resmi sesuai daftar harga koperasi, silakan buka menu **Cek Barang** di aplikasi lalu pilih kategori dan tipe barang di atas.\n\n"
+            "Jika ingin memastikan kelengkapan syarat atau menanyakan kecocokan barang lebih lanjut, Anda juga bisa salin dan isi format singkat berikut di chat:\n"
             "```text\n"
             f"{followup_template_str}\n"
             "```"
         )
 
-        history_nominal_hint = f"{int(round(total_price_max / 1000))} ribu" if total_price_max >= 50_000 else ""
         detected_names = ", ".join(it["item_name"] for it in valid_items)
         user_log = f"[Mengirim {len(images)} Foto Barang: {detected_names}] {user_note}".strip()
-
-        header_intro = (
-            f"Halo! Saya mendeteksi **{len(valid_items)} barang** dari foto yang Anda kirimkan (acuan awal {history_nominal_hint}):\n\n"
-            if len(valid_items) > 1
-            else f"Halo! Berikut hasil pengecekan awal dari foto barang yang Anda kirimkan (acuan awal {history_nominal_hint}):\n\n"
-        )
-
-        reply_text = (
-            header_intro
-            + "\n\n".join(detail_sections)
-            + multi_note
-            + followup_instruction_block
-            + "\n\n*Catatan: 1 transaksi gadai berlaku untuk 1 barang. Angka di atas merupakan simulasi awal berdasarkan foto; "
-            "nilai taksiran dan pencairan final ditentukan setelah pemeriksaan fisik serta kelengkapan dokumen (KTP asli/surat terkait) oleh pengurus KSP Cempaka Charta Sejahtera.*"
-        )
-
         self._record_turn(user_id, user_log, reply_text)
 
         return {
-            "intent": "estimasi_gambar",
+            "intent": "jenis_barang",
             "source": f"vision_{model_used}",
-            "appraisals": appraisals_output,
+            "items": items_output,
             "followup_template": followup_template_str,
             "reply": reply_text,
         }
@@ -760,6 +721,7 @@ ATURAN IDENTIFIKASI VISUAL (WAJIB DIPATUHI):
         user_message: str,
         user_id: str,
         transaction_context: str | None = None,
+        rates_override: dict | None = None,
     ) -> dict:
         if not user_id or not str(user_id).strip():
             raise ValueError("user_id wajib diisi dan tidak boleh kosong.")
@@ -867,7 +829,6 @@ PERTANYAAN NASABAH: {user_message}"""
                 "reply": reply_text,
             }
 
-        # Cek apakah user sedang membalas dengan isian detail barang setelah mengirim foto
         hist = self._get_history(user_id)
         is_post_image_detail = bool(
             hist
@@ -880,31 +841,29 @@ PERTANYAAN NASABAH: {user_message}"""
             search_query = f"{hist[-2]['text']} {user_message}"
 
         context = self.retrieve_context(search_query, top_k=4)
-        math_note = "" if is_post_image_detail else self._compute_pawn_math(user_message, history_text)
+        math_note = "" if is_post_image_detail else self._compute_pawn_math(
+            user_message,
+            history_text,
+            rates_override=rates_override,
+        )
 
         post_image_instruction = ""
         if is_post_image_detail:
-            monthly_rate_pct = f"{self.rates['monthly_interest_rate'] * 100:g}%"
-            post_image_instruction = f"""
-KHUSUS LANJUTAN ANALISIS FOTO BARANG:
-Nasabah baru saja melengkapi detail spesifikasi/kondisi barang yang fotonya dikirim sebelumnya!
-Tugasmu sekarang:
-1. Perbarui perkiraan **Nilai Taksiran Pasar Bekas** di Indonesia berdasarkan merek, tipe, kapasitas, kondisi, dan kelengkapan yang baru saja disebutkan nasabah (jika merek/tipe-nya tergolong seri tertentu, sesuaikan rentang harga wajarnya secara realistis; jika ada minus, sesuaikan turun; jika lengkap dus/charger & mulus, sesuaikan naik).
-2. Hitung ulang **Estimasi Dana Pinjaman Cair** berdasarkan persentase kategori resmi:
-   - Perhiasan Emas: {int(round(self.rates['emas']['pct']*100))}%
-   - Laptop / Smartphone / Motor: {int(round(self.rates['elektronik_gadget']['pct']*100))}%
-   - Sepeda: {int(round(self.rates['sepeda']['pct']*100))}%
-   - Elektronik Rumah Tangga (Rice Cooker, TV, Kulkas, dll): {int(round(self.rates['elektronik_rumah_tangga']['pct']*100))}%
-3. Hitung ulang **Estimasi Bunga ({monthly_rate_pct}/bulan)** dari plafon pinjaman tersebut.
-4. Sajikan dalam poin ringkas yang rapi, natural, dan langsung membantu nasabah memutuskan apakah ingin lanjut mengajukan ke kantor KSP Cempaka."""
+            post_image_instruction = """
+KHUSUS LANJUTAN DETAIL FOTO BARANG:
+Anggota baru saja melengkapi detail spesifikasi/kondisi barang yang fotonya dikirim sebelumnya.
+Aturan wajib:
+1. JANGAN menebak atau menyebutkan nominal harga taksiran maupun nominal rupiah pinjaman secara mandiri.
+2. Konfirmasi kelayakan jenis barang tersebut sebagai jaminan di KSP Cempaka berdasarkan referensi resmi (termasuk catatan dokumen kepemilikan seperti nota/kuitansi/BPKB atau kondisi fisik jika ada minus).
+3. Arahkan anggota untuk membuka menu **Cek Barang** di aplikasi dan memasukkan detail merek/tipe tersebut agar sistem menampilkan taksiran harga resmi dan plafon pinjaman sesuai daftar harga koperasi."""
 
         rag_prompt = f"""Kamu adalah staf Customer Service resmi KSP Cempaka Charta Sejahtera yang sangat ramah, sabar, dan pandai menjelaskan aturan gadai kepada **orang awam** dengan bahasa sehari-hari yang sederhana.
 
 ATURAN KETAT (WAJIB DIPATUHI):
 1. Jawab HANYA berdasarkan fakta pada REFERENSI RESMI dan HASIL KALKULATOR PASTI di bawah.
-2. JANGAN PERNAH MENGARANG aturan atau pengecualian yang tidak tertulis di referensi! Contoh: jika referensi hanya menyebut "KTP asli" dan tidak menyebut soal resi KTP, SIM, atau Kartu Keluarga, katakan dengan jujur bahwa syarat wajibnya adalah **KTP asli** dan arahkan nasabah konfirmasi ke pengurus kantor jika KTP fisiknya belum jadi.
+2. JANGAN PERNAH MENGARANG aturan, harga pasar, atau pengecualian yang tidak tertulis di referensi.
 3. Jelaskan istilah koperasi dengan bahasa sederhana agar orang awam langsung paham ("nilai taksiran" = perkiraan harga barang setelah dicek pengurus; "pokok pinjaman" = uang tunai yang diterima nasabah).
-4. Jika ada HASIL KALKULATOR PASTI di bawah, **WAJIB cantumkan semua angka simulasi tepat dari hasil kalkulator** (baik Skenario Pokok Pinjaman maupun Skenario Nilai Taksiran beserta bunga per bulan dan total tebusannya) agar nasabah mendapat rincian lengkap.
+4. Jika ada HASIL KALKULATOR PASTI di bawah, **WAJIB cantumkan semua angka simulasi tepat dari hasil kalkulator** (baik Skenario Pokok Pinjaman maupun Skenario Nilai Taksiran beserta bunga per bulan dan total tebusannya).
 5. Jangan pernah menampilkan kode internal dokumen seperti "[K-11]" atau "faq_cadangan.csv".
 6. Akhiri dengan 1 tawaran bantuan lanjutan yang relevan.
 {post_image_instruction}
@@ -938,18 +897,3 @@ JAWABAN CS KSP CEMPAKA:"""
             "source": f"natural_fallback ({model_used})",
             "reply": fallback_reply,
         }
-
-
-if __name__ == "__main__":
-    bot = KSPAssistant()
-    print(f"=== CS VIRTUAL KSP CEMPAKA V2.9 AKTIF [Vector: {bot.embedding_mode}] ===")
-    print("Ketik 'exit' untuk berhenti.\n")
-    while True:
-        msg = input("Nasabah: ")
-        if msg.lower().strip() == "exit":
-            break
-        if not msg.strip():
-            continue
-        res = bot.reply(msg, user_id="cli_tester")
-        print(f"-> [Intent: {res['intent']} | Source: {res['source']}]")
-        print(f"CS KSP: {res['reply']}\n")

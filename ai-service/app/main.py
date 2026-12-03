@@ -1,18 +1,20 @@
 import os
-from fastapi import FastAPI, HTTPException, Header, File, Form, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, Header, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from app.chatbot import KSPAssistant
+from app.ds_prediksi_tunggakan.api import router as prediksi_tunggakan_router
 
 app = FastAPI(
     title="KSP Cempaka Charta Sejahtera — AI Service API",
     description=(
         "Layanan FastAPI untuk asisten virtual hybrid (Linear SVM Intent Router + FAISS Vector DB "
-        "+ Kalkulator Deterministik + Gemini Multimodal Multi-Item RAG + Dynamic Rates Config) KSP Cempaka Charta Sejahtera."
+        "+ Kalkulator Deterministik + Gemini Multimodal RAG) dan prediksi risiko tunggakan KSP Cempaka Charta Sejahtera."
     ),
-    version="2.9.0",
+    version="2.10.0",
 )
 
+# Layanan ini dipanggil backend Node.js (server-to-server), sehingga tidak membuka CORS wildcard (*).
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
 if allowed_origins_env:
     origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
@@ -29,6 +31,7 @@ APP_ENV = os.getenv("APP_ENV", "local").strip().lower()
 INTERNAL_API_KEY = os.getenv("AI_SERVICE_API_KEY", "").strip()
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+ALLOWED_IMAGE_FIELD_NAMES = {"file", "file_2", "file_3", "file_4"}
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB per file
 
 
@@ -41,6 +44,30 @@ def verify_api_key(x_api_key: str | None):
         )
     if INTERNAL_API_KEY and x_api_key != INTERNAL_API_KEY:
         raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key header.")
+
+
+def detect_real_image_mime(data: bytes) -> str | None:
+    """Memverifikasi format file gambar berdasarkan magic bytes biner asli, bukan hanya header klien."""
+    if len(data) >= 3 and data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if len(data) >= 8 and data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+class RatesOverride(BaseModel):
+    monthly_interest_rate: float | None = Field(
+        default=None,
+        ge=0.001,
+        le=0.20,
+        description="Opsional: suku bunga bulanan dari Parameter Gadai backend (misal 0.02 untuk 2%).",
+    )
+    category_percentages: dict[str, float] | None = Field(
+        default=None,
+        description="Opsional: persentase plafon kategori dari Parameter Gadai backend.",
+    )
 
 
 class ChatRequest(BaseModel):
@@ -61,6 +88,10 @@ class ChatRequest(BaseModel):
         default=None,
         description="Opsional: ringkasan data transaksi aktif nasabah dari database backend Node.js",
         examples=[None],
+    )
+    rates_override: RatesOverride | None = Field(
+        default=None,
+        description="Opsional: override tarif bunga/kategori dari Parameter Gadai database backend.",
     )
 
     @field_validator("message", "user_id")
@@ -84,21 +115,6 @@ class IntentRequest(BaseModel):
         return cleaned
 
 
-class RatesUpdateRequest(BaseModel):
-    monthly_interest_rate: float | None = Field(
-        default=None,
-        gt=0,
-        le=0.20,
-        description="Suku bunga per bulan dalam desimal (contoh: 0.02 untuk 2%).",
-        examples=[0.02],
-    )
-    category_percentages: dict[str, float] | None = Field(
-        default=None,
-        description="Mapping kategori ke persentase plafon desimal (contoh: {'emas': 0.85, 'elektronik_gadget': 0.80}).",
-        examples=[{"emas": 0.85, "elektronik_gadget": 0.80}],
-    )
-
-
 class ChatResponse(BaseModel):
     status: str
     intent: str
@@ -106,13 +122,21 @@ class ChatResponse(BaseModel):
     reply: str
 
 
-class ImageAppraisalResponse(BaseModel):
+class ImageAnalysisResponse(BaseModel):
     status: str
     intent: str
     source: str
-    appraisals: list[dict] = []
+    items: list[dict] = []
     followup_template: str = ""
     reply: str
+
+
+def cek_kunci_api(x_api_key: str | None = Header(default=None)):
+    verify_api_key(x_api_key)
+
+
+# Prediksi risiko tunggakan (tim DS, Patrich): POST /api/v1/prediction/next-action
+app.include_router(prediksi_tunggakan_router, dependencies=[Depends(cek_kunci_api)])
 
 
 @app.get("/", tags=["Health Check"])
@@ -121,7 +145,7 @@ def health_check():
     return {
         "status": "ok",
         "service": "KSP Cempaka AI Assistant",
-        "version": "2.9.0",
+        "version": "2.10.0",
         "vector_mode": assistant.embedding_mode,
         "knowledge_chunks": len(assistant.knowledge_chunks),
     }
@@ -140,10 +164,12 @@ def chat_endpoint(payload: ChatRequest, x_api_key: str | None = Header(default=N
     verify_api_key(x_api_key)
 
     try:
+        rates_dict = payload.rates_override.model_dump(exclude_none=True) if payload.rates_override else None
         hasil = assistant.reply(
             user_message=payload.message,
             user_id=payload.user_id,
             transaction_context=payload.transaction_context,
+            rates_override=rates_dict,
         )
         return ChatResponse(
             status="success",
@@ -160,11 +186,12 @@ def chat_endpoint(payload: ChatRequest, x_api_key: str | None = Header(default=N
         )
 
 
-@app.post("/api/v1/assistant/chat/image", response_model=ImageAppraisalResponse, tags=["Assistant"])
+@app.post("/api/v1/assistant/chat/image", response_model=ImageAnalysisResponse, tags=["Assistant"])
 async def chat_image_endpoint(
+    request: Request,
     user_id: str = Form(..., min_length=1, max_length=100),
     message: str = Form(default="", max_length=500),
-    file: UploadFile = File(..., description="Foto barang utama (wajib — JPG, PNG, WEBP)."),
+    file: UploadFile = File(..., description="Foto barang utama (wajib — JPG, PNG, WEBP, maks 5 MB)."),
     file_2: UploadFile | None = File(default=None, description="Foto barang ke-2 (opsional)."),
     file_3: UploadFile | None = File(default=None, description="Foto barang ke-3 (opsional)."),
     file_4: UploadFile | None = File(default=None, description="Foto barang ke-4 (opsional)."),
@@ -175,6 +202,15 @@ async def chat_image_endpoint(
     cleaned_user_id = user_id.strip()
     if not cleaned_user_id:
         raise HTTPException(status_code=400, detail="user_id tidak boleh kosong.")
+
+    # Tolak jika klien mengirim field file berlebih (misal file_5 atau daftar files > 4)
+    form_data = await request.form()
+    for field_name in form_data.keys():
+        if field_name not in {"user_id", "message"} | ALLOWED_IMAGE_FIELD_NAMES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Field '{field_name}' tidak didukung. Maksimal unggah 4 foto (file, file_2, file_3, file_4).",
+            )
 
     uploaded_files = [f for f in (file, file_2, file_3, file_4) if f is not None and f.filename]
     if not uploaded_files:
@@ -195,19 +231,25 @@ async def chat_image_endpoint(
                 status_code=400,
                 detail=f"Ukuran file '{f.filename}' melebihi batas maksimal 5 MB.",
             )
-        processed_images.append((img_bytes, f.content_type))
+        real_mime = detect_real_image_mime(img_bytes)
+        if real_mime is None or real_mime not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Isi file '{f.filename}' bukan gambar JPG, PNG, atau WEBP yang valid.",
+            )
+        processed_images.append((img_bytes, real_mime))
 
     try:
-        hasil = assistant.estimate_from_images(
+        hasil = assistant.analyze_collateral_images(
             images=processed_images,
             user_id=cleaned_user_id,
             user_message=message,
         )
-        return ImageAppraisalResponse(
+        return ImageAnalysisResponse(
             status="success",
             intent=hasil["intent"],
             source=hasil["source"],
-            appraisals=hasil.get("appraisals", []),
+            items=hasil.get("items", []),
             followup_template=hasil.get("followup_template", ""),
             reply=hasil["reply"],
         )
@@ -218,32 +260,3 @@ async def chat_image_endpoint(
             status_code=500,
             detail=f"Terjadi gangguan internal saat menganalisis gambar: {type(e).__name__}",
         )
-
-
-@app.get("/api/v1/assistant/config/rates", tags=["Configuration"])
-def get_rates_config(x_api_key: str | None = Header(default=None)):
-    verify_api_key(x_api_key)
-    return {
-        "status": "success",
-        "rates": assistant.get_rates(),
-    }
-
-
-@app.post("/api/v1/assistant/config/rates", tags=["Configuration"])
-def update_rates_config(
-    payload: RatesUpdateRequest,
-    x_api_key: str | None = Header(default=None),
-):
-    verify_api_key(x_api_key)
-    try:
-        updated = assistant.update_rates(
-            monthly_interest_rate=payload.monthly_interest_rate,
-            category_percentages=payload.category_percentages,
-        )
-        return {
-            "status": "success",
-            "message": "Konfigurasi tarif gadai berhasil diperbarui secara real-time.",
-            "rates": updated,
-        }
-    except ValueError as ve:
-        raise HTTPException(status_code=400, detail=str(ve))
