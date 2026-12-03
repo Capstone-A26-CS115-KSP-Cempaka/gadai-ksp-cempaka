@@ -31,7 +31,6 @@ export function KartuJenisBarang({ hasil, jenis = 'aktif', className }) {
           <BatangH
             data={data}
             detail={(b) => `${persen(b.persen, 2)} · Pinjaman ${rupiah(b.pinjaman)}`}
-            lebarNilai={72}
             seri={[
               {
                 kunci: 'nilai',
