@@ -10,6 +10,7 @@ import { TombolDokumen } from '../TombolDokumen';
 import { useJudul } from '../useJudul';
 import { LencanaGadai, TombolBayar } from './GadaiSayaPage';
 import { RiwayatBukti } from './RiwayatBukti';
+import { TeksUtuh } from '../TeksUtuh';
 import { WARNA_BULAN, rincianTebus, teksBulan } from './status';
 
 const TOMBOL_DOKUMEN =
@@ -80,7 +81,7 @@ export function DetailGadaiPage() {
         <div className="min-w-0 flex-1 basis-48">
           <p className="font-heading font-bold">{g.nama_barang}</p>
           <p className="text-xs text-muted-foreground">
-            {g.kode}, digadaikan {formatTanggal(g.tanggal_gadai)}
+            <TeksUtuh>{`${g.kode}, digadaikan ${formatTanggal(g.tanggal_gadai)}`}</TeksUtuh>
           </p>
         </div>
         <LencanaGadai gadai={g} ambang={g.ambang_hari} />
@@ -151,10 +152,11 @@ export function DetailGadaiPage() {
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
-                    Bulan {j.bulan}, {formatTanggal(j.jatuh_tempo)}
+                    Bulan {j.bulan},{' '}
+                    <span className="whitespace-nowrap">{formatTanggal(j.jatuh_tempo)}</span>
                   </span>
                   <span className={cn('block text-xs', WARNA_BULAN[j.status].teks)}>
-                    {keteranganJadwal(j, g)}
+                    <TeksUtuh>{keteranganJadwal(j, g)}</TeksUtuh>
                   </span>
                 </span>
                 <span className="font-semibold whitespace-nowrap">
@@ -175,7 +177,7 @@ export function DetailGadaiPage() {
               <li key={b.kode_kuitansi} className="flex items-center justify-between gap-3 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-                    Bunga bulan ke-{teksBulan(b)}
+                    <span className="whitespace-nowrap">Bunga bulan ke-{teksBulan(b)}</span>
                     {b.status === 'batal' && (
                       <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">
                         Dibatalkan
@@ -183,8 +185,9 @@ export function DetailGadaiPage() {
                     )}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {formatTanggal(b.tanggal_bayar)}, {b.kode_kuitansi},{' '}
-                    {b.metode === 'tunai' ? 'Tunai' : 'Transfer'}
+                    <TeksUtuh>
+                      {`${formatTanggal(b.tanggal_bayar)}, ${b.kode_kuitansi}, ${b.metode === 'tunai' ? 'Tunai' : 'Transfer'}`}
+                    </TeksUtuh>
                   </span>
                   {b.status === 'batal' && (
                     <span className="block text-xs wrap-break-word text-destructive">
