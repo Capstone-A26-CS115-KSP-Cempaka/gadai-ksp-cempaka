@@ -6,7 +6,7 @@ import { barisBarang } from './barang.js';
 import { WARNA } from './gaya';
 
 /**
- * Jenis barang per kartu (baris disusun barisBarang).
+ * Jenis barang per kartu (baris disusun barisBarang). Lima jenis teratas disorot.
  * jenis="aktif": BQ-04, isi gudang (gadai aktif) per akhir periode, semua jenis.
  * jenis="masuk": gadai baru per jenis selama rentang (endpoint barang-masuk), semua jenis.
  */
@@ -26,7 +26,7 @@ export function KartuJenisBarang({ hasil, jenis = 'aktif', className }) {
     >
       {(d) => {
         const data = barisBarang(d.per_jenis, jenis);
-        const warna = (b) => (b.i === 0 ? WARNA.baik : WARNA.hijauMuda);
+        const warna = (b) => (b.i < 5 ? WARNA.baik : WARNA.hijauMuda);
         return (
           <BatangH
             data={data}
