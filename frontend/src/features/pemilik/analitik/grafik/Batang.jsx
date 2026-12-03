@@ -26,6 +26,14 @@ const TEBAL_BATANG = 10;
 // Jarak antarbaris dalam satu kelompok: baris 16 px dengan batang 10 px di tengahnya, lalu 4 px.
 const JARAK_SERI = 20;
 
+let kanvas;
+/** Lebar teks label (px) dengan font halaman, untuk ruang angka di kanan batang. */
+function lebarTeks(teks) {
+  kanvas ??= document.createElement('canvas').getContext('2d');
+  kanvas.font = `${TEKS.fontWeight} ${TEKS.fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+  return Math.ceil(kanvas.measureText(teks).width);
+}
+
 function labelKanan(data, seri) {
   return function Label({ y, height, index, parentViewBox }) {
     const b = data[index];
@@ -118,10 +126,15 @@ function tickNama(data, lencana) {
 /**
  * Batang mendatar: nama di kiri, angka rata kanan di ujung grafik.
  * Satu seri: jarak antarbaris 8 px. Dua seri: tiap nama punya dua batang bertumpuk.
+ * Ruang angka minimal `lebarNilai`, dilebarkan bila label terpanjang tidak muat.
  */
 export function BatangH({ data, seri, detail, lencana, lebarNama = 104, lebarNilai = 44, jarak }) {
   const kurangiGerak = useKurangiGerak();
   const { selesai, tandaiSelesai } = useAnimasiMasuk(data.length);
+  const lebarLabel = Math.max(
+    lebarNilai,
+    ...data.flatMap((b) => seri.map((s) => lebarTeks(s.label?.(b) || ''))),
+  );
   const tinggiKelompok = seri.length * JARAK_SERI - 4;
   const tinggiBaris = tinggiKelompok + (jarak ?? (seri.length > 1 ? 12 : 8));
   return (
@@ -130,7 +143,7 @@ export function BatangH({ data, seri, detail, lencana, lebarNama = 104, lebarNil
         key={data.length}
         data={data}
         layout="vertical"
-        margin={{ top: 0, right: lebarNilai + 8, bottom: 0, left: 0 }}
+        margin={{ top: 0, right: lebarLabel + 8, bottom: 0, left: 0 }}
         barGap={JARAK_SERI - TEBAL_BATANG}
         barSize={TEBAL_BATANG}
       >

@@ -121,7 +121,7 @@ function Grafik({ d }) {
           axisLine={{ stroke: WARNA.garis }}
           tickLine={false}
           interval={0}
-          tick={{ fontSize: 12, fontWeight: 500, fill: WARNA.muted }}
+          tick={TickBulan}
         />
         <YAxis hide domain={[bawah, atas]} />
         <Tooltip
@@ -157,6 +157,27 @@ function Grafik({ d }) {
         </Line>
       </ComposedChart>
     </ResponsiveContainer>
+  );
+}
+
+/** Nama bulan di sumbu bawah; dikecilkan bertahap bila jatah tiap bulan sempit (12 bulan di HP). */
+function TickBulan({ x, y, payload, width, visibleTicksCount }) {
+  // Titik pertama & terakhir di ujung sumbu, jadi jarak antarbulan = lebar / (jumlah - 1).
+  // Ambang dari lebar "Nov" + "Des*" agar tetap berjarak ±2 px.
+  const jatah = width / Math.max(visibleTicksCount - 1, 1);
+  const ukuran = jatah >= 26.5 ? 12 : jatah >= 24.5 ? 11 : 10;
+  return (
+    <text
+      x={x}
+      y={y}
+      dy="0.71em"
+      textAnchor="middle"
+      fontSize={ukuran}
+      fontWeight={500}
+      fill={WARNA.muted}
+    >
+      {payload.value}
+    </text>
   );
 }
 
