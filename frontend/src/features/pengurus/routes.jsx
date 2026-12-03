@@ -20,7 +20,7 @@ import { PengajuanPage } from './pengajuan/PengajuanPage';
 import { PembayaranPage } from './pembayaran/PembayaranPage';
 import { PemantauanPage } from './pemantauan/PemantauanPage';
 import { ParameterPage } from './parameter/ParameterPage';
-import { EskalasiPage } from './eskalasi/EskalasiPage';
+import { PesanAnggotaPage } from './eskalasi/PesanAnggotaPage';
 import { AkunPage } from './akun/AkunPage';
 
 // Rute peran Pengurus (penanggung jawab: Daniel).
@@ -52,8 +52,8 @@ export const menuPengurus = [
       },
       { to: '/pengurus/anggota', label: 'Anggota', ikon: IkonAnggota },
       {
-        to: '/pengurus/eskalasi',
-        label: 'Eskalasi',
+        to: '/pengurus/pesan-anggota',
+        label: 'Pesan Anggota',
         ikon: IkonAsisten,
         hitung: 'eskalasi',
       },
@@ -83,7 +83,8 @@ export const rutePengurus = {
     { path: 'pemantauan', element: <PemantauanPage /> },
     { path: 'anggota', element: <AnggotaPage /> },
     { path: 'anggota/:id', element: <ProfilAnggotaPage /> },
-    { path: 'eskalasi', element: <EskalasiPage /> },
+    { path: 'pesan-anggota', element: <PesanAnggotaPage /> },
+    { path: 'pesan-anggota/:id', element: <PesanAnggotaPage /> },
     { path: 'master-data', element: <MasterDataPage /> },
     { path: 'parameter', element: <ParameterPage /> },
     { path: 'akun', element: <AkunPage /> },

@@ -1,22 +1,30 @@
 import Joi from 'joi';
 
-/** Skema Joi eskalasi keluhan (FR-29). Modul: eskalasi · Penanggung jawab: Hafizh */
+/** Skema Joi Pesan Anggota (FR-29). Modul: eskalasi · Penanggung jawab: Hafizh (sesi obrolan: Daniel) */
+
+export const MAKS_ISI = 1000;
 
 export const daftarQuery = Joi.object({
   status: Joi.string()
-    .valid('baru', 'ditindaklanjuti')
-    .default('baru')
-    .messages({ '*': 'Status baru atau ditindaklanjuti.' }),
+    .valid('terbuka', 'selesai')
+    .default('terbuka')
+    .messages({ '*': 'Status terbuka atau selesai.' }),
 });
 
 export const idParams = Joi.object({
-  id: Joi.number().integer().positive().required().messages({ '*': 'Keluhan tidak valid.' }),
+  id: Joi.number().integer().positive().required().messages({ '*': 'Sesi pesan tidak valid.' }),
 });
 
-// Keluhan tidak bisa dikembalikan menjadi baru.
+// Sesi tidak bisa dibuka kembali; anggota membuka sesi baru dari asisten.
 export const statusBody = Joi.object({
-  status: Joi.string()
-    .valid('ditindaklanjuti')
+  status: Joi.string().valid('selesai').required().messages({ '*': 'Status harus selesai.' }),
+});
+
+export const pesanBody = Joi.object({
+  isi: Joi.string()
+    .trim()
+    .min(1)
+    .max(MAKS_ISI)
     .required()
-    .messages({ '*': 'Status harus ditindaklanjuti.' }),
+    .messages({ '*': `Tulis pesan 1 sampai ${MAKS_ISI} karakter.` }),
 });

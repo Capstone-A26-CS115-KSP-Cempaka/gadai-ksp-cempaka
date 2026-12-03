@@ -33,6 +33,7 @@ model Pengguna {
   notifikasi           Notifikasi[]
   parameter_diubah     ParameterGadai[]
   eskalasi_ditangani   Eskalasi[]
+  pesan_eskalasi       PesanEskalasi[]
   jejak_audit          JejakAudit[]
 }
 
@@ -60,6 +61,7 @@ model Anggota {
   pengajuan   PengajuanGadai[]
   transaksi   TransaksiGadai[]
   percakapan  PercakapanAsisten[]
+  eskalasi    Eskalasi[]
 
   @@index([status_akun])
 }
@@ -410,23 +412,47 @@ model PercakapanAsisten {
   latensi_ms  Int
   dibuat_pada DateTime @default(now()) @db.DateTime2
 
-  anggota  Anggota   @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  eskalasi Eskalasi?
+  anggota  Anggota    @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  eskalasi Eskalasi[]
 
   @@index([anggota_id, dibuat_pada])
   @@index([sesi_id])
 }
 
+// Sesi "Pesan Anggota": anggota mengobrol langsung dengan pengurus saat asisten tidak bisa menjawab.
+// Status menunggu → aktif (pengurus membalas) → selesai (ditandai pengurus) / kedaluwarsa (lewat berakhir_pada).
+// Paling banyak satu sesi menunggu/aktif per anggota (filtered unique index di migrasi).
 model Eskalasi {
   id             Int       @id @default(autoincrement())
-  percakapan_id  Int       @unique
+  anggota_id     Int
+  percakapan_id  Int?
   ringkasan      String    @db.NVarChar(300)
   status         String    @db.VarChar(16)
+  dibuka_pada    DateTime  @default(now()) @db.DateTime2
+  berakhir_pada  DateTime  @db.DateTime2
   ditangani_oleh Int?
   ditangani_pada DateTime? @db.DateTime2
 
-  percakapan PercakapanAsisten @relation(fields: [percakapan_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  penangan   Pengguna?         @relation(fields: [ditangani_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  anggota    Anggota            @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  percakapan PercakapanAsisten? @relation(fields: [percakapan_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  penangan   Pengguna?          @relation(fields: [ditangani_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pesan      PesanEskalasi[]
 
   @@index([status])
+  @@index([anggota_id, status])
+  @@index([percakapan_id])
+}
+
+model PesanEskalasi {
+  id          Int      @id @default(autoincrement())
+  eskalasi_id Int
+  pengirim_id Int
+  dari        String   @db.VarChar(8)
+  isi         String   @db.NVarChar(1000)
+  dibuat_pada DateTime @default(now()) @db.DateTime2
+
+  eskalasi Eskalasi @relation(fields: [eskalasi_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pengirim Pengguna @relation(fields: [pengirim_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([eskalasi_id, dibuat_pada])
 }

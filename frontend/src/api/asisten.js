@@ -16,10 +16,25 @@ export async function kirimPesan(isi) {
 }
 
 /**
- * POST /api/v1/asisten/teruskan: keluhan diteruskan ke pengurus atas persetujuan anggota (FR-29).
- * @param {number} percakapanId dari jawaban keluhan
+ * POST /api/v1/asisten/teruskan: buka sesi chat dengan pengurus atas persetujuan anggota (FR-29).
+ * @param {{ percakapan_id?: number, pesan?: string }} isi dari jawaban asisten, atau pesan sendiri
  */
-export async function teruskanKeluhan(percakapanId) {
-  const { data } = await api.post('/asisten/teruskan', { percakapan_id: percakapanId });
+export async function teruskanKePengurus(isi) {
+  const { data } = await api.post('/asisten/teruskan', isi);
+  return data.data;
+}
+
+/**
+ * GET /api/v1/asisten/pesan-pengurus
+ * @returns {Promise<{ sesi: object|null, jam_kerja: boolean, jam_layanan: string }>}
+ */
+export async function ambilPesanPengurus() {
+  const { data } = await api.get('/asisten/pesan-pengurus');
+  return data.data;
+}
+
+/** POST /api/v1/asisten/pesan-pengurus: pesan lanjutan pada sesi terbuka */
+export async function kirimPesanPengurus(isi) {
+  const { data } = await api.post('/asisten/pesan-pengurus', { isi });
   return data.data;
 }

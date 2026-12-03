@@ -15,7 +15,9 @@ const HITUNG = {
   pendaftaran: () => getPendaftaran('menunggu').then((d) => d.length),
   pengajuan: () =>
     api.get('/pengajuan', { params: { status: 'diajukan' } }).then((r) => r.data.pengajuan.length),
-  eskalasi: () => ambilEskalasi('baru').then((d) => d.length),
+  // Sesi yang belum dibalas pengurus.
+  eskalasi: () =>
+    ambilEskalasi('terbuka').then((d) => d.filter((e) => e.status === 'menunggu').length),
 };
 
 /**

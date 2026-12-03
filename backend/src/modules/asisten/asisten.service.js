@@ -2,7 +2,7 @@ import { prisma } from '../../lib/prisma.js';
 import { callAiService } from '../../lib/aiClient.js';
 import { AppError } from '../../utils/AppError.js';
 import { samarkanNomorIdentitas } from '../../utils/samarkan.js';
-import { buatEskalasi } from '../eskalasi/eskalasi.service.js';
+import { bukaSesi, pesanAnggota, sesiAnggota } from '../eskalasi/eskalasi.service.js';
 import { tandaiKedaluwarsa } from '../pengajuan/pengajuan.kedaluwarsa.js';
 import { daftarGadaiSaya } from '../transaksi/transaksi.anggota.js';
 
@@ -139,18 +139,46 @@ export async function tanyaAsisten(penggunaId, { sesi_id, pesan }) {
   return { percakapan_id: simpan.id, jawaban, intent, sumber: [], fallback: false };
 }
 
-/**
- * Anggota menekan "Teruskan ke Pengurus" pada jawaban keluhan (keputusan review #47: eskalasi
- * hanya dengan persetujuan anggota). Aman ditekan ulang.
- * @param {number} penggunaId
- * @param {number} percakapanId
- * @throws {AppError} 404 bila percakapan bukan miliknya atau bukan keluhan
- */
-export async function teruskanKeluhan(penggunaId, percakapanId) {
-  const percakapan = await prisma.percakapanAsisten.findFirst({
-    where: { id: percakapanId, intent: 'keluhan', anggota: { pengguna_id: penggunaId } },
-    select: { id: true, pertanyaan: true },
+/** Anggota milik akun yang masuk. @throws {AppError} 403 bila akun bukan anggota */
+async function anggotaSaya(penggunaId) {
+  const anggota = await prisma.anggota.findUnique({
+    where: { pengguna_id: penggunaId },
+    select: { id: true, pengguna_id: true },
   });
-  if (!percakapan) throw AppError.notFound('Keluhan tidak ditemukan.');
-  return prisma.$transaction((tx) => buatEskalasi(tx, percakapan.id, percakapan.pertanyaan));
+  if (!anggota) throw AppError.forbidden();
+  return anggota;
+}
+
+/**
+ * Anggota menekan "Chat dengan Pengurus" (keputusan review #47: hanya atas persetujuan anggota).
+ * Dari jawaban asisten: pertanyaannya menjadi pesan pertama. Tanpa jawaban (asisten sibuk atau tombol
+ * umum): anggota menulis pesannya sendiri. Sesi yang masih terbuka mendapat pesan tambahan.
+ * @param {number} penggunaId
+ * @param {{ percakapan_id?: number, pesan?: string }} body
+ * @throws {AppError} 404 percakapan bukan miliknya, 409 di luar jam kerja
+ */
+export async function teruskanKePengurus(penggunaId, { percakapan_id, pesan }) {
+  const anggota = await anggotaSaya(penggunaId);
+  let percakapan = null;
+  if (percakapan_id) {
+    percakapan = await prisma.percakapanAsisten.findFirst({
+      where: { id: percakapan_id, anggota_id: anggota.id },
+      select: { id: true, pertanyaan: true },
+    });
+    if (!percakapan) throw AppError.notFound('Percakapan tidak ditemukan.');
+  }
+  return bukaSesi(anggota, {
+    percakapanId: percakapan?.id ?? null,
+    isi: pesan ?? percakapan.pertanyaan,
+  });
+}
+
+/** Sesi Pesan Anggota terakhir milik anggota (dipantau halaman asisten). */
+export async function sesiPengurusSaya(penggunaId) {
+  return sesiAnggota((await anggotaSaya(penggunaId)).id);
+}
+
+/** Pesan lanjutan anggota ke pengurus pada sesi terbuka. @throws {AppError} 409 sesi tertutup */
+export async function kirimPesanPengurus(penggunaId, isi) {
+  return pesanAnggota(await anggotaSaya(penggunaId), isi);
 }
