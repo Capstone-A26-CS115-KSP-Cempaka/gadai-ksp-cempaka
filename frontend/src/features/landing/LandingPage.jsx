@@ -11,7 +11,11 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { ambilProfil } from '@/api/auth';
 import { ambilKetentuan } from '@/api/katalog';
+import { ChipProfil } from '@/components/layout/ChipProfil';
+import { useAuth } from '@/features/auth/AuthContext';
+import { berandaPeran } from '@/routes/paths';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { Onboarding } from './Onboarding';
@@ -237,7 +241,29 @@ function LayarHp() {
   );
 }
 
+const LABEL_PERAN = { anggota: 'Anggota', pengurus: 'Pengurus', pemilik: 'Pemilik' };
+
+/** Chip profil untuk pengguna yang sudah login (pengganti tombol Daftar/Masuk). */
+function useAkunMasuk() {
+  const { sesi, logout } = useAuth();
+  const [profil, setProfil] = useState(null);
+  useEffect(() => {
+    if (!sesi) return;
+    // Sesi kedaluwarsa (401): hapus diam-diam, tombol Daftar/Masuk muncul lagi.
+    ambilProfil({ diam: true }).then(setProfil, (err) => err.status === 401 && logout());
+  }, [sesi, logout]);
+  if (!sesi) return null;
+  const peran = LABEL_PERAN[sesi.peran] ?? 'Akun';
+  const kode = profil?.anggota?.kode_anggota;
+  return {
+    to: berandaPeran(sesi.peran),
+    nama: profil?.anggota?.nama_sesuai_ktp ?? profil?.username ?? peran,
+    sub: kode ? `${peran} · ${kode}` : peran,
+  };
+}
+
 function Navbar({ aktif, onPilih, sembunyi = false }) {
+  const akun = useAkunMasuk();
   const daftar = useRef(null);
   const [pill, setPill] = useState(null);
   const [buka, setBuka] = useState(false);
@@ -340,20 +366,28 @@ function Navbar({ aktif, onPilih, sembunyi = false }) {
             {buka ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
           </button>
         </nav>
-        <div className="hidden shrink-0 items-center gap-2 sm:flex">
-          <Link
-            to="/daftar"
-            className="flex min-h-14 items-center rounded-full border border-secondary bg-white px-6 text-sm font-semibold text-secondary transition hover:-translate-y-0.5 sm:min-h-16 sm:px-8"
-          >
-            Daftar
-          </Link>
-          <Link
-            to="/masuk"
-            className="flex min-h-14 items-center rounded-full bg-primary px-6 text-sm font-semibold text-secondary transition hover:-translate-y-0.5 sm:min-h-16 sm:px-8"
-          >
-            Masuk
-          </Link>
-        </div>
+        {akun ? (
+          <ChipProfil
+            {...akun}
+            className="hidden max-w-64 min-h-14 border border-secondary pr-4 shadow-[0_12px_32px_rgba(14,42,26,0.18)] sm:flex sm:min-h-16 lg:pr-5"
+            teksClassName="block"
+          />
+        ) : (
+          <div className="hidden shrink-0 items-center gap-2 sm:flex">
+            <Link
+              to="/daftar"
+              className="flex min-h-14 items-center rounded-full border border-secondary bg-white px-6 text-sm font-semibold text-secondary transition hover:-translate-y-0.5 sm:min-h-16 sm:px-8"
+            >
+              Daftar
+            </Link>
+            <Link
+              to="/masuk"
+              className="flex min-h-14 items-center rounded-full bg-primary px-6 text-sm font-semibold text-secondary transition hover:-translate-y-0.5 sm:min-h-16 sm:px-8"
+            >
+              Masuk
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Ponsel/tablet: daftar menu turun di bawah navbar, highlight ikut bagian aktif. */}
@@ -384,20 +418,24 @@ function Navbar({ aktif, onPilih, sembunyi = false }) {
             </li>
           ))}
         </ul>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:hidden">
-          <Link
-            to="/daftar"
-            className="flex min-h-12 items-center justify-center rounded-full bg-white text-sm font-semibold text-secondary"
-          >
-            Daftar
-          </Link>
-          <Link
-            to="/masuk"
-            className="flex min-h-12 items-center justify-center rounded-full bg-primary text-sm font-semibold text-secondary"
-          >
-            Masuk
-          </Link>
-        </div>
+        {akun ? (
+          <ChipProfil {...akun} className="mt-2 w-full sm:hidden" teksClassName="block" />
+        ) : (
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:hidden">
+            <Link
+              to="/daftar"
+              className="flex min-h-12 items-center justify-center rounded-full bg-white text-sm font-semibold text-secondary"
+            >
+              Daftar
+            </Link>
+            <Link
+              to="/masuk"
+              className="flex min-h-12 items-center justify-center rounded-full bg-primary text-sm font-semibold text-secondary"
+            >
+              Masuk
+            </Link>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -541,7 +579,7 @@ function Hero({ k, setelahOnboarding }) {
         <Muncul
           jarak={40}
           jeda={awal + 900}
-          className="flex flex-col gap-2 pb-10 sm:flex-row sm:justify-center lg:hidden"
+          className="mt-8 flex flex-col gap-2 pb-10 sm:flex-row sm:justify-center lg:hidden"
         >
           <Link
             to="/masuk"
@@ -1086,31 +1124,32 @@ function Ajakan() {
       </Muncul>
       {/* Lingkaran, model, lalu kartu naik dengan jarak berbeda (Figma CTA A → B). */}
       <div className="relative mx-auto w-full max-w-140">
-        <Muncul
-          aria-hidden
-          jeda={250}
-          jarak={136}
-          className="absolute top-[4%] left-1/2 w-[78%] max-w-110 -translate-x-1/2 sm:right-0 sm:left-auto sm:translate-x-0"
+        {/*
+          Kotak selebar cincin (foto 5/6 lebarnya) karena mask memotong isi di luar kotak.
+          Lingkaran diukur dari foto (896×1200): berakhir di 86% tinggi, di belakang badan, jadi
+          tetap bulat. Bagian bawah semuanya memudar (mask) ke latar asli bagian ini.
+        */}
+        <div
+          style={{ maskImage: 'linear-gradient(to bottom, #000 84%, transparent)' }}
+          className="relative mx-auto w-[84%] max-w-116.5 sm:mr-0"
         >
-          <Cincin className="w-full text-primary/40" />
-        </Muncul>
-        <Muncul
-          aria-hidden
-          jeda={250}
-          jarak={114}
-          className="absolute top-[10%] left-1/2 aspect-square w-[68%] max-w-96 -translate-x-1/2 rounded-full bg-[#0b5d2a] sm:right-[5%] sm:left-auto sm:translate-x-0"
-        />
-        <Muncul jeda={400} jarak={158} className="relative mx-auto w-[70%] max-w-97 sm:mr-0">
-          <img src={ctaOrang} alt="Anggota koperasi tersenyum memegang HP" className="w-full" />
-          <div
+          <Muncul aria-hidden jeda={250} jarak={136} className="absolute top-[1%] left-0 w-full">
+            <Cincin className="w-full text-primary/40" />
+          </Muncul>
+          <Muncul
             aria-hidden
-            className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-secondary to-transparent"
+            jeda={250}
+            jarak={114}
+            className="absolute top-[6%] left-[5.4%] aspect-square w-[89.2%] rounded-full bg-[#0b5d2a]"
           />
-        </Muncul>
+          <Muncul jeda={400} jarak={158} className="relative mx-auto w-5/6">
+            <img src={ctaOrang} alt="Anggota koperasi tersenyum memegang HP" className="w-full" />
+          </Muncul>
+        </div>
         <Muncul
           jeda={600}
           jarak={202}
-          className="relative mt-4 space-y-2.5 sm:absolute sm:top-[34%] sm:left-0 sm:mt-0 sm:w-[64%] sm:max-w-82"
+          className="relative mt-4 space-y-2.5 sm:absolute sm:top-[50%] sm:left-0 sm:mt-0 lg:-left-[9%] sm:w-[64%] sm:max-w-82"
         >
           <KartuMelayang
             ikon={Check}

@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Modal } from '@/components/ui/modal';
+import { KembaliKeLanding } from '@/components/layout/KembaliKeLanding';
 import { Merek } from '@/components/layout/Merek';
 import { daftar } from '@/api/pendaftaran';
 import { cn } from '@/lib/utils';
@@ -212,6 +213,7 @@ export function DaftarPage() {
 
       <section className="flex items-center justify-center py-6">
         <form onSubmit={handleSubmit(kirim)} noValidate className="w-full max-w-120 space-y-5">
+          <KembaliKeLanding className="-mb-2" />
           <div className="space-y-3 rounded-2xl bg-secondary p-5 text-white md:hidden">
             <Merek subjudul="Portal Anggota" />
             <p className="text-sm text-white/80">

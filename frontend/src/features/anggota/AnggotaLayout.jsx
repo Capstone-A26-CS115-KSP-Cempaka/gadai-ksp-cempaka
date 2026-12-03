@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { Bell, Clock, LogOut, Menu, X } from 'lucide-react';
+import { Bell, Clock, Globe, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ambilProfil } from '@/api/auth';
+import { ChipProfil } from '@/components/layout/ChipProfil';
 import { Merek } from '@/components/layout/Merek';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
@@ -77,13 +78,6 @@ export function AnggotaLayout({ menu }) {
       </>
     );
   }
-  const inisial = nama
-    .split(/\s+/)
-    .map((k) => k[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
   const isiSidebar = (
     <>
       <Merek subjudul="Portal Anggota" terang />
@@ -142,13 +136,19 @@ export function AnggotaLayout({ menu }) {
           {ALAMAT_KANTOR} · {JAM_KANTOR}. Bayar bunga & tebus di kantor atau via transfer.
         </p>
       </div>
+      <Link
+        to="/"
+        className="mt-4 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-muted"
+      >
+        <Globe className="size-5" aria-hidden /> Halaman depan
+      </Link>
       <button
         type="button"
         onClick={() => {
           setTerbuka(false);
           setKeluar(true);
         }}
-        className="mt-4 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-destructive hover:bg-destructive/10"
+        className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-destructive hover:bg-destructive/10"
       >
         <LogOut className="size-5" aria-hidden /> Keluar
       </button>
@@ -211,21 +211,11 @@ export function AnggotaLayout({ menu }) {
               </span>
             )}
           </Link>
-          <Link
+          <ChipProfil
             to="/anggota/profil"
-            aria-label={`Profil ${nama}`}
-            className="flex shrink-0 items-center gap-3 rounded-full bg-background p-1 hover:bg-muted lg:pr-4"
-          >
-            <span className="flex size-10 items-center justify-center rounded-full bg-success/10 font-heading text-sm font-bold text-success">
-              {inisial}
-            </span>
-            <span className="hidden text-sm leading-tight sm:block">
-              <span className="block font-semibold">{nama}</span>
-              <span className="block text-xs text-muted-foreground">
-                Anggota{kodeAnggota ? ` · ${kodeAnggota}` : ''}
-              </span>
-            </span>
-          </Link>
+            nama={nama}
+            sub={`Anggota${kodeAnggota ? ` · ${kodeAnggota}` : ''}`}
+          />
         </header>
         <main className="p-4 lg:p-0">
           <NotifikasiContext.Provider value={notifikasi}>

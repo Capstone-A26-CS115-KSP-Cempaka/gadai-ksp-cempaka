@@ -21,7 +21,10 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       clearSession();
-      if (window.location.pathname !== '/masuk') window.location.assign('/masuk');
+      // `diam`: halaman publik (landing) cukup menghapus sesi lama tanpa pindah ke /masuk.
+      if (!error.config?.diam && window.location.pathname !== '/masuk') {
+        window.location.assign('/masuk');
+      }
     }
     return Promise.reject(toPesanGalat(error));
   },
