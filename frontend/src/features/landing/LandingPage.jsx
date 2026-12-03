@@ -14,6 +14,10 @@ import {
 import { ambilKetentuan } from '@/api/katalog';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
+import { Onboarding } from './Onboarding';
+import { perluOnboarding } from './sesiOnboarding';
+import { Cahaya, Hitung, Muncul, TeksGulir } from './Muncul';
+import { kurangiGerak, useProgresGulir } from './animasi';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import heroOrang from '@/assets/landing/hero-orang.webp';
 import ctaOrang from '@/assets/landing/cta-orang.webp';
@@ -61,7 +65,6 @@ const BARANG = [
 
 const CEK = '/anggota/ajukan/cek';
 const TAHUN = new Date().getFullYear();
-const kurangiGerak = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 /** Angka dari server, "–" bila belum/gagal dimuat (tidak menebak nilai). */
 const angka = (k, kunci) => (k?.[kunci] != null ? String(k[kunci]).replace('.', ',') : '–');
 
@@ -85,40 +88,6 @@ function Cincin({ className }) {
         className="animate-cincin motion-reduce:animate-none"
       />
     </svg>
-  );
-}
-
-/** Muncul pelan dari bawah saat terlihat di layar. */
-function Muncul({ as: Tag = 'div', jeda = 0, className, children, ...rest }) {
-  const ref = useRef(null);
-  const [lihat, setLihat] = useState(false);
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        setLihat(true);
-        io.disconnect();
-      },
-      { rootMargin: '0px 0px -8% 0px' },
-    );
-    io.observe(ref.current);
-    return () => io.disconnect();
-  }, []);
-  return (
-    <Tag
-      ref={ref}
-      style={{ transitionDelay: `${jeda}ms` }}
-      className={cn(
-        'transition duration-700 ease-out motion-reduce:transition-none',
-        lihat
-          ? 'translate-y-0 opacity-100'
-          : 'translate-y-8 opacity-0 motion-reduce:translate-y-0 motion-reduce:opacity-100',
-        className,
-      )}
-      {...rest}
-    >
-      {children}
-    </Tag>
   );
 }
 
@@ -268,7 +237,7 @@ function LayarHp() {
   );
 }
 
-function Navbar({ aktif, onPilih }) {
+function Navbar({ aktif, onPilih, sembunyi = false }) {
   const daftar = useRef(null);
   const [pill, setPill] = useState(null);
   const [buka, setBuka] = useState(false);
@@ -298,7 +267,13 @@ function Navbar({ aktif, onPilih }) {
   };
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-4 pt-3 sm:px-6 lg:px-10 lg:pt-5">
+    <header
+      inert={sembunyi ? '' : undefined}
+      className={cn(
+        'fixed inset-x-0 top-0 z-50 px-4 pt-3 transition duration-1000 ease-out motion-reduce:transition-none sm:px-6 lg:px-10 lg:pt-5',
+        sembunyi && 'pointer-events-none translate-y-15 opacity-0',
+      )}
+    >
       <div
         className={cn(
           'mx-auto flex max-w-7xl items-center gap-3 transition duration-500 motion-reduce:transition-none',
@@ -321,7 +296,7 @@ function Navbar({ aktif, onPilih }) {
             className="flex min-w-0 items-center gap-2.5 rounded-full pr-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white p-1.5">
-              <img src={logo} alt="" className="size-full object-contain" />
+              <img src={logo} alt="" data-logo-navbar className="size-full object-contain" />
             </span>
             <span className="truncate font-heading text-base font-bold sm:text-lg">
               KSP Cempaka
@@ -476,6 +451,11 @@ function Hero({ k }) {
                 alt="Anggota koperasi menunjukkan aplikasi KSP Cempaka di HP"
                 className="w-full"
               />
+              {/* Ponsel/tablet: badan bawah memudar ke putih, tidak terpotong kaku. */}
+              <div
+                aria-hidden
+                className="absolute inset-x-[-14%] bottom-0 h-2/5 bg-linear-to-t from-white from-10% via-white/70 via-45% to-transparent lg:hidden"
+              />
               {/* Layar HP digambar ulang (HTML) di atas layar hijau foto supaya tetap tajam. */}
               <div
                 aria-hidden
@@ -561,38 +541,52 @@ function Statistik({ k }) {
     [`${angka(k, 'jumlah_jenis')}`, ' jenis', 'barang bisa digadaikan'],
   ];
   return (
-    <Muncul className="mx-auto mt-10 grid max-w-7xl grid-cols-2 gap-y-6 rounded-[28px] border border-white/10 px-4 py-6 md:grid-cols-4 lg:mt-14">
-      {isi.map(([a, b, ket]) => (
-        <div key={ket} className="text-center">
+    <div className="relative isolate mx-auto mt-10 grid max-w-7xl grid-cols-2 gap-y-6 rounded-[28px] border border-white/10 px-4 py-6 md:grid-cols-4 lg:mt-14">
+      <Cahaya kuat={0.4} />
+      {isi.map(([a, b, ket], i) => (
+        <Muncul key={ket} jeda={i * 120} className="text-center">
           <p className="font-heading text-3xl font-bold text-white lg:text-4xl">
-            {a}
-            <span className="text-[#99ff00]">{b}</span>
+            <Hitung teks={a} />
+            <span className="text-[#99ff00]">
+              <Hitung teks={b} />
+            </span>
           </p>
           <p className="mt-1 text-xs text-white/70 sm:text-sm">{ket}</p>
-        </div>
+        </Muncul>
       ))}
-    </Muncul>
+    </div>
   );
 }
 
 function Tentang({ k }) {
   return (
-    <div className="mx-auto mt-16 max-w-300 lg:mt-24">
+    <div className="relative isolate mx-auto mt-16 max-w-300 lg:mt-24">
+      <Cahaya kuat={0.55} className="top-[58%] left-[17%]" />
       <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
-        <Muncul as="h2" className="text-3xl leading-tight font-bold text-white lg:text-[40px]">
+        <Muncul
+          as="h2"
+          kabur
+          className="text-3xl leading-tight font-bold text-white lg:text-[40px]"
+        >
           Pinjaman Cepat,
           <br />
           Biaya Jelas dari Awal
         </Muncul>
-        <Muncul as="p" jeda={150} className="text-sm leading-relaxed text-white/75 lg:text-base">
-          Tidak ada biaya tersembunyi. Sebelum mengajukan, Anda sudah tahu kisaran pinjaman dan
-          bunga per bulannya. Setelah dana cair, tagihan, jatuh tempo, dan kuitansi tercatat rapi di
-          akun Anda.
+        <Muncul kabur jeda={150}>
+          <TeksGulir
+            teks="Tidak ada biaya tersembunyi. Sebelum mengajukan, Anda sudah tahu kisaran pinjaman dan bunga per bulannya. Setelah dana cair, tagihan, jatuh tempo, dan kuitansi tercatat rapi di akun Anda."
+            className="text-sm leading-relaxed text-white lg:text-base"
+          />
         </Muncul>
       </div>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_380px]">
-        <Muncul className="flex flex-col rounded-4xl bg-[#0b5d2a] p-6 sm:p-10">
+        <Muncul
+          kabur
+          jarak={56}
+          jeda={300}
+          className="flex flex-col rounded-4xl bg-[#0b5d2a] p-6 sm:p-10"
+        >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="text-sm text-white/75">
@@ -625,7 +619,12 @@ function Tentang({ k }) {
             <Check className="size-4" aria-hidden /> Cek gratis sebelum datang ke kantor
           </Link>
         </Muncul>
-        <Muncul jeda={150} className="flex flex-col rounded-4xl bg-primary p-6 sm:p-9">
+        <Muncul
+          kabur
+          jarak={56}
+          jeda={450}
+          className="flex flex-col rounded-4xl bg-primary p-6 sm:p-9"
+        >
           <img
             src={pengingat}
             alt=""
@@ -641,7 +640,7 @@ function Tentang({ k }) {
         </Muncul>
       </div>
 
-      <Muncul className="relative mt-6 overflow-hidden rounded-4xl bg-[#0b5d2a]">
+      <Muncul kabur jarak={56} className="relative mt-6 overflow-hidden rounded-4xl bg-[#0b5d2a]">
         <img
           src={fotoKantor}
           alt="Pengurus koperasi memeriksa barang anggota di kantor"
@@ -670,14 +669,19 @@ function Tentang({ k }) {
 
 function Barang({ k }) {
   return (
-    <section id="barang" className="mx-auto max-w-300 scroll-mt-28 pt-20 lg:pt-28">
+    <section id="barang" className="relative isolate mx-auto max-w-300 scroll-mt-28 pt-20 lg:pt-28">
+      <Cahaya kuat={0.4} className="top-[92%] left-[92%]" />
       <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
-        <Muncul as="h2" className="text-3xl leading-tight font-bold text-white lg:text-[40px]">
+        <Muncul
+          as="h2"
+          kabur
+          className="text-3xl leading-tight font-bold text-white lg:text-[40px]"
+        >
           Barang Apa Saja
           <br />
           yang <Sorot gelap>Bisa Digadai?</Sorot>
         </Muncul>
-        <Muncul jeda={150} className="lg:text-right">
+        <Muncul kabur jeda={150} className="lg:text-right">
           <p className="text-sm leading-relaxed text-white/75 lg:ml-auto lg:max-w-105 lg:text-left lg:text-base">
             Barang elektronik, kendaraan, sampai perhiasan emas. Cek dulu kisaran pinjamannya
             berdasarkan merek, model, dan tahun — gratis.
@@ -692,7 +696,8 @@ function Barang({ k }) {
       </div>
       <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         {BARANG.map(([nama, gambar], i) => (
-          <Muncul as="li" key={nama} jeda={i * 60}>
+          // Gelombang diagonal: kolom + baris (grid 5 kolom di laptop).
+          <Muncul as="li" key={nama} jarak={48} jeda={((i % 5) + Math.floor(i / 5)) * 90}>
             <Link
               to={CEK}
               className="group flex h-full min-h-44 flex-col rounded-3xl border border-white/10 bg-[#1c3727] p-5 transition duration-300 hover:-translate-y-1.5 hover:border-primary/60 hover:shadow-[0_16px_32px_rgba(0,0,0,0.25)]"
@@ -717,7 +722,7 @@ function Barang({ k }) {
             </Link>
           </Muncul>
         ))}
-        <Muncul as="li" jeda={540}>
+        <Muncul as="li" jarak={48} jeda={450}>
           <Link
             to="/anggota/asisten"
             className="flex h-full min-h-44 flex-col rounded-3xl bg-[#99ff00] p-5 transition duration-300 hover:-translate-y-1.5"
@@ -765,16 +770,18 @@ function Layanan() {
       className="mx-auto mt-20 max-w-7xl scroll-mt-28 rounded-[40px] border border-white/10 bg-white/4 p-5 sm:p-10 lg:mt-28 lg:p-14"
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)_230px]">
-        <Muncul>
-          <h2 className="text-3xl font-bold text-white lg:text-[40px]">
-            Layanan <Sorot gelap>Kami</Sorot>
-          </h2>
-          <p className="mt-4 text-sm text-white/75">
-            Dari pengajuan sampai barang kembali ke tangan Anda — semuanya bisa dipantau dari HP.
-          </p>
+        <div>
+          <Muncul kabur>
+            <h2 className="text-3xl font-bold text-white lg:text-[40px]">
+              Layanan <Sorot gelap>Kami</Sorot>
+            </h2>
+            <p className="mt-4 text-sm text-white/75">
+              Dari pengajuan sampai barang kembali ke tangan Anda — semuanya bisa dipantau dari HP.
+            </p>
+          </Muncul>
           <ol className="mt-6 space-y-3">
             {layanan.map(([teks, ke], i) => (
-              <li key={teks}>
+              <Muncul as="li" key={teks} jarak={24} jeda={200 + i * 120}>
                 <Link
                   to={ke}
                   className="group flex min-h-14 items-center gap-4 rounded-full border border-white/15 px-6 text-sm font-semibold text-white transition hover:border-primary/60 hover:bg-white/5"
@@ -786,12 +793,12 @@ function Layanan() {
                     aria-hidden
                   />
                 </Link>
-              </li>
+              </Muncul>
             ))}
           </ol>
-        </Muncul>
+        </div>
 
-        <Muncul jeda={150} className="rounded-4xl bg-white p-5 sm:p-7">
+        <Muncul jeda={300} jarak={48} className="rounded-4xl bg-white p-5 sm:p-7">
           <div className="flex items-center gap-3">
             <span className="flex size-11 items-center justify-center rounded-full bg-[#e7f6ec]">
               <MessageSquareText className="size-5 text-success" aria-hidden />
@@ -808,7 +815,7 @@ function Layanan() {
               <Muncul
                 as="li"
                 key={teks}
-                jeda={400 + i * 600}
+                jeda={800 + i * 600}
                 className={cn('flex', dari === 'saya' ? 'justify-end' : 'justify-start')}
               >
                 <span
@@ -825,7 +832,7 @@ function Layanan() {
         </Muncul>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <Muncul jeda={300}>
+          <Muncul jarak={48} jeda={500}>
             <button
               type="button"
               onClick={() => gulirKe('cara-kerja')}
@@ -842,7 +849,7 @@ function Layanan() {
               </span>
             </button>
           </Muncul>
-          <Muncul jeda={450}>
+          <Muncul jarak={48} jeda={650}>
             <Link
               to={CEK}
               className="group flex h-full min-h-44 flex-col rounded-[28px] bg-[#99ff00] p-6 transition hover:-translate-y-1"
@@ -867,27 +874,37 @@ function Layanan() {
 }
 
 function Tagline() {
+  const ref = useRef(null);
+  useProgresGulir(ref);
   return (
-    <Muncul className="mx-auto mt-20 max-w-7xl text-center lg:mt-28">
-      <p className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-heading text-5xl font-bold text-white sm:text-6xl lg:text-[88px]">
-        Cepat
-        <Sparkle
-          className="size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none"
-          aria-hidden
-        />
-        Akurat
-        <Sparkle
-          className="size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none"
-          aria-hidden
-        />
-        Transparan
+    <div ref={ref} className="relative isolate mx-auto mt-20 max-w-7xl text-center lg:mt-28">
+      <Cahaya kuat={0.7} lime className="left-[48%]" />
+      {/* Kata per kata naik dari blur, lalu bergeser pelan ke kiri mengikuti guliran. */}
+      <p
+        style={{ transform: 'translateX(calc((0.5 - var(--p, 0.5)) * var(--geser)))' }}
+        className="mx-auto flex w-fit flex-wrap items-center justify-center gap-x-6 [--geser:0px] xl:[--geser:8vw] gap-y-2 font-heading text-5xl font-bold text-white sm:text-6xl lg:text-[88px]"
+      >
+        {['Cepat', '*', 'Akurat', '*', 'Transparan'].map((kata, i) =>
+          kata === '*' ? (
+            <Muncul as="span" key={i} kabur jarak={40} jeda={i * 140} className="inline-flex">
+              <Sparkle
+                className="size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none"
+                aria-hidden
+              />
+            </Muncul>
+          ) : (
+            <Muncul as="span" key={i} kabur jarak={40} jeda={i * 140}>
+              {kata}
+            </Muncul>
+          ),
+        )}
       </p>
-      <div aria-hidden className="mt-8 flex items-center gap-4">
+      <Muncul aria-hidden jeda={700} jarak={0} className="mt-8 flex items-center gap-4">
         <span className="h-px flex-1 bg-white/15" />
         <Sparkle className="size-4 fill-white text-white" />
         <span className="h-px flex-1 bg-white/15" />
-      </div>
-    </Muncul>
+      </Muncul>
+    </div>
   );
 }
 
@@ -920,22 +937,28 @@ function CaraKerja({ k }) {
       className="mx-auto mt-16 max-w-7xl scroll-mt-28 rounded-[40px] border border-white/10 bg-white/4 p-5 sm:p-10 lg:p-14"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Muncul as="h2" className="text-3xl font-bold text-white lg:text-[40px]">
+        <Muncul as="h2" kabur className="text-3xl font-bold text-white lg:text-[40px]">
           Cara <Sorot gelap>Kerjanya</Sorot>
         </Muncul>
-        <span className="inline-flex min-h-11 items-center gap-3 rounded-full bg-white px-5 text-xs font-semibold text-secondary">
+        <Muncul
+          as="span"
+          jeda={150}
+          className="inline-flex min-h-11 items-center gap-3 rounded-full bg-white px-5 text-xs font-semibold text-secondary"
+        >
           4 langkah, tanpa antre lama
           <span className="flex size-7 items-center justify-center rounded-full bg-[#99ff00]">
             <Check className="size-4" aria-hidden />
           </span>
-        </span>
+        </Muncul>
       </div>
       <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {langkah.map(([gambar, judul, isi], i) => (
           <Muncul
             as="li"
             key={judul}
-            jeda={i * 120}
+            // Bergantian: langkah ganjil naik dari bawah, genap turun dari atas.
+            jarak={i % 2 ? -48 : 48}
+            jeda={200 + i * 180}
             className="group rounded-[28px] bg-white p-6 transition duration-300 hover:-translate-y-1.5"
           >
             <div className="flex items-start justify-between">
@@ -958,6 +981,10 @@ function CaraKerja({ k }) {
 }
 
 function Pita({ k }) {
+  const ref = useRef(null);
+  useProgresGulir(ref);
+  // Pita bergeser masuk dari kiri (Figma: 420px) sampai pas di tengah layar.
+  const geser = { transform: 'translateX(calc(min(0px, (var(--p, 0.5) - 0.5) * 840px)))' };
   const isi = [
     'Tanpa Biaya Admin',
     `Bunga ${angka(k, 'bunga_persen')}% per Bulan`,
@@ -982,12 +1009,16 @@ function Pita({ k }) {
       </span>
     ));
   return (
-    <div className="relative my-20 overflow-hidden py-10 lg:my-28">
-      <div className="-rotate-2 bg-[#99ff00] py-3 font-heading text-lg font-bold text-secondary sm:text-xl">
+    <div ref={ref} className="relative my-20 overflow-hidden py-10 lg:my-28">
+      <div
+        style={geser}
+        className="-rotate-2 bg-[#99ff00] py-3 font-heading text-lg font-bold text-secondary sm:text-xl"
+      >
         <div className="flex w-max animate-berjalan motion-reduce:animate-none">{baris(true)}</div>
       </div>
       <div
         aria-hidden
+        style={geser}
         className="mt-1 rotate-1 bg-white/5 py-3 font-heading text-lg font-bold text-white/30 sm:text-xl"
       >
         <div className="flex w-max animate-berjalan [animation-direction:reverse] motion-reduce:animate-none">
@@ -1000,15 +1031,16 @@ function Pita({ k }) {
 
 function Ajakan() {
   return (
-    <section className="mx-auto grid max-w-300 items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
-      <Muncul className="text-center lg:text-left">
+    <section className="relative isolate mx-auto grid max-w-300 items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
+      <Cahaya kuat={0.55} />
+      <Muncul kabur className="text-center lg:text-left">
         <h2 className="text-4xl leading-tight font-bold text-white lg:text-5xl xl:whitespace-nowrap">
           Ubah Barangmu Jadi Dana
         </h2>
-        <p className="mt-4 text-sm text-white/75 lg:max-w-115 lg:text-base">
-          Daftar sekali pakai KTP, cek perkiraan pinjamannya, lalu ajukan dari HP. Tanpa biaya
-          admin, tanpa denda.
-        </p>
+        <TeksGulir
+          teks="Daftar sekali pakai KTP, cek perkiraan pinjamannya, lalu ajukan dari HP. Tanpa biaya admin, tanpa denda."
+          className="mt-4 text-sm text-white lg:max-w-115 lg:text-base"
+        />
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
           <Link
             to="/masuk"
@@ -1024,20 +1056,34 @@ function Ajakan() {
           </Link>
         </div>
       </Muncul>
-      <Muncul jeda={150} className="relative mx-auto w-full max-w-140">
-        <Cincin className="absolute top-[4%] left-1/2 aspect-square -translate-x-1/2 sm:right-0 sm:left-auto sm:translate-x-0 w-[78%] max-w-110 text-primary/40" />
-        <div
+      {/* Lingkaran, model, lalu kartu naik dengan jarak berbeda (Figma CTA A → B). */}
+      <div className="relative mx-auto w-full max-w-140">
+        <Muncul
           aria-hidden
-          className="absolute top-[10%] left-1/2 aspect-square -translate-x-1/2 sm:right-[5%] sm:left-auto sm:translate-x-0 w-[68%] max-w-96 rounded-full bg-[#0b5d2a]"
+          jeda={250}
+          jarak={136}
+          className="absolute top-[4%] left-1/2 w-[78%] max-w-110 -translate-x-1/2 sm:right-0 sm:left-auto sm:translate-x-0"
+        >
+          <Cincin className="w-full text-primary/40" />
+        </Muncul>
+        <Muncul
+          aria-hidden
+          jeda={250}
+          jarak={114}
+          className="absolute top-[10%] left-1/2 aspect-square w-[68%] max-w-96 -translate-x-1/2 rounded-full bg-[#0b5d2a] sm:right-[5%] sm:left-auto sm:translate-x-0"
         />
-        <div className="relative mx-auto w-[70%] max-w-97 sm:mr-0">
+        <Muncul jeda={400} jarak={158} className="relative mx-auto w-[70%] max-w-97 sm:mr-0">
           <img src={ctaOrang} alt="Anggota koperasi tersenyum memegang HP" className="w-full" />
           <div
             aria-hidden
             className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-secondary to-transparent"
           />
-        </div>
-        <div className="relative mt-4 space-y-2.5 sm:absolute sm:top-[34%] sm:left-0 sm:mt-0 sm:w-[64%] sm:max-w-82">
+        </Muncul>
+        <Muncul
+          jeda={600}
+          jarak={202}
+          className="relative mt-4 space-y-2.5 sm:absolute sm:top-[34%] sm:left-0 sm:mt-0 sm:w-[64%] sm:max-w-82"
+        >
           <KartuMelayang
             ikon={Check}
             judul="Pengajuan diterima"
@@ -1060,8 +1106,8 @@ function Ajakan() {
             className="py-2.5"
             warnaIkon="bg-[#f2ffe0] text-success"
           />
-        </div>
-      </Muncul>
+        </Muncul>
+      </div>
     </section>
   );
 }
@@ -1145,6 +1191,8 @@ function Kaki() {
 export function LandingPage() {
   const [k, setK] = useState(null);
   const [aktif, setAktif] = useState('beranda');
+  const [onboarding, setOnboarding] = useState(perluOnboarding);
+  const [terbuka, setTerbuka] = useState(!onboarding);
 
   useEffect(() => {
     document.title = 'KSP Cempaka · Gadai Tanpa Ribet';
@@ -1189,23 +1237,37 @@ export function LandingPage() {
       >
         Lewati ke isi
       </a>
-      <Navbar aktif={aktif} onPilih={pilih} />
-      <main id="isi">
-        <Hero k={k} />
-        <div className="px-4 sm:px-6 lg:px-10">
-          <Statistik k={k} />
-          <Tentang k={k} />
-          <Barang k={k} />
-          <Layanan />
-          <Tagline />
-          <CaraKerja k={k} />
-        </div>
-        <Pita k={k} />
-        <div className="px-4 sm:px-6 lg:px-10">
-          <Ajakan />
-        </div>
-        <Kaki />
-      </main>
+      {onboarding && (
+        <Onboarding
+          ticker={[
+            `Bunga ${angka(k, 'bunga_persen')}% per bulan`,
+            'Rp0 biaya admin dan denda',
+            `Maksimal ${angka(k, 'persen_maks_tertinggi')}% dari taksiran`,
+          ]}
+          onBuka={setTerbuka}
+          onSelesai={setOnboarding}
+        />
+      )}
+      <Navbar aktif={aktif} onPilih={pilih} sembunyi={!terbuka} />
+      {/* Isi dipasang saat onboarding membuka landing, supaya animasi hero berjalan setelahnya. */}
+      {terbuka && (
+        <main id="isi" className={cn(onboarding && 'animate-naik')}>
+          <Hero k={k} />
+          <div className="px-4 sm:px-6 lg:px-10">
+            <Statistik k={k} />
+            <Tentang k={k} />
+            <Barang k={k} />
+            <Layanan />
+            <Tagline />
+            <CaraKerja k={k} />
+          </div>
+          <Pita k={k} />
+          <div className="px-4 sm:px-6 lg:px-10">
+            <Ajakan />
+          </div>
+          <Kaki />
+        </main>
+      )}
     </div>
   );
 }
