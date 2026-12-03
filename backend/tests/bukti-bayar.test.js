@@ -233,6 +233,38 @@ describe('POST /transaksi/:kode/bukti-bayar', () => {
   it('nominal lebih dari tagihan → 400', async () =>
     expect((await kirim({ ubah: { nominal_transfer: 70_500 } })).status).toBe(400));
 
+  it('nama pengirim & no. referensi opsional ikut tersimpan; kosong = null', async () => {
+    await kirim({ ubah: { nama_pengirim: ' Budi Santoso ', no_referensi: 'REF123' } });
+    expect(db.buktiPembayaran.create.mock.calls[0][0].data).toMatchObject({
+      nama_pengirim: 'Budi Santoso',
+      no_referensi: 'REF123',
+    });
+    db.buktiPembayaran.create.mockClear();
+    await kirim();
+    expect(db.buktiPembayaran.create.mock.calls[0][0].data).toMatchObject({
+      nama_pengirim: null,
+      no_referensi: null,
+    });
+    expect((await kirim({ ubah: { no_referensi: 'x'.repeat(41) } })).status).toBe(400);
+  });
+
+  it('bukti yang sudah pernah dipakai → 400 tanpa menyebut kode bukti lain', async () => {
+    db.buktiPembayaran.findFirst.mockResolvedValueOnce({ kode: 'BP-2612-0003' });
+    const res = await kirim({ ubah: { no_referensi: 'REF123' } });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0]).toMatchObject({ field: 'gambar' });
+    expect(JSON.stringify(res.body)).not.toContain('BP-2612-0003');
+    expect(db.buktiPembayaran.findFirst.mock.calls[0][0].where.OR).toEqual([
+      { berkas: { sha256: expect.any(String) } },
+      {
+        nominal_transfer: 70_000n,
+        tanggal_transfer: new Date('2026-12-09T00:00:00Z'),
+        no_referensi: 'REF123',
+      },
+    ]);
+    expect(db.berkas.create).not.toHaveBeenCalled();
+  });
+
   it('masih ada bukti menunggu → 409', async () => {
     db.buktiPembayaran.count.mockResolvedValue(1);
     const res = await kirim();
@@ -317,6 +349,33 @@ describe('GET /bukti-bayar & gambar', () => {
     });
     // Pengurus mendapat daftar verifikasi di alamat yang sama (bukti-bayar.verifikasi.test.js).
     expect((await get('/bukti-bayar', token('pemilik'))).status).toBe(403);
+  });
+
+  it('bukti tebus diterima: nomor kuitansi dari penebusan; tebus dibatalkan ditandai', async () => {
+    const bukti = (penebusan) => ({
+      id: 78,
+      kode: 'BP-2612-0002',
+      jenis: 'tebus',
+      nominal_transfer: 3_570_000n,
+      tanggal_transfer: new Date('2026-12-09T00:00:00Z'),
+      sumber: 'loket',
+      status: 'diterima',
+      transaksi: { kode: KODE, nama_barang_snap: 'Laptop Asus' },
+      rekening_tujuan: { nama_bank: 'BRI', nomor_rekening: '0123456789' },
+      pembayaran_bunga: null,
+      penebusan,
+    });
+    db.buktiPembayaran.findMany.mockResolvedValue([
+      bukti({ kode_kuitansi: 'KW-261209-001', status: 'valid' }),
+      bukti({ kode_kuitansi: 'KW-261209-002', status: 'batal' }),
+    ]);
+    const { body } = await get('/bukti-bayar');
+    expect(body.data[0]).toMatchObject({
+      sumber: 'loket',
+      kode_kuitansi: 'KW-261209-001',
+      pembayaran_dibatalkan: false,
+    });
+    expect(body.data[1]).toMatchObject({ pembayaran_dibatalkan: true });
   });
 
   it('gambar: pemilik & pengurus 200, anggota lain 403, tidak ada 404', async () => {
