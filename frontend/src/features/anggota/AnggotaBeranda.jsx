@@ -81,7 +81,7 @@ function Langkah({ p }) {
           />
           <span className={cn('mt-1.5 block', i + 1 > isi && 'text-muted-foreground')}>
             {label}
-            {i + 1 <= isi && waktu ? ` · ${pendek(waktu)}` : ''}
+            {i + 1 <= isi && waktu ? `, ${pendek(waktu)}` : ''}
           </span>
         </li>
       ))}
@@ -110,9 +110,9 @@ function PengajuanBerjalan({ p, sekarang }) {
           <Inbox className="size-5 text-violet-600" aria-hidden />
         </span>
         <div className="min-w-0 flex-1 basis-44">
-          <p className="font-semibold wrap-break-word">Pengajuan berjalan · {p.kode}</p>
+          <p className="font-semibold wrap-break-word">Pengajuan berjalan, {p.kode}</p>
           <p className="text-xs text-muted-foreground wrap-break-word">
-            {p.nama_barang} · diminta {formatRupiah(p.pinjaman_diminta)}
+            {p.nama_barang}, diminta {formatRupiah(p.pinjaman_diminta)}
           </p>
         </div>
         <span
@@ -149,7 +149,7 @@ function PengajuanBerjalan({ p, sekarang }) {
               </span>
               <span className="block text-xs text-muted-foreground">
                 Sebutkan nomor {p.kode} ke petugas
-                {sisaHari !== null ? ` · ${sisaHari ? `${sisaHari} hari lagi` : 'hari ini'}` : ''}
+                {sisaHari !== null ? `, ${sisaHari ? `${sisaHari} hari lagi` : 'hari ini'}` : ''}
               </span>
             </>
           ) : (
@@ -222,7 +222,7 @@ export function AnggotaBeranda() {
           kelasNilai={terdekat && lencanaTerdekat.label !== 'Lancar' ? 'text-warning' : undefined}
           sub={
             terdekat
-              ? `${terdekat.jatuh_tempo_terlewat ? lencanaTerdekat.label : terdekat.hari_ke_jatuh_tempo ? `${terdekat.hari_ke_jatuh_tempo} hari lagi` : 'hari ini'} · ${terdekat.kode}`
+              ? `${terdekat.jatuh_tempo_terlewat ? lencanaTerdekat.label : terdekat.hari_ke_jatuh_tempo ? `${terdekat.hari_ke_jatuh_tempo} hari lagi` : 'hari ini'}, ${terdekat.kode}`
               : 'tidak ada gadai aktif'
           }
         />

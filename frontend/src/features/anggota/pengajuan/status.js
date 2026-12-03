@@ -32,7 +32,7 @@ export const TAB = [
 export function keteranganStatus(p) {
   switch (p.status) {
     case 'diajukan':
-      return { teks: `Dikirim ${formatTanggalJam(p.diajukan_pada)} · menunggu tinjauan` };
+      return { teks: `Dikirim ${formatTanggalJam(p.diajukan_pada)}, menunggu tinjauan` };
     case 'diterima':
       return {
         teks: `Datang ke kantor sebelum ${formatTanggal(p.batas_kedatangan)}`,
@@ -40,7 +40,7 @@ export function keteranganStatus(p) {
       };
     case 'selesai':
       return p.transaksi
-        ? { teks: `Menjadi ${p.transaksi.kode} · ${formatTanggal(p.transaksi.tanggal_gadai)}` }
+        ? { teks: `Menjadi ${p.transaksi.kode}, ${formatTanggal(p.transaksi.tanggal_gadai)}` }
         : { teks: 'Selesai' };
     case 'ditolak':
       return { teks: `Ditolak${p.alasan_tolak ? `: ${p.alasan_tolak}` : ''}` };

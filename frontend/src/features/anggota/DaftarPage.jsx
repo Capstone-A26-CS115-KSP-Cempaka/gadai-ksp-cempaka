@@ -217,7 +217,7 @@ export function DaftarPage() {
           <div className="space-y-3 rounded-2xl bg-secondary p-5 text-white md:hidden">
             <Merek subjudul="Portal Anggota" />
             <p className="text-sm text-white/80">
-              Daftar Anggota Baru · langkah {langkah} dari 2. Pengurus memverifikasi sebelum akun
+              Daftar Anggota Baru, langkah {langkah} dari 2. Pengurus memverifikasi sebelum akun
               Anda aktif.
             </p>
           </div>
@@ -298,7 +298,7 @@ export function DaftarPage() {
                       {ktp
                         ? `${(ktp.size / 1024 / 1024).toLocaleString('id-ID', {
                             maximumFractionDigits: 1,
-                          })} MB · ${ktp.type === 'image/png' ? 'PNG' : 'JPG'}`
+                          })} MB, ${ktp.type === 'image/png' ? 'PNG' : 'JPG'}`
                         : 'JPG/PNG, maks. 2 MB'}
                     </p>
                   </div>

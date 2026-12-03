@@ -87,7 +87,7 @@ const JAM = new Intl.DateTimeFormat('id-ID', {
 
 /** Teks satu sumber jawaban; bentuknya bisa teks biasa atau { kode, judul }. */
 const teksSumber = (s) =>
-  typeof s === 'string' ? s : [s?.kode, s?.judul].filter(Boolean).join(' · ');
+  typeof s === 'string' ? s : [s?.kode, s?.judul].filter(Boolean).join(', ');
 
 /**
  * Jawaban Gemini memakai Markdown ringan: **tebal** jadi tebal, *miring* dan penanda daftar

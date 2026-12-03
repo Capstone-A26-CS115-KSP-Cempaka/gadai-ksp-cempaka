@@ -40,7 +40,7 @@ function Linimasa({ p }) {
           judul: STATUS[p.status].label,
           ket:
             p.status === 'ditolak'
-              ? `${formatTanggalJam(p.ditinjau_pada)} · ${p.alasan_tolak ?? ''}`
+              ? `${formatTanggalJam(p.ditinjau_pada)}, ${p.alasan_tolak ?? ''}`
               : 'Dibatalkan oleh Anda',
           selesai: true,
           gagal: true,
@@ -48,7 +48,7 @@ function Linimasa({ p }) {
       : {
           judul: 'Diterima',
           ket: p.diterima_pada
-            ? `${formatTanggalJam(p.diterima_pada)} · oleh Pengurus`
+            ? `${formatTanggalJam(p.diterima_pada)}, oleh Pengurus`
             : 'Menunggu tinjauan Pengurus',
           selesai: !!p.diterima_pada,
         },
@@ -62,8 +62,8 @@ function Linimasa({ p }) {
       : !cabang && {
           judul: 'Selesai',
           ket: p.transaksi
-            ? `${p.transaksi.kode} dibuat · Gadai Aktif`
-            : 'Barang ditinjau · GD dibuat · Gadai Aktif',
+            ? `${p.transaksi.kode} dibuat, Gadai Aktif`
+            : 'Barang ditinjau, GD dibuat, Gadai Aktif',
           selesai: p.status === 'selesai',
         },
   ].filter(Boolean);
@@ -103,7 +103,7 @@ export function DetailPengajuanPage() {
   const [galat, setGalat] = useState(null);
   const [batal, setBatal] = useState(false);
   const [sekarang] = useState(() => Date.now()); // waktu buka halaman, cukup untuk hitung hari
-  useJudul('Detail Pengajuan', p ? `${p.kode} · ${p.nama_barang}` : kode);
+  useJudul('Detail Pengajuan', p ? `${p.kode}, ${p.nama_barang}` : kode);
 
   const muat = useCallback(() => {
     ambilDetailPengajuan(kode)
@@ -122,10 +122,10 @@ export function DetailPengajuanPage() {
   const baris = [
     ['Jenis', `${p.jenis} (${formatPersen(p.persen)})`],
     [
-      'Merek · tahun',
+      'Merek & tahun',
       [p.merek, p.tahun_barang, `${p.jumlah.toLocaleString('id-ID')} ${satuan}`]
         .filter(Boolean)
-        .join(' · '),
+        .join(', '),
     ],
     ['Deskripsi', p.deskripsi],
     null,
@@ -202,7 +202,7 @@ export function DetailPengajuanPage() {
               <li>Bawa {p.jenis.toLowerCase()} beserta dokumen & KTP asli</li>
               <li>Sebutkan nomor {p.kode} ke petugas</li>
               <li>
-                {ALAMAT_KANTOR} · {JAM_KANTOR}
+                {ALAMAT_KANTOR}. {JAM_KANTOR}
               </li>
             </ol>
           </div>

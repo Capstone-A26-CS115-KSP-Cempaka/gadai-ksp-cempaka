@@ -144,7 +144,7 @@ export function PengajuanSayaPage() {
                     </span>
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {p.jenis} · {p.merek} · diminta {formatRupiah(p.pinjaman_diminta)}
+                    {p.jenis}, {p.merek}, diminta {formatRupiah(p.pinjaman_diminta)}
                   </span>
                 </span>
               </Link>

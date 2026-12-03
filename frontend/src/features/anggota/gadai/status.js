@@ -58,4 +58,4 @@ export const teksBulan = (b) =>
 
 /** Kalimat rincian biaya tebus, mis. "Pokok + bunga 2 bulan · tanpa denda" (BR-05). */
 export const rincianTebus = (g) =>
-  `Pokok${g.bulan_belum_dibayar ? ` + bunga ${g.bulan_belum_dibayar} bulan` : ''} · tanpa denda`;
+  `Pokok${g.bulan_belum_dibayar ? ` + bunga ${g.bulan_belum_dibayar} bulan` : ''}, tanpa denda`;

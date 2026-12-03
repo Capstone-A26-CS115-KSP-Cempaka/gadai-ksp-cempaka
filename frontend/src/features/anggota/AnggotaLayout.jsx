@@ -214,7 +214,7 @@ export function AnggotaLayout({ menu }) {
           <ChipProfil
             to="/anggota/profil"
             nama={nama}
-            sub={`Anggota${kodeAnggota ? ` · ${kodeAnggota}` : ''}`}
+            sub={`Anggota${kodeAnggota ? `, ${kodeAnggota}` : ''}`}
           />
         </header>
         <main className="p-4 lg:p-0">
