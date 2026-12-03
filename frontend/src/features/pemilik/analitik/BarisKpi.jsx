@@ -20,9 +20,10 @@ import { WARNA } from './grafik/gaya';
 /**
  * Tren ringkas (maks. 6 bulan terakhir).
  * Disorot → tooltip bulan + angka persis (`format`).
- * @param {{ baris: Array<{ bulan: string, v: number }>, format: (v: number) => string }} props
+ * @param {{ baris: Array<{ bulan: string, v: number }>, format: (v: number) => string,
+ *   warna?: string }} props
  */
-function Sparkline({ baris, format }) {
+function Sparkline({ baris, format, warna = WARNA.baik }) {
   const kurangiGerak = useKurangiGerak();
   const data = baris.slice(-6).map((b) => ({ ...b, judulTooltip: namaBulan(b.bulan) }));
   const { selesai, tandaiSelesai } = useAnimasiMasuk(data.length);
@@ -37,7 +38,7 @@ function Sparkline({ baris, format }) {
       />
       <Line
         dataKey="v"
-        stroke={WARNA.baik}
+        stroke={warna}
         strokeWidth={1.5}
         dot={false}
         {...opsiAnimasi(kurangiGerak, 0, selesai)}
@@ -47,7 +48,7 @@ function Sparkline({ baris, format }) {
   );
 }
 
-function Kotak({ judul, nilai, keterangan, spark, formatSpark, gagal, nada }) {
+function Kotak({ judul, nilai, keterangan, spark, formatSpark, warnaSpark, gagal, nada }) {
   const sorot = nada === 'sorot';
   return (
     <div className={cn('min-w-0 rounded-2xl p-4', sorot ? 'bg-secondary' : 'bg-white')}>
@@ -76,7 +77,7 @@ function Kotak({ judul, nilai, keterangan, spark, formatSpark, gagal, nada }) {
         {/* Grafik garis kecil disembunyikan di hp karena kotaknya sempit. */}
         {spark && (
           <div className="hidden shrink-0 sm:block">
-            <Sparkline baris={spark} format={formatSpark} />
+            <Sparkline baris={spark} format={formatSpark} warna={warnaSpark} />
           </div>
         )}
       </div>
@@ -106,13 +107,14 @@ function selisihBunga(baris) {
   return `${selisih > 0 ? 'Naik' : 'Turun'} ${juta(Math.abs(selisih), 1)} dari ${bulan}`;
 }
 
-// Angka Menunggak: di bawah 10% hitam, 10–25% amber, di atas 25% merah.
-const nadaMenunggak = (p) => (p == null || p < 10 ? undefined : p <= 25 ? 'waspada' : 'jelek');
+// Angka Menunggak & Berakhir lelang: di bawah 10% hitam, 10–25% amber, di atas 25% merah.
+const nadaPersen = (p) => (p == null || p < 10 ? undefined : p <= 25 ? 'waspada' : 'jelek');
 
 /**
  * Empat angka utama di atas grafik, mengikuti periode terpilih.
  * Menunggak & Gadai aktif = per akhir periode (per hari ini bila berjalan); Bunga = total periode;
- * Berakhir lelang = selama periode. Garis kecil bunga hanya bila periode > 1 bulan.
+ * Berakhir lelang = selama periode. Garis kecil (tren tunggakan BQ-01 & bunga) hanya bila
+ * periode > 1 bulan; tunggakan abu karena naik bukan berarti baik.
  * Keterangan Bunga: satu bulan → selisih dari bulan sebelumnya; lebih → rata-rata per bulan.
  */
 export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding, penyelesaian }) {
@@ -124,11 +126,7 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding
   const ps = penyelesaian.data;
   const batasTunggakan = tunggakan.data && tanggalTanpaTahun(tunggakan.data.periode.batas);
 
-  const rentangLelang =
-    ps &&
-    (ps.periode.dari.slice(0, 4) === ps.periode.sampai.slice(0, 4)
-      ? rentangBulan(ps.periode.dari, ps.periode.sampai).slice(0, -5)
-      : rentangBulan(ps.periode.dari, ps.periode.sampai));
+  const rentangLelang = ps && rentangBulan(ps.periode.dari, ps.periode.sampai);
   // Garis kecil bunga tanpa bulan berjalan yang belum lengkap.
   const pbLengkap = pd?.periode.sementara ? pb.slice(0, -1) : pb;
 
@@ -143,7 +141,10 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding
             ? 'Belum ada gadai aktif'
             : `${angka(t1.menunggak)} dari ${angka(t1.gadai_aktif)} gadai aktif`)
         }
-        nada={nadaMenunggak(t1?.persen)}
+        nada={nadaPersen(t1?.persen)}
+        spark={tb.length > 1 ? tb.map((b) => ({ bulan: b.bulan, v: b.persen })) : null}
+        formatSpark={(v) => persen(v, 2)}
+        warnaSpark={WARNA.abuTua}
         gagal={!!tunggakan.galat}
       />
       <Kotak
@@ -177,6 +178,7 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding
             ? `${angka(ps.dilelang)} dari ${angka(ps.selesai)} gadai selesai`
             : 'Belum ada gadai selesai')
         }
+        nada={nadaPersen(ps?.persen_dilelang)}
         gagal={!!penyelesaian.galat}
       />
     </div>
