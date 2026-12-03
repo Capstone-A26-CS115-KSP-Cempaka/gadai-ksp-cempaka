@@ -1,27 +1,53 @@
 import { api } from '@/api/axios';
 
-// API pembayaran bunga (FR-13, FR-14). Penanggung jawab: Daniel.
+// API Pembayaran & Tebus (Pengurus). Penanggung jawab: Daniel.
+// Aksi simpan mengirim Idempotency-Key: klik ganda / retry jaringan hanya mencatat sekali.
+
+/** Satu kunci per aksi simpan; buat sekali per isian, kirim ulang kunci yang sama saat retry. */
+export const kunciBaru = () => crypto.randomUUID();
+const denganKunci = (kunci) => ({ headers: { 'Idempotency-Key': kunci } });
+
+/** @param {{ filter?: 'semua'|'menunggak'|'tujuh_hari', cari?: string }} params */
+export async function ambilTagihan(params) {
+  const { data } = await api.get('/transaksi', { params });
+  return data;
+}
 
 export async function ambilTransaksi(kode) {
   const { data } = await api.get(`/transaksi/${kode}`);
   return data.data;
 }
 
-/** @param {{ jumlah_bulan: number, tanggal_bayar: string, metode: 'tunai'|'transfer' }} body */
-export async function catatPembayaran(kode, body) {
-  const { data } = await api.post(`/transaksi/${kode}/pembayaran`, body);
+/** Rincian tebus hari ini (BR-05). */
+export async function ambilTagihanTebus(kode) {
+  const { data } = await api.get(`/transaksi/${kode}/tagihan`);
   return data.data;
 }
 
-/** Rincian biaya tebus pada tanggal itu (BR-05). @param {string} tanggal 'YYYY-MM-DD' */
-export async function ambilTagihanTebus(kode, tanggal) {
-  const { data } = await api.get(`/transaksi/${kode}/tagihan`, { params: { tanggal } });
+export async function daftarRekeningAktif() {
+  const { data } = await api.get('/rekening-koperasi');
+  return (data.data ?? data).filter((r) => r.aktif !== false);
+}
+
+/** @param {{ jumlah_bulan: number, nominal: number, uang_diterima: number }} body */
+export async function bayarBunga(kode, body, kunci) {
+  const { data } = await api.post(`/transaksi/${kode}/pembayaran`, body, denganKunci(kunci));
   return data.data;
 }
 
-/** @param {{ tanggal_tebus: string, metode: 'tunai'|'transfer' }} body */
-export async function tebusTransaksi(kode, body) {
-  const { data } = await api.post(`/transaksi/${kode}/tebus`, body);
+/** @param {{ nominal: number, uang_diterima: number, serah_terima: object }} body */
+export async function tebus(kode, body, kunci) {
+  const { data } = await api.post(`/transaksi/${kode}/tebus`, body, denganKunci(kunci));
+  return data.data;
+}
+
+/** Transfer di tempat: FormData berisi `gambar` + isian bukti (multipart). */
+export async function bayarTransfer(kode, formData, kunci) {
+  const { data } = await api.post(
+    `/transaksi/${kode}/bayar-transfer`,
+    formData,
+    denganKunci(kunci),
+  );
   return data.data;
 }
 
@@ -31,14 +57,24 @@ export async function ambilBukti(status) {
   return data.data;
 }
 
-/** @param {{ aksi: 'terima'|'tolak', alasan?: string }} body */
-export async function verifikasiBukti(id, body) {
-  const { data } = await api.patch(`/bukti-bayar/${id}`, body);
+/** @param {{ aksi: 'terima', mutasi_dikonfirmasi: true, jam_mutasi: string } | { aksi: 'tolak', alasan: string }} body */
+export async function verifikasiBukti(id, body, kunci) {
+  const { data } = await api.patch(`/bukti-bayar/${id}`, body, denganKunci(kunci));
   return data.data;
 }
 
-/** FR-16: batalkan pembayaran valid terakhir; jatuh tempo mundur. */
-export async function batalkanPembayaran(kode, id, alasan) {
-  const { data } = await api.patch(`/transaksi/${kode}/pembayaran/${id}/batal`, { alasan });
+/** @param {{ jenis?: 'semua'|'surat'|'bayar'|'tebus', cari?: string }} params */
+export async function ambilKuitansi(params) {
+  const { data } = await api.get('/kuitansi', { params });
+  return data.data;
+}
+
+/** Batalkan kuitansi (hari yang sama, alasan wajib): bayar bunga atau penebusan. */
+export async function batalkanKuitansi(k, alasan, kunci) {
+  const url =
+    k.jenis === 'tebus'
+      ? `/transaksi/${k.transaksi}/tebus/batal`
+      : `/transaksi/${k.transaksi}/pembayaran/${k.id}/batal`;
+  const { data } = await api.patch(url, { alasan }, denganKunci(kunci));
   return data.data;
 }

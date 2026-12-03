@@ -1,4 +1,4 @@
-/** Tes pembatalan pembayaran bunga yang salah dicatat (FR-16). Prisma tiruan. */
+/** Tes pembatalan pembayaran bunga & penebusan yang salah dicatat (FR-16), hari yang sama. Prisma tiruan. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 const db = vi.hoisted(() => ({
   transaksiGadai: { findUnique: vi.fn(), updateMany: vi.fn() },
   pembayaranBunga: { findFirst: vi.fn(), updateMany: vi.fn() },
+  penebusan: { updateMany: vi.fn() },
   buktiPembayaran: { findFirst: vi.fn() },
   jejakAudit: { create: vi.fn() },
   $queryRaw: vi.fn(),
@@ -48,6 +49,7 @@ const terakhir = {
   bulan_dari: 2,
   bulan_sampai: 3,
   status: 'valid',
+  dicatat_pada: new Date(), // dicatat hari ini
 };
 
 beforeEach(() => {
@@ -131,6 +133,17 @@ describe('PATCH /transaksi/:kode/pembayaran/:id/batal', () => {
     });
   });
 
+  it('dicatat kemarin → 409 hanya hari yang sama, tidak ada yang berubah', async () => {
+    db.pembayaranBunga.findFirst.mockResolvedValue({
+      ...terakhir,
+      dicatat_pada: new Date(Date.now() - 86_400_000),
+    });
+    const res = await batal(alasan);
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/hari yang sama/);
+    expect(db.pembayaranBunga.updateMany).not.toHaveBeenCalled();
+  });
+
   it('transaksi sudah Ditebus → 409; ada bukti transfer menunggu → 409', async () => {
     db.transaksiGadai.findUnique.mockResolvedValueOnce({ ...transaksi, status: 'ditebus' });
     expect((await batal(alasan)).status).toBe(409);
@@ -161,5 +174,78 @@ describe('PATCH /transaksi/:kode/pembayaran/:id/batal', () => {
     expect((await batal(alasan, { id: 'abc' })).status).toBe(400);
     expect((await batal(alasan, { peran: 'anggota' })).status).toBe(403);
     expect((await batal(alasan, { peran: 'pemilik' })).status).toBe(403);
+  });
+});
+
+describe('PATCH /transaksi/:kode/tebus/batal', () => {
+  const batalTebus = (body, peran = 'pengurus') =>
+    request(app)
+      .patch('/api/v1/transaksi/GD-2611-0005/tebus/batal')
+      .set('Authorization', token(peran))
+      .send(body);
+  const ditebus = (dicatat_pada = new Date()) => ({
+    id: 99,
+    status: 'ditebus',
+    tanggal_tebus: new Date('2026-12-03T03:00:00Z'),
+    penebusan: [
+      { id: 5, kode_kuitansi: 'KW-261203-004', dicatat_pada, pokok: 3_500_000n, bunga: 70_000n },
+    ],
+  });
+
+  beforeEach(() => {
+    db.penebusan.updateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it('hari yang sama → Penebusan batal + alasan, transaksi kembali Gadai Aktif, jejak audit', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue(ditebus());
+    const res = await batalTebus(alasan);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      kode: 'GD-2611-0005',
+      kuitansi: 'KW-261203-004',
+      status: 'batal',
+      alasan_batal: 'Salah pilih jumlah bulan',
+    });
+    expect(db.penebusan.updateMany.mock.calls[0][0]).toEqual({
+      where: { id: 5, status: 'valid' },
+      data: { status: 'batal', alasan_batal: 'Salah pilih jumlah bulan' },
+    });
+    expect(db.transaksiGadai.updateMany.mock.calls[0][0]).toEqual({
+      where: { id: 99, status: 'ditebus' },
+      data: {
+        status: 'gadai_aktif',
+        tanggal_tebus: null,
+        metode_tebus: null,
+        pokok_tebus: null,
+        bunga_tebus: null,
+      },
+    });
+    expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
+      entitas: 'Penebusan',
+      entitas_id: 5,
+      aksi: 'batal',
+      pelaku_id: 7,
+    });
+  });
+
+  it('kemarin → 409; masih Gadai Aktif → 409; bentrok → 409', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValueOnce(ditebus(new Date(Date.now() - 86_400_000)));
+    expect((await batalTebus(alasan)).status).toBe(409);
+    db.transaksiGadai.findUnique.mockResolvedValueOnce({
+      ...ditebus(),
+      status: 'gadai_aktif',
+      penebusan: [],
+    });
+    expect((await batalTebus(alasan)).status).toBe(409);
+    expect(db.penebusan.updateMany).not.toHaveBeenCalled();
+    db.transaksiGadai.findUnique.mockResolvedValueOnce(ditebus());
+    db.penebusan.updateMany.mockResolvedValueOnce({ count: 0 });
+    expect((await batalTebus(alasan)).status).toBe(409);
+    expect(db.jejakAudit.create).not.toHaveBeenCalled();
+  });
+
+  it('tanpa alasan → 400; anggota → 403', async () => {
+    expect((await batalTebus({})).status).toBe(400);
+    expect((await batalTebus(alasan, 'anggota')).status).toBe(403);
   });
 });

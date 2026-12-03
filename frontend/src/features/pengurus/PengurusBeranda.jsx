@@ -398,7 +398,7 @@ export function PengurusBeranda() {
           <Link to="/pengurus/pembayaran" className={cn(pill, warna.soft)}>
             Catat Pembayaran Bunga
           </Link>
-          <Link to="/pengurus/pembayaran?tab=bukti" className={cn(pill, warna.soft)}>
+          <Link to="/pengurus/pembayaran?tab=verifikasi" className={cn(pill, warna.soft)}>
             Verifikasi Bukti Transfer{bukti ? ` (${bukti})` : ''}
           </Link>
         </section>
