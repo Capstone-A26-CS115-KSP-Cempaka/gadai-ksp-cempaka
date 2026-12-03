@@ -145,6 +145,58 @@ describe('POST /asisten/chat', () => {
     expect(db.percakapanAsisten.create).not.toHaveBeenCalled();
   });
 
+  it('2 foto lampiran: dikirim ke /chat/image sebagai file & file_2, yang disimpan hanya tandanya', async () => {
+    ai.callAiService.mockResolvedValueOnce({ intent: 'jenis_barang', reply: 'Bisa digadaikan.' });
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9]);
+    const res = await request(app)
+      .post('/api/v1/asisten/chat')
+      .set('Authorization', token())
+      .field('sesi_id', SESI)
+      .field('pesan', 'barang ini bisa digadai?')
+      .attach('foto', jpg, { filename: 'depan.jpg', contentType: 'image/jpeg' })
+      .attach('foto', png, { filename: 'belakang.png', contentType: 'image/png' });
+    expect(res.status).toBe(200);
+    const [jalur, fd] = ai.callAiService.mock.calls[0];
+    expect(jalur).toBe('/api/v1/assistant/chat/image');
+    expect(fd.get('message')).toBe('barang ini bisa digadai?');
+    expect(fd.get('user_id')).toMatch(/^ag\d+-/);
+    expect(fd.get('file').type).toBe('image/jpeg');
+    expect(Buffer.from(await fd.get('file').arrayBuffer())).toEqual(jpg);
+    expect(fd.get('file_2').type).toBe('image/png');
+    expect(Buffer.from(await fd.get('file_2').arrayBuffer())).toEqual(png);
+    const simpan = db.percakapanAsisten.create.mock.calls[0][0].data;
+    expect(simpan.pertanyaan).toBe('barang ini bisa digadai?\n[foto terlampir]');
+  });
+
+  it('tanpa foto tetap ke /chat (JSON)', async () => {
+    ai.callAiService.mockResolvedValueOnce({ intent: 'cara_tebus', reply: 'Datang ke kantor.' });
+    await chat({ sesi_id: SESI, pesan: 'cara tebus?' });
+    expect(ai.callAiService.mock.calls[0][0]).toBe('/api/v1/assistant/chat');
+    expect(ai.callAiService.mock.calls[0][1]).not.toBeInstanceOf(FormData);
+  });
+
+  it('foto palsu 415, foto > 2 MB 400, lebih dari 2 foto 400; ai-service tidak dipanggil', async () => {
+    const kirimFoto = (isi, nama, jumlah = 1) => {
+      const req = request(app)
+        .post('/api/v1/asisten/chat')
+        .set('Authorization', token())
+        .field('sesi_id', SESI)
+        .field('pesan', 'ini apa?');
+      for (let i = 0; i < jumlah; i++) {
+        req.attach('foto', isi, { filename: `${i}-${nama}`, contentType: 'image/jpeg' });
+      }
+      return req;
+    };
+    expect((await kirimFoto(Buffer.from('MZ program'), 'virus.jpg')).status).toBe(415);
+    const besar = Buffer.alloc(2 * 1024 * 1024 + 1, 0xff);
+    expect((await kirimFoto(besar, 'besar.jpg')).status).toBe(400);
+    const tiga = await kirimFoto(Buffer.from([0xff, 0xd8, 0xff, 1]), 'a.jpg', 3);
+    expect(tiga.status).toBe(400);
+    expect(tiga.body.error.message).toBe('Jumlah berkas melebihi batas.');
+    expect(ai.callAiService).not.toHaveBeenCalled();
+  });
+
   it('intent di luar daftar tabel dipetakan', () => {
     expect(intentResmi('cara_tebus')).toBe('cara_tebus');
     expect(intentResmi('keluhan_followup')).toBe('keluhan');

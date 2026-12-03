@@ -6,6 +6,8 @@ export { pesanBody };
 /** Skema Joi asisten anggota (FR-26, FR-27, FR-29). Modul: asisten · Penanggung jawab: Hafizh */
 
 export const MAKS_PESAN = 500;
+/** Foto lampiran paling banyak per pertanyaan; lebih dari ini ditolak multer (400). */
+export const MAKS_FOTO = 2;
 
 export const chatBody = Joi.object({
   sesi_id: Joi.string()

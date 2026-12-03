@@ -5,13 +5,18 @@ import { env } from '../config/env.js';
 // Batas waktu 8 detik (NFR-09). Bila gagal, kembalikan null agar fitur memakai fallback.
 // Alasan gagal dicatat di log (tanpa isi permintaan dan tanpa kunci), mis. 401 = AI_SERVICE_API_KEY
 // backend dan ai-service tidak sama.
+// body FormData (unggah foto) dikirim apa adanya; fetch sendiri yang mengisi Content-Type multipart.
 export async function callAiService(path, body) {
   if (!env.aiService.url) return null;
+  const multipart = body instanceof FormData;
   try {
     const res = await fetch(`${env.aiService.url}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-API-Key': env.aiService.apiKey },
-      body: JSON.stringify(body),
+      headers: {
+        ...(!multipart && { 'Content-Type': 'application/json' }),
+        'X-API-Key': env.aiService.apiKey,
+      },
+      body: multipart ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(env.aiService.timeoutMs),
     });
     if (!res.ok) {

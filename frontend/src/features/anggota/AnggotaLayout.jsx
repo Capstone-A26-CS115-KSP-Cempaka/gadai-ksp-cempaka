@@ -132,9 +132,9 @@ export function AnggotaLayout({ menu }) {
         <p className="flex items-center gap-2 font-semibold text-primary">
           <Clock className="size-4" aria-hidden /> Kantor koperasi
         </p>
-        <p className="mt-1 text-white/85">
-          {ALAMAT_KANTOR} · {JAM_KANTOR}. Bayar bunga & tebus di kantor atau via transfer.
-        </p>
+        {/* Word joiner di sekitar "–" supaya "07.00–19.00" tidak terpotong ke dua baris. */}
+        <p className="mt-2 font-medium text-balance">{JAM_KANTOR.replace('–', '⁠–⁠')}.</p>
+        <p className="mt-1 leading-relaxed text-balance text-white/75">{ALAMAT_KANTOR}</p>
       </div>
       <Link
         to="/"

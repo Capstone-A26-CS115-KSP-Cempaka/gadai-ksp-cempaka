@@ -7,6 +7,7 @@ import {
   MessageSquareText,
   RotateCcw,
   SendHorizontal,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
@@ -20,6 +21,8 @@ import { sisaWaktu } from '@/features/pengurus/waktu';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { useJudul } from '../useJudul';
+import { siapkanFoto } from './fotoAsisten';
+import { PilihFoto } from './LampiranFoto';
 
 /**
  * A13 Asisten: obrolan tentang ketentuan gadai dan status milik sendiri (FR-26, FR-27).
@@ -28,6 +31,8 @@ import { useJudul } from '../useJudul';
  * (FR-29, keputusan review #47): selama sesi terbuka (jam kerja, maks 2 jam) obrolan berpindah ke
  * Pengurus; setelah ditandai selesai atau waktunya habis, anggota kembali ke asisten.
  * Sesi Pengurus: Daniel.
+ * Foto (opsional) disimpan sebagai draf di atas kolom tulis dan baru dikirim bersama pertanyaan saat
+ * anggota menekan Kirim; hanya untuk Asisten, tidak untuk sesi Pengurus.
  */
 
 /** UUID v4 untuk sesi obrolan. crypto.randomUUID hanya ada di HTTPS/localhost, tidak di http LAN. */
@@ -45,6 +50,8 @@ const JEDA_HURUF = 30;
 const HURUF_PER_LANGKAH = 2;
 const MAKS_PESAN = 500;
 const MAKS_PESAN_PENGURUS = 1000;
+/** Foto paling banyak per kirim (sama dengan backend); setelah terkirim boleh melampirkan lagi. */
+const MAKS_FOTO = 2;
 const TERBUKA = ['menunggu', 'aktif'];
 const JEDA_PENGURUS = 5000;
 const SESI_SELESAI =
@@ -116,6 +123,18 @@ function Gelembung({ p, ketik, onUlangi, onTeruskan, onTolak }) {
         )}
       >
         {p.dariPengurus && <p className="mb-1 text-xs font-semibold text-success">Pengurus</p>}
+        {p.foto?.length > 0 && (
+          <div className="mb-2 flex gap-2">
+            {p.foto.map((url, i) => (
+              <img
+                key={url}
+                src={url}
+                alt={`Foto ${i + 1} yang Anda lampirkan`}
+                className="max-h-48 min-w-0 flex-1 rounded-xl object-cover"
+              />
+            ))}
+          </div>
+        )}
         <p className="wrap-break-word whitespace-pre-line">
           {ketik != null ? (
             <>
@@ -284,6 +303,8 @@ export function AsistenPage() {
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? SAPAAN.length : -1,
   );
   const [teks, setTeks] = useState('');
+  // Draf foto [{ blob, url }] maks MAKS_FOTO; shortcut: URL foto terkirim tidak dilepas (hilang saat muat ulang), cukup untuk obrolan singkat.
+  const [foto, setFoto] = useState([]);
   const [menunggu, setMenunggu] = useState(false);
   const [formPengurus, setFormPengurus] = useState(false);
   // { sesi, jam_kerja, jam_layanan } dari GET /asisten/pesan-pengurus
@@ -339,10 +360,10 @@ export function AsistenPage() {
     return () => clearInterval(t);
   }, [sesiBuka, muatPengurus]);
 
-  const tanya = async (isi) => {
+  const tanya = async (isi, lampiran) => {
     setMenunggu(true);
     try {
-      const j = await kirimPesan({ sesi_id: sesiId, pesan: isi });
+      const j = await kirimPesan({ sesi_id: sesiId, pesan: isi }, lampiran);
       if (!j?.jawaban || j.fallback) throw new Error(SIBUK);
       tambah({
         dari: 'asisten',
@@ -355,8 +376,8 @@ export function AsistenPage() {
       });
     } catch (err) {
       // Galat yang bisa diperbaiki anggota ditampilkan apa adanya; sisanya dianggap sibuk.
-      const teksGalat = [400, 403, 429].includes(err.status) ? err.message : SIBUK;
-      tambah({ dari: 'asisten', teks: teksGalat, galat: true, ulangi: isi });
+      const teksGalat = [400, 403, 415, 429].includes(err.status) ? err.message : SIBUK;
+      tambah({ dari: 'asisten', teks: teksGalat, galat: true, ulangi: isi, ulangiFoto: lampiran });
     } finally {
       setMenunggu(false);
     }
@@ -403,8 +424,39 @@ export function AsistenPage() {
     setTeks('');
     if (sesiBuka) return kePengurus(bersih);
     setHurufSapaan(SAPAAN.length); // anggota tidak perlu menunggu sapaan selesai diketik
-    tambah({ dari: 'saya', teks: bersih });
-    tanya(bersih);
+    setFoto([]);
+    tambah({ dari: 'saya', teks: bersih, foto: foto.map((f) => f.url) });
+    tanya(
+      bersih,
+      foto.map((f) => f.blob),
+    );
+  };
+
+  const hapusFoto = (f) => {
+    URL.revokeObjectURL(f.url);
+    setFoto((lama) => lama.filter((x) => x !== f));
+  };
+
+  const opsiFoto = {
+    sisa: MAKS_FOTO - foto.length,
+    maks: MAKS_FOTO,
+    onPilih: (blobs) =>
+      setFoto((lama) =>
+        [...lama, ...blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) }))].slice(
+          0,
+          MAKS_FOTO,
+        ),
+      ),
+    onGalat: (teksGalat) => tambah({ dari: 'asisten', teks: teksGalat, galat: true }),
+  };
+
+  // Tempel (Ctrl+V) gambar hasil salin ke kolom pertanyaan = lampirkan foto. Teks biasa tetap ditempel.
+  const tempelFoto = (e) => {
+    if (sesiBuka) return;
+    const berkas = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+    if (!berkas.length) return;
+    e.preventDefault();
+    if (!menunggu) siapkanFoto(berkas, opsiFoto);
   };
 
   const terakhir = pesan.at(-1);
@@ -500,7 +552,7 @@ export function AsistenPage() {
                     key={p.id}
                     p={p}
                     ketik={sapaanDiketik ? hurufSapaan : undefined}
-                    onUlangi={bisa && p.ulangi ? () => tanya(p.ulangi) : undefined}
+                    onUlangi={bisa && p.ulangi ? () => tanya(p.ulangi, p.ulangiFoto) : undefined}
                     onTeruskan={tawari ? () => teruskan(p) : undefined}
                     onTolak={() => ubahPesan(p.id, { keluhan: false, tolak: true })}
                   />
@@ -509,13 +561,43 @@ export function AsistenPage() {
           {menunggu && !sesiBuka && <Mengetik />}
         </ul>
 
+        {foto.length > 0 && !sesiBuka && (
+          <div className="mt-3 flex items-center gap-3 rounded-2xl bg-muted p-2">
+            {foto.map((f, i) => (
+              <div key={f.url} className="relative shrink-0">
+                <img
+                  src={f.url}
+                  alt={`Draf foto ${i + 1}`}
+                  className="size-14 rounded-xl object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label={`Hapus foto ${i + 1}`}
+                  onClick={() => hapusFoto(f)}
+                  className="absolute -top-2 -right-2 inline-flex size-6 items-center justify-center rounded-full bg-secondary text-white ring-2 ring-muted after:absolute after:-inset-2.5"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </div>
+            ))}
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+              {foto.length}/{MAKS_FOTO} foto. Tulis pertanyaan Anda, lalu tekan Kirim.
+            </p>
+          </div>
+        )}
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
             kirim(teks);
           }}
-          className="mt-3 flex items-center gap-2 rounded-full border border-border p-1.5 pl-4 focus-within:ring-2 focus-within:ring-ring"
+          className={cn(
+            'relative mt-3 flex items-center gap-2 rounded-full border border-border p-1.5 focus-within:ring-2 focus-within:ring-ring',
+            sesiBuka ? 'pl-4' : 'gap-1',
+            foto.length > 0 && !sesiBuka && 'mt-2',
+          )}
         >
+          {!sesiBuka && <PilihFoto {...opsiFoto} disabled={menunggu} />}
           <label htmlFor="pertanyaan" className="sr-only">
             {sesiBuka ? 'Tulis pesan untuk Pengurus' : 'Tulis pertanyaan'}
           </label>
@@ -523,6 +605,7 @@ export function AsistenPage() {
             id="pertanyaan"
             value={teks}
             onChange={(e) => setTeks(e.target.value)}
+            onPaste={tempelFoto}
             maxLength={sesiBuka ? MAKS_PESAN_PENGURUS : MAKS_PESAN}
             placeholder={sesiBuka ? 'Tulis pesan untuk Pengurus…' : 'Tulis pertanyaan…'}
             autoComplete="off"
