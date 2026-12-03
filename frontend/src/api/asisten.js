@@ -6,10 +6,20 @@ import { api } from './axios';
 /**
  * POST /api/v1/asisten/chat
  * @param {{ sesi_id: string, pesan: string }} isi
+ * @param {Blob[]} [foto] lampiran JPG maks 2 (sudah dikecilkan); dikirim multipart bersama pertanyaan
  * @returns {Promise<{ percakapan_id: number|null, jawaban: string, intent: string|null,
  *   sumber: string[], fallback: boolean }>} fallback true = ai-service sedang tidak bisa dipakai
  */
-export async function kirimPesan(isi) {
+export async function kirimPesan(isi, foto = []) {
+  if (foto.length) {
+    const fd = new FormData();
+    fd.append('sesi_id', isi.sesi_id);
+    fd.append('pesan', isi.pesan);
+    foto.forEach((f, i) => fd.append('foto', f, `foto-${i + 1}.jpg`));
+    // Unggah foto lewat data seluler butuh waktu tambahan di atas batas layanan AI.
+    const { data } = await api.post('/asisten/chat', fd, { timeout: 30000 });
+    return data;
+  }
   // Batas layanan AI 8 detik di back-end; dilebihkan supaya balasan back-end sempat diterima.
   const { data } = await api.post('/asisten/chat', isi, { timeout: 12000 });
   return data;
