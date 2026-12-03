@@ -82,6 +82,27 @@ export async function konteksTransaksi(penggunaId, anggotaId) {
 }
 
 /**
+ * Isi multipart untuk /chat/image ai-service: foto pertama `file`, berikutnya `file_2`, dst.
+ * @param {string} userId
+ * @param {string} pesan
+ * @param {{ buffer: Buffer, mime: string }[]} foto
+ */
+function formFoto(userId, pesan, foto) {
+  const fd = new FormData();
+  fd.append('user_id', userId);
+  fd.append('message', pesan);
+  foto.forEach((f, i) => {
+    const ext = f.mime === 'image/png' ? 'png' : 'jpg';
+    fd.append(
+      i ? `file_${i + 1}` : 'file',
+      new Blob([f.buffer], { type: f.mime }),
+      `foto-${i + 1}.${ext}`,
+    );
+  });
+  return fd;
+}
+
+/**
  * Satu pertanyaan anggota. Bila ai-service mati, lambat (> batas waktu), atau balasannya rusak,
  * anggota mendapat jawaban sibuk dan tidak ada yang disimpan.
  * @param {number} penggunaId
@@ -104,16 +125,16 @@ export async function tanyaAsisten(penggunaId, { sesi_id, pesan }, foto = []) {
     console.error('Konteks transaksi asisten gagal dibaca:', err.message);
     return null;
   });
+  // Riwayat di ai-service disimpan per user_id: satu sesi obrolan satu anggota, tidak pernah dibagi.
+  const userId = `ag${anggota.id}-${sesi_id}`;
   const mulai = Date.now();
-  const ai = await callAiService('/api/v1/assistant/chat', {
-    message: pertanyaan,
-    // Riwayat di ai-service disimpan per user_id: satu sesi obrolan satu anggota, tidak pernah dibagi.
-    user_id: `ag${anggota.id}-${sesi_id}`,
-    transaction_context: konteks,
-    ...(foto.length > 0 && {
-      images: foto.map((f) => ({ data_base64: f.buffer.toString('base64'), mime: f.mime })),
-    }),
-  });
+  const ai = foto.length
+    ? await callAiService('/api/v1/assistant/chat/image', formFoto(userId, pertanyaan, foto))
+    : await callAiService('/api/v1/assistant/chat', {
+        message: pertanyaan,
+        user_id: userId,
+        transaction_context: konteks,
+      });
   const latensi = Date.now() - mulai;
 
   if (typeof ai?.reply !== 'string' || !ai.reply.trim()) {

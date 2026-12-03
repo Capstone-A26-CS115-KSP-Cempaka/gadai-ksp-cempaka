@@ -145,7 +145,7 @@ describe('POST /asisten/chat', () => {
     expect(db.percakapanAsisten.create).not.toHaveBeenCalled();
   });
 
-  it('2 foto lampiran: diteruskan ke ai-service sebagai base64, yang disimpan hanya tandanya', async () => {
+  it('2 foto lampiran: dikirim ke /chat/image sebagai file & file_2, yang disimpan hanya tandanya', async () => {
     ai.callAiService.mockResolvedValueOnce({ intent: 'jenis_barang', reply: 'Bisa digadaikan.' });
     const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9]);
@@ -157,21 +157,23 @@ describe('POST /asisten/chat', () => {
       .attach('foto', jpg, { filename: 'depan.jpg', contentType: 'image/jpeg' })
       .attach('foto', png, { filename: 'belakang.png', contentType: 'image/png' });
     expect(res.status).toBe(200);
-    expect(ai.callAiService.mock.calls[0][1]).toMatchObject({
-      message: 'barang ini bisa digadai?',
-      images: [
-        { data_base64: jpg.toString('base64'), mime: 'image/jpeg' },
-        { data_base64: png.toString('base64'), mime: 'image/png' },
-      ],
-    });
+    const [jalur, fd] = ai.callAiService.mock.calls[0];
+    expect(jalur).toBe('/api/v1/assistant/chat/image');
+    expect(fd.get('message')).toBe('barang ini bisa digadai?');
+    expect(fd.get('user_id')).toMatch(/^ag\d+-/);
+    expect(fd.get('file').type).toBe('image/jpeg');
+    expect(Buffer.from(await fd.get('file').arrayBuffer())).toEqual(jpg);
+    expect(fd.get('file_2').type).toBe('image/png');
+    expect(Buffer.from(await fd.get('file_2').arrayBuffer())).toEqual(png);
     const simpan = db.percakapanAsisten.create.mock.calls[0][0].data;
     expect(simpan.pertanyaan).toBe('barang ini bisa digadai?\n[foto terlampir]');
   });
 
-  it('tanpa foto tidak ada field gambar ke ai-service', async () => {
+  it('tanpa foto tetap ke /chat (JSON)', async () => {
     ai.callAiService.mockResolvedValueOnce({ intent: 'cara_tebus', reply: 'Datang ke kantor.' });
     await chat({ sesi_id: SESI, pesan: 'cara tebus?' });
-    expect(ai.callAiService.mock.calls[0][1]).not.toHaveProperty('images');
+    expect(ai.callAiService.mock.calls[0][0]).toBe('/api/v1/assistant/chat');
+    expect(ai.callAiService.mock.calls[0][1]).not.toBeInstanceOf(FormData);
   });
 
   it('foto palsu 415, foto > 2 MB 400, lebih dari 2 foto 400; ai-service tidak dipanggil', async () => {
