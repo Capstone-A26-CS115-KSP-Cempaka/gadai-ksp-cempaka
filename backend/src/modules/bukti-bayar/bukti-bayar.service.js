@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { encryptBuffer } from '../../utils/crypto.js';
-import { biayaTebus, bungaBulanan } from '../../utils/hitung.js';
+import { biayaTebus, bungaBulanan, jatuhTempo } from '../../utils/hitung.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
 import { awalanKode, kodeBerikutnya } from '../../utils/kodeDokumen.js';
 import { ambilBerkasPrivat } from '../berkas/berkas.service.js';
@@ -57,7 +57,8 @@ function pastikanAktif(t) {
  * @param {{ jenis: 'bunga'|'tebus', jumlah_bulan?: number, tanggal?: string }} pilihan
  * @param {Date} [sekarang]
  * @returns {{ jenis: string, tanggal: string, pokok: number, bunga: number, nominal: number,
- *   jumlah_bulan: number, bulan_dari: number|null, bulan_sampai: number|null }}
+ *   jumlah_bulan: number, bulan_dari: number|null, bulan_sampai: number|null,
+ *   jatuh_tempo_baru: string|null }} jatuh_tempo_baru = jatuh tempo setelah bunga ini dibayar (BR-03)
  * @throws {AppError} 400 tanggal sebelum tanggal gadai
  */
 export function hitungTagihan(t, { jenis, jumlah_bulan, tanggal }, sekarang = new Date()) {
@@ -89,6 +90,7 @@ export function hitungTagihan(t, { jenis, jumlah_bulan, tanggal }, sekarang = ne
     jumlah_bulan: bulan,
     bulan_dari: bulan ? terbayar + 1 : null,
     bulan_sampai: bulan ? terbayar + bulan : null,
+    jatuh_tempo_baru: jenis === 'bunga' ? iso(jatuhTempo(tanggalGadai, terbayar + bulan)) : null,
   };
 }
 

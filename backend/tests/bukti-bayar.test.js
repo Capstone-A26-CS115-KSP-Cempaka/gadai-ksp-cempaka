@@ -88,6 +88,7 @@ describe('hitungTagihan', () => {
       pokok: 0,
       bulan_dari: 1,
       bulan_sampai: 1,
+      jatuh_tempo_baru: '2027-01-10', // gadai 10 Nov: bulan ke-1 lunas → jatuh tempo maju ke 10 Jan
     }));
 
   it('bunga 3 bulan setelah 2 bulan dibayar → bulan ke-3–5', () =>
@@ -96,7 +97,12 @@ describe('hitungTagihan', () => {
         { pembayaran_bunga: [{ bulan_sampai: 2 }] },
         { jenis: 'bunga', jumlah_bulan: 3, tanggal: '2026-12-09' },
       ),
-    ).toMatchObject({ nominal: 210_000, bulan_dari: 3, bulan_sampai: 5 }));
+    ).toMatchObject({
+      nominal: 210_000,
+      bulan_dari: 3,
+      bulan_sampai: 5,
+      jatuh_tempo_baru: '2027-05-10',
+    }));
 
   it('tebus bulan pertama → 3.570.000', () =>
     expect(tagihan({}, { jenis: 'tebus', tanggal: '2026-12-09' }).nominal).toBe(3_570_000));
@@ -127,7 +133,7 @@ describe('hitungTagihan', () => {
         { pembayaran_bunga: [{ bulan_sampai: 6 }] },
         { jenis: 'tebus', tanggal: '2026-12-09' },
       ),
-    ).toMatchObject({ nominal: 3_500_000, bunga: 0, bulan_dari: null }));
+    ).toMatchObject({ nominal: 3_500_000, bunga: 0, bulan_dari: null, jatuh_tempo_baru: null }));
 });
 
 describe('GET /transaksi/:kode/tagihan', () => {
