@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.js';
 import { validate } from '../../middlewares/validate.js';
+import { idempoten } from '../../middlewares/idempoten.js';
 import {
   daftarQuery,
   getDaftarBukti,
@@ -24,6 +25,7 @@ import { getDaftarSaya, getGambar } from './bukti-bayar.controller.js';
  *         /api/v1/bukti-bayar?transaksi=GD-…   (anggota: miliknya) (Hafizh)
  *   GET   /api/v1/bukti-bayar/:id/gambar       (pengurus, anggota pengunggah; anggota lain 403)
  *   PATCH /api/v1/bukti-bayar/:id              (pengurus) terima → catat bunga / tebus; tolak wajib alasan (Daniel)
+ *         terima wajib { mutasi_dikonfirmasi: true, jam_mutasi: 'HH:mm' }; bukti duplikat → 409
  *
  * Pola file di folder ini:
  *   bukti-bayar.verifikasi.js  -> verifikasi pengurus: skema Joi + logika + handler (Daniel)
@@ -53,6 +55,7 @@ router.patch(
   '/:id',
   requireRole('pengurus'),
   validate({ params: idParams, body: verifikasiBody }),
+  idempoten,
   patchVerifikasi,
 );
 

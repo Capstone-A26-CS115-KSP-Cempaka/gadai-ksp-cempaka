@@ -211,9 +211,9 @@ describe('GET /transaksi & /transaksi/:kode', () => {
     expect((await get('/GD-2609-0024')).status).toBe(404);
   });
 
-  it('tanpa token → 401, pengurus → 403, kode asal → 400', async () => {
+  it('tanpa token → 401, pemilik → 403, kode asal → 400', async () => {
     expect((await request(app).get('/api/v1/transaksi')).status).toBe(401);
-    expect((await get('', token('pengurus'))).status).toBe(403);
+    expect((await get('', token('pemilik'))).status).toBe(403);
     expect((await get('/abc')).status).toBe(400);
   });
 });

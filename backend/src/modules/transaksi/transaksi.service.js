@@ -32,6 +32,65 @@ export const awalanKuitansi = (waktu) =>
 export const kuitansiBerikutnya = (awalan, terakhir) =>
   `${awalan}${String(terakhir ? Number(terakhir.slice(awalan.length)) + 1 : 1).padStart(3, '0')}`;
 
+/**
+ * Nomor kuitansi berikutnya, dibuat server di dalam `tx` setelah data tersimpan. Bayar bunga dan
+ * tebus berbagi urutan KW-YYMMDD-NNN.
+ * shortcut: unik hanya dijaga per tabel (P2002); bayar & tebus GD berbeda di detik yang sama bisa
+ * mendapat nomor kembar lintas tabel. Pindah ke tabel/sequence bersama bila volume naik.
+ */
+async function nomorKuitansi(tx, waktu) {
+  const awalan = awalanKuitansi(waktu);
+  const cari = {
+    where: { kode_kuitansi: { startsWith: awalan } },
+    orderBy: { kode_kuitansi: 'desc' },
+    select: { kode_kuitansi: true },
+  };
+  const [bayar, tebus] = await Promise.all([
+    tx.pembayaranBunga.findFirst(cari),
+    tx.penebusan.findFirst(cari),
+  ]);
+  const terakhir = [bayar?.kode_kuitansi, tebus?.kode_kuitansi].filter(Boolean).sort().pop();
+  return kuitansiBerikutnya(awalan, terakhir ?? null);
+}
+
+/** Jejak audit aksi uang (simpan, verifikasi, tolak, batal): siapa, kapan, sebelum/sesudah, alasan. */
+export const catatAudit = (tx, pelaku, entitas, entitasId, aksi, lama, baru) =>
+  tx.jejakAudit.create({
+    data: {
+      entitas,
+      entitas_id: entitasId,
+      aksi,
+      nilai_lama: lama == null ? null : JSON.stringify(lama),
+      nilai_baru: JSON.stringify(baru),
+      pelaku_id: pelaku.id,
+      ip: pelaku.ip ?? '',
+    },
+  });
+
+const rupiah = (n) => `Rp${n.toLocaleString('id-ID')}`;
+
+/** Nominal dari klien harus sama dengan hitungan server; tunai: uang diterima ≥ tagihan (tanpa cicil). */
+function cocokkanNominal(tagihan, { nominal, uang_diterima: uang }) {
+  if (nominal !== tagihan) {
+    throw AppError.conflict(
+      `Nominal ${rupiah(nominal)} tidak sama dengan tagihan ${rupiah(tagihan)}. Muat ulang lalu coba lagi.`,
+    );
+  }
+  if (uang != null && uang < tagihan) {
+    throw AppError.badRequest('Data yang dikirim belum sesuai.', [
+      {
+        field: 'uang_diterima',
+        message: `Uang diterima kurang ${rupiah(tagihan - uang)}. Pembayaran sebagian tidak diterima.`,
+      },
+    ]);
+  }
+  return uang == null ? null : uang - tagihan;
+}
+
+/** Hari kalender WIB yang sama (pembatalan hanya di hari pencatatan). */
+const hariIni = (waktu, sekarang = new Date()) =>
+  iso(tanggalWib(waktu)) === iso(tanggalWib(sekarang));
+
 /** Kolom bukti transfer untuk ditampilkan ke pengurus (FR-48). Rekening pengirim tidak ada (BR-26). */
 export const PILIH_BUKTI = {
   id: true,
@@ -45,6 +104,11 @@ export const PILIH_BUKTI = {
   nominal_transfer: true,
   tanggal_transfer: true,
   catatan: true,
+  nama_pengirim: true,
+  no_referensi: true,
+  sumber: true,
+  mutasi_dikonfirmasi: true,
+  jam_mutasi: true,
   berkas_id: true,
   dibuat_pada: true,
   alasan_tolak: true,
@@ -66,6 +130,11 @@ export const keJsonBukti = (b) => ({
   cocok: b.nominal_transfer === b.nominal_tagihan_snap,
   tanggal_transfer: iso(b.tanggal_transfer),
   catatan: b.catatan,
+  nama_pengirim: b.nama_pengirim,
+  no_referensi: b.no_referensi,
+  sumber: b.sumber,
+  mutasi_dikonfirmasi: b.mutasi_dikonfirmasi,
+  jam_mutasi: b.jam_mutasi,
   berkas_id: b.berkas_id,
   diunggah_pada: isoWib(b.dibuat_pada),
   alasan_tolak: b.alasan_tolak,
@@ -116,6 +185,7 @@ const PILIH = {
   },
   // BR-24: paling banyak satu bukti Menunggu per transaksi.
   bukti_pembayaran: { where: { status: 'menunggu' }, take: 1, select: PILIH_BUKTI },
+  penebusan: { where: { status: 'valid' }, take: 1, select: { kode_kuitansi: true } },
 };
 
 /**
@@ -160,6 +230,7 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
             pokok: Number(t.pokok_tebus),
             bunga: Number(t.bunga_tebus),
             biaya_tebus: Number(t.pokok_tebus) + Number(t.bunga_tebus),
+            kuitansi: t.penebusan?.[0]?.kode_kuitansi ?? null,
           }
         : null,
     lelang:
@@ -224,7 +295,7 @@ export async function tanpaBuktiMenunggu(tx, t) {
   });
   if (b) {
     throw AppError.conflict(
-      `Ada bukti transfer ${b.kode} yang menunggu verifikasi. Terima atau tolak dulu di tab Bukti menunggu.`,
+      `Ada bukti transfer ${b.kode} yang menunggu verifikasi. Terima atau tolak dulu di tab Verifikasi transfer.`,
     );
   }
 }
@@ -288,13 +359,15 @@ export async function tagihanTebus(kode, tanggal) {
 }
 
 /**
- * Tandai Ditebus (FR-15). Biaya dihitung ulang di sini; bunga bulan yang belum dibayar disimpan
- * di bunga_tebus (bukan baris PembayaranBunga) agar analitik pendapatan tidak menghitung dua kali.
+ * Tandai Ditebus (FR-15). Biaya dihitung ulang di sini dan harus sama dengan `nominal` klien;
+ * bunga bulan yang belum dibayar disimpan di bunga_tebus (bukan baris PembayaranBunga) agar
+ * analitik pendapatan tidak menghitung dua kali. Kuitansi di tabel Penebusan.
+ * @param {{ id: number, ip: string }} pelaku pengurus
  * @param {string} kode GD-YYMM-NNNN
- * @param {{ tanggal_tebus?: string, metode: 'tunai'|'transfer' }} body
- * @throws {AppError} 404, 409 bukan Gadai Aktif / bentrok, 400 tanggal sebelum gadai
+ * @param {{ tanggal_tebus?: string, nominal: number, uang_diterima?: number }} body
+ * @throws {AppError} 404, 409 bukan Gadai Aktif / bentrok / nominal beda, 400 tanggal / uang kurang
  */
-export async function tebusTransaksi(kode, body) {
+export async function tebusTransaksi(pelaku, kode, body) {
   const t = await transaksiAktif(kode, 'tidak bisa ditebus');
   // CHECK basis data: tanggal_tebus >= tanggal_gadai (jam), walau tanggal tebus = tanggal gadai.
   const waktu = new Date(
@@ -303,16 +376,20 @@ export async function tebusTransaksi(kode, body) {
 
   return prisma.$transaction(async (tx) => {
     await tanpaBuktiMenunggu(tx, t);
-    return simpanTebus(tx, t, { waktu, metode: body.metode });
+    const rincian = rincianTebus(t, await bulanTerbayar(tx, t.id), waktu);
+    const kembalian = cocokkanNominal(rincian.biaya_tebus, body);
+    const hasil = await simpanTebus(tx, t, { waktu, metode: 'tunai', pelaku });
+    return { ...hasil, uang_diterima: body.uang_diterima ?? null, kembalian };
   });
 }
 
 /**
  * Inti penebusan di dalam transaksi basis data `tx` (tebus tunai & terima bukti tebus).
- * @param {{ waktu: Date, metode: 'tunai'|'transfer', biayaDiharapkan?: number }} isian
+ * @param {{ waktu: Date, metode: 'tunai'|'transfer', pelaku: { id: number, ip: string },
+ *   biayaDiharapkan?: number, buktiId?: number }} isian
  *   biayaDiharapkan = tagihan snapshot bukti; bila biaya tebus sekarang berbeda → 409.
  */
-export async function simpanTebus(tx, t, { waktu, metode, biayaDiharapkan }) {
+export async function simpanTebus(tx, t, { waktu, metode, pelaku, biayaDiharapkan, buktiId }) {
   const rincian = rincianTebus(t, await bulanTerbayar(tx, t.id), waktu);
   if (biayaDiharapkan != null && biayaDiharapkan !== rincian.biaya_tebus) throw berubah();
   // Syarat status & jatuh tempo lama: tebus/bayar bersamaan → hanya satu yang lolos.
@@ -332,7 +409,30 @@ export async function simpanTebus(tx, t, { waktu, metode, biayaDiharapkan }) {
     },
   });
   if (count === 0) throw berubah();
-  return {
+
+  const kuitansi = await nomorKuitansi(tx, waktu);
+  let tebus;
+  try {
+    tebus = await tx.penebusan.create({
+      data: {
+        transaksi_id: t.id,
+        bukti_id: buktiId ?? null,
+        kode_kuitansi: kuitansi,
+        tanggal_tebus: waktu,
+        pokok: BigInt(rincian.pokok),
+        bunga: BigInt(rincian.bunga),
+        metode,
+        status: 'valid',
+        dicatat_oleh: pelaku.id,
+      },
+      select: { id: true },
+    });
+  } catch (err) {
+    if (err.code === 'P2002') throw AppError.conflict('Nomor kuitansi bentrok, silakan coba lagi.');
+    throw err;
+  }
+  const hasil = {
+    kuitansi,
     kode: t.kode,
     status: 'ditebus',
     tanggal_tebus: isoWib(waktu),
@@ -340,37 +440,49 @@ export async function simpanTebus(tx, t, { waktu, metode, biayaDiharapkan }) {
     kode_verifikasi: t.kode_verifikasi,
     ...rincian,
   };
-}
-
-/**
- * Catat pembayaran bunga beberapa bulan sekaligus (bayar di muka boleh, BR-03).
- * Pembayaran + jatuh tempo baru disimpan dalam satu transaksi basis data.
- * @param {number} penggunaId pengurus pencatat
- * @param {string} kode GD-YYMM-NNNN
- * @param {{ jumlah_bulan: number, tanggal_bayar?: string, metode: 'tunai'|'transfer' }} body
- * @throws {AppError} 404, 409 bukan Gadai Aktif / bentrok, 400 tanggal sebelum gadai
- */
-export async function catatPembayaran(penggunaId, kode, body) {
-  const t = await transaksiAktif(kode, 'pembayaran bunga tidak bisa dicatat');
-  const waktu = waktuSah(body.tanggal_bayar, t, 'tanggal_bayar', 'Tanggal bayar');
-  const hasil = await prisma.$transaction(async (tx) => {
-    await tanpaBuktiMenunggu(tx, t);
-    return simpanBayar(tx, t, { ...body, waktu, penggunaId });
-  });
-  perbaruiPrediksi(t.id); // FR-19, tidak ditunggu
+  await catatAudit(tx, pelaku, 'Penebusan', tebus.id, 'simpan', { status: 'gadai_aktif' }, hasil);
   return hasil;
 }
 
 /**
+ * Catat pembayaran bunga tunai beberapa bulan sekaligus, berurutan dari bulan tertua yang belum
+ * dibayar (bayar di muka boleh, BR-03). Nominal klien harus sama dengan hitungan server.
+ * Pembayaran + jatuh tempo baru + jejak audit disimpan dalam satu transaksi basis data.
+ * @param {{ id: number, ip: string }} pelaku pengurus pencatat
+ * @param {string} kode GD-YYMM-NNNN
+ * @param {{ jumlah_bulan: number, nominal: number, uang_diterima?: number, tanggal_bayar?: string }} body
+ * @throws {AppError} 404, 409 bukan Gadai Aktif / bentrok / nominal beda, 400 tanggal / uang kurang
+ */
+export async function catatPembayaran(pelaku, kode, body) {
+  const t = await transaksiAktif(kode, 'pembayaran bunga tidak bisa dicatat');
+  const waktu = waktuSah(body.tanggal_bayar, t, 'tanggal_bayar', 'Tanggal bayar');
+  const tagihan =
+    bungaBulanan(Number(t.pinjaman_disetujui), Number(t.bunga_persen)) * body.jumlah_bulan;
+  const kembalian = cocokkanNominal(tagihan, body);
+  const hasil = await prisma.$transaction(async (tx) => {
+    await tanpaBuktiMenunggu(tx, t);
+    return simpanBayar(tx, t, {
+      jumlah_bulan: body.jumlah_bulan,
+      waktu,
+      metode: 'tunai',
+      pelaku,
+    });
+  });
+  perbaruiPrediksi(t.id); // FR-19, tidak ditunggu
+  return { ...hasil, uang_diterima: body.uang_diterima ?? null, kembalian };
+}
+
+/**
  * Inti pencatatan bunga di dalam transaksi basis data `tx` (bayar tunai & terima bukti bunga).
- * @param {{ jumlah_bulan: number, waktu: Date, metode: 'tunai'|'transfer', penggunaId: number,
- *   buktiId?: number, bulanDari?: number }} isian bulanDari = bulan pertama menurut bukti;
- *   bila sudah bukan bulan berikutnya yang belum dibayar (mis. sudah dibayar tunai) → 409.
+ * @param {{ jumlah_bulan: number, waktu: Date, metode: 'tunai'|'transfer',
+ *   pelaku: { id: number, ip: string }, buktiId?: number, bulanDari?: number }} isian
+ *   bulanDari = bulan pertama menurut bukti; bila sudah bukan bulan berikutnya yang belum dibayar
+ *   (mis. sudah dibayar tunai) → 409.
  */
 export async function simpanBayar(
   tx,
   t,
-  { jumlah_bulan, waktu, metode, penggunaId, buktiId, bulanDari },
+  { jumlah_bulan, waktu, metode, pelaku, buktiId, bulanDari },
 ) {
   const dari = (await bulanTerbayar(tx, t.id)) + 1;
   if (bulanDari != null && bulanDari !== dari) throw berubah();
@@ -390,15 +502,10 @@ export async function simpanBayar(
   });
   if (count === 0) throw berubah();
 
-  const awalan = awalanKuitansi(waktu);
-  const terakhir = await tx.pembayaranBunga.findFirst({
-    where: { kode_kuitansi: { startsWith: awalan } },
-    orderBy: { kode_kuitansi: 'desc' },
-    select: { kode_kuitansi: true },
-  });
-  const kuitansi = kuitansiBerikutnya(awalan, terakhir?.kode_kuitansi ?? null);
+  const kuitansi = await nomorKuitansi(tx, waktu);
+  let bayar;
   try {
-    await tx.pembayaranBunga.create({
+    bayar = await tx.pembayaranBunga.create({
       data: {
         transaksi_id: t.id,
         bukti_id: buktiId ?? null,
@@ -409,14 +516,15 @@ export async function simpanBayar(
         nominal: BigInt(nominal),
         metode,
         status: 'valid',
-        dicatat_oleh: penggunaId,
+        dicatat_oleh: pelaku.id,
       },
+      select: { id: true },
     });
   } catch (err) {
     if (err.code === 'P2002') throw AppError.conflict('Nomor kuitansi bentrok, silakan coba lagi.');
     throw err;
   }
-  return {
+  const hasil = {
     kuitansi,
     kode: t.kode,
     tanggal_bayar: isoWib(waktu),
@@ -426,6 +534,16 @@ export async function simpanBayar(
     metode,
     jatuh_tempo: iso(tempo),
   };
+  await catatAudit(
+    tx,
+    pelaku,
+    'PembayaranBunga',
+    bayar.id,
+    'simpan',
+    { jatuh_tempo: iso(t.jatuh_tempo) },
+    hasil,
+  );
+  return hasil;
 }
 
 /**
@@ -516,10 +634,20 @@ export async function batalkanPembayaran(pelaku, kode, id, alasan) {
     await tanpaBuktiMenunggu(tx, t);
     const p = await tx.pembayaranBunga.findFirst({
       where: { id, transaksi_id: t.id },
-      select: { id: true, kode_kuitansi: true, bulan_dari: true, bulan_sampai: true, status: true },
+      select: {
+        id: true,
+        kode_kuitansi: true,
+        bulan_dari: true,
+        bulan_sampai: true,
+        status: true,
+        dicatat_pada: true,
+      },
     });
     if (!p) throw AppError.notFound('Pembayaran tidak ditemukan di transaksi ini.');
     if (p.status === 'batal') throw AppError.conflict('Pembayaran ini sudah dibatalkan.');
+    if (!hariIni(p.dicatat_pada)) {
+      throw AppError.conflict('Pembatalan hanya bisa di hari yang sama dengan pencatatan.');
+    }
     const terakhir = await tx.pembayaranBunga.findFirst({
       where: { transaksi_id: t.id, status: 'valid' },
       orderBy: { bulan_sampai: 'desc' },
@@ -572,5 +700,71 @@ export async function batalkanPembayaran(pelaku, kode, id, alasan) {
     };
   });
   perbaruiPrediksi(t.id); // FR-19, tidak ditunggu
+  return hasil;
+}
+
+/**
+ * Batalkan penebusan yang tidak valid (salah catat). Hanya di hari yang sama, alasan wajib.
+ * Baris Penebusan tidak dihapus (status → batal + alasan); transaksi kembali Gadai Aktif dengan
+ * rincian tebus dikosongkan (CHECK tebus), jatuh tempo tidak berubah karena tebus tidak
+ * menggesernya. Bukti transfer yang dipakai tetap Diterima: dana sudah masuk, catat ulang lewat
+ * pembayaran baru bila perlu.
+ * @param {{ id: number, ip: string }} pelaku pengurus
+ * @throws {AppError} 404; 409 bukan Ditebus / bukan hari yang sama / bentrok
+ */
+export async function batalkanTebus(pelaku, kode, alasan) {
+  const t = await prisma.transaksiGadai.findUnique({
+    where: { kode },
+    select: {
+      id: true,
+      status: true,
+      tanggal_tebus: true,
+      penebusan: {
+        where: { status: 'valid' },
+        take: 1,
+        select: { id: true, kode_kuitansi: true, dicatat_pada: true, pokok: true, bunga: true },
+      },
+    },
+  });
+  if (!t) throw AppError.notFound('Transaksi tidak ditemukan.');
+  const p = t.penebusan[0];
+  if (t.status !== 'ditebus' || !p) {
+    throw AppError.conflict(
+      `Transaksi berstatus ${t.status}, tidak ada penebusan untuk dibatalkan.`,
+    );
+  }
+  if (!hariIni(p.dicatat_pada)) {
+    throw AppError.conflict('Pembatalan hanya bisa di hari yang sama dengan pencatatan.');
+  }
+
+  const hasil = await prisma.$transaction(async (tx) => {
+    // Syarat status di WHERE: batal ganda bersamaan → hanya satu yang lolos.
+    const batal = await tx.penebusan.updateMany({
+      where: { id: p.id, status: 'valid' },
+      data: { status: 'batal', alasan_batal: alasan },
+    });
+    const aktif = await tx.transaksiGadai.updateMany({
+      where: { id: t.id, status: 'ditebus' },
+      data: {
+        status: 'gadai_aktif',
+        tanggal_tebus: null,
+        metode_tebus: null,
+        pokok_tebus: null,
+        bunga_tebus: null,
+      },
+    });
+    if (batal.count === 0 || aktif.count === 0) throw berubah();
+    await catatAudit(
+      tx,
+      pelaku,
+      'Penebusan',
+      p.id,
+      'batal',
+      { status: 'valid', transaksi: 'ditebus', tanggal_tebus: isoWib(t.tanggal_tebus) },
+      { status: 'batal', transaksi: 'gadai_aktif', alasan_batal: alasan },
+    );
+    return { kode, kuitansi: p.kode_kuitansi, status: 'batal', alasan_batal: alasan };
+  });
+  perbaruiPrediksi(t.id); // FR-19, gadai aktif lagi
   return hasil;
 }
