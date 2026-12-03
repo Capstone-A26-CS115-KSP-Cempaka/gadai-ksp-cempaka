@@ -107,7 +107,7 @@ const JENIS = {
     'pengajuan',
     (p) => [
       'Pengajuan ditolak',
-      `${p.kode} · ${p.nama_barang_snap} ditolak.${alasan(p)}`,
+      `${p.kode}, ${p.nama_barang_snap} ditolak.${alasan(p)}`,
       kePengajuan(p),
     ],
   ],
@@ -131,13 +131,13 @@ const JENIS = {
     'pembayaran',
     (b) => [
       'Pembayaran tercatat',
-      `Bunga bulan ${bulan(b)} ${b.transaksi.kode} sebesar ${rupiah(b.nominal)} sudah tercatat · kuitansi ${b.kode_kuitansi}`,
+      `Bunga bulan ${bulan(b)} ${b.transaksi.kode} sebesar ${rupiah(b.nominal)} sudah tercatat, kuitansi ${b.kode_kuitansi}.`,
       keGadai(b.transaksi),
     ],
   ],
   gadai_ditebus: [
     'transaksi',
-    (t) => ['Barang ditebus', `${t.kode} · ${t.nama_barang_snap} sudah ditebus.`, keGadai(t)],
+    (t) => ['Barang ditebus', `${t.kode}, ${t.nama_barang_snap} sudah ditebus.`, keGadai(t)],
   ],
   jatuh_tempo: [
     'transaksi',
