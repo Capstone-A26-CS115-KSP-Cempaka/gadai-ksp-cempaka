@@ -1,6 +1,6 @@
 import { KartuAnalitik } from '../KartuAnalitik';
 import { catatan } from '../catatan';
-import { angka, persen, rentangBulan, rupiah, waktuBatas } from '../format';
+import { angka, persen, rupiah, waktuBatas } from '../format';
 import { BatangH } from './Batang';
 import { barisBarang } from './barang.js';
 import { WARNA } from './gaya';
@@ -17,8 +17,7 @@ export function KartuJenisBarang({ hasil, jenis = 'aktif', className }) {
       judul={masuk ? 'Barang Masuk per Jenis' : 'Barang yang Sedang Tersimpan'}
       keterangan={(d) =>
         masuk
-          ? `${angka(d.total_gadai_baru)} gadai baru, ${rentangBulan(d.periode.dari, d.periode.sampai)}` +
-            (d.periode.sementara ? `, s.d. ${waktuBatas(d.periode)}` : '')
+          ? `${angka(d.total_gadai_baru)} gadai baru`
           : `${angka(d.total_gadai_aktif)} gadai aktif per ${waktuBatas(d.periode)}`
       }
       saran={masuk ? catatan.barangMasuk : catatan.jenisBarang}
@@ -27,13 +26,12 @@ export function KartuJenisBarang({ hasil, jenis = 'aktif', className }) {
     >
       {(d) => {
         const data = barisBarang(d.per_jenis, jenis);
-        const warna = (b) => (b.i < 2 ? WARNA.gelap : WARNA.abu);
+        const warna = (b) => (b.i === 0 ? WARNA.baik : WARNA.hijauMuda);
         return (
           <BatangH
             data={data}
             detail={(b) => `${persen(b.persen, 2)} · Pinjaman ${rupiah(b.pinjaman)}`}
-            tinggiBaris={26}
-            kanan={84}
+            lebarNilai={72}
             seri={[
               {
                 kunci: 'nilai',
@@ -41,7 +39,6 @@ export function KartuJenisBarang({ hasil, jenis = 'aktif', className }) {
                 format: (v) => angka(v),
                 warna,
                 label: (b) => `${angka(b.nilai)} · ${persen(b.persen)}`,
-                tebal: (b) => b.i < 2,
               },
             ]}
           />

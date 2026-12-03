@@ -1,19 +1,17 @@
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
 import { catatan } from '../catatan';
-import { angka, namaBulan, persen, rupiah, waktuBatas } from '../format';
+import { angka, namaBulan, persen, rupiah } from '../format';
 import { BatangV } from './Batang';
 import { WARNA } from './gaya';
 
 const singkat = (k) => k.replace(' juta', ' jt');
 
-/** Kelompok besar pinjaman. Kelompok dengan porsi pinjaman terbesar ditandai warna gelap. */
+/** Kelompok besar pinjaman. Kelompok dengan porsi pinjaman terbesar ditandai hijau. */
 export function KartuBinning({ hasil, bulanPertama, className }) {
   return (
     <KartuAnalitik
       judul="Kelompok Pinjaman"
-      keterangan={(d) =>
-        `Semua gadai sejak ${bulanPertama ? namaBulan(bulanPertama) : 'awal data'} s.d. ${waktuBatas(d.periode)}`
-      }
+      keterangan={() => `Semua gadai sejak ${bulanPertama ? namaBulan(bulanPertama) : 'awal data'}`}
       saran={catatan.binning}
       hasil={hasil}
       className={className}
@@ -27,35 +25,34 @@ export function KartuBinning({ hasil, bulanPertama, className }) {
           pinjaman: k.persen_pinjaman,
           jumlah: k.transaksi,
           rupiah: k.pinjaman,
-          redup: k.persen_pinjaman !== maks,
+          terbesar: k.persen_pinjaman === maks,
         }));
         return (
           <>
             <Legenda
               butir={[
-                { label: '% transaksi', warna: WARNA.pucat },
-                { label: '% total pinjaman', warna: WARNA.abuTua },
+                { label: '% transaksi', warna: WARNA.abu },
+                { label: '% total pinjaman', warna: WARNA.gelap },
               ]}
             />
             <BatangV
               data={data}
               detail={(b) => `${angka(b.jumlah)} transaksi · ${rupiah(b.rupiah)}`}
-              tinggi={210}
-              lebarBatang={30}
+              lebarBatang={36}
+              warnaNama={WARNA.ink}
               seri={[
                 {
                   kunci: 'transaksi',
                   judul: '% transaksi',
                   format: (v) => persen(v, 2),
-                  warna: () => WARNA.pucat,
+                  warna: () => WARNA.abu,
                   label: (b) => persen(b.transaksi),
-                  tebal: () => false,
                 },
                 {
                   kunci: 'pinjaman',
                   judul: '% total pinjaman',
                   format: (v) => persen(v, 2),
-                  warna: (b) => (b.redup ? WARNA.abuTua : WARNA.gelap),
+                  warna: (b) => (b.terbesar ? WARNA.baik : WARNA.gelap),
                   label: (b) => persen(b.pinjaman),
                 },
               ]}

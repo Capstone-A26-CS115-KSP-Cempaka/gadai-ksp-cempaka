@@ -35,17 +35,17 @@ export function KartuAnalitik({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold">{judul}</h2>
+          <h2 className="font-heading text-base font-bold">{judul}</h2>
           {keterangan && data && (
-            <p className="mt-0.5 text-xs text-muted-foreground">{keterangan(data)}</p>
+            <p className="mt-1 text-xs font-medium text-muted-foreground">{keterangan(data)}</p>
           )}
         </div>
-        {pilihan && <Pilihan {...pilihan} label={`Tampilan ${judul}`} kecil />}
+        {pilihan && <Pilihan {...pilihan} label={`Tampilan ${judul}`} />}
       </div>
-      <div className={cn('mt-3 flex-1', memuat && data && 'opacity-60')}>{isi}</div>
+      <div className={cn('mt-3', memuat && data && 'opacity-60')}>{isi}</div>
       {data && !galat && (saran || aksi) && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          {saran && <p className="text-xs font-medium text-[#0B5D2A]">→ {saran(data)}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {saran && <Artinya isi={saran(data)} />}
           {aksi?.(data)}
         </div>
       )}
@@ -53,13 +53,13 @@ export function KartuAnalitik({
   );
 }
 
-/** Tombol pilihan bersebelahan (mis. Per bulan / Per jenis). */
-export function Pilihan({ nilai, opsi, onUbah, label, kecil = false, className }) {
+/** Tombol pilihan bersebelahan (mis. Per jenis / Per pinjaman, 3/6/12 bln). */
+export function Pilihan({ nilai, opsi, onUbah, label, className }) {
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn('flex gap-0.5 rounded-lg bg-[#E6EAE8] p-0.5', className)}
+      className={cn('flex gap-0.5 rounded-lg bg-[#E9EDEB] p-0.5', className)}
     >
       {opsi.map(([kunci, teks]) => (
         <button
@@ -69,14 +69,23 @@ export function Pilihan({ nilai, opsi, onUbah, label, kecil = false, className }
           aria-checked={nilai === kunci}
           onClick={() => onUbah(kunci)}
           className={cn(
-            'rounded-md px-3 text-xs',
-            kecil ? 'min-h-9 sm:min-h-7' : 'min-h-11 sm:min-h-9 sm:text-sm',
-            nilai === kunci ? 'bg-white font-semibold' : 'font-medium text-muted-foreground',
+            'min-h-11 rounded-lg px-3 text-xs font-semibold sm:min-h-6',
+            nilai === kunci ? 'bg-[#99FF00] text-secondary' : 'text-muted-foreground',
           )}
         >
           {teks}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Kotak saran di bawah grafik. */
+function Artinya({ isi }) {
+  return (
+    <div className="min-w-0 flex-1 rounded-xl bg-[#F2FFE0] px-3 py-2.5 text-xs">
+      <p className="font-semibold text-[#0B5D2A]">Artinya</p>
+      <p className="mt-1 font-medium">{/[.!?]$/.test(isi) ? isi : `${isi}.`}</p>
     </div>
   );
 }

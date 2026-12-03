@@ -39,6 +39,23 @@ test('pendapatan: bulan lengkap tetap seperti sebelumnya', () => {
   );
 });
 
+test('pendapatan: satu bulan lengkap menyebut sumber terbesar', () => {
+  const d = {
+    periode,
+    total: 45_870_000,
+    rata_rata: 45_870_000,
+    porsi_bayar_bunga_persen: 81.6,
+    tertinggi: { bulan: '2026-04', total: 45_870_000 },
+    terendah: { bulan: '2026-04', total: 45_870_000 },
+    per_bulan: [{ bulan: '2026-04', total: 45_870_000 }],
+  };
+  assert.equal(catatan.pendapatanBunga(d), 'Sebagian besar dari bayar bunga (81,6%)');
+  assert.equal(
+    catatan.pendapatanBunga({ ...d, porsi_bayar_bunga_persen: 30 }),
+    'Sebagian besar dari bunga saat tebus (70,0%)',
+  );
+});
+
 test('barang masuk', () => {
   const d = {
     total_gadai_baru: 3,

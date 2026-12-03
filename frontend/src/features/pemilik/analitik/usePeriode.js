@@ -18,5 +18,5 @@ export function usePeriode(info) {
   // Tanpa useCallback: ubah hanya dipanggil dari klik/pilihan, bukan dependensi efek.
   const ubah = (perubahan) => setParams((lama) => ubahParams(lama, perubahan), { replace: true });
 
-  return { ...periode, bulanBerjalan, api: paramsApi(periode), ubah };
+  return { ...periode, bulanBerjalan, api: paramsApi(periode, info?.bulan_pertama), ubah };
 }
