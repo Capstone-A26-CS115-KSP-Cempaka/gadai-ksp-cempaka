@@ -403,28 +403,30 @@ function Navbar({ aktif, onPilih, sembunyi = false }) {
   );
 }
 
-function Hero({ k }) {
+function Hero({ k, setelahOnboarding }) {
+  // Setelah onboarding, tunggu lapisan gelapnya memudar dulu supaya hero masuk bertahap terlihat.
+  const [awal] = useState(setelahOnboarding ? 900 : 0);
   return (
     <section
       id="beranda"
       className="relative overflow-hidden rounded-b-[40px] bg-white px-4 pt-28 sm:px-6 lg:rounded-b-[64px] lg:pt-36"
     >
       <div className="mx-auto max-w-7xl">
-        <Muncul
-          as="h1"
-          className="text-center text-[34px] leading-tight font-bold tracking-tight text-foreground sm:text-5xl lg:text-[64px] lg:leading-[1.1]"
-        >
-          <Sparkle
-            className="mr-2 inline size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none lg:size-14"
-            aria-hidden
-          />
-          Butuh Dana Cepat?
-          <br />
-          Gadai Barangmu, <Sorot gelap>Tanpa Ribet</Sorot>
-        </Muncul>
+        <h1 className="text-center text-[34px] leading-tight font-bold tracking-tight text-foreground sm:text-5xl lg:text-[64px] lg:leading-[1.1]">
+          <Muncul as="span" kabur jarak={60} jeda={awal} className="block">
+            <Sparkle
+              className="mr-2 inline size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none lg:size-14"
+              aria-hidden
+            />
+            Butuh Dana Cepat?
+          </Muncul>
+          <Muncul as="span" kabur jarak={60} jeda={awal + 150} className="block">
+            Gadai Barangmu, <Sorot gelap>Tanpa Ribet</Sorot>
+          </Muncul>
+        </h1>
 
         <div className="relative mt-8 grid items-center gap-8 lg:mt-4 lg:grid-cols-[1fr_600px_1fr]">
-          <Muncul jeda={150} className="order-2 text-center lg:order-1 lg:text-left">
+          <Muncul kabur jeda={awal + 600} className="order-2 text-center lg:order-1 lg:text-left">
             <p className="text-base text-muted-foreground lg:max-w-75">
               Ajukan dari HP, cek perkiraan pinjaman sebelum ke kantor, dan pantau jatuh tempo tanpa
               takut lupa. Bunga cuma {angka(k, 'bunga_persen')}% per bulan, tanpa biaya admin &
@@ -440,12 +442,18 @@ function Hero({ k }) {
           </Muncul>
 
           <div className="relative order-1 mx-auto w-full max-w-150 lg:order-2">
-            <Cincin className="absolute inset-x-[2%] top-[14%] aspect-square text-success/30" />
-            <div
-              aria-hidden
-              className="absolute inset-x-[8%] top-[20%] aspect-square rounded-full bg-[#e7f6ec]"
-            />
-            <div className="relative mx-auto -mb-1 w-[88%] max-w-120">
+            <Muncul jarak={0} skala={0.8} jeda={awal + 200} className="absolute inset-0">
+              <Cincin className="absolute inset-x-[2%] top-[14%] aspect-square text-success/30" />
+              <div
+                aria-hidden
+                className="absolute inset-x-[8%] top-[20%] aspect-square rounded-full bg-[#e7f6ec]"
+              />
+            </Muncul>
+            <Muncul
+              jarak={120}
+              jeda={awal + 350}
+              className="relative mx-auto -mb-1 w-[88%] max-w-120"
+            >
               <img
                 src={heroOrang}
                 alt="Anggota koperasi menunjukkan aplikasi KSP Cempaka di HP"
@@ -463,23 +471,35 @@ function Hero({ k }) {
               >
                 <LayarHp />
               </div>
-            </div>
-            <KartuMelayang
-              ikon={Check}
-              judul="Pengajuan diterima"
-              sub={`Bawa barang dalam ${angka(k, 'batas_kedatangan_hari')} hari`}
-              className="absolute bottom-[22%] hidden sm:left-0 sm:flex lg:left-[-28%]"
-            />
-            <KartuMelayang
-              ikon={Bell}
-              judul="Pengingat jatuh tempo"
-              sub="Diingatkan sebelum jatuh tempo"
-              jeda={1500}
-              className="absolute top-[64%] hidden sm:right-0 sm:flex lg:right-[-24%]"
-            />
+            </Muncul>
+            <Muncul
+              kabur
+              jarak={40}
+              jeda={awal + 900}
+              className="absolute bottom-[22%] hidden sm:left-0 sm:block lg:left-[-28%]"
+            >
+              <KartuMelayang
+                ikon={Check}
+                judul="Pengajuan diterima"
+                sub={`Bawa barang dalam ${angka(k, 'batas_kedatangan_hari')} hari`}
+              />
+            </Muncul>
+            <Muncul
+              kabur
+              jarak={40}
+              jeda={awal + 1050}
+              className="absolute top-[64%] hidden sm:right-0 sm:block lg:right-[-24%]"
+            >
+              <KartuMelayang
+                ikon={Bell}
+                judul="Pengingat jatuh tempo"
+                sub="Diingatkan sebelum jatuh tempo"
+                jeda={1500}
+              />
+            </Muncul>
           </div>
 
-          <Muncul jeda={300} className="order-3 text-center lg:text-right">
+          <Muncul kabur jeda={awal + 700} className="order-3 text-center lg:text-right">
             <p aria-hidden className="mb-2 flex justify-center gap-1.5 lg:justify-end">
               {[0, 1, 2, 3, 4].map((i) => (
                 <span
@@ -499,7 +519,11 @@ function Hero({ k }) {
             </p>
           </Muncul>
 
-          <div className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 gap-2 rounded-full bg-secondary p-2 shadow-xl lg:flex">
+          <Muncul
+            jarak={40}
+            jeda={awal + 1200}
+            className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 gap-2 rounded-full bg-secondary p-2 shadow-xl lg:flex"
+          >
             <Link
               to="/masuk"
               className="flex min-h-12 items-center rounded-full bg-primary px-6 text-sm font-semibold whitespace-nowrap text-secondary transition hover:-translate-y-0.5"
@@ -512,9 +536,13 @@ function Hero({ k }) {
             >
               Cek Estimasi Barang
             </Link>
-          </div>
+          </Muncul>
         </div>
-        <div className="flex flex-col gap-2 pb-10 sm:flex-row sm:justify-center lg:hidden">
+        <Muncul
+          jarak={40}
+          jeda={awal + 900}
+          className="flex flex-col gap-2 pb-10 sm:flex-row sm:justify-center lg:hidden"
+        >
           <Link
             to="/masuk"
             className="flex min-h-12 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-secondary"
@@ -527,7 +555,7 @@ function Hero({ k }) {
           >
             Cek Estimasi Barang
           </Link>
-        </div>
+        </Muncul>
       </div>
     </section>
   );
@@ -1251,8 +1279,8 @@ export function LandingPage() {
       <Navbar aktif={aktif} onPilih={pilih} sembunyi={!terbuka} />
       {/* Isi dipasang saat onboarding membuka landing, supaya animasi hero berjalan setelahnya. */}
       {terbuka && (
-        <main id="isi" className={cn(onboarding && 'animate-naik')}>
-          <Hero k={k} />
+        <main id="isi">
+          <Hero k={k} setelahOnboarding={onboarding} />
           <div className="px-4 sm:px-6 lg:px-10">
             <Statistik k={k} />
             <Tentang k={k} />

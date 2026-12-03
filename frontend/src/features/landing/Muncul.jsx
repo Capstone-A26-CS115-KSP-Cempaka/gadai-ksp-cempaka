@@ -23,13 +23,14 @@ function useTerlihat(ref, aktif) {
 
 /**
  * Muncul saat terlihat di layar: naik dari `jarak` px (negatif = turun dari atas),
- * dan bila `kabur` dari keadaan blur (Figma "naik dari blur").
+ * dan bila `kabur` dari keadaan blur (Figma "naik dari blur"); `skala` = ukuran awal (mis. 0.85).
  */
 export function Muncul({
   as: Tag = 'div',
   jeda = 0,
   jarak = 32,
   kabur = false,
+  skala,
   className,
   style,
   children,
@@ -43,7 +44,7 @@ export function Muncul({
       ref={ref}
       style={{
         transitionDelay: `${jeda}ms`,
-        transform: lihat ? undefined : `translateY(${jarak}px)`,
+        transform: lihat ? undefined : `translateY(${jarak}px)${skala ? ` scale(${skala})` : ''}`,
         filter: !lihat && kabur ? 'blur(12px)' : undefined,
         ...style,
       }}
