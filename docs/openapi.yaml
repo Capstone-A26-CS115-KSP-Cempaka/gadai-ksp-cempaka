@@ -939,6 +939,19 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { example: { data: { peringatan: { pendaftaran_baru: 1, pengajuan_baru: 4, menunggu_kedatangan: 3, akan_kedaluwarsa: 1, berisiko: { siap_lelang: 20, mendekati_lelang: 19, menunggak: 453, mendekati_jatuh_tempo: 121 } } } } } } }
         '403': { description: Bukan pengurus atau pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /ringkasan/pengurus:
+    get:
+      summary: Kartu bulan ini & aktivitas terbaru beranda pengurus (pengurus)
+      tags: [Ringkasan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        bulan_ini dihitung per bulan kalender WIB: bunga dari pembayaran berstatus valid (tanggal_bayar),
+        penebusan dari transaksi berstatus ditebus (tanggal_tebus, pokok_tebus). transaksi_terakhir urut
+        tanggal_gadai terbaru, pembayaran_terakhir urut tanggal_bayar terbaru (termasuk yang dibatalkan),
+        masing-masing 5 baris. Waktu dalam UTC ISO. Tanpa NIK / foto KTP.
+      responses:
+        '200': { description: OK, content: { application/json: { example: { data: { bulan_ini: { bunga_diterima: 14800000, jumlah_pembayaran: 86, jumlah_penebusan: 21, pokok_kembali: 96400000 }, transaksi_terakhir: [{ kode: GD-2611-0042, anggota: { kode_anggota: AG-0118, nama: Budi Contoh }, nama_barang: Gelang emas 10 gr, pinjaman: 9500000, status: gadai_aktif, waktu: '2026-12-03T03:12:00.000Z' }], pembayaran_terakhir: [{ kode_kuitansi: KW-2612-0001, kode: GD-2611-0042, anggota: { kode_anggota: AG-0118, nama: Budi Contoh }, nama_barang: Gelang emas 10 gr, nominal: 70000, metode: tunai, status: valid, waktu: '2026-12-02T08:00:00.000Z' }] } } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pemantauan:
     get:
       summary: Gadai aktif + penanda jatuh tempo, tunggakan, lelang (pengurus, pemilik; FR-18, BR-04)
