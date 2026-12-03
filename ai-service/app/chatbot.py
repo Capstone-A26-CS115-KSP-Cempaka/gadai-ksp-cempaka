@@ -24,6 +24,13 @@ except ImportError:
 MODEL_PATH = BASE_DIR / "models" / "intent_model.joblib"
 CACHE_PATH = BASE_DIR / "models" / "vector_cache.npz"
 DATA_DIR = BASE_DIR / "data" / "asisten"
+# Ditambahkan ke prompt bila anggota melampirkan foto (dikirim backend, tidak disimpan).
+CATATAN_FOTO = (
+    "\n\nCATATAN: Anggota melampirkan foto (maks 2) bersama pertanyaannya. Gunakan foto hanya untuk "
+    "memahami pertanyaan (mis. jenis atau kondisi barang). JANGAN menyebut taksiran atau harga pasti "
+    "dari foto; nilai taksiran resmi ditentukan pengurus saat barang dicek di kantor. Jangan membaca "
+    "atau mengulang data pribadi (nama, NIK, alamat) yang terlihat di foto."
+)
 
 
 def clean_text(text: str) -> str:
@@ -359,7 +366,9 @@ class KSPAssistant:
             lines.append(f"{role}: {turn['text']}")
         return "\n".join(lines)
 
-    def _call_gemini(self, prompt: str) -> tuple[str | None, str]:
+    def _call_gemini(
+        self, prompt: str, images: list[tuple[bytes, str]] | None = None
+    ) -> tuple[str | None, str]:
         if not self.gemini_client:
             return None, "no_api_key"
 
@@ -368,13 +377,19 @@ class KSPAssistant:
             "gemini-3.8-flash",
             "gemini-3.1-flash-lite",
         ]
+        contents = prompt
+        if images:
+            contents = [
+                *(types.Part.from_bytes(data=data, mime_type=mime) for data, mime in images),
+                prompt + CATATAN_FOTO,
+            ]
         last_err = ""
         for model_name in candidate_models:
             for attempt in range(2):
                 try:
                     response = self.gemini_client.models.generate_content(
                         model=model_name,
-                        contents=prompt,
+                        contents=contents,
                         config=types.GenerateContentConfig(
                             temperature=0.35,
                             max_output_tokens=650,
@@ -430,7 +445,9 @@ class KSPAssistant:
         user_message: str,
         user_id: str,
         transaction_context: str | None = None,
+        images: list[tuple[bytes, str]] | None = None,
     ) -> dict:
+        """`images` = [(isi, mime)] foto lampiran anggota (maks 2); ikut ke Gemini di semua jalur."""
         if not user_id or not str(user_id).strip():
             raise ValueError("user_id wajib diisi dan tidak boleh kosong.")
 
@@ -442,6 +459,8 @@ class KSPAssistant:
             }
 
         user_id = str(user_id).strip()
+        def gemini(prompt: str) -> tuple[str | None, str]:
+            return self._call_gemini(prompt, images)
         history_text = self._format_history(user_id)
         cleaned = clean_text(user_message)
         has_tx_ctx = bool(transaction_context and str(transaction_context).strip())
@@ -466,7 +485,7 @@ INSTRUKSI:
 - Jika user hanya menyapa ringan ("halo", "pagi", "makasih", "oke paham"), balas dengan hangat dan tawarkan bantuan dengan bahasa sehari-hari.
 - Jika user bertanya topik di luar layanan gadai/koperasi, tolak dengan sopan, santai, dan tidak menggurui (maksimal 2 kalimat), lalu arahkan kembali ke bantuan gadai barang, cek syarat, atau simulasi bunga."""
 
-            llm_text, model_used = self._call_gemini(guardrail_prompt)
+            llm_text, model_used = gemini(guardrail_prompt)
             if llm_text:
                 self._record_turn(user_id, user_message, llm_text)
                 return {
@@ -499,7 +518,7 @@ ATURAN WAJIB:
 - JANGAN mengklaim bahwa keluhan sudah diteruskan atau sudah dicatat sebelum anggota menekan tombol eskalasi.
 - Maksimal 3 kalimat, singkat dan menenangkan."""
 
-            llm_text, model_used = self._call_gemini(complaint_prompt)
+            llm_text, model_used = gemini(complaint_prompt)
             reply_text = llm_text or (
                 "Mohon maaf atas kendala yang Anda alami ya. Jika berkenan, keluhan ini bisa langsung kami teruskan "
                 "ke Pengurus KSP Cempaka Charta Sejahtera untuk dicek lebih lanjut—silakan tekan tombol "
@@ -520,7 +539,7 @@ DATA TRANSAKSI NASABAH:
 {transaction_context}
 
 PERTANYAAN NASABAH: {user_message}"""
-                llm_text, model_used = self._call_gemini(tx_prompt)
+                llm_text, model_used = gemini(tx_prompt)
                 if llm_text:
                     self._record_turn(user_id, user_message, llm_text)
                     return {
@@ -572,7 +591,7 @@ REFERENSI RESMI KSP CEMPAKA CHARTA SEJAHTERA:
 PERTANYAAN NASABAH TERBARU: {user_message}
 JAWABAN CS KSP CEMPAKA:"""
 
-        llm_text, model_used = self._call_gemini(rag_prompt)
+        llm_text, model_used = gemini(rag_prompt)
         if llm_text:
             self._record_turn(user_id, user_message, llm_text)
             return {

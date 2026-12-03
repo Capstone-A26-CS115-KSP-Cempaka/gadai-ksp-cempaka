@@ -1,4 +1,7 @@
+import base64
+import binascii
 import os
+from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
@@ -42,6 +45,20 @@ def verify_api_key(x_api_key: str | None):
         raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key header.")
 
 
+class ChatImage(BaseModel):
+    """Satu foto lampiran anggota, base64 tanpa awalan data:. Backend sudah memeriksa JPG/PNG maks 2 MB."""
+
+    data_base64: str = Field(..., min_length=1, max_length=2_800_000)
+    mime: Literal["image/jpeg", "image/png"]
+
+    def isi(self) -> tuple[bytes, str]:
+        """(isi, mime); ValueError bila base64 rusak."""
+        try:
+            return base64.b64decode(self.data_base64, validate=True), self.mime
+        except binascii.Error as e:
+            raise ValueError("data_base64 bukan base64 yang valid.") from e
+
+
 class ChatRequest(BaseModel):
     message: str = Field(
         ...,
@@ -60,6 +77,13 @@ class ChatRequest(BaseModel):
         default=None,
         description="Opsional: ringkasan data transaksi aktif nasabah dari database backend Node.js",
         examples=[None],
+    )
+    # Foto lampiran anggota (opsional, maks 2 per pertanyaan); hanya diteruskan ke Gemini, tidak disimpan.
+    images: list[ChatImage] = Field(
+        default_factory=list,
+        max_length=2,
+        description="Opsional: maks 2 foto JPG/PNG (masing-masing maks 2 MB) dalam base64",
+        examples=[[]],
     )
 
     @field_validator("message", "user_id")
@@ -127,6 +151,7 @@ def chat_endpoint(payload: ChatRequest, x_api_key: str | None = Header(default=N
             user_message=payload.message,
             user_id=payload.user_id,
             transaction_context=payload.transaction_context,
+            images=[g.isi() for g in payload.images],
         )
         return ChatResponse(
             status="success",
