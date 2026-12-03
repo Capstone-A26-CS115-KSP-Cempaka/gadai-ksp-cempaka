@@ -329,7 +329,7 @@ export function PesanAnggotaPage() {
   return (
     <div className="grid gap-4 lg:h-[calc(100dvh-9rem)] lg:min-h-120 lg:grid-cols-[340px_1fr]">
       {/* Ponsel: daftar ATAU obrolan; laptop: berdampingan. */}
-      <div className={cn('min-h-0 lg:flex', idSesi ? 'hidden' : 'flex')}>
+      <div className={cn('min-h-0 min-w-0 lg:flex', idSesi ? 'hidden' : 'flex')}>
         <Daftar status={status} aktifId={idSesi} />
       </div>
       {idSesi ? (
