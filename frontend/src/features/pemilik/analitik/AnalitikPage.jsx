@@ -43,7 +43,7 @@ export function AnalitikPage() {
     <div className="space-y-4">
       <header>
         <h1 className="text-2xl font-bold">Analitik Usaha</h1>
-        <p className="text-sm text-muted-foreground">Grafik dan tren usaha · data dari tim DS</p>
+        <p className="text-sm text-muted-foreground">Grafik dan tren usaha</p>
       </header>
 
       <div className="flex flex-wrap items-start gap-3">
