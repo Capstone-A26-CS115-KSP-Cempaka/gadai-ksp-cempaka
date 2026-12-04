@@ -53,7 +53,16 @@ export const pembayaranBody = Joi.object({
 });
 
 /** GET /transaksi/:kode/tagihan (rincian tebus sebelum konfirmasi, BR-05). */
-export const tagihanQuery = Joi.object({ tanggal: tanggalLalu('Tanggal') });
+export const tagihanQuery = Joi.object({
+  tanggal: tanggalLalu('Tanggal'),
+  // Pratinjau bayar bunga di panel pengurus: berapa bulan yang akan dibayar.
+  jumlah_bulan: Joi.number()
+    .integer()
+    .min(1)
+    .max(JUMLAH_BULAN_MAKS)
+    .default(1)
+    .messages({ '*': `Jumlah bulan 1–${JUMLAH_BULAN_MAKS}.` }),
+});
 
 /** POST /transaksi/:kode/tebus (FR-15). */
 const centang = Joi.boolean().valid(true).required();

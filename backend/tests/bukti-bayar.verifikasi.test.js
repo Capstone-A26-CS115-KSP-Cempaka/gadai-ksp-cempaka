@@ -16,6 +16,7 @@ const db = vi.hoisted(() => ({
   pembayaranBunga: { aggregate: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
   notifikasi: { create: vi.fn() },
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(), // sp_getapplock nomor kuitansi
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));

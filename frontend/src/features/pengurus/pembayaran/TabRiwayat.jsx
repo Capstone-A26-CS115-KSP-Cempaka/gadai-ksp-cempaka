@@ -65,7 +65,7 @@ export function TabRiwayat() {
     <div className="space-y-4">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <div
-          className="flex flex-1 gap-1 overflow-x-auto"
+          className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
           role="tablist"
           aria-label="Jenis dokumen"
         >
@@ -101,7 +101,7 @@ export function TabRiwayat() {
         </label>
       </div>
       {info && <Alert variant="success">{info}</Alert>}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section aria-label="Daftar dokumen" className="space-y-2 rounded-3xl bg-white p-4">
           {galat && <Alert variant="error">{galat}</Alert>}
           {!data && !galat && muat}

@@ -109,7 +109,8 @@ function kuitansiTebus(t) {
   if (!t.tebus) throw AppError.conflict('Gadai ini belum ditebus.');
   return {
     judul: 'Kuitansi Penebusan',
-    nomor: t.kode,
+    // Nomor KW dari tabel Penebusan; tebus lama (sebelum tabel itu ada) belum punya, pakai GD.
+    nomor: t.tebus.kuitansi ?? t.kode,
     cap: 'LUNAS',
     atas: [
       verifikasi(t),

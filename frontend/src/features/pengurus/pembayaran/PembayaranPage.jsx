@@ -245,7 +245,7 @@ export function PembayaranPage() {
       {tab === 'verifikasi' && <TabVerifikasi onBerubah={muatBadge} />}
       {tab === 'riwayat' && <TabRiwayat />}
       {tab === 'tagihan' && (
-        <div className={cn('grid items-start gap-4', kode && 'lg:grid-cols-2')}>
+        <div className={cn('grid grid-cols-1 items-start gap-4', kode && 'lg:grid-cols-2')}>
           <div className={cn(kode && 'max-lg:hidden')}>
             <DaftarTagihan
               data={data}

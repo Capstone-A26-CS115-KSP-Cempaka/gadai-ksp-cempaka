@@ -139,6 +139,15 @@ const JENIS = {
     'transaksi',
     (t) => ['Barang ditebus', `${t.kode} · ${t.nama_barang_snap} sudah ditebus.`, keGadai(t)],
   ],
+  // Pengurus membatalkan penebusan yang salah catat (hari yang sama): gadai aktif kembali.
+  tebus_dibatalkan: [
+    'transaksi',
+    (t) => [
+      'Penebusan dibatalkan',
+      `Penebusan ${t.kode} · ${t.nama_barang_snap} dibatalkan pengurus. Gadai aktif kembali, jatuh tempo ${tanggal(t.jatuh_tempo)}.`,
+      keGadai(t),
+    ],
+  ],
   jatuh_tempo: [
     'transaksi',
     (t, ambang) => [
