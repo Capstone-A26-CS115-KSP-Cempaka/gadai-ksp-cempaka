@@ -213,7 +213,7 @@ export function CekBukti({
       <div className="flex items-center">
         <h2 className="flex-1 font-heading text-lg font-bold text-[#101828]">Cek bukti transfer</h2>
       </div>
-      <div className="grid gap-4 @xl:grid-cols-[minmax(0,15rem)_1fr]">
+      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
         <FotoBukti berkasId={foto.berkasId} url={foto.url} />
         <div>
           <p

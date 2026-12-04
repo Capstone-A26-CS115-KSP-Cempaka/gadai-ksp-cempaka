@@ -35,7 +35,11 @@ export async function postPembayaran(req, res, next) {
 export async function getTagihan(req, res, next) {
   try {
     res.json({
-      data: await tagihanTebus(req.validated.params.kode, req.validated.query?.tanggal),
+      data: await tagihanTebus(
+        req.validated.params.kode,
+        req.validated.query?.tanggal,
+        req.validated.query?.jumlah_bulan,
+      ),
     });
   } catch (err) {
     next(err);
@@ -77,9 +81,9 @@ export async function patchBatalPembayaran(req, res, next) {
 /** PATCH /api/v1/transaksi/:kode/tebus/batal (pengurus): batalkan tebus tidak valid, hari yang sama */
 export async function patchBatalTebus(req, res, next) {
   try {
-    res.json({
-      data: await batalkanTebus(pelakuDari(req), req.validated.params.kode, req.body.alasan),
-    });
+    const data = await batalkanTebus(pelakuDari(req), req.validated.params.kode, req.body.alasan);
+    await kirimNotifikasi('tebus_dibatalkan', data.kode);
+    res.json({ data });
   } catch (err) {
     next(err);
   }

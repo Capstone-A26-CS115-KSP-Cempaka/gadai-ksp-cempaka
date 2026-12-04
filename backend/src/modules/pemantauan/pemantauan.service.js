@@ -71,6 +71,7 @@ export async function daftarPemantauan({ penanda: saring, risiko, cari }, sekara
       jatuh_tempo: true,
       pinjaman_disetujui: true,
       bunga_per_bulan: true,
+      bunga_persen: true,
       anggota: { select: { kode_anggota: true, nama_sesuai_ktp: true } },
       pembayaran_bunga: {
         where: { status: 'valid' },
@@ -109,6 +110,7 @@ export async function daftarPemantauan({ penanda: saring, risiko, cari }, sekara
       anggota: { kode_anggota: t.anggota.kode_anggota, nama: t.anggota.nama_sesuai_ktp },
       pinjaman: Number(t.pinjaman_disetujui),
       bunga_per_bulan: Number(t.bunga_per_bulan),
+      bunga_persen: Number(t.bunga_persen),
       tanggal_gadai: tanggalWib(t.tanggal_gadai).toISOString().slice(0, 10),
       jatuh_tempo: t.jatuh_tempo.toISOString().slice(0, 10),
       sisa_hari: sisaHari,

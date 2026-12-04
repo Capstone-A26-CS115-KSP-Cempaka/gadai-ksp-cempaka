@@ -208,7 +208,7 @@ export function TabVerifikasi({ onBerubah }) {
   return (
     <div
       className={cn(
-        'grid items-start gap-4',
+        'grid grid-cols-1 items-start gap-4',
         dipilih && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
       )}
     >

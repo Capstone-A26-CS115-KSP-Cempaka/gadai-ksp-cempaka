@@ -27,7 +27,7 @@ import {
   judulLangkah,
 } from './bagian';
 import { CekBukti } from './CekBukti';
-import { jatuhTempoSetelah, selisihHari, teksBulan } from './hitung';
+import { selisihHari, teksBulan } from './hitung';
 
 /**
  * Panel samping satu tagihan (Figma P2–P8, P3t, P4t): pilih aksi → bayar bunga / tebus → cek →
@@ -231,11 +231,6 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
         if (batal) return;
         setD(t);
         setBulan(Math.max(1, t.ringkasan.bulan_tertunggak));
-        if (t.status === 'gadai_aktif')
-          ambilTagihanTebus(kode).then(
-            (r) => !batal && setRincianTebus(r),
-            () => {},
-          );
       },
       (e) => !batal && setGalatMuat(e.message),
     );
@@ -243,6 +238,20 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
       batal = true;
     };
   }, [kode]);
+
+  // Nominal bunga, jatuh tempo baru, dan total tebus dihitung server; dimuat ulang tiap bulan berubah.
+  const aktif = d?.status === 'gadai_aktif';
+  useEffect(() => {
+    if (!aktif) return;
+    let batal = false;
+    ambilTagihanTebus(kode, bulan).then(
+      (r) => !batal && setRincianTebus(r),
+      (e) => !batal && setGalat(e.message),
+    );
+    return () => {
+      batal = true;
+    };
+  }, [kode, bulan, aktif]);
 
   useEffect(() => () => isi.url && URL.revokeObjectURL(isi.url), [isi.url]);
 
@@ -258,14 +267,17 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
   }, [metode, rekening]);
 
   const terbayar = d?.ringkasan.bulan_terbayar ?? 0;
-  const tagihanBunga = (d?.bunga_per_bulan ?? 0) * bulan;
+  // Pratinjau hanya dipakai bila cocok dengan jumlah bulan yang dipilih (bukan sisa muatan lama).
+  const pratinjau =
+    rincianTebus?.bayar_bunga?.jumlah_bulan === bulan ? rincianTebus.bayar_bunga : null;
+  const tagihanBunga = pratinjau?.nominal ?? 0;
   const totalTebus = rincianTebus?.biaya_tebus ?? 0;
   const jenis =
     ['tebus', 'serah'].includes(langkah) || (langkah === 'cekBukti' && isi.jenis === 'tebus')
       ? 'tebus'
       : 'bunga';
   const tagihan = jenis === 'tebus' ? totalTebus : tagihanBunga;
-  const tempoBaru = d ? jatuhTempoSetelah(d.tanggal_gadai, terbayar + bulan) : null;
+  const tempoBaru = pratinjau?.jatuh_tempo_baru;
   const rek = useMemo(
     () => rekening?.find((r) => String(r.id) === String(isi.rekeningId)),
     [rekening, isi.rekeningId],
@@ -371,7 +383,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
           <KartuPilihan
             ikon={FileText}
             judul="Bayar bunga"
-            sub={`Jatuh tempo maju ke ${formatTanggal(tempoBaru)}`}
+            sub={tempoBaru ? `Jatuh tempo maju ke ${formatTanggal(tempoBaru)}` : 'Menghitung…'}
             nominal={tagihanBunga}
             nonaktif={!!d.bukti_menunggu}
             onPilih={() => mulai('bunga')}
@@ -402,7 +414,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
   // P3 / P3t — bayar bunga
   if (langkah === 'bunga') {
     const dari = terbayar + 1;
-    const siap = metode === 'tunai' ? uang >= tagihanBunga : siapTransfer(isi);
+    const siap = !!pratinjau && (metode === 'tunai' ? uang >= tagihanBunga : siapTransfer(isi));
     return panel({
       kembali: 'Ganti pilihan',
       onKembali: () => ke('pilih'),
@@ -427,7 +439,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
                 </p>
                 <p className="text-xs text-[#667085]">
                   Bulan {teksBulan(dari, dari + bulan - 1)}, jatuh tempo{' '}
-                  {formatTanggal(jatuhTempoSetelah(d.tanggal_gadai, terbayar))}
+                  {formatTanggal(d.jatuh_tempo)}
                 </p>
               </div>
               <button
