@@ -53,7 +53,7 @@ def test_chat_image_rejects_duplicate_file_field():
     assert "lebih dari satu kali" in res.json()["detail"].lower()
 
 
-def test_chat_image_valid_payload_with_rates_override():
+def test_chat_image_valid_payload_with_rates_override_and_estimate():
     png = _dummy_png_bytes()
     mock_result = {
         "intent": "jenis_barang",
@@ -65,12 +65,20 @@ def test_chat_image_valid_payload_with_rates_override():
                 "category_key": "elektronik_rumah_tangga",
                 "category_label": "Elektronik Rumah Tangga",
                 "visual_condition": "Bodi tampak utuh dan bersih.",
+                "estimated_price_min": 150000,
+                "estimated_price_max": 250000,
+                "estimated_loan_min": 117000,
+                "estimated_loan_max": 195000,
                 "max_loan_percentage": 0.78,
-                "follow_up_fields": ["Merek & Kapasitas", "Kondisi fungsi", "Kelengkapan"],
+                "follow_up_fields": ["Merek & Tipe lengkap", "Kapasitas / Ukuran", "Kelengkapan & kondisi fungsi"],
             }
         ],
-        "followup_template": "[Detail Rice Cooker]\n- Merek & Kapasitas: ",
-        "reply": "Hasil identifikasi awal: Rice Cooker (78%). Silakan buka menu Cek Barang.",
+        "followup_template": "**Detail Rice Cooker**\n- Merek & Tipe lengkap: ",
+        "reply": (
+            "**Hasil Identifikasi Awal: Rice Cooker**\n"
+            "- **Perkiraan Nilai Taksiran Awal:** Rp150.000 – Rp250.000\n"
+            "- **Perkiraan Pokok Pinjaman (78%):** Rp117.000 – Rp195.000"
+        ),
     }
     override_payload = json.dumps({"category_percentages": {"elektronik_rumah_tangga": 0.78}})
     with patch.object(assistant, "analyze_collateral_images", return_value=mock_result) as mock_fn:
@@ -87,6 +95,9 @@ def test_chat_image_valid_payload_with_rates_override():
     body = res.json()
     assert body["intent"] == "jenis_barang"
     assert body["items"][0]["max_loan_percentage"] == 0.78
+    assert body["items"][0]["estimated_loan_max"] == 195000
+    assert "###" not in body["reply"]
+    assert "```" not in body["reply"]
     assert mock_fn.call_args.kwargs["rates_override"] == {
         "category_percentages": {"elektronik_rumah_tangga": 0.78}
     }
