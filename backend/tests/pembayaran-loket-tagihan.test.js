@@ -23,6 +23,7 @@ const db = vi.hoisted(() => ({
   notifikasi: { create: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(), // sp_getapplock nomor kuitansi
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 vi.mock('../src/modules/prediksi/prediksi.service.js', async (asli) => ({
@@ -196,6 +197,7 @@ describe('Daftar Tagihan (P1)', () => {
     anggota: { kode_anggota: 'AG-0064', nama: 'Agus Contoh' },
     pinjaman: 3_500_000,
     bunga_per_bulan: 70_000,
+    bunga_persen: 2,
     tanggal_gadai: '2026-11-10',
     jatuh_tempo: '2026-12-10',
     sisa_hari: 1,

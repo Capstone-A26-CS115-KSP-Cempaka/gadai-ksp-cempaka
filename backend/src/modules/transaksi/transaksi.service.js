@@ -34,11 +34,11 @@ export const kuitansiBerikutnya = (awalan, terakhir) =>
 
 /**
  * Nomor kuitansi berikutnya, dibuat server di dalam `tx` setelah data tersimpan. Bayar bunga dan
- * tebus berbagi urutan KW-YYMMDD-NNN.
- * shortcut: unik hanya dijaga per tabel (P2002); bayar & tebus GD berbeda di detik yang sama bisa
- * mendapat nomor kembar lintas tabel. Pindah ke tabel/sequence bersama bila volume naik.
+ * tebus berbagi urutan KW-YYMMDD-NNN. Unik hanya dijaga per tabel, jadi pembuatan nomor dikunci
+ * (sp_getapplock, lepas saat transaksi selesai): bayar & tebus bersamaan tidak mendapat nomor kembar.
  */
 async function nomorKuitansi(tx, waktu) {
+  await tx.$executeRaw`EXEC sp_getapplock @Resource = 'nomor_kuitansi', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000`;
   const awalan = awalanKuitansi(waktu);
   const cari = {
     where: { kode_kuitansi: { startsWith: awalan } },
@@ -347,14 +347,18 @@ export function rincianTebus(t, terbayar, waktu) {
  * @param {string} kode GD-YYMM-NNNN
  * @param {string} [tanggal] 'YYYY-MM-DD'; kosong = hari ini
  */
-export async function tagihanTebus(kode, tanggal) {
+export async function tagihanTebus(kode, tanggal, jumlahBulan = 1) {
   const t = await transaksiAktif(kode, 'tidak ada tagihan tebus');
   const waktu = waktuSah(tanggal, t, 'tanggal', 'Tanggal');
+  const terbayar = await bulanTerbayar(prisma, t.id);
+  const bunga = rincianBunga(t, terbayar, jumlahBulan);
   return {
     kode,
     jenis: 'tebus',
     tanggal: iso(tanggalWib(waktu)),
-    ...rincianTebus(t, await bulanTerbayar(prisma, t.id), waktu),
+    ...rincianTebus(t, terbayar, waktu),
+    // Pratinjau bayar bunga (P2–P4): nominal & jatuh tempo baru dari server, bukan dari klien.
+    bayar_bunga: { ...bunga, jatuh_tempo_baru: iso(bunga.jatuh_tempo_baru) },
   };
 }
 
@@ -472,6 +476,18 @@ export async function catatPembayaran(pelaku, kode, body) {
   return { ...hasil, uang_diterima: body.uang_diterima ?? null, kembalian };
 }
 
+/** Bayar bunga `jumlahBulan` bulan berikutnya (berurutan dari bulan tertua yang belum dibayar). */
+export function rincianBunga(t, terbayar, jumlahBulan) {
+  const sampai = terbayar + jumlahBulan;
+  return {
+    jumlah_bulan: jumlahBulan,
+    bulan_dari: terbayar + 1,
+    bulan_sampai: sampai,
+    nominal: bungaBulanan(Number(t.pinjaman_disetujui), Number(t.bunga_persen)) * jumlahBulan,
+    jatuh_tempo_baru: jatuhTempo(tanggalWib(t.tanggal_gadai), sampai),
+  };
+}
+
 /**
  * Inti pencatatan bunga di dalam transaksi basis data `tx` (bayar tunai & terima bukti bunga).
  * @param {{ jumlah_bulan: number, waktu: Date, metode: 'tunai'|'transfer',
@@ -484,11 +500,13 @@ export async function simpanBayar(
   t,
   { jumlah_bulan, waktu, metode, pelaku, buktiId, bulanDari },
 ) {
-  const dari = (await bulanTerbayar(tx, t.id)) + 1;
+  const {
+    bulan_dari: dari,
+    bulan_sampai: sampai,
+    nominal,
+    jatuh_tempo_baru: tempo,
+  } = rincianBunga(t, await bulanTerbayar(tx, t.id), jumlah_bulan);
   if (bulanDari != null && bulanDari !== dari) throw berubah();
-  const sampai = dari + jumlah_bulan - 1;
-  const tempo = jatuhTempo(tanggalWib(t.tanggal_gadai), sampai);
-  const nominal = bungaBulanan(Number(t.pinjaman_disetujui), Number(t.bunga_persen)) * jumlah_bulan;
 
   // Syarat jatuh tempo lama di WHERE: dua pengurus mencatat bersamaan → hanya satu yang lolos.
   const { count } = await tx.transaksiGadai.updateMany({
