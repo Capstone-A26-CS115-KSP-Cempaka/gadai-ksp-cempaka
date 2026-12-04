@@ -22,14 +22,14 @@ const TOMBOL_DOKUMEN =
  */
 
 function keteranganJadwal(j, g) {
-  if (j.status === 'dibayar') return `Dibayar · ${j.kode_kuitansi}`;
-  if (j.status === 'terlewat') return 'Belum dibayar · jatuh tempo terlewat';
+  if (j.status === 'dibayar') return `Dibayar, ${j.kode_kuitansi}`;
+  if (j.status === 'terlewat') return 'Belum dibayar, jatuh tempo terlewat';
   if (j.status === 'akan_datang') return 'Akan datang';
   // Saat ada bulan terlewat, hari_ke_jatuh_tempo menunjuk bulan terlewat itu, bukan bulan ini.
-  if (g.jatuh_tempo_terlewat) return 'Belum dibayar · bulan berjalan';
+  if (g.jatuh_tempo_terlewat) return 'Belum dibayar, bulan berjalan';
   return g.hari_ke_jatuh_tempo
-    ? `Belum dibayar · ${g.hari_ke_jatuh_tempo} hari lagi`
-    : 'Belum dibayar · jatuh tempo hari ini';
+    ? `Belum dibayar, ${g.hari_ke_jatuh_tempo} hari lagi`
+    : 'Belum dibayar, jatuh tempo hari ini';
 }
 
 export function DetailGadaiPage() {
@@ -38,7 +38,7 @@ export function DetailGadaiPage() {
   const [g, setG] = useState(null);
   const [bukti, setBukti] = useState([]);
   const [galat, setGalat] = useState(null);
-  useJudul('Detail Gadai', g ? `${g.kode} · ${g.nama_barang}` : kode);
+  useJudul('Detail Gadai', g ? `${g.kode}, ${g.nama_barang}` : kode);
 
   useEffect(() => {
     Promise.all([ambilDetailGadai(kode), ambilBuktiSaya(kode)]).then(
@@ -80,7 +80,7 @@ export function DetailGadaiPage() {
         <div className="min-w-0 flex-1 basis-48">
           <p className="font-heading font-bold">{g.nama_barang}</p>
           <p className="text-xs text-muted-foreground">
-            {g.kode} · digadaikan {formatTanggal(g.tanggal_gadai)}
+            {g.kode}, digadaikan {formatTanggal(g.tanggal_gadai)}
           </p>
         </div>
         <LencanaGadai gadai={g} ambang={g.ambang_hari} />
@@ -151,7 +151,7 @@ export function DetailGadaiPage() {
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">
-                    Bulan {j.bulan} · {formatTanggal(j.jatuh_tempo)}
+                    Bulan {j.bulan}, {formatTanggal(j.jatuh_tempo)}
                   </span>
                   <span className={cn('block text-xs', WARNA_BULAN[j.status].teks)}>
                     {keteranganJadwal(j, g)}
@@ -183,7 +183,7 @@ export function DetailGadaiPage() {
                     )}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {formatTanggal(b.tanggal_bayar)} · {b.kode_kuitansi} ·{' '}
+                    {formatTanggal(b.tanggal_bayar)}, {b.kode_kuitansi},{' '}
                     {b.metode === 'tunai' ? 'Tunai' : 'Transfer'}
                   </span>
                   {b.status === 'batal' && (

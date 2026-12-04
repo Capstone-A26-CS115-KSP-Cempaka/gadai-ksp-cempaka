@@ -732,7 +732,7 @@ paths:
             application/json:
               examples:
                 pengurus: { value: { data: { kode: GD-2611-0005, jenis: tebus, tanggal: '2026-12-09', pokok: 3500000, bulan_terbayar: 0, bulan_belum_dibayar: 1, bunga_per_bulan: 70000, bunga: 70000, biaya_tebus: 3570000, bayar_bunga: { jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1, nominal: 70000, jatuh_tempo_baru: '2027-01-05' } } } }
-                anggota: { value: { kode: GD-2611-0005, jenis: bunga, tanggal: '2026-12-09', pokok: 0, bunga: 70000, nominal: 70000, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1 } }
+                anggota: { value: { kode: GD-2611-0005, jenis: bunga, tanggal: '2026-12-09', pokok: 0, bunga: 70000, nominal: 70000, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1, jatuh_tempo_baru: '2027-01-10' } }
         '400': { description: 'VALIDASI_GAGAL: jenis, jumlah bulan, atau tanggal tidak sesuai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'AKSES_DITOLAK: bukan pengurus atau anggota', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'Tidak ada, atau bukan milik anggota ini', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -868,9 +868,10 @@ paths:
         Untuk dicocokkan di panel Cek bukti: nama_pengirim, no_referensi (null bila anggota belum mengisinya), sumber (anggota|loket),
         mutasi_dikonfirmasi, jam_mutasi, transaksi.kode_anggota.
         Anggota: bukti miliknya sendiri, terbaru dulu, ?transaksi= untuk satu gadai. Item anggota: id, kode, jenis, jumlah_bulan,
-        bulan_dari, bulan_sampai, nominal_transfer, tanggal_transfer, catatan, status, alasan_tolak, diverifikasi_pada, dibuat_pada,
-        kode_gadai, nama_barang, rekening ("BRI · 0123456789"), kode_kuitansi, pembayaran_dibatalkan
-        (true bila bukti diterima tetapi pembayarannya kemudian dibatalkan pengurus).
+        bulan_dari, bulan_sampai, nominal_transfer, tanggal_transfer, catatan, nama_pengirim, no_referensi, sumber (anggota|loket),
+        status, alasan_tolak, diverifikasi_pada, dibuat_pada, kode_gadai, nama_barang, rekening ("BRI · 0123456789"),
+        kode_kuitansi (dari pembayaran bunga, atau dari penebusan untuk bukti tebus), pembayaran_dibatalkan
+        (true bila bukti diterima tetapi pembayaran atau penebusannya kemudian dibatalkan pengurus).
       parameters:
         - { in: query, name: status, schema: { type: string, enum: [menunggu, diterima, ditolak], default: menunggu }, description: pengurus saja }
         - { in: query, name: transaksi, schema: { type: string, example: GD-2611-0005 }, description: 'anggota saja, hanya untuk satu gadai' }
@@ -940,6 +941,8 @@ paths:
       description: |
         Anggota aktif pemilik gadai. Tagihan dihitung ulang di server dan disimpan sebagai snapshot; nominal harus sama persis.
         Bukti berstatus menunggu: jatuh tempo dan pembayaran belum berubah. Satu gadai hanya satu bukti menunggu.
+        Bukti yang sama (gambar sama, atau nominal + tanggal + no_referensi sama) dengan bukti lain yang masih menunggu atau
+        sudah diterima ditolak 400 di field gambar, tanpa menyebut kode bukti lain.
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
       requestBody:
@@ -956,10 +959,12 @@ paths:
                 nominal_transfer: { type: integer }
                 tanggal_transfer: { type: string, format: date, description: 'Paling lambat hari ini, tidak sebelum tanggal gadai' }
                 catatan: { type: string, maxLength: 200 }
+                nama_pengirim: { type: string, maxLength: 100, description: 'Opsional, nama pengirim di bukti transfer' }
+                no_referensi: { type: string, maxLength: 40, description: 'Opsional, nomor referensi di bukti transfer' }
                 gambar: { type: string, format: binary, description: JPG/PNG maks. 2 MB }
       responses:
         '201': { description: Tersimpan, content: { application/json: { example: { kode: BP-2612-0001, status: menunggu, nominal_tagihan: 70000 } } } }
-        '400': { description: 'VALIDASI_GAGAL (mis. nominal kurang) atau BERKAS_TIDAK_VALID (lebih dari 2 MB)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: 'VALIDASI_GAGAL (mis. nominal kurang, atau field gambar "Bukti transfer ini sudah pernah dikirim") atau BERKAS_TIDAK_VALID (lebih dari 2 MB)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'AKSES_DITOLAK: bukan anggota atau akun belum aktif', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Tidak ada atau bukan milik anggota ini, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'KONFLIK: masih ada bukti menunggu, atau gadai sudah selesai', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }

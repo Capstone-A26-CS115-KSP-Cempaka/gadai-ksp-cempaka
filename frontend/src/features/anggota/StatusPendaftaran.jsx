@@ -115,7 +115,7 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
     <div className="min-h-dvh bg-muted p-4 md:p-6">
       <header className="flex items-center gap-3 rounded-full bg-background p-2 pl-4">
         <img src={logo} alt="" className="size-8 shrink-0 object-contain" />
-        <span className="min-w-0 flex-1 text-sm font-semibold">KSP Cempaka · Portal Anggota</span>
+        <span className="min-w-0 flex-1 text-sm font-semibold">KSP Cempaka, Portal Anggota</span>
         <span className="hidden truncate text-sm sm:block">{anggota?.nama_sesuai_ktp}</span>
         <Link
           to="/"
@@ -150,13 +150,13 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
         {status === 'menunggu' ? (
           <p className="flex w-full gap-3 rounded-xl bg-blue-50 p-4 text-left text-sm">
             <Info className="size-4 shrink-0 text-blue-600" aria-hidden />
-            Butuh bantuan? Datang ke kantor koperasi, {ALAMAT_KANTOR} · {JAM_KANTOR}.
+            Butuh bantuan? Datang ke kantor koperasi, {ALAMAT_KANTOR}. {JAM_KANTOR}.
           </p>
         ) : (
           anggota?.alasan_tolak && (
             <div className="w-full rounded-xl bg-destructive/10 p-4 text-left text-sm">
               <p className="font-semibold text-destructive">Alasan dari Pengurus</p>
-              <p className="mt-1 break-words">{anggota.alasan_tolak}</p>
+              <p className="mt-1 wrap-break-word">{anggota.alasan_tolak}</p>
             </div>
           )
         )}

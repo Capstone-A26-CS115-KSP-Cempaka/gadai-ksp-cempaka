@@ -222,7 +222,7 @@ export function AjukanGadaiPage() {
   const [proses, setProses] = useState(false);
   const [galatKirim, setGalatKirim] = useState(null);
   const [terkirim, setTerkirim] = useState(null);
-  useJudul('Ajukan Gadai', `Langkah ${langkah} dari 3 · ${LANGKAH[langkah - 1].toLowerCase()}`);
+  useJudul('Ajukan Gadai', `Langkah ${langkah} dari 3: ${LANGKAH[langkah - 1].toLowerCase()}`);
 
   const {
     register,
@@ -423,7 +423,7 @@ export function AjukanGadaiPage() {
                 <option value="">Pilih jenis barang</option>
                 {katalog.jenis_barang.map((j) => (
                   <option key={j.id} value={j.id}>
-                    {j.nama} · maks {formatPersen(j.persen_pinjaman_maks)}
+                    {j.nama}, maks {formatPersen(j.persen_pinjaman_maks)}
                   </option>
                 ))}
               </Select>
@@ -645,7 +645,7 @@ export function AjukanGadaiPage() {
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Acuan {namaBarang(merek, model)}
-                    {jenis.pakai_tahun ? ` · ${tahun}` : ''} · {formatRupiah(estimasi.nilai_acuan)}
+                    {jenis.pakai_tahun ? `, ${tahun}` : ''}, {formatRupiah(estimasi.nilai_acuan)}
                     {gram ? ` / gram × ${jumlah} gram` : ''}
                   </p>
                 </div>
@@ -657,7 +657,7 @@ export function AjukanGadaiPage() {
                     {formatRupiah(estimasi.pinjaman_maks)}
                   </p>
                   <p className="mt-1 text-xs text-white/70">
-                    min {formatRupiah(estimasi.pinjaman_min)} · perkiraan
+                    min {formatRupiah(estimasi.pinjaman_min)}, perkiraan
                   </p>
                 </div>
               </div>
@@ -787,7 +787,7 @@ export function AjukanGadaiPage() {
               ['Barang', `${jenis.nama} ${namaBarang(merek, model)}`],
               ['Jumlah', `${jumlah} ${gram ? 'gram' : 'unit'}`],
               ...(jenis.pakai_tahun ? [['Tahun', tahun]] : []),
-              ['Foto & dokumen', `${foto.length} foto · ${dokumen.length} dokumen`],
+              ['Foto & dokumen', `${foto.length} foto, ${dokumen.length} dokumen`],
               ['Nominal diminta', formatRupiah(nominal)],
             ]}
             setuju={setuju}

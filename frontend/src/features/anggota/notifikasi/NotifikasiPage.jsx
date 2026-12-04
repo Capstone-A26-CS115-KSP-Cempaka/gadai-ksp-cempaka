@@ -60,8 +60,8 @@ function Baris({ n, onBuka }) {
           <Ikon className={cn('size-5', warna)} aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold break-words">{n.judul}</span>
-          <span className="block text-xs break-words text-muted-foreground sm:text-sm">
+          <span className="block font-semibold wrap-break-word">{n.judul}</span>
+          <span className="block text-xs wrap-break-word text-muted-foreground sm:text-sm">
             {n.pesan}
           </span>
           <time

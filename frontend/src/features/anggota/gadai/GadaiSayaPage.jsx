@@ -141,7 +141,7 @@ function KartuGadai({ g, ambang }) {
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <p className="text-muted-foreground">
             {g.status === 'ditebus'
-              ? `Ditebus ${formatTanggal(g.tanggal_tebus)} · ${formatRupiah(g.total_tebus)}`
+              ? `Ditebus ${formatTanggal(g.tanggal_tebus)}, ${formatRupiah(g.total_tebus)}`
               : `Dilelang ${formatTanggal(g.tanggal_lelang)}`}
           </p>
           <TautanDetail kode={g.kode} kelas="border border-border hover:bg-muted" />

@@ -72,7 +72,7 @@ function Status({ diterima, batasUmur }) {
   ) : (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
       <span className="size-1.5 rounded-full bg-current" aria-hidden /> Belum bisa diterima
-      {batasUmur ? ` · umur > ${batasUmur} tahun` : ''}
+      {batasUmur ? `, umur > ${batasUmur} tahun` : ''}
     </span>
   );
 }
@@ -126,7 +126,7 @@ function PanelBarang({ barang, ketentuan }) {
           {namaLengkap(merek, model)}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {jenis.nama} · pinjaman maks. {formatPersen(jenis.persen_pinjaman_maks)} dari taksiran
+          {jenis.nama}, pinjaman maks. {formatPersen(jenis.persen_pinjaman_maks)} dari taksiran
         </p>
       </div>
 
@@ -364,7 +364,7 @@ export function CekBarangPage() {
                     <span className="block font-semibold wrap-break-word">
                       {b.model ? namaLengkap(b.merek, b.model) : b.merek.nama}
                       {kata && (
-                        <span className="font-normal text-muted-foreground"> · {b.jenis.nama}</span>
+                        <span className="font-normal text-muted-foreground">, {b.jenis.nama}</span>
                       )}
                     </span>
                     <span className="mt-1 block">
