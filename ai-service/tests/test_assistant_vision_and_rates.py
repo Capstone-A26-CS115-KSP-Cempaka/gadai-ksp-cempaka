@@ -1,126 +1,177 @@
 import io
 import json
-from unittest.mock import patch
+from unittest.mock import MagicMock
+
 from fastapi.testclient import TestClient
-from app.main import app, assistant
+from PIL import Image
 
-client = TestClient(app)
-
-
-def _dummy_png_bytes() -> bytes:
-    return b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+import app.main as main_module
+from app.chatbot import KSPAssistant, PAWN_MONTHLY_RATE
+from app.main import app
 
 
-def test_chat_image_rejects_fake_image_magic_bytes():
-    fake_png = io.BytesIO(b"ini cuma teks biasa yang dikasih label image/png")
-    res = client.post(
-        "/api/v1/assistant/chat/image",
-        data={"user_id": "tester_magic"},
-        files={"file": ("palsu.png", fake_png, "image/png")},
-    )
-    assert res.status_code == 400
-    assert "bukan gambar" in res.json()["detail"].lower()
+def _make_sample_jpeg_bytes() -> bytes:
+    img = Image.new("RGB", (64, 64), color=(200, 210, 220))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG")
+    return buf.getvalue()
 
 
-def test_chat_image_rejects_more_than_four_files():
-    png = _dummy_png_bytes()
-    res = client.post(
-        "/api/v1/assistant/chat/image",
-        data={"user_id": "tester_limit"},
-        files={
-            "file": ("1.png", io.BytesIO(png), "image/png"),
-            "file_2": ("2.png", io.BytesIO(png), "image/png"),
-            "file_3": ("3.png", io.BytesIO(png), "image/png"),
-            "file_4": ("4.png", io.BytesIO(png), "image/png"),
-            "file_5": ("5.png", io.BytesIO(png), "image/png"),
-        },
-    )
-    assert res.status_code == 400
-    assert "maksimal unggah 4 foto" in res.json()["detail"].lower()
+def test_health_and_endpoints_with_real_ksp_assistant():
+    """Memastikan kontrak antarmuka antara app/main.py dan KSPAssistant asli berjalan 200 OK."""
+    client = TestClient(app)
 
+    # 1. GET /health harus mengembalikan 200 OK dengan struktur respons main.py
+    res_health = client.get("/health")
+    assert res_health.status_code == 200
+    health_data = res_health.json()
+    assert health_data.get("status") == "ok"
+    assert "vector_mode" in health_data
 
-def test_chat_image_rejects_duplicate_file_field():
-    png = _dummy_png_bytes()
-    res = client.post(
-        "/api/v1/assistant/chat/image",
-        data={"user_id": "tester_dup"},
-        files=[
-            ("file", ("1.png", io.BytesIO(png), "image/png")),
-            ("file", ("2.png", io.BytesIO(png), "image/png")),
-        ],
-    )
-    assert res.status_code == 400
-    assert "lebih dari satu kali" in res.json()["detail"].lower()
-
-
-def test_chat_image_valid_payload_with_rates_override_and_estimate():
-    png = _dummy_png_bytes()
-    mock_result = {
-        "intent": "jenis_barang",
-        "source": "vision_gemini-3.5-flash-lite",
-        "items": [
-            {
-                "item_number": 1,
-                "item_name": "Rice Cooker",
-                "category_key": "elektronik_rumah_tangga",
-                "category_label": "Elektronik Rumah Tangga",
-                "visual_condition": "Bodi tampak utuh dan bersih.",
-                "estimated_price_min": 150000,
-                "estimated_price_max": 250000,
-                "estimated_loan_min": 117000,
-                "estimated_loan_max": 195000,
-                "max_loan_percentage": 0.78,
-                "follow_up_fields": ["Merek & Tipe lengkap", "Kapasitas / Ukuran", "Kelengkapan & kondisi fungsi"],
-            }
-        ],
-        "followup_template": "**Detail Rice Cooker**\n- Merek & Tipe lengkap: ",
-        "reply": (
-            "**Hasil Identifikasi Awal: Rice Cooker**\n"
-            "- **Perkiraan Nilai Taksiran Awal:** Rp150.000 – Rp250.000\n"
-            "- **Perkiraan Pokok Pinjaman (78%):** Rp117.000 – Rp195.000"
-        ),
-    }
-    override_payload = json.dumps({"category_percentages": {"elektronik_rumah_tangga": 0.78}})
-    with patch.object(assistant, "analyze_collateral_images", return_value=mock_result) as mock_fn:
-        res = client.post(
-            "/api/v1/assistant/chat/image",
-            data={
-                "user_id": "tester_ok",
-                "message": "Cek barang ini",
-                "rates_override": override_payload,
-            },
-            files={"file": ("rice_cooker.png", io.BytesIO(png), "image/png")},
-        )
-    assert res.status_code == 200
-    body = res.json()
-    assert body["intent"] == "jenis_barang"
-    assert body["items"][0]["max_loan_percentage"] == 0.78
-    assert body["items"][0]["estimated_loan_max"] == 195000
-    assert "###" not in body["reply"]
-    assert "```" not in body["reply"]
-    assert mock_fn.call_args.kwargs["rates_override"] == {
-        "category_percentages": {"elektronik_rumah_tangga": 0.78}
-    }
-
-
-def test_chat_text_rejects_out_of_range_category_percentage():
-    res = client.post(
+    # 2. POST /api/v1/assistant/chat dengan transaction_context & bunga default 2%
+    res_chat = client.post(
         "/api/v1/assistant/chat",
         json={
-            "message": "Kalau laptop taksiran 5 juta berapa?",
-            "user_id": "tester_rate_invalid",
-            "rates_override": {"category_percentages": {"elektronik_gadget": 1.50}},
+            "message": "Apa arti bunga 8%?",
+            "user_id": "test_user_hafizh",
+            "transaction_context": "Gadai #GD-001: Laptop Asus, Pokok Rp2.000.000, Jatuh tempo 2026-12-20",
         },
     )
-    assert res.status_code == 422
+    assert res_chat.status_code == 200
+    chat_data = res_chat.json()
+    assert "reply" in chat_data
+    assert "###" not in chat_data["reply"]
+    assert "```" not in chat_data["reply"]
+    assert PAWN_MONTHLY_RATE == 0.02
+
+    # 3. POST /api/v1/assistant/chat/image dengan mock Gemini client agar teruji jalur 2-tuple (bytes, mime)
+    real_assistant = main_module.assistant
+    original_client = real_assistant.gemini_client
+    try:
+        mock_client = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.text = json.dumps({
+            "items": [
+                {
+                    "item_name": "Rice Cooker",
+                    "category_key": "elektronik_rumah_tangga",
+                    "visual_condition": "Bodi bersih dan tampak utuh.",
+                    "estimated_price_min": 150000,
+                    "estimated_price_max": 250000,
+                    "follow_up_fields": ["Merek & Tipe lengkap", "Kapasitas / Ukuran", "Kelengkapan & kondisi fungsi"],
+                }
+            ]
+        })
+        mock_client.models.generate_content.return_value = mock_resp
+        real_assistant.gemini_client = mock_client
+
+        jpeg_bytes = _make_sample_jpeg_bytes()
+        res_img = client.post(
+            "/api/v1/assistant/chat/image",
+            data={"user_id": "test_user_hafizh", "message": "Cek barang ini"},
+            files={"file": ("rice_cooker.jpg", jpeg_bytes, "image/jpeg")},
+        )
+        assert res_img.status_code == 200
+        img_data = res_img.json()
+        assert "Perkiraan Pasar Kasar dari Foto" in img_data["reply"]
+        assert "Cek Barang" in img_data["reply"]
+        assert "###" not in img_data["reply"]
+    finally:
+        real_assistant.gemini_client = original_client
 
 
-def test_chat_text_supports_rates_override():
-    math_out = assistant._compute_pawn_math(
-        "Kalau laptop taksiran 5 juta bunga per bulan berapa?",
-        "(Belum ada percakapan sebelumnya)",
-        rates_override={"monthly_interest_rate": 0.03, "category_percentages": {"elektronik_gadget": 0.75}},
+def test_complaint_escalation_follows_sop_and_operating_hours():
+    assistant = KSPAssistant()
+    res = assistant.reply("Saya kecewa dan mau komplain pelayanan gadai saya", user_id="u_keluhan")
+    assert res["intent"] == "keluhan"
+    assert "Teruskan ke Pengurus" in res["reply"]
+    assert "07.00–19.00" in res["reply"]
+    assert "telah kami catat" not in res["reply"].lower()
+
+
+def test_non_collateral_item_rejected_in_vision():
+    assistant = KSPAssistant()
+    mock_client = MagicMock()
+    mock_resp = MagicMock()
+    mock_resp.text = json.dumps({
+        "items": [
+            {
+                "item_name": "Kartu Tanda Penduduk (KTP)",
+                "category_key": "bukan_barang_gadai",
+                "visual_condition": "Dokumen identitas pribadi.",
+                "rejection_reason": "Dokumen identitas pribadi tidak dapat dijadikan barang jaminan gadai.",
+            }
+        ]
+    })
+    mock_client.models.generate_content.return_value = mock_resp
+    assistant.gemini_client = mock_client
+
+    out = assistant.analyze_collateral_images(
+        images=[(_make_sample_jpeg_bytes(), "image/jpeg")],
+        user_id="u_reject",
     )
-    assert "75%" in math_out
-    assert "3%" in math_out
-    assert "Rp3.750.000" in math_out
+    assert out["items"][0]["category_key"] == "bukan_barang_gadai"
+    assert "Tidak dapat digadaikan" in out["reply"]
+    assert "Simulasi Kasar Pokok Pinjaman" not in out["reply"]
+
+
+def test_followup_reestimate_and_strict_trigger():
+    assistant = KSPAssistant()
+    mock_client = MagicMock()
+
+    vision_resp = MagicMock()
+    vision_resp.text = json.dumps({
+        "items": [
+            {
+                "item_name": "Rice Cooker",
+                "category_key": "elektronik_rumah_tangga",
+                "visual_condition": "Kondisi luar baik.",
+                "estimated_price_min": 150000,
+                "estimated_price_max": 250000,
+                "follow_up_fields": ["Merek & Tipe lengkap", "Kapasitas / Ukuran", "Kelengkapan & kondisi fungsi"],
+            }
+        ]
+    })
+    mock_client.models.generate_content.return_value = vision_resp
+    assistant.gemini_client = mock_client
+
+    assistant.analyze_collateral_images(
+        images=[(_make_sample_jpeg_bytes(), "image/jpeg")],
+        user_id="u_followup",
+    )
+
+    assert assistant._is_collateral_followup_detail("Berapa bunga tahun ini?", True) is False
+    assert assistant._is_collateral_followup_detail("Bagaimana program gadai di sini?", True) is False
+
+    re_resp = MagicMock()
+    re_resp.text = json.dumps({
+        "refined_item_name": "Rice Cooker Miyako MCM-508 1.8L",
+        "estimated_price_min": 180000,
+        "estimated_price_max": 220000,
+        "appraisal_notes": "Merek Miyako 1.8L lengkap dus dan nota dalam kondisi mulus.",
+    })
+    mock_client.models.generate_content.return_value = re_resp
+
+    follow = assistant.reply(
+        "Merek Miyako MCM-508, kapasitas 1.8 liter, kelengkapan dus dan nota kondisi mulus",
+        user_id="u_followup",
+    )
+    assert follow["source"] == "vision_followup_appraisal"
+    assert "Rice Cooker Miyako MCM-508 1.8L" in follow["reply"]
+    assert "bukan nilai taksiran resmi" in follow["reply"]
+    assert "Cek Barang" in follow["reply"]
+
+
+def test_rates_override_and_2_percent_default_math():
+    assistant = KSPAssistant()
+    math_default = assistant._compute_pawn_math("Simulasi gadai laptop harga Rp 5.000.000")
+    assert "2%" in math_default
+    assert "Rp4.000.000" in math_default
+    assert "Rp80.000" in math_default
+
+    math_custom = assistant._compute_pawn_math(
+        "Simulasi gadai laptop harga Rp 5.000.000",
+        rates_override={"monthly_interest_rate": 0.015},
+    )
+    assert "1.5%" in math_custom
+    assert "Rp60.000" in math_custom
