@@ -44,6 +44,7 @@ CATEGORY_LABELS: Dict[str, str] = {
     "sepeda": "Sepeda",
     "elektronik_rumah_tangga": "Elektronik Rumah Tangga",
     "bukan_barang_gadai": "Bukan Barang Gadai (Tidak Diterima)",
+    "unknown": "Jenis Barang Belum Disebutkan",
 }
 
 # Sesuai ketentuan resmi koperasi K-07 & BR-02: bunga standar 2% per bulan
@@ -55,6 +56,17 @@ GEMINI_CANDIDATE_MODELS: List[str] = [
     "gemini-2.5-flash",
 ]
 MAX_ACTIVE_SESSIONS = 200
+
+ASSISTANT_PERSONA_GUIDE = (
+    "IDENTITAS & KEPRIBADIAN ASISTEN:\n"
+    "- Nama kamu adalah APIS, asisten virtual resmi KSP Cempaka Charta Sejahtera.\n"
+    "- Perkenalkan atau sebut dirimu sebagai APIS secara natural (misal: 'Halo! Saya APIS, asisten virtual KSP Cempaka Charta Sejahtera...').\n"
+    "- Rahasia latar belakang nama: 'APIS' berasal dari kebalikan akronim 'SIPA' yang bermakna 'Asisten Simpan Pinjam'. "
+    "ATURAN KETAT: JANGAN PERNAH menyebutkan, menyinggung, atau menjelaskan makna/asal-usul nama APIS ataupun kata SIPA kecuali jika anggota secara eksplisit bertanya tentang arti atau asal nama APIS.\n"
+    "- Bersikaplah ramah, hangat, sopan, empatik, dan sigap membantu anggota dalam bahasa Indonesia yang natural (tidak kaku seperti robot, namun tetap ringkas dan profesional).\n"
+    "- Jika anggota tampak ragu atau belum menyebut jenis barang saat simulasi, ajak berdiskusi dengan ramah dan bantu beri gambaran perbandingannya.\n"
+    "- Tetap patuh mutlak pada ketentuan resmi koperasi: bunga standar 2% per bulan (K-07, BR-02) dan jam operasional setiap hari pukul 07.00–19.00 WIB (K-01).\n"
+)
 
 
 def _clean_markdown_output(text: str) -> str:
@@ -270,7 +282,7 @@ class KSPAssistant:
             ]
         ):
             return "elektronik_rumah_tangga"
-        return "bukan_barang_gadai"
+        return "unknown"
 
     def _extract_rupiah_amount(self, text: str) -> Optional[float]:
         low = text.lower()
@@ -294,32 +306,87 @@ class KSPAssistant:
                 return float(digits)
         return None
 
-    def _compute_pawn_math(
+    def _build_bar_chart(
+        self,
+        title: str,
+        subtitle: str,
+        items: List[Tuple[str, int]],
+        unit: str = "IDR",
+    ) -> Dict[str, Any]:
+        """Susun payload grafik batang standar untuk dirender di UI frontend."""
+        return {
+            "type": "bar",
+            "title": title,
+            "subtitle": subtitle,
+            "unit": unit,
+            "labels": [label for label, _ in items],
+            "values": [int(val) for _, val in items],
+            "items": [
+                {
+                    "label": label,
+                    "value": int(val),
+                    "formatted": _format_rupiah(val) if unit == "IDR" else f"{val}%",
+                }
+                for label, val in items
+            ],
+        }
+
+    def _compute_pawn_math_with_chart(
         self,
         user_message: str,
         history_text: str = "",
         rates_override: Optional[Dict[str, Any]] = None,
-    ) -> str:
+    ) -> Tuple[str, Optional[Dict[str, Any]]]:
         cat_pcts, monthly_rate = self._resolve_rates(rates_override)
         combined = f"{history_text}\n{user_message}"
         cat_key = self._detect_category_from_text(combined)
         if cat_key == "bukan_barang_gadai":
-            return ""
+            return "", None
 
         amount = self._extract_rupiah_amount(user_message) or self._extract_rupiah_amount(history_text)
         if not amount or amount <= 0:
-            return ""
+            return "", None
+
+        rate_display = f"{monthly_rate * 100:.2f}".rstrip("0").rstrip(".")
+
+        # Kasus catatan Apis: nominal ada, tetapi jenis barang belum disebutkan ("unknown")
+        if cat_key == "unknown":
+            emas_loan = int(round(amount * cat_pcts["emas"]))
+            gadget_loan = int(round(amount * cat_pcts["elektronik_gadget"]))
+            sepeda_loan = int(round(amount * cat_pcts["sepeda"]))
+            rt_loan = int(round(amount * cat_pcts["elektronik_rumah_tangga"]))
+
+            note = (
+                f"Catatan Simulasi (Jenis Barang Belum Disebutkan — Nilai Taksiran {_format_rupiah(amount)}):\n"
+                f"- Wajib tanyakan balik kepada anggota jenis barang apa yang ingin digadaikan karena plafon berbeda tiap kategori:\n"
+                f"  1) Emas / Logam Mulia (85%): {_format_rupiah(emas_loan)}\n"
+                f"  2) Elektronik Gadget / Motor (80%): {_format_rupiah(gadget_loan)}\n"
+                f"  3) Sepeda (75%): {_format_rupiah(sepeda_loan)}\n"
+                f"  4) Elektronik Rumah Tangga (70%): {_format_rupiah(rt_loan)}\n"
+                f"- Bunga standar koperasi: {rate_display}% per bulan dari pokok pinjaman."
+            )
+            chart = self._build_bar_chart(
+                title=f"Perbandingan Plafon Pinjaman (Taksiran {_format_rupiah(amount)})",
+                subtitle=f"Bunga standar {rate_display}% per bulan • Pilih kategori barang untuk rincian pasti",
+                items=[
+                    ("Emas (85%)", emas_loan),
+                    ("Gadget / Motor (80%)", gadget_loan),
+                    ("Sepeda (75%)", sepeda_loan),
+                    ("Elektronik RT (70%)", rt_loan),
+                ],
+                unit="IDR",
+            )
+            return note, chart
 
         pct = cat_pcts[cat_key]
         cat_label = CATEGORY_LABELS[cat_key]
-        max_loan = amount * pct
-        monthly_interest = max_loan * monthly_rate
+        max_loan = int(round(amount * pct))
+        monthly_interest = int(round(max_loan * monthly_rate))
         total_redeem = max_loan + monthly_interest
 
         pct_display = f"{pct * 100:.1f}".rstrip("0").rstrip(".")
-        rate_display = f"{monthly_rate * 100:.2f}".rstrip("0").rstrip(".")
 
-        return (
+        note = (
             f"Hasil Simulasi Kalkulator Resmi:\n"
             f"- Kategori Terdeteksi: {cat_label} (Plafon maksimal {pct_display}%)\n"
             f"- Nilai Taksiran: {_format_rupiah(amount)}\n"
@@ -327,6 +394,27 @@ class KSPAssistant:
             f"- Bunga per Bulan ({rate_display}%): {_format_rupiah(monthly_interest)}\n"
             f"- Estimasi Total Tebus 1 Bulan: {_format_rupiah(total_redeem)}"
         )
+        chart = self._build_bar_chart(
+            title=f"Simulasi Gadai {cat_label}",
+            subtitle=f"Plafon {pct_display}% • Bunga {rate_display}% per bulan",
+            items=[
+                ("Nilai Taksiran", int(round(amount))),
+                (f"Pokok Pinjaman ({pct_display}%)", max_loan),
+                (f"Bunga 1 Bln ({rate_display}%)", monthly_interest),
+                ("Total Tebus 1 Bln", total_redeem),
+            ],
+            unit="IDR",
+        )
+        return note, chart
+
+    def _compute_pawn_math(
+        self,
+        user_message: str,
+        history_text: str = "",
+        rates_override: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        note, _ = self._compute_pawn_math_with_chart(user_message, history_text, rates_override)
+        return note
 
     def classify_intent(self, message: str) -> str:
         low = message.lower().strip()
@@ -359,7 +447,7 @@ class KSPAssistant:
         if self.gemini_client is None:
             return None
 
-        config = self._build_gemini_config(json_mode=json_mode, temperature=0.25)
+        config = self._build_gemini_config(json_mode=json_mode, temperature=0.3)
 
         for model_name in GEMINI_CANDIDATE_MODELS:
             try:
@@ -412,7 +500,7 @@ class KSPAssistant:
         item_ctx: Dict[str, Any],
         hist: deque,
         rates_override: Optional[Dict[str, Any]] = None,
-    ) -> Tuple[str, str]:
+    ) -> Tuple[str, str, Dict[str, Any]]:
         cat_pcts, monthly_rate = self._resolve_rates(rates_override)
         cat_key = item_ctx.get("category_key", "elektronik_rumah_tangga")
         if cat_key not in cat_pcts:
@@ -427,18 +515,18 @@ class KSPAssistant:
         prev_max = int(item_ctx.get("estimated_price_max", 250000))
 
         prompt = (
-            "Kamu adalah asisten penaksir awal di KSP Cempaka Charta Sejahtera.\n"
+            f"{ASSISTANT_PERSONA_GUIDE}\n"
             f"Sebelumnya anggota mengunggah foto barang: {item_name} (Kategori: {cat_label}).\n"
             f"Perkiraan kasar harga pasar bekas awal sebelum detail lengkap adalah {_format_rupiah(prev_min)} sampai {_format_rupiah(prev_max)}.\n"
             f"Sekarang anggota memberikan detail spesifikasi berikut:\n\"{user_message}\"\n\n"
-            "Tugasmu:\n"
+            "Tugasmu sebagai APIS:\n"
             "1. Berikan perkiraan pasar kasar terbaru (dalam Rupiah) yang lebih spesifik berdasarkan merek, tipe/kapasitas, kelengkapan, dan kondisi tersebut.\n"
             "2. Kembalikan HANYA JSON valid dengan struktur berikut:\n"
             "{\n"
             '  "refined_item_name": "Nama barang lengkap dengan merek/tipe",\n'
             '  "estimated_price_min": 180000,\n'
             '  "estimated_price_max": 230000,\n'
-            '  "appraisal_notes": "Penjelasan singkat 1-2 kalimat berdasarkan spesifikasi dan kelengkapan barang."\n'
+            '  "appraisal_notes": "Penjelasan ramah 1-2 kalimat berdasarkan spesifikasi dan kelengkapan barang."\n'
             "}"
         )
 
@@ -446,7 +534,7 @@ class KSPAssistant:
         refined_name = item_name
         est_min = prev_min
         est_max = prev_max
-        notes = "Perkiraan telah disesuaikan dengan spesifikasi merek, kelengkapan, dan kondisi barang yang Anda sampaikan."
+        notes = "Terima kasih sudah melengkapi detailnya! APIS sudah menyesuaikan perkiraan pasar kasarnya dengan merek, kelengkapan, dan kondisi barang Anda."
 
         if raw_json:
             try:
@@ -467,15 +555,28 @@ class KSPAssistant:
         interest_max = int(round(loan_max * monthly_rate))
 
         reply = (
+            f"Terima kasih sudah melengkapi detail barangnya! Berikut pembaruan perkiraan pasar kasar dari APIS:\n\n"
             f"**Perkiraan Pasar Kasar Terbaru: {refined_name}**\n"
             f"- **Kategori Jaminan:** {cat_label} (Plafon maksimal {pct_display}%)\n"
             f"- **Perkiraan Harga Pasar Kasar:** {_format_rupiah(est_min)} – {_format_rupiah(est_max)} *(bukan nilai taksiran resmi)*\n"
             f"- **Simulasi Kasar Pokok Pinjaman ({pct_display}%):** {_format_rupiah(loan_min)} – {_format_rupiah(loan_max)}\n"
             f"- **Simulasi Bunga per Bulan ({rate_display}%):** {_format_rupiah(interest_min)} – {_format_rupiah(interest_max)}\n\n"
-            f"**Catatan:**\n"
+            f"**Catatan APIS:**\n"
             f"- {notes}\n"
             f"- Angka di atas hanyalah perkiraan pasar kasar dari foto dan keterangan Anda, **bukan nilai taksiran resmi koperasi**. "
             f"Silakan buka menu **Cek Barang** untuk melihat tabel nilai acuan resmi atau lanjutkan ke **Ajukan Gadai** untuk pengecekan fisik oleh petugas."
+        )
+
+        chart = self._build_bar_chart(
+            title=f"Simulasi Kasar: {refined_name}",
+            subtitle=f"Plafon {pct_display}% • Bunga {rate_display}%/bln (Bukan nilai resmi)",
+            items=[
+                ("Pasar Kasar (Min)", est_min),
+                ("Pasar Kasar (Max)", est_max),
+                ("Pinjaman (Min)", loan_min),
+                ("Pinjaman (Max)", loan_max),
+            ],
+            unit="IDR",
         )
 
         updated_item = dict(item_ctx)
@@ -488,7 +589,7 @@ class KSPAssistant:
         })
         hist.append({"role": "user", "text": user_message})
         hist.append({"role": "assistant", "text": reply, "vision_items": [updated_item]})
-        return reply, "vision_followup_appraisal"
+        return reply, "vision_followup_appraisal", chart
 
     def reply(
         self,
@@ -501,35 +602,46 @@ class KSPAssistant:
         clean_msg = (user_message or "").strip()
         if not clean_msg:
             return {
-                "reply": "Halo! Silakan ketik pertanyaan seputar layanan gadai KSP Cempaka Charta Sejahtera atau unggah foto barang yang ingin dicek.",
+                "reply": (
+                    "Halo! Saya APIS, asisten virtual KSP Cempaka Charta Sejahtera. "
+                    "Ada yang bisa APIS bantu hari ini seputar ketentuan gadai, simulasi pinjaman, atau pengecekan foto barang?"
+                ),
                 "intent": "sapaan",
                 "source": "rule_empty",
+                "chart_data": None,
             }
 
         hist = self._get_session(user_id)
         has_recent_image, latest_vision_item = self._has_recent_image_context(hist)
 
         if has_recent_image and latest_vision_item and self._is_collateral_followup_detail(clean_msg, has_recent_image):
-            reply_text, src = self._handle_collateral_followup_reestimate(
+            reply_text, src, chart_data = self._handle_collateral_followup_reestimate(
                 clean_msg, latest_vision_item, hist, rates_override=rates_override
             )
             return {
                 "reply": _clean_markdown_output(reply_text),
                 "intent": "jenis_barang",
                 "source": src,
+                "chart_data": chart_data,
             }
 
         intent = self.classify_intent(clean_msg)
 
         if intent == "keluhan":
             reply_text = (
-                "Mohon maaf atas ketidaknyamanan yang Anda alami. Agar keluhan Anda dapat segera ditangani oleh petugas koperasi, "
-                "silakan tekan tombol **Teruskan ke Pengurus** di bawah chat ini atau hubungi kantor cabang pada jam operasional "
-                "(**setiap hari pukul 07.00–19.00 WIB**) dengan menyertakan nomor transaksi gadai terkait."
+                "APIS turut prihatin dan mohon maaf atas ketidaknyamanan yang Anda alami. "
+                "Agar kendala Anda dapat segera ditangani langsung oleh tim pengurus koperasi, silakan tekan tombol "
+                "**Teruskan ke Pengurus** di bawah chat ini atau hubungi kantor cabang pada jam operasional "
+                "(**setiap hari pukul 07.00–19.00 WIB**) dengan menyertakan nomor transaksi gadai terkait ya."
             )
             hist.append({"role": "user", "text": clean_msg})
             hist.append({"role": "assistant", "text": reply_text})
-            return {"reply": reply_text, "intent": intent, "source": "escalation_handler"}
+            return {
+                "reply": reply_text,
+                "intent": intent,
+                "source": "escalation_handler",
+                "chart_data": None,
+            }
 
         search_query = clean_msg
         if len(clean_msg.split()) <= 7 and len(hist) >= 2:
@@ -540,7 +652,9 @@ class KSPAssistant:
         context = self.retrieve_context(search_query, top_k=4)
         history_lines = [f"{h['role'].upper()}: {h['text']}" for h in list(hist)[-6:]]
         history_text = "\n".join(history_lines) if history_lines else "(Belum ada percakapan sebelumnya)"
-        math_note = self._compute_pawn_math(clean_msg, history_text, rates_override=rates_override)
+        math_note, chart_data = self._compute_pawn_math_with_chart(
+            clean_msg, history_text, rates_override=rates_override
+        )
         tx_block = (
             f"Data Transaksi / Gadai Aktif Milik Anggota:\n{transaction_context.strip()}\n\n"
             if (transaction_context and transaction_context.strip())
@@ -548,13 +662,12 @@ class KSPAssistant:
         )
 
         rag_prompt = (
-            "Kamu adalah Asisten Virtual resmi KSP Cempaka Charta Sejahtera (layanan gadai koperasi).\n"
-            "Jawab pertanyaan anggota dalam Bahasa Indonesia yang ramah, jelas, ringkas, dan akurat sesuai ketentuan koperasi.\n"
-            "ATURAN WAJIB:\n"
+            f"{ASSISTANT_PERSONA_GUIDE}\n"
+            "ATURAN FORMAT & KONTEN WAJIB:\n"
             "- JANGAN gunakan heading markdown (#, ##, ###), garis pemisah (---), atau blok kode (```).\n"
             "- Gunakan teks tebal (**...**) untuk poin penting dan tanda hubung (-) untuk daftar.\n"
             "- Gunakan angka pasti dari Hasil Simulasi Kalkulator Resmi dan Data Transaksi Anggota jika tersedia.\n"
-            "- Bunga standar koperasi adalah 2% per bulan (K-07, BR-02) dan jam operasional kantor setiap hari pukul 07.00–19.00 WIB (K-01).\n\n"
+            "- Jika anggota menanyakan simulasi nominal uang tetapi BELUM menyebutkan jenis barangnya, sampaikan perkiraan per kategori secara ringkas lalu tanyakan dengan ramah jenis barang apa yang hendak digadaikan.\n\n"
             f"Basis Pengetahuan Resmi Koperasi:\n{context or '(Gunakan ketentuan umum KSP Cempaka Charta Sejahtera)'}\n\n"
             f"{tx_block}"
             f"{math_note}\n\n"
@@ -569,22 +682,23 @@ class KSPAssistant:
         else:
             if math_note:
                 final_reply = _clean_markdown_output(
-                    f"Berikut hasil simulasi perhitungan gadai berdasarkan ketentuan KSP Cempaka Charta Sejahtera:\n\n{math_note}\n\n"
+                    f"Siap, APIS bantu hitungkan simulasi gadainya ya!\n\n{math_note}\n\n"
                     "- Perhitungan di atas merupakan simulasi awal dan nilai resmi mengikuti pengecekan fisik oleh petugas penaksir."
                 )
             elif tx_block and any(k in clean_msg.lower() for k in ["gadai saya", "tagihan", "jatuh tempo", "tebus", "status"]):
                 final_reply = _clean_markdown_output(
-                    f"Berikut ringkasan data gadai Anda yang tercatat:\n\n- {transaction_context.strip()}"
+                    f"Berikut ringkasan data gadai Anda yang tercatat di sistem kami:\n\n- {transaction_context.strip()}"
                 )
             elif context:
                 final_reply = _clean_markdown_output(
-                    f"Berdasarkan ketentuan resmi KSP Cempaka Charta Sejahtera:\n\n- {context.splitlines()[0]}"
+                    f"Dengan senang hati APIS bantu jelaskan ya. Berdasarkan ketentuan resmi KSP Cempaka Charta Sejahtera:\n\n- {context.splitlines()[0]}"
                 )
             else:
                 final_reply = (
-                    "Terima kasih telah menghubungi KSP Cempaka Charta Sejahtera. "
+                    "Halo! Saya APIS, asisten virtual KSP Cempaka Charta Sejahtera. "
                     "Kami melayani gadai dengan plafon hingga 85% untuk emas, 80% untuk gadget & motor, 75% untuk sepeda, "
-                    "dan 70% untuk elektronik rumah tangga dengan bunga 2% per bulan (jam operasional setiap hari pukul 07.00–19.00 WIB)."
+                    "dan 70% untuk elektronik rumah tangga dengan bunga 2% per bulan (buka setiap hari pukul 07.00–19.00 WIB). "
+                    "Ada barang tertentu yang ingin Anda simulasikan?"
                 )
             source = "fallback_local"
 
@@ -594,6 +708,7 @@ class KSPAssistant:
             "reply": final_reply,
             "intent": intent,
             "source": source,
+            "chart_data": chart_data,
         }
 
     def analyze_collateral_images(
@@ -603,13 +718,13 @@ class KSPAssistant:
         user_id: str = "guest",
         rates_override: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        cat_pcts, _monthly_rate = self._resolve_rates(rates_override)
+        cat_pcts, monthly_rate = self._resolve_rates(rates_override)
         hist = self._get_session(user_id)
 
         if self.gemini_client is None:
             fallback_reply = (
-                "Layanan analisis foto sedang dalam mode offline karena API Key belum terkonfigurasi. "
-                "Silakan ketik jenis barang dan merek Anda di kolom chat atau buka menu **Cek Barang** untuk melihat acuan nilai resmi."
+                "Halo! Saya APIS. Layanan analisis foto sedang dalam mode offline karena API Key belum terkonfigurasi. "
+                "Silakan ketik jenis barang dan merek Anda di kolom chat atau buka menu **Cek Barang** untuk melihat acuan nilai resmi ya."
             )
             return {
                 "intent": "jenis_barang",
@@ -617,10 +732,11 @@ class KSPAssistant:
                 "items": [],
                 "followup_template": "",
                 "reply": fallback_reply,
+                "chart_data": None,
             }
 
         vision_prompt = (
-            "Kamu adalah asisten identifikasi barang jaminan gadai di KSP Cempaka Charta Sejahtera Indonesia.\n"
+            "Kamu adalah APIS, asisten identifikasi barang jaminan gadai yang ramah di KSP Cempaka Charta Sejahtera Indonesia.\n"
             "Analisis foto yang diunggah anggota dan kembalikan HANYA JSON valid dengan struktur berikut:\n"
             "{\n"
             '  "items": [\n'
@@ -671,8 +787,8 @@ class KSPAssistant:
 
         if not raw_response:
             busy_reply = (
-                "Maaf, layanan analisis gambar sedang mengalami kendala koneksi sesaat. "
-                "Silakan kirim ulang foto Anda atau buka menu **Cek Barang** untuk melihat daftar acuan barang jaminan."
+                "Maaf, layanan analisis gambar APIS sedang mengalami kendala koneksi sesaat. "
+                "Silakan kirim ulang foto Anda atau buka menu **Cek Barang** untuk melihat daftar acuan barang jaminan ya."
             )
             return {
                 "intent": "jenis_barang",
@@ -680,6 +796,7 @@ class KSPAssistant:
                 "items": [],
                 "followup_template": "",
                 "reply": busy_reply,
+                "chart_data": None,
             }
 
         parsed_items: List[Dict[str, Any]] = []
@@ -691,8 +808,9 @@ class KSPAssistant:
                     if not isinstance(it, dict):
                         continue
                     cat_key = str(it.get("category_key") or "bukan_barang_gadai").strip()
-                    if cat_key not in CATEGORY_LABELS:
-                        cat_key = self._detect_category_from_text(str(it.get("item_name", "")))
+                    if cat_key not in CATEGORY_LABELS or cat_key == "unknown":
+                        detected = self._detect_category_from_text(str(it.get("item_name", "")))
+                        cat_key = detected if detected in cat_pcts else "bukan_barang_gadai"
 
                     if cat_key == "bukan_barang_gadai":
                         parsed_items.append({
@@ -758,6 +876,7 @@ class KSPAssistant:
         reply_blocks: List[str] = []
         template_blocks: List[str] = []
         has_valid_collateral = False
+        first_valid_item: Optional[Dict[str, Any]] = None
 
         for item in parsed_items:
             if item["category_key"] == "bukan_barang_gadai":
@@ -766,12 +885,14 @@ class KSPAssistant:
                     f"- **Status Agunan:** Tidak dapat digadaikan ({item['category_label']})\n"
                     f"- **Keterangan:** {item.get('rejection_reason') or item['visual_condition']}\n"
                     f"- Silakan unggah foto barang jaminan yang memenuhi ketentuan (emas, gadget, motor, sepeda, atau elektronik rumah tangga) "
-                    f"atau cek daftar kategori di menu **Cek Barang**."
+                    f"atau cek daftar kategori di menu **Cek Barang** ya."
                 )
                 reply_blocks.append(block)
                 continue
 
             has_valid_collateral = True
+            if first_valid_item is None:
+                first_valid_item = item
             pct_display = f"{item['max_loan_percentage'] * 100:.1f}".rstrip("0").rstrip(".")
             block = (
                 f"**Hasil Identifikasi Awal: {item['item_name']}**\n"
@@ -786,9 +907,25 @@ class KSPAssistant:
             template_blocks.append("\n".join(t_lines))
 
         followup_template = "\n\n".join(template_blocks)
-        if has_valid_collateral:
+        chart_data: Optional[Dict[str, Any]] = None
+
+        if has_valid_collateral and first_valid_item is not None:
+            pct_display = f"{first_valid_item['max_loan_percentage'] * 100:.1f}".rstrip("0").rstrip(".")
+            rate_display = f"{monthly_rate * 100:.2f}".rstrip("0").rstrip(".")
+            chart_data = self._build_bar_chart(
+                title=f"Simulasi Kasar Foto: {first_valid_item['item_name']}",
+                subtitle=f"Plafon {pct_display}% • Bunga {rate_display}%/bln (Bukan nilai resmi)",
+                items=[
+                    ("Pasar Kasar (Min)", first_valid_item["estimated_price_min"]),
+                    ("Pasar Kasar (Max)", first_valid_item["estimated_price_max"]),
+                    ("Pinjaman (Min)", first_valid_item["estimated_loan_min"]),
+                    ("Pinjaman (Max)", first_valid_item["estimated_loan_max"]),
+                ],
+                unit="IDR",
+            )
             full_reply = (
-                "\n\n".join(reply_blocks)
+                "Foto barang Anda sudah berhasil APIS identifikasi! Berikut gambaran awalnya:\n\n"
+                + "\n\n".join(reply_blocks)
                 + "\n\n"
                 + "**Catatan Penting & Detail Lanjutan**\n"
                 + "- Angka di atas adalah perkiraan pasar kasar dari foto (**bukan nilai resmi**). Untuk melihat nilai acuan resmi koperasi, silakan buka menu **Cek Barang**.\n"
@@ -809,4 +946,5 @@ class KSPAssistant:
             "items": parsed_items,
             "followup_template": followup_template,
             "reply": full_reply,
+            "chart_data": chart_data,
         }

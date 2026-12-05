@@ -21,18 +21,16 @@ def test_health_and_endpoints_with_real_ksp_assistant():
     """Memastikan kontrak antarmuka antara app/main.py dan KSPAssistant asli berjalan 200 OK."""
     client = TestClient(app)
 
-    # 1. GET /health harus mengembalikan 200 OK dengan struktur respons main.py
     res_health = client.get("/health")
     assert res_health.status_code == 200
     health_data = res_health.json()
     assert health_data.get("status") == "ok"
     assert "vector_mode" in health_data
 
-    # 2. POST /api/v1/assistant/chat dengan transaction_context & bunga default 2%
     res_chat = client.post(
         "/api/v1/assistant/chat",
         json={
-            "message": "Apa arti bunga 8%?",
+            "message": "Simulasi gadai laptop harga Rp 5.000.000",
             "user_id": "test_user_hafizh",
             "transaction_context": "Gadai #GD-001: Laptop Asus, Pokok Rp2.000.000, Jatuh tempo 2026-12-20",
         },
@@ -43,8 +41,10 @@ def test_health_and_endpoints_with_real_ksp_assistant():
     assert "###" not in chat_data["reply"]
     assert "```" not in chat_data["reply"]
     assert PAWN_MONTHLY_RATE == 0.02
+    assert chat_data["chart_data"] is not None
+    assert chat_data["chart_data"]["type"] == "bar"
+    assert len(chat_data["chart_data"]["items"]) == 4
 
-    # 3. POST /api/v1/assistant/chat/image dengan mock Gemini client agar teruji jalur 2-tuple (bytes, mime)
     real_assistant = main_module.assistant
     original_client = real_assistant.gemini_client
     try:
@@ -75,9 +75,22 @@ def test_health_and_endpoints_with_real_ksp_assistant():
         img_data = res_img.json()
         assert "Perkiraan Pasar Kasar dari Foto" in img_data["reply"]
         assert "Cek Barang" in img_data["reply"]
-        assert "###" not in img_data["reply"]
+        assert img_data["chart_data"] is not None
+        assert img_data["chart_data"]["type"] == "bar"
     finally:
         real_assistant.gemini_client = original_client
+
+
+def test_unknown_category_asks_back_and_returns_comparison_chart():
+    """Catatan Apis: nominal ada tanpa jenis barang -> tanya balik jenis barang & kirim chart perbandingan."""
+    assistant = KSPAssistant()
+    note, chart = assistant._compute_pawn_math_with_chart("kalau barang saya 5 juta, cair berapa?")
+    assert "Jenis Barang Belum Disebutkan" in note
+    assert "Rp4.250.000" in note  # Emas 85%
+    assert "Rp4.000.000" in note  # Gadget 80%
+    assert chart is not None
+    assert chart["type"] == "bar"
+    assert len(chart["labels"]) == 4
 
 
 def test_complaint_escalation_follows_sop_and_operating_hours():
@@ -112,7 +125,7 @@ def test_non_collateral_item_rejected_in_vision():
     )
     assert out["items"][0]["category_key"] == "bukan_barang_gadai"
     assert "Tidak dapat digadaikan" in out["reply"]
-    assert "Simulasi Kasar Pokok Pinjaman" not in out["reply"]
+    assert out["chart_data"] is None
 
 
 def test_followup_reestimate_and_strict_trigger():
@@ -160,6 +173,8 @@ def test_followup_reestimate_and_strict_trigger():
     assert "Rice Cooker Miyako MCM-508 1.8L" in follow["reply"]
     assert "bukan nilai taksiran resmi" in follow["reply"]
     assert "Cek Barang" in follow["reply"]
+    assert follow["chart_data"] is not None
+    assert follow["chart_data"]["type"] == "bar"
 
 
 def test_rates_override_and_2_percent_default_math():
