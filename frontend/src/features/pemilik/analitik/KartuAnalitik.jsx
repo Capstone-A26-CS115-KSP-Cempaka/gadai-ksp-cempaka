@@ -42,7 +42,7 @@ export function KartuAnalitik({
         </div>
         {pilihan && <Pilihan {...pilihan} label={`Tampilan ${judul}`} />}
       </div>
-      <div className={cn('mt-3', memuat && data && 'opacity-60')}>{isi}</div>
+      <div className={cn('mt-3 flex-1', memuat && data && 'opacity-60')}>{isi}</div>
       {data && !galat && (saran || aksi) && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {saran && <Artinya isi={saran(data)} />}
