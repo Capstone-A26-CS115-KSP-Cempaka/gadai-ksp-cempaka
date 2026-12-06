@@ -4,6 +4,7 @@ import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Gambar } from '../Gambar';
 import { teksBulan } from './status';
+import { TeksUtuh } from '../TeksUtuh';
 
 /**
  * Riwayat bukti transfer satu gadai: status, alasan tolak, kuitansi (FR-49), dipakai A11.
@@ -45,13 +46,19 @@ export function RiwayatBukti({ bukti }) {
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
-            {formatTanggal(b.tanggal_transfer)}, {keterangan(b)}, {formatRupiah(b.nominal_transfer)}
+            <TeksUtuh>
+              {`${formatTanggal(b.tanggal_transfer)}, ${keterangan(b)}, ${formatRupiah(b.nominal_transfer)}`}
+            </TeksUtuh>
           </p>
           {b.sumber === 'loket' && <p className="text-xs">Dicatat di kantor</p>}
           {b.status === 'ditolak' && b.alasan_tolak && (
             <p className="text-xs wrap-break-word text-destructive">Alasan: {b.alasan_tolak}</p>
           )}
-          {b.kode_kuitansi && <p className="text-xs">Kuitansi {b.kode_kuitansi}</p>}
+          {b.kode_kuitansi && (
+            <p className="text-xs">
+              Kuitansi <span className="whitespace-nowrap">{b.kode_kuitansi}</span>
+            </p>
+          )}
           {b.pembayaran_dibatalkan && (
             <p className="text-xs text-destructive">
               {b.jenis === 'tebus'

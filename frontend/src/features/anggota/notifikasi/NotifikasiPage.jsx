@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { tandaiDibaca, tandaiSemuaDibaca } from '@/api/notifikasi';
 import { cn } from '@/lib/utils';
+import { TeksUtuh } from '../TeksUtuh';
 import { useJudul } from '../useJudul';
 import { gaya } from './gaya';
 import { useNotifikasi } from './useNotifikasi';
@@ -62,7 +63,7 @@ function Baris({ n, onBuka }) {
         <span className="min-w-0 flex-1">
           <span className="block font-semibold wrap-break-word">{n.judul}</span>
           <span className="block text-xs wrap-break-word text-muted-foreground sm:text-sm">
-            {n.pesan}
+            <TeksUtuh>{n.pesan}</TeksUtuh>
           </span>
           <time
             dateTime={n.dibuat_pada}
@@ -139,7 +140,7 @@ export function NotifikasiPage() {
         <div
           role="tablist"
           aria-label="Saring notifikasi"
-          className="flex flex-wrap gap-1 rounded-3xl bg-background p-1"
+          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-background p-1"
         >
           {TAB.map(([k, label]) => (
             <button
@@ -149,7 +150,7 @@ export function NotifikasiPage() {
               aria-selected={tab === k}
               onClick={() => setTab(k)}
               className={cn(
-                'inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-sm font-medium',
+                'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
                 tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
               )}
             >
