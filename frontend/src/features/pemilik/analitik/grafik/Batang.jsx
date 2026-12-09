@@ -34,10 +34,14 @@ function lebarTeks(teks) {
   return Math.ceil(kanvas.measureText(teks).width);
 }
 
+// Label dicari lewat nama batang (LabelList dataKey="nama"), bukan indeks: Recharts melewati
+// batang bernilai null sehingga indeksnya bergeser, dan sempat memakai indeks lama saat jumlah
+// batang berubah (mis. 6 → 3 bulan).
+const cariBatang = (data, nama) => data.find((b) => b.nama === nama);
+
 function labelKanan(data, seri) {
-  return function Label({ y, height, index, parentViewBox }) {
-    const b = data[index];
-    // Saat jumlah batang berubah (mis. 6 → 3 bulan), Recharts sempat memakai indeks lama.
+  return function Label({ y, height, value, parentViewBox }) {
+    const b = cariBatang(data, value);
     if (!b || !parentViewBox) return null;
     const teks = seri.label?.(b);
     if (!teks) return null;
@@ -57,8 +61,8 @@ function labelKanan(data, seri) {
 }
 
 function labelAtas(data, seri) {
-  return function Label({ x, y, width, index }) {
-    const b = data[index];
+  return function Label({ x, y, width, value }) {
+    const b = cariBatang(data, value);
     if (!b) return null;
     const teks = seri.label?.(b);
     if (!teks) return null;
@@ -174,7 +178,7 @@ export function BatangH({ data, seri, detail, lencana, lebarNama = 104, lebarNil
             {data.map((b) => (
               <Cell key={b.nama} fill={s.warna(b)} />
             ))}
-            <LabelList content={labelKanan(data, s)} />
+            <LabelList dataKey="nama" content={labelKanan(data, s)} />
           </Bar>
         ))}
       </BarChart>
@@ -227,7 +231,7 @@ export function BatangV({
             {data.map((b) => (
               <Cell key={b.nama} fill={s.warna(b)} />
             ))}
-            <LabelList content={labelAtas(data, s)} />
+            <LabelList dataKey="nama" content={labelAtas(data, s)} />
           </Bar>
         ))}
       </BarChart>
