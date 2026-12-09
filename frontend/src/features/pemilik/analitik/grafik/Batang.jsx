@@ -9,92 +9,157 @@ import {
   YAxis,
 } from 'recharts';
 import { opsiAnimasi } from './animasi.js';
-import { WARNA } from './gaya';
+import { WARNA, warnaAngka } from './gaya';
 import { TooltipGrafik } from './TooltipGrafik';
 import { useAnimasiMasuk } from './useAnimasiMasuk';
 import { useKurangiGerak } from './useKurangiGerak';
 
-// Grafik batang bersama. Setiap batang diatur lewat seri (kunci, warna, label, tebal, judul,
-// format), dan baris bisa ditandai redup agar namanya ikut memudar. Disorot → tooltip berisi
-// angka persis (seri.judul + seri.format) dan detail(baris) opsional.
+// Grafik batang bersama. Setiap batang diatur lewat seri (kunci, warna, label, judul, format).
+// Disorot → tooltip berisi angka persis (seri.judul + seri.format) dan detail(baris) opsional.
 // key={data.length}: grafik dibuat ulang bila jumlah batang berubah agar Recharts tidak
 // memakai posisi label/sumbu dari data lama (memicu galat saat rentang 6 → 3 bulan).
 // Batang tumbuh dari kosong saat grafik pertama kali muncul (opsiAnimasi + useAnimasiMasuk);
 // setelah itu tanpa animasi agar label tidak berkedip saat pembaruan latar.
 
-function warnaLabel(warnaBatang, tebal) {
-  if (!tebal) return WARNA.muted;
-  return warnaBatang === WARNA.abuTua || warnaBatang === WARNA.abu ? WARNA.ink : warnaBatang;
+const TEKS = { fontSize: 12, fontWeight: 600 };
+const TEBAL_BATANG = 10;
+// Jarak antarbaris dalam satu kelompok: baris 16 px dengan batang 10 px di tengahnya, lalu 4 px.
+const JARAK_SERI = 20;
+
+let kanvas;
+/** Lebar teks label (px) dengan font halaman, untuk ruang angka di kanan batang. */
+function lebarTeks(teks) {
+  kanvas ??= document.createElement('canvas').getContext('2d');
+  kanvas.font = `${TEKS.fontWeight} ${TEKS.fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+  return Math.ceil(kanvas.measureText(teks).width);
 }
 
-function labelBatang(data, seri, arah) {
-  return function Label({ x, y, width, height, index }) {
-    const b = data[index];
-    // Saat jumlah batang berubah (mis. 6 → 3 bulan), Recharts sempat memakai indeks lama.
-    if (!b) return null;
+// Label dicari lewat nama batang (LabelList dataKey="nama"), bukan indeks: Recharts melewati
+// batang bernilai null sehingga indeksnya bergeser, dan sempat memakai indeks lama saat jumlah
+// batang berubah (mis. 6 → 3 bulan).
+const cariBatang = (data, nama) => data.find((b) => b.nama === nama);
+
+function labelKanan(data, seri) {
+  return function Label({ y, height, value, parentViewBox }) {
+    const b = cariBatang(data, value);
+    if (!b || !parentViewBox) return null;
     const teks = seri.label?.(b);
     if (!teks) return null;
-    const tebal = seri.tebal?.(b) ?? true;
-    const props = {
-      className: 'font-heading',
-      fontSize: 11,
-      fontWeight: tebal ? 700 : 400,
-      fill: warnaLabel(seri.warna(b), tebal),
-    };
-    if (arah === 'h')
-      return (
-        <text x={x + width + 4} y={y + height / 2} dominantBaseline="central" {...props}>
-          {teks}
-        </text>
-      );
     return (
-      <text x={x + width / 2} y={y - 4} textAnchor="middle" {...props}>
+      <text
+        x={parentViewBox.x + parentViewBox.width}
+        y={y + height / 2}
+        dominantBaseline="central"
+        textAnchor="end"
+        fill={warnaAngka(seri.warna(b))}
+        {...TEKS}
+      >
         {teks}
       </text>
     );
   };
 }
 
-function tickNama(data, arah) {
-  return function Tick({ x, y, payload }) {
-    const fill = data[payload.index]?.redup ? WARNA.muted : WARNA.ink;
-    if (arah === 'h')
-      return (
-        <text x={x - 6} y={y} dy={4} textAnchor="end" fontSize={11} fill={fill}>
-          {payload.value}
-        </text>
-      );
+function labelAtas(data, seri) {
+  return function Label({ x, y, width, value }) {
+    const b = cariBatang(data, value);
+    if (!b) return null;
+    const teks = seri.label?.(b);
+    if (!teks) return null;
     return (
-      <text x={x} y={y} dy={12} textAnchor="middle" fontSize={11} fill={fill}>
-        {payload.value}
+      <text
+        x={x + width / 2}
+        y={y - 6}
+        textAnchor="middle"
+        fill={warnaAngka(seri.warna(b))}
+        {...TEKS}
+      >
+        {teks}
       </text>
     );
   };
 }
 
-/** Batang mendatar. Tinggi grafik menyesuaikan jumlah baris dan ruang kanan untuk label angka. */
-export function BatangH({ data, seri, detail, lebarNama = 104, tinggiBaris = 22, kanan = 72 }) {
+/** Nama di kiri batang mendatar. Bila ada lencana (mis. "Fokus"), lencana tampil di bawah nama. */
+function tickNama(data, lencana) {
+  return function Tick({ y, payload }) {
+    const b = data[payload.index];
+    const teksLencana = b && lencana?.(b);
+    if (!teksLencana)
+      return (
+        <text
+          x={0}
+          y={y}
+          dominantBaseline="central"
+          fontSize={12}
+          fontWeight={500}
+          fill={WARNA.ink}
+        >
+          {payload.value}
+        </text>
+      );
+    const lebar = teksLencana.length * 6.5 + 16;
+    return (
+      <g>
+        <text
+          x={0}
+          y={y - 10}
+          dominantBaseline="central"
+          fontSize={12}
+          fontWeight={500}
+          fill={WARNA.ink}
+        >
+          {payload.value}
+        </text>
+        <rect x={0} y={y + 2} width={lebar} height={20} rx={10} fill="#99FF00" />
+        <text
+          x={lebar / 2}
+          y={y + 12}
+          dominantBaseline="central"
+          textAnchor="middle"
+          fill={WARNA.gelap}
+          {...TEKS}
+        >
+          {teksLencana}
+        </text>
+      </g>
+    );
+  };
+}
+
+/**
+ * Batang mendatar: nama di kiri, angka rata kanan di ujung grafik.
+ * Satu seri: jarak antarbaris 8 px. Dua seri: tiap nama punya dua batang bertumpuk.
+ * Ruang angka minimal `lebarNilai`, dilebarkan bila label terpanjang tidak muat.
+ */
+export function BatangH({ data, seri, detail, lencana, lebarNama = 104, lebarNilai = 44, jarak }) {
   const kurangiGerak = useKurangiGerak();
   const { selesai, tandaiSelesai } = useAnimasiMasuk(data.length);
+  const lebarLabel = Math.max(
+    lebarNilai,
+    ...data.flatMap((b) => seri.map((s) => lebarTeks(s.label?.(b) || ''))),
+  );
+  const tinggiKelompok = seri.length * JARAK_SERI - 4;
+  const tinggiBaris = tinggiKelompok + (jarak ?? (seri.length > 1 ? 12 : 8));
   return (
-    <ResponsiveContainer width="100%" height={data.length * tinggiBaris * seri.length}>
+    <ResponsiveContainer width="100%" height={data.length * tinggiBaris}>
       <BarChart
         key={data.length}
         data={data}
         layout="vertical"
-        margin={{ top: 0, right: kanan, bottom: 0, left: 0 }}
-        barGap={2}
-        barCategoryGap={seri.length > 1 ? '22%' : '28%'}
+        margin={{ top: 0, right: lebarLabel + 8, bottom: 0, left: 0 }}
+        barGap={JARAK_SERI - TEBAL_BATANG}
+        barSize={TEBAL_BATANG}
       >
         <XAxis type="number" hide domain={[0, 'dataMax']} />
         <YAxis
           type="category"
           dataKey="nama"
-          width={lebarNama}
+          width={lebarNama + 8}
           axisLine={false}
           tickLine={false}
           interval={0}
-          tick={tickNama(data, 'h')}
+          tick={tickNama(data, lencana)}
         />
         <Tooltip
           content={<TooltipGrafik seri={seri} detail={detail} />}
@@ -105,15 +170,15 @@ export function BatangH({ data, seri, detail, lebarNama = 104, tinggiBaris = 22,
           <Bar
             key={s.kunci}
             dataKey={s.kunci}
-            radius={2}
-            minPointSize={2}
+            radius={TEBAL_BATANG / 2}
+            minPointSize={3}
             {...opsiAnimasi(kurangiGerak, urutan, selesai)}
             onAnimationEnd={urutan === seri.length - 1 ? tandaiSelesai : undefined}
           >
             {data.map((b) => (
               <Cell key={b.nama} fill={s.warna(b)} />
             ))}
-            <LabelList content={labelBatang(data, s, 'h')} />
+            <LabelList dataKey="nama" content={labelKanan(data, s)} />
           </Bar>
         ))}
       </BarChart>
@@ -121,8 +186,15 @@ export function BatangH({ data, seri, detail, lebarNama = 104, tinggiBaris = 22,
   );
 }
 
-/** Batang tegak. Ruang atas disisakan agar label angka di atas batang tidak terpotong. */
-export function BatangV({ data, seri, detail, tinggi = 220, lebarBatang }) {
+/** Batang tegak dengan angka di atas batang dan nama di bawahnya. */
+export function BatangV({
+  data,
+  seri,
+  detail,
+  tinggi = 220,
+  lebarBatang,
+  warnaNama = WARNA.muted,
+}) {
   const kurangiGerak = useKurangiGerak();
   const { selesai, tandaiSelesai } = useAnimasiMasuk(data.length);
   return (
@@ -130,15 +202,15 @@ export function BatangV({ data, seri, detail, tinggi = 220, lebarBatang }) {
       <BarChart
         key={data.length}
         data={data}
-        margin={{ top: 20, right: 0, bottom: 0, left: 0 }}
+        margin={{ top: 22, right: 0, bottom: 0, left: 0 }}
         barGap={4}
       >
         <XAxis
           dataKey="nama"
-          axisLine={{ stroke: WARNA.garis }}
+          axisLine={false}
           tickLine={false}
           interval={0}
-          tick={tickNama(data, 'v')}
+          tick={{ fontSize: 12, fontWeight: 500, fill: warnaNama }}
         />
         <YAxis hide domain={[0, 'dataMax']} />
         <Tooltip
@@ -150,15 +222,16 @@ export function BatangV({ data, seri, detail, tinggi = 220, lebarBatang }) {
           <Bar
             key={s.kunci}
             dataKey={s.kunci}
-            radius={[3, 3, 0, 0]}
+            radius={[8, 8, 0, 0]}
             barSize={lebarBatang}
+            minPointSize={3}
             {...opsiAnimasi(kurangiGerak, urutan, selesai)}
             onAnimationEnd={urutan === seri.length - 1 ? tandaiSelesai : undefined}
           >
             {data.map((b) => (
               <Cell key={b.nama} fill={s.warna(b)} />
             ))}
-            <LabelList content={labelBatang(data, s, 'v')} />
+            <LabelList dataKey="nama" content={labelAtas(data, s)} />
           </Bar>
         ))}
       </BarChart>

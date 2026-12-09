@@ -1,0 +1,378 @@
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
+import { api } from '@/api/axios';
+import { ambilTransaksiPemantauan } from '@/api/ringkasan';
+import { Alert } from '@/components/ui/alert';
+import { useJudul } from '@/features/anggota/useJudul';
+import { IkonPeringatan, IkonPermata } from '@/features/pengurus/ikon';
+import { Lencana } from '@/features/pengurus/pemantauan/PemantauanPage';
+import { ringkasPrediksi } from '@/features/pengurus/pemantauan/prediksi';
+import { kartu } from '@/features/pengurus/verifikasi/gaya';
+import { formatRupiah } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import { rupiahRingkas, tanggalSingkat } from './format';
+
+const STATUS = {
+  gadai_aktif: ['Aktif', 'bg-[#eff4ff] text-[#1d4ed8]'],
+  menunggak: ['Menunggak', 'bg-[#fdecec] text-[#dc2626]'],
+  ditebus: ['Ditebus', 'bg-[#e7f6ec] text-[#059638]'],
+  dilelang: ['Dilelang', 'bg-[#f2f4f7] text-[#344054]'],
+};
+const FILTER_STATUS = [
+  ['semua', 'Semua'],
+  ['gadai_aktif', 'Aktif'],
+  ['menunggak', 'Menunggak'],
+  ['ditebus', 'Ditebus'],
+  ['dilelang', 'Dilelang'],
+];
+// Kartu Pemantauan (Figma P06): [penanda, judul, keterangan, ikon, gelap]
+const KARTU = [
+  ['menunggak', 'Menunggak', '1–2 jatuh tempo lewat', IkonPeringatan, false],
+  ['mendekati_lelang', 'Mendekati batas lelang', '3 jatuh tempo lewat', IkonPeringatan, false],
+  ['siap_lelang', 'Siap lelang', '4 jatuh tempo lewat', IkonPermata, true],
+];
+const BERISIKO = KARTU.map(([p]) => p);
+const PER_HALAMAN = 20;
+
+const th = 'text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase';
+const kolomDaftar =
+  'lg:grid lg:grid-cols-[130px_minmax(0,1fr)_minmax(0,1fr)_120px_110px_150px_90px] lg:items-center lg:gap-3';
+const kolomPantau =
+  'lg:grid lg:grid-cols-[130px_minmax(0,1fr)_minmax(0,1fr)_100px_120px_160px] lg:items-center lg:gap-3';
+
+function Chip({ isi: [label, gaya] }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs font-semibold whitespace-nowrap',
+        gaya,
+      )}
+    >
+      <span className="size-1.5 rounded-full bg-current" aria-hidden />
+      {label}
+    </span>
+  );
+}
+
+function Anggota({ nama, kode }) {
+  return (
+    <span className="min-w-0">
+      <span className="block truncate text-sm font-medium text-[#101828]">{nama}</span>
+      <span className="block text-xs text-muted-foreground">{kode}</span>
+    </span>
+  );
+}
+
+function Halaman({ halaman, total, onGanti, keterangan }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <span>{keterangan}</span>
+      {total > 1 && (
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Halaman sebelumnya"
+            disabled={halaman <= 1}
+            onClick={() => onGanti(halaman - 1)}
+            className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          {halaman} / {total}
+          <button
+            type="button"
+            aria-label="Halaman berikutnya"
+            disabled={halaman >= total}
+            onClick={() => onGanti(halaman + 1)}
+            className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function DaftarTransaksi({ status, onTotal }) {
+  const [halaman, setHalaman] = useState(1);
+  const [hasil, setHasil] = useState(null);
+  const [galat, setGalat] = useState('');
+
+  useEffect(() => {
+    let aktif = true;
+    ambilTransaksiPemantauan({ status, page: halaman, limit: PER_HALAMAN }).then(
+      (r) => {
+        if (!aktif) return;
+        setHasil(r);
+        if (status === 'semua') onTotal(r.meta.total);
+      },
+      (err) => aktif && setGalat(err.message),
+    );
+    return () => {
+      aktif = false;
+    };
+  }, [status, halaman, onTotal]);
+
+  if (galat) return <Alert variant="error">{galat}</Alert>;
+  if (!hasil) return <p className="text-sm text-muted-foreground">Memuat transaksi…</p>;
+  if (hasil.items.length === 0)
+    return <p className="text-sm text-muted-foreground">Tidak ada transaksi.</p>;
+
+  return (
+    <>
+      <div className="overflow-hidden rounded-2xl border border-border">
+        <div className={cn(kolomDaftar, 'hidden h-10 border-b border-border bg-muted px-4', th)}>
+          <span>Kode</span>
+          <span>Anggota</span>
+          <span>Barang</span>
+          <span>Pokok</span>
+          <span>Jatuh tempo</span>
+          <span>Penanda</span>
+          <span>Status</span>
+        </div>
+        <ul>
+          {hasil.items.map((t) => {
+            const aktif = t.status === 'gadai_aktif' || t.status === 'menunggak';
+            return (
+              <li
+                key={t.id}
+                className={cn(
+                  kolomDaftar,
+                  'grid gap-1 border-b border-border px-4 py-3 text-sm last:border-0',
+                )}
+              >
+                <span className="font-semibold text-[#0b5d2a]">{t.kode}</span>
+                <Anggota nama={t.anggota.nama_sesuai_ktp} kode={t.anggota.kode_anggota} />
+                <span className="min-w-0 truncate text-[#101828]">{t.nama_barang_snap}</span>
+                <span className="text-[#101828]">{formatRupiah(t.pinjaman_disetujui)}</span>
+                <span className="text-muted-foreground">
+                  {aktif ? tanggalSingkat(t.jatuh_tempo) : '—'}
+                </span>
+                <span>{aktif ? <Lencana penanda={t.penanda_pemantauan} /> : '—'}</span>
+                <span>
+                  <Chip isi={STATUS[t.status] ?? [t.status, 'bg-muted']} />
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <Halaman
+        halaman={halaman}
+        total={hasil.meta.total_halaman}
+        onGanti={setHalaman}
+        keterangan={`Menampilkan ${hasil.items.length} dari ${hasil.meta.total} transaksi`}
+      />
+    </>
+  );
+}
+
+function Pemantauan({ data, galat }) {
+  const [halaman, setHalaman] = useState(1);
+  if (galat) return <Alert variant="error">{galat}</Alert>;
+  if (!data) return <p className="text-sm text-muted-foreground">Memuat pemantauan…</p>;
+
+  const berisiko = data.data.filter((t) => BERISIKO.includes(t.penanda));
+  const total = Math.max(1, Math.ceil(berisiko.length / PER_HALAMAN));
+  const tampil = berisiko.slice((halaman - 1) * PER_HALAMAN, halaman * PER_HALAMAN);
+
+  return (
+    <div className="space-y-4">
+      <ul className="grid gap-3 sm:grid-cols-3">
+        {KARTU.map(([penanda, judul, sub, Ikon, gelap]) => {
+          const baris = berisiko.filter((t) => t.penanda === penanda);
+          const pokok = baris.reduce((n, t) => n + t.pinjaman, 0);
+          return (
+            <li
+              key={penanda}
+              className={cn('rounded-3xl p-5', gelap ? 'bg-secondary text-white' : 'bg-white')}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm font-medium">{judul}</p>
+                <span
+                  className={cn(
+                    'flex size-8 items-center justify-center rounded-full',
+                    gelap ? 'bg-white/12 text-[#99ff00]' : 'bg-[#fdecec] text-[#dc2626]',
+                  )}
+                >
+                  <Ikon className="size-4" />
+                </span>
+              </div>
+              <p
+                className={cn(
+                  'mt-1 font-heading text-3xl font-bold',
+                  gelap ? 'text-[#99ff00]' : 'text-[#dc2626]',
+                )}
+              >
+                {data.ringkasan[penanda] ?? 0}
+              </p>
+              <p className={cn('mt-2 text-xs', gelap ? 'text-white/75' : 'text-muted-foreground')}>
+                {sub} · {rupiahRingkas(pokok)} pokok
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+
+      <section className={kartu} aria-labelledby="judul-mendesak">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="judul-mendesak" className="font-heading font-bold text-[#101828]">
+            Urut paling mendesak
+          </h2>
+          <p className="inline-flex items-center gap-1.5 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+            <Lock className="size-3.5" aria-hidden /> Tindak lanjut & penandaan lelang dilakukan
+            Pengurus
+          </p>
+        </div>
+        {berisiko.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Tidak ada gadai berisiko.</p>
+        ) : (
+          <>
+            <div className="overflow-hidden rounded-2xl border border-border">
+              <div
+                className={cn(kolomPantau, 'hidden h-10 border-b border-border bg-muted px-4', th)}
+              >
+                <span>Kode</span>
+                <span>Anggota</span>
+                <span>Barang</span>
+                <span>Belum dibayar</span>
+                <span>Pokok</span>
+                <span>Penanda · risiko</span>
+              </div>
+              <ul>
+                {tampil.map((t) => {
+                  const p = ringkasPrediksi(t.prediksi);
+                  return (
+                    <li
+                      key={t.kode}
+                      className={cn(
+                        kolomPantau,
+                        'grid gap-1 border-b border-border px-4 py-3 text-sm last:border-0',
+                      )}
+                    >
+                      <span className="font-semibold text-[#0b5d2a]">{t.kode}</span>
+                      <Anggota nama={t.anggota.nama} kode={t.anggota.kode_anggota} />
+                      <span className="min-w-0 truncate text-[#101828]">{t.nama_barang}</span>
+                      <span className="font-semibold text-[#dc2626]">
+                        {t.bulan_tertunggak} bulan
+                      </span>
+                      <span className="text-[#101828]">{formatRupiah(t.pinjaman)}</span>
+                      <span className="flex flex-col items-start gap-0.5">
+                        <Lencana penanda={t.penanda} />
+                        <span
+                          className={cn('text-xs', p ? p.gaya.split(' ')[1] : 'text-[#6941c6]')}
+                        >
+                          {p
+                            ? `Prediksi: risiko ${p.label.toLowerCase()} · ${p.persen}`
+                            : 'Prediksi belum tersedia'}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <Halaman
+              halaman={halaman}
+              total={total}
+              onGanti={setHalaman}
+              keterangan={`${berisiko.length} gadai berisiko`}
+            />
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** Transaksi Pemilik, hanya baca (Figma P04 "Transaksi" & P06 "Pemantauan"). */
+export function TransaksiPage() {
+  const [param, setParam] = useSearchParams();
+  const tab = param.get('tab') === 'pemantauan' ? 'pemantauan' : 'daftar';
+  const [status, setStatus] = useState('semua');
+  const [jumlah, setJumlah] = useState(null);
+  const [pantau, setPantau] = useState(null);
+  const [galatPantau, setGalatPantau] = useState('');
+  useJudul(
+    'Transaksi',
+    tab === 'pemantauan'
+      ? 'Pemantauan risiko transaksi'
+      : 'Daftar dan status semua transaksi gadai',
+  );
+
+  useEffect(() => {
+    api.get('/pemantauan').then(
+      (r) => setPantau(r.data),
+      (err) => setGalatPantau(err.message),
+    );
+  }, []);
+
+  const jumlahBerisiko = pantau && BERISIKO.reduce((n, p) => n + (pantau.ringkasan[p] ?? 0), 0);
+  const TAB = [
+    ['daftar', 'Daftar transaksi', jumlah],
+    ['pemantauan', 'Pemantauan', jumlahBerisiko],
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1"
+        >
+          {TAB.map(([nilai, label, n]) => (
+            <button
+              key={nilai}
+              type="button"
+              role="tab"
+              aria-selected={tab === nilai}
+              onClick={() => setParam(nilai === 'daftar' ? {} : { tab: nilai })}
+              className={cn(
+                'inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium sm:gap-2 sm:px-4',
+                tab === nilai ? 'bg-secondary text-white' : 'hover:bg-muted',
+              )}
+            >
+              {label}
+              {n != null && (
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-xs font-semibold',
+                    tab === nilai ? 'bg-[#99ff00] text-secondary' : 'bg-muted',
+                  )}
+                >
+                  {n}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        {tab === 'daftar' && (
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Status</span>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="min-h-11 rounded-full border border-border bg-white px-4 text-sm font-medium"
+            >
+              {FILTER_STATUS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {tab === 'daftar' ? (
+        <section className={kartu} aria-label="Daftar transaksi">
+          <DaftarTransaksi key={status} status={status} onTotal={setJumlah} />
+        </section>
+      ) : (
+        <Pemantauan data={pantau} galat={galatPantau} />
+      )}
+    </div>
+  );
+}

@@ -13,6 +13,11 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));
+vi.mock('../src/modules/prediksi/prediksi.service.js', async (asli) => ({
+  ...(await asli()),
+  perbaruiPrediksi: pemicu.perbaruiPrediksi, // FR-19: prediksi diperbarui setelah kejadian
+}));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
@@ -97,6 +102,7 @@ describe('PATCH /transaksi/:kode — nilai & tanggal', () => {
       bunga_per_bulan: 64_000,
       alasan,
     });
+    expect(pemicu.perbaruiPrediksi).toHaveBeenCalledWith(99, { hapusBelumDinilai: true });
   });
 
   it('koreksi tanggal gadai → jam tetap, jatuh tempo +1 bulan dari tanggal baru', async () => {
@@ -107,6 +113,7 @@ describe('PATCH /transaksi/:kode — nilai & tanggal', () => {
       tanggal_gadai: new Date('2026-11-08T03:00:00Z'), // tetap 10.00 WIB
       jatuh_tempo: new Date('2026-12-08T00:00:00Z'),
     });
+    expect(pemicu.perbaruiPrediksi).toHaveBeenCalledWith(99, { hapusBelumDinilai: true });
   });
 
   it('2a: sudah ada pembayaran valid → 409 arahkan batalkan dulu, tidak ada yang disimpan', async () => {
@@ -120,6 +127,7 @@ describe('PATCH /transaksi/:kode — nilai & tanggal', () => {
     });
     expect(db.transaksiGadai.updateMany).not.toHaveBeenCalled();
     expect(db.jejakAudit.create).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it('ada bukti transfer menunggu → 409', async () => {
@@ -214,6 +222,7 @@ describe('PATCH /transaksi/:kode — data barang', () => {
       deskripsi: 'Laptop, charger hilang',
       lokasi_barang: 'Rak B2',
     });
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it('grade B → faktor & pinjaman disarankan dihitung ulang (85%)', async () => {

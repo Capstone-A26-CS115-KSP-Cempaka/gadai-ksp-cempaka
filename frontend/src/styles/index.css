@@ -40,6 +40,43 @@
   --radius-md: var(--radius);
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --font-heading: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+
+  /* Animasi landing page: kartu melayang, pita berjalan, cincin berputar. */
+  --animate-melayang: melayang 6s ease-in-out infinite;
+  --animate-berjalan: berjalan 40s linear infinite;
+  --animate-berputar: berputar 40s linear infinite;
+  --animate-cincin: cincin 30s linear infinite;
+  --animate-naik: naik 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  @keyframes naik {
+    from {
+      transform: translateY(20px);
+      opacity: 0;
+    }
+  }
+  @keyframes melayang {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes berjalan {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes cincin {
+    to {
+      stroke-dashoffset: -64;
+    }
+  }
+  @keyframes berputar {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 }
 
 body {

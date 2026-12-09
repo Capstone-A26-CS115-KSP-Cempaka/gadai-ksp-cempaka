@@ -12,6 +12,7 @@ import { lencanaGadai } from './gadai/status';
 import { gaya } from './notifikasi/gaya';
 import { useNotifikasi } from './notifikasi/useNotifikasi';
 import { STATUS } from './pengajuan/status';
+import { TeksUtuh } from './TeksUtuh';
 import { useJudul } from './useJudul';
 
 /**
@@ -35,8 +36,7 @@ const TANGGAL_PENDEK = new Intl.DateTimeFormat('id-ID', {
 const pendek = (d) => (d ? TANGGAL_PENDEK.format(new Date(d)) : '-');
 
 const AKSI = [
-  // TODO(menunggu PR cek barang): tambahkan { to: '/anggota/ajukan/cek', label: 'Cek barang & estimasi' }
-  // setelah halamannya ada di main (NFR-13).
+  { to: '/anggota/ajukan/cek', label: 'Cek barang & estimasi' },
   { to: '/anggota/gadai', label: 'Lihat Gadai Saya' },
   { to: '/anggota/asisten', label: 'Tanya asisten' },
 ];
@@ -82,7 +82,7 @@ function Langkah({ p }) {
           />
           <span className={cn('mt-1.5 block', i + 1 > isi && 'text-muted-foreground')}>
             {label}
-            {i + 1 <= isi && waktu ? ` · ${pendek(waktu)}` : ''}
+            {i + 1 <= isi && waktu ? `, ${pendek(waktu)}` : ''}
           </span>
         </li>
       ))}
@@ -111,9 +111,11 @@ function PengajuanBerjalan({ p, sekarang }) {
           <Inbox className="size-5 text-violet-600" aria-hidden />
         </span>
         <div className="min-w-0 flex-1 basis-44">
-          <p className="font-semibold wrap-break-word">Pengajuan berjalan · {p.kode}</p>
+          <p className="font-semibold wrap-break-word">
+            Pengajuan berjalan, <span className="whitespace-nowrap">{p.kode}</span>
+          </p>
           <p className="text-xs text-muted-foreground wrap-break-word">
-            {p.nama_barang} · diminta {formatRupiah(p.pinjaman_diminta)}
+            {p.nama_barang}, diminta {formatRupiah(p.pinjaman_diminta)}
           </p>
         </div>
         <span
@@ -149,8 +151,8 @@ function PengajuanBerjalan({ p, sekarang }) {
                 {formatTanggal(p.batas_kedatangan)}
               </span>
               <span className="block text-xs text-muted-foreground">
-                Sebutkan nomor {p.kode} ke petugas
-                {sisaHari !== null ? ` · ${sisaHari ? `${sisaHari} hari lagi` : 'hari ini'}` : ''}
+                Sebutkan nomor <span className="whitespace-nowrap">{p.kode}</span> ke petugas
+                {sisaHari !== null ? `, ${sisaHari ? `${sisaHari} hari lagi` : 'hari ini'}` : ''}
               </span>
             </>
           ) : (
@@ -222,9 +224,13 @@ export function AnggotaBeranda() {
           nilai={terdekat ? pendek(terdekat.jatuh_tempo) : '-'}
           kelasNilai={terdekat && lencanaTerdekat.label !== 'Lancar' ? 'text-warning' : undefined}
           sub={
-            terdekat
-              ? `${terdekat.jatuh_tempo_terlewat ? lencanaTerdekat.label : terdekat.hari_ke_jatuh_tempo ? `${terdekat.hari_ke_jatuh_tempo} hari lagi` : 'hari ini'} · ${terdekat.kode}`
-              : 'tidak ada gadai aktif'
+            terdekat ? (
+              <TeksUtuh>
+                {`${terdekat.jatuh_tempo_terlewat ? lencanaTerdekat.label : terdekat.hari_ke_jatuh_tempo ? `${terdekat.hari_ke_jatuh_tempo} hari lagi` : 'hari ini'}, ${terdekat.kode}`}
+              </TeksUtuh>
+            ) : (
+              'tidak ada gadai aktif'
+            )
           }
         />
         <Kartu
@@ -293,7 +299,9 @@ export function AnggotaBeranda() {
                           <span className="block text-sm font-semibold wrap-break-word">
                             {g.nama_barang}
                           </span>
-                          <span className="block text-xs text-muted-foreground">{g.kode}</span>
+                          <span className="block text-xs whitespace-nowrap text-muted-foreground">
+                            {g.kode}
+                          </span>
                         </span>
                       </span>
                       <span
@@ -359,7 +367,7 @@ export function AnggotaBeranda() {
                           )}
                         </span>
                         <span className="line-clamp-1 text-xs text-muted-foreground">
-                          {n.pesan}
+                          <TeksUtuh>{n.pesan}</TeksUtuh>
                         </span>
                       </span>
                     </button>

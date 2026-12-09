@@ -2,10 +2,11 @@ import crypto from 'node:crypto';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { encryptBuffer } from '../../utils/crypto.js';
-import { biayaTebus, bungaBulanan } from '../../utils/hitung.js';
+import { biayaTebus, bungaBulanan, jatuhTempo } from '../../utils/hitung.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
 import { awalanKode, kodeBerikutnya } from '../../utils/kodeDokumen.js';
 import { ambilBerkasPrivat } from '../berkas/berkas.service.js';
+import { cekDuplikat } from './bukti-bayar.verifikasi.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
 
 /**
@@ -57,7 +58,8 @@ function pastikanAktif(t) {
  * @param {{ jenis: 'bunga'|'tebus', jumlah_bulan?: number, tanggal?: string }} pilihan
  * @param {Date} [sekarang]
  * @returns {{ jenis: string, tanggal: string, pokok: number, bunga: number, nominal: number,
- *   jumlah_bulan: number, bulan_dari: number|null, bulan_sampai: number|null }}
+ *   jumlah_bulan: number, bulan_dari: number|null, bulan_sampai: number|null,
+ *   jatuh_tempo_baru: string|null }} jatuh_tempo_baru = jatuh tempo setelah bunga ini dibayar (BR-03)
  * @throws {AppError} 400 tanggal sebelum tanggal gadai
  */
 export function hitungTagihan(t, { jenis, jumlah_bulan, tanggal }, sekarang = new Date()) {
@@ -89,6 +91,7 @@ export function hitungTagihan(t, { jenis, jumlah_bulan, tanggal }, sekarang = ne
     jumlah_bulan: bulan,
     bulan_dari: bulan ? terbayar + 1 : null,
     bulan_sampai: bulan ? terbayar + bulan : null,
+    jatuh_tempo_baru: jenis === 'bunga' ? iso(jatuhTempo(tanggalGadai, terbayar + bulan)) : null,
   };
 }
 
@@ -109,12 +112,15 @@ export async function tagihanSaya(penggunaId, kode, pilihan) {
  * @param {object} data body yang lolos Joi (buktiBody)
  * @param {{ buffer: Buffer, size: number }} gambar isi sudah dicek controller (JPG/PNG)
  * @returns {Promise<{ kode: string, status: 'menunggu', nominal_tagihan: number }>}
- * @throws {AppError} 400 nominal/rekening/tanggal salah, 404 bukan miliknya,
- *   409 gadai selesai atau masih ada bukti menunggu
+ * @throws {AppError} 400 nominal/rekening/tanggal salah atau bukti sudah pernah dipakai,
+ *   404 bukan miliknya, 409 gadai selesai atau masih ada bukti menunggu
  */
 export async function unggahBukti(penggunaId, kode, data, gambar) {
   const { id } = await gadaiSaya(prisma, penggunaId, kode);
   const isi = encryptBuffer(gambar.buffer);
+  const sha256 = crypto.createHash('sha256').update(gambar.buffer).digest('hex');
+  const tanggal = new Date(`${data.tanggal_transfer}T00:00:00Z`);
+  const noRef = data.no_referensi || null;
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -154,6 +160,16 @@ export async function unggahBukti(penggunaId, kode, data, gambar) {
         );
       }
 
+      // Bukti yang sama (gambar, atau nominal + tanggal + no. referensi) tidak boleh dipakai dua kali.
+      // Kode bukti lain tidak disebut: bisa milik anggota lain.
+      await cekDuplikat(tx, { sha256, nominal: data.nominal_transfer, tanggal, noRef }).catch(
+        (err) => {
+          throw err.status === 409
+            ? salah('gambar', 'Bukti transfer ini sudah pernah dikirim. Unggah bukti yang lain.')
+            : err;
+        },
+      );
+
       const berkas = await tx.berkas.create({
         data: {
           entitas: 'bukti_transfer',
@@ -162,7 +178,7 @@ export async function unggahBukti(penggunaId, kode, data, gambar) {
           mime: jenisBerkas(gambar.buffer),
           ukuran: gambar.size,
           isi,
-          sha256: crypto.createHash('sha256').update(gambar.buffer).digest('hex'),
+          sha256,
         },
         select: { id: true },
       });
@@ -186,8 +202,10 @@ export async function unggahBukti(penggunaId, kode, data, gambar) {
           bulan_sampai: bunga ? tagihan.bulan_sampai : null,
           nominal_tagihan_snap: BigInt(tagihan.nominal),
           nominal_transfer: BigInt(data.nominal_transfer),
-          tanggal_transfer: new Date(`${data.tanggal_transfer}T00:00:00Z`),
+          tanggal_transfer: tanggal,
           catatan: data.catatan || null,
+          nama_pengirim: data.nama_pengirim || null,
+          no_referensi: noRef,
           status: 'menunggu',
         },
         select: { id: true, kode: true },
@@ -226,6 +244,9 @@ export async function daftarBuktiSaya(penggunaId, kodeGadai) {
       nominal_transfer: true,
       tanggal_transfer: true,
       catatan: true,
+      nama_pengirim: true,
+      no_referensi: true,
+      sumber: true,
       status: true,
       alasan_tolak: true,
       diverifikasi_pada: true,
@@ -233,19 +254,23 @@ export async function daftarBuktiSaya(penggunaId, kodeGadai) {
       transaksi: { select: { kode: true, nama_barang_snap: true } },
       rekening_tujuan: { select: { nama_bank: true, nomor_rekening: true } },
       pembayaran_bunga: { select: { kode_kuitansi: true, status: true } },
+      penebusan: { select: { kode_kuitansi: true, status: true } },
     },
   });
-  return baris.map(({ transaksi, rekening_tujuan, pembayaran_bunga, ...b }) => ({
-    ...b,
-    nominal_transfer: Number(b.nominal_transfer),
-    tanggal_transfer: iso(b.tanggal_transfer),
-    kode_gadai: transaksi.kode,
-    nama_barang: transaksi.nama_barang_snap,
-    rekening: `${rekening_tujuan.nama_bank} · ${rekening_tujuan.nomor_rekening}`,
-    kode_kuitansi: pembayaran_bunga?.kode_kuitansi ?? null,
-    // Bukti diterima tetapi pembayarannya kemudian dibatalkan pengurus (FR-16).
-    pembayaran_dibatalkan: pembayaran_bunga?.status === 'batal',
-  }));
+  return baris.map(({ transaksi, rekening_tujuan, pembayaran_bunga, penebusan, ...b }) => {
+    const hasil = pembayaran_bunga ?? penebusan; // bukti bunga punya pembayaran, bukti tebus punya penebusan
+    return {
+      ...b,
+      nominal_transfer: Number(b.nominal_transfer),
+      tanggal_transfer: iso(b.tanggal_transfer),
+      kode_gadai: transaksi.kode,
+      nama_barang: transaksi.nama_barang_snap,
+      rekening: `${rekening_tujuan.nama_bank} · ${rekening_tujuan.nomor_rekening}`,
+      kode_kuitansi: hasil?.kode_kuitansi ?? null,
+      // Bukti diterima tetapi pembayaran/penebusannya kemudian dibatalkan pengurus (FR-16).
+      pembayaran_dibatalkan: hasil?.status === 'batal',
+    };
+  });
 }
 
 /**

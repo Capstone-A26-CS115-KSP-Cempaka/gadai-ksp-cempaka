@@ -1,6 +1,6 @@
 import { KartuAnalitik } from '../KartuAnalitik';
 import { catatan } from '../catatan';
-import { angka, rentangBulan } from '../format';
+import { angka } from '../format';
 import { BatangV } from './Batang';
 import { WARNA } from './gaya';
 
@@ -9,9 +9,7 @@ export function KartuTransaksiHarian({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Rata-rata Transaksi per Hari Loket Buka"
-      keterangan={(d) =>
-        `${angka(d.hari_buka)} hari buka, ${rentangBulan(d.periode.dari, d.periode.sampai)}`
-      }
+      keterangan={(d) => `${angka(d.hari_buka)} hari buka`}
       saran={catatan.transaksiHarian}
       hasil={hasil}
       className={className}
@@ -21,12 +19,12 @@ export function KartuTransaksiHarian({ hasil, className }) {
         const sorot = d.tersibuk !== d.tersepi;
         const warna = (b) =>
           !sorot
-            ? WARNA.abu
+            ? WARNA.hijauMuda
             : b.hari === d.tersibuk
               ? WARNA.baik
               : b.hari === d.tersepi
                 ? WARNA.jelek
-                : WARNA.abu;
+                : WARNA.hijauMuda;
         const data = d.per_hari.map((h) => ({
           nama: h.hari.slice(0, 3),
           judulTooltip: h.hari,
@@ -37,18 +35,17 @@ export function KartuTransaksiHarian({ hasil, className }) {
           tebus: h.tebus,
           hari_buka: h.hari_buka,
         }));
-        data.forEach((b) => (b.redup = warna(b) === WARNA.abu));
         return (
           <BatangV
             data={data}
-            lebarBatang={32}
+            lebarBatang={24}
             seri={[
               {
                 kunci: 'nilai',
                 judul: 'Rata-rata',
                 format: (v) => `${angka(v, 2)}/hari`,
                 warna,
-                label: (b) => !b.redup && angka(b.nilai, 1),
+                label: (b) => angka(b.nilai, 1),
               },
             ]}
             detail={(b) =>

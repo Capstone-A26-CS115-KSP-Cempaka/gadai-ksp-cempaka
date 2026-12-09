@@ -82,6 +82,7 @@ describe('GET /pemantauan', () => {
       menunggak: 1,
       mendekati_jatuh_tempo: 1,
       total_aktif: 5,
+      risiko: { tinggi: 0, sedang: 0, rendah: 0, belum_ada: 5 },
     });
     expect(res.body.data.map((t) => [t.kode, t.penanda, t.bulan_tertunggak, t.sisa_hari])).toEqual([
       ['GD-E-LELANG', 'siap_lelang', 4, -91],
@@ -121,7 +122,7 @@ describe('GET /pemantauan', () => {
     expect(res.body.ringkasan.total_aktif).toBe(5);
   });
 
-  it('cari: kode, barang, atau nama anggota', async () => {
+  it('cari: kode, barang, nama anggota, atau no. HP', async () => {
     await ambil('?cari=%20budi%20');
     expect(db.transaksiGadai.findMany.mock.calls[0][0].where).toEqual({
       status: 'gadai_aktif',
@@ -130,6 +131,7 @@ describe('GET /pemantauan', () => {
         { nama_barang_snap: { contains: 'budi' } },
         { anggota: { nama_sesuai_ktp: { contains: 'budi' } } },
         { anggota: { kode_anggota: { contains: 'budi' } } },
+        { anggota: { nomor_telepon: { contains: 'budi' } } },
       ],
     });
   });
@@ -139,6 +141,51 @@ describe('GET /pemantauan', () => {
     expect(db.transaksiGadai.findMany.mock.calls[0][0].where.OR[0]).toEqual({
       kode: { contains: '50[%][_]a' },
     });
+  });
+
+  it('FR-19: prediksi terbaru tampil, ringkasan per risiko, saring risiko', async () => {
+    const prediksi = (label, p, jt) => [
+      {
+        label_risiko: label,
+        probabilitas_menunggak: { toString: () => String(p), valueOf: () => p }, // Prisma Decimal
+        alasan: '1 bulan bunga belum dibayar · telat 42% dari jatuh tempo sebelumnya',
+        jatuh_tempo_target: new Date(`${jt}T00:00:00Z`),
+        dibuat_pada: new Date('2027-03-10T17:30:05Z'),
+      },
+    ];
+    db.transaksiGadai.findMany.mockResolvedValue([
+      gadai('GD-A-NORMAL', '2027-04-10', 4, {
+        prediksi_tunggakan: prediksi('rendah', 0.041, '2027-04-10'),
+      }),
+      gadai('GD-C-TUNGGAK', '2027-02-10', 2, {
+        prediksi_tunggakan: prediksi('tinggi', 0.734, '2027-03-10'),
+      }),
+      gadai('GD-E-LELANG', '2026-12-10', 0, { prediksi_tunggakan: [] }),
+    ]);
+    const res = await ambil();
+    expect(res.body.ringkasan.risiko).toEqual({ tinggi: 1, sedang: 0, rendah: 1, belum_ada: 1 });
+    const per = Object.fromEntries(res.body.data.map((t) => [t.kode, t.prediksi]));
+    expect(per['GD-C-TUNGGAK']).toEqual({
+      label_risiko: 'tinggi',
+      probabilitas_menunggak: 0.734,
+      alasan: '1 bulan bunga belum dibayar · telat 42% dari jatuh tempo sebelumnya',
+      jatuh_tempo_target: '2027-03-10',
+      diperbarui_pada: '2027-03-10T17:30:05.000Z',
+    });
+    expect(per['GD-E-LELANG']).toBeNull();
+    // hanya prediksi yang jatuh tempo targetnya belum lewat (11 Mar WIB), periode terbaru
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].select.prediksi_tunggakan).toMatchObject({
+      where: { jatuh_tempo_target: { gte: new Date('2027-03-11T00:00:00Z') } },
+      orderBy: { periode: 'desc' },
+      take: 1,
+    });
+
+    const tinggi = await ambil('?risiko=tinggi');
+    expect(tinggi.body.data.map((t) => t.kode)).toEqual(['GD-C-TUNGGAK']);
+    expect(tinggi.body.ringkasan.total_aktif).toBe(3);
+    const belum = await ambil('?risiko=belum_ada');
+    expect(belum.body.data.map((t) => t.kode)).toEqual(['GD-E-LELANG']);
+    expect((await ambil('?risiko=parah')).status).toBe(400);
   });
 
   it('penanda tidak dikenal → 400; pemilik boleh; anggota → 403; tanpa token → 401', async () => {

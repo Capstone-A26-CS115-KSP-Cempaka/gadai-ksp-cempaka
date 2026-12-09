@@ -45,18 +45,6 @@ describe('GET /anggota', () => {
     expect(arg.where).toEqual({ status_akun: 'menunggu' });
     expect(arg.select.nik_hmac).toBeUndefined();
   });
-  it('cari kode anggota (gadai langsung): tanpa saring status, kode dikapitalkan', async () => {
-    db.findMany.mockResolvedValue([]);
-    await request(app).get('/api/v1/anggota?kode=ag-0191').set('Authorization', token('pengurus'));
-    const arg = db.findMany.mock.calls[0][0];
-    expect(arg.where).toEqual({ kode_anggota: 'AG-0191' });
-    expect(arg.select).toMatchObject({
-      kode_anggota: true,
-      nama_sesuai_ktp: true,
-      status_akun: true,
-    });
-    expect(arg.select.nik_hmac).toBeUndefined();
-  });
   it('detail tidak ada → 404', async () => {
     db.findUnique.mockResolvedValue(null);
     const res = await request(app)
@@ -119,4 +107,100 @@ describe('kodeAnggotaBerikutnya', () => {
     expect(kodeAnggotaBerikutnya('AG-2611-0041', new Date('2026-11-30T17:30:00Z'))).toBe(
       'AG-2612-0001',
     ));
+});
+
+describe('GET /anggota (kolom gadai aktif)', () => {
+  it('jumlah gadai aktif dari _count, _count tidak ikut terkirim', async () => {
+    db.findMany.mockResolvedValue([{ id: 1, nama_sesuai_ktp: 'Budi', _count: { transaksi: 2 } }]);
+    const res = await request(app)
+      .get('/api/v1/anggota?status_akun=aktif')
+      .set('Authorization', token('pengurus'));
+    expect(res.body.data).toEqual([{ id: 1, nama_sesuai_ktp: 'Budi', gadai_aktif: 2 }]);
+    expect(db.findMany.mock.calls[0][0].select._count).toEqual({
+      select: { transaksi: { where: { status: 'gadai_aktif' } } },
+    });
+  });
+});
+
+describe('GET /anggota/:id/profil', () => {
+  const profil = (peran = 'pengurus') =>
+    request(app).get('/api/v1/anggota/1/profil').set('Authorization', token(peran));
+  const gadai = (kode, status, pinjaman, bayar = []) => ({
+    kode,
+    nama_barang_snap: 'Laptop Asus',
+    pinjaman_disetujui: BigInt(pinjaman),
+    tanggal_gadai: new Date('2026-10-01T03:00:00Z'),
+    jatuh_tempo: new Date('2026-11-01T00:00:00Z'),
+    tanggal_tebus: null,
+    tanggal_lelang: null,
+    status,
+    pembayaran_bunga: bayar,
+  });
+
+  it('statistik, riwayat, dan akun; NIK hanya tersamar', async () => {
+    db.findUnique.mockResolvedValue({
+      id: 1,
+      kode_anggota: 'AG-0001',
+      nama_sesuai_ktp: 'Budi',
+      nik_tersamar: '3201********0001',
+      status_akun: 'aktif',
+      pengguna: { username: 'budi.santoso' },
+      verifikator: { username: 'pengurus01' },
+      transaksi: [
+        gadai('GD-2610-0002', 'gadai_aktif', 3_500_000, [
+          {
+            kode_kuitansi: 'KW-1',
+            tanggal_bayar: new Date('2026-11-01T03:00:00Z'),
+            bulan_dari: 1,
+            bulan_sampai: 1,
+            nominal: 70_000n,
+            metode: 'tunai',
+            status: 'valid',
+          },
+        ]),
+        gadai('GD-2603-0001', 'ditebus', 2_000_000),
+      ],
+      pengajuan: [
+        {
+          kode: 'PG-2610-0001',
+          nama_barang_snap: 'Laptop Asus',
+          pinjaman_diminta: 3_500_000n,
+          status: 'selesai',
+          diajukan_pada: new Date('2026-09-30T03:00:00Z'),
+        },
+      ],
+    });
+    const res = await profil();
+    expect(res.status).toBe(200);
+    const d = res.body.data;
+    expect(d.statistik).toEqual({
+      gadai_aktif: 1,
+      total_gadai: 2,
+      ditebus: 1,
+      pokok_aktif: 3_500_000,
+    });
+    expect(d.username).toBe('budi.santoso');
+    expect(d.diverifikasi_oleh_nama).toBe('pengurus01');
+    expect(d.gadai[0]).toMatchObject({
+      kode: 'GD-2610-0002',
+      pinjaman: 3_500_000,
+      jatuh_tempo: '2026-11-01',
+    });
+    expect(d.pembayaran).toEqual([
+      expect.objectContaining({
+        kode_kuitansi: 'KW-1',
+        kode_gadai: 'GD-2610-0002',
+        nominal: 70_000,
+      }),
+    ]);
+    expect(d.pengajuan[0]).toMatchObject({ kode: 'PG-2610-0001', pinjaman_diminta: 3_500_000 });
+    expect(d).not.toHaveProperty('nik_hmac');
+    expect(db.findUnique.mock.calls[0][0].select).not.toHaveProperty('nik_hmac');
+  });
+
+  it('tidak ada → 404, anggota → 403', async () => {
+    db.findUnique.mockResolvedValue(null);
+    expect((await profil()).status).toBe(404);
+    expect((await profil('anggota')).status).toBe(403);
+  });
 });

@@ -11,6 +11,11 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));
+vi.mock('../src/modules/prediksi/prediksi.service.js', async (asli) => ({
+  ...(await asli()),
+  perbaruiPrediksi: pemicu.perbaruiPrediksi, // FR-19: prediksi diperbarui setelah kejadian
+}));
 // Kedaluwarsa otomatis dites terpisah di pengajuan-kedaluwarsa.test.js.
 vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', () => ({
   tandaiKedaluwarsa: vi.fn(),
@@ -90,6 +95,7 @@ describe('POST /pengajuan/:kode/peninjauan — simpan', () => {
     expect(data).toMatchObject({ pengajuan_id: 5, lokasi_barang: 'Rak A-03', dibuat_oleh: 7 });
     expect(data.jatuh_tempo.toISOString()).toBe('2026-12-10T00:00:00.000Z');
     expect(db.jejakAudit.create).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).toHaveBeenCalledWith(99);
   });
 
   it('tanggal gadai mengikuti WIB: 31 Jan 23.30 WIB → jatuh tempo 28 Feb', async () => {
@@ -113,7 +119,7 @@ describe('POST /pengajuan/:kode/peninjauan — simpan', () => {
   });
 
   // Pengajuan online: diminta ≤ maks (CHECK pengajuan) dan disetujui ≤ diminta (CHECK transaksi),
-  // jadi di atas maks tidak mungkin di sini; jalur BR-08 dites di gadai-langsung.test.js.
+  // jadi di atas maks tidak mungkin di sini; jalur BR-08 dites di koreksi-transaksi.test.js.
   it('melebihi pinjaman yang diminta → 400, walau dengan konfirmasi', async () => {
     for (const ubah of [
       { pinjaman_disetujui: 3_600_000 },
@@ -146,6 +152,7 @@ describe('POST /pengajuan/:kode/peninjauan — simpan', () => {
     db.pengajuanGadai.updateMany.mockResolvedValue({ count: 0 });
     expect((await simpan()).status).toBe(409);
     expect(db.transaksiGadai.create).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it('kode tidak ada → 404; anggota → 403', async () => {
@@ -164,6 +171,7 @@ describe('POST /pengajuan/:kode/peninjauan — tolak', () => {
       status: 'ditolak',
       tahap_tolak: 'peninjauan',
     });
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
   });
 
   it('tolak tanpa alasan → 400', async () => {

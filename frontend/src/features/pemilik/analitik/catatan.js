@@ -1,4 +1,4 @@
-import { angka, bulanPendek, juta, persen, waktuBatas } from './format.js';
+import { angka, bulanPendek, juta, nominal, persen, waktuBatas } from './format.js';
 
 /**
  * Kalimat saran di bawah tiap grafik, dihitung dari data API.
@@ -36,6 +36,13 @@ export const catatan = {
     // Hanya bulan berjalan (belum lengkap): ringkasan dari API null.
     if (!d.tertinggi)
       return `Bulan berjalan baru ${juta(d.total, 1)} s.d. ${waktuBatas(d.periode)}; belum ada bulan lengkap untuk dibandingkan`;
+    // Satu bulan lengkap: rata-rata tidak berarti, jadi sebutkan sumber terbesarnya.
+    if (d.per_bulan?.length === 1) {
+      const p = d.porsi_bayar_bunga_persen;
+      return p >= 50
+        ? `Sebagian besar dari bayar bunga (${persen(p)})`
+        : `Sebagian besar dari bunga saat tebus (${persen(100 - p)})`;
+    }
     const rata = `Rata-rata ${juta(d.rata_rata, 1)}/bulan`;
     if (d.tertinggi.bulan === d.terendah.bulan) return rata;
     return `${rata}. Tertinggi ${bulanPendek(d.tertinggi.bulan)} (${juta(d.tertinggi.total, 1)}), terendah ${bulanPendek(d.terendah.bulan)} (${juta(d.terendah.total, 1)})`;
@@ -50,7 +57,7 @@ export const catatan = {
   jenisBarang(d) {
     const top = d.per_jenis[0];
     if (!top) return 'Belum ada gadai aktif';
-    return `Prioritaskan ruang gudang ${top.jenis_barang.toLowerCase()}, pinjamannya ${juta(top.pinjaman)}`;
+    return `Prioritaskan ruang gudang ${top.jenis_barang.toLowerCase()}, pinjamannya ${nominal(top.pinjaman)}`;
   },
 
   /** @param {'jenis'|'pinjaman'} tampilan */
@@ -90,10 +97,12 @@ export const catatan = {
     if (!d.kecamatan.length)
       return `Belum ada kecamatan dengan minimal ${d.minimal_anggota} anggota`;
     if (!urut.length || !urut[0].persen_dilelang) return 'Belum ada gadai yang berakhir lelang';
-    const nama = urut
-      .slice(0, 2)
-      .map((k) => k.kecamatan)
-      .join(' dan ');
-    return `Periksa taksiran di ${nama} (lelang tertinggi)`;
+    // Lebih dari dua di atas rata-rata: sebut dua tertinggi, sisanya cukup jumlahnya.
+    const rata = d.rata_dilelang_persen;
+    const diAtas = rata == null ? 0 : urut.filter((k) => k.persen_dilelang > rata).length;
+    const [a, b] = urut.map((k) => k.kecamatan);
+    if (diAtas > 2)
+      return `Periksa taksiran di ${a}, ${b}, dan ${diAtas - 2} kecamatan lain di atas rata-rata`;
+    return `Periksa taksiran di ${b ? `${a} dan ${b}` : a} (lelang tertinggi)`;
   },
 };

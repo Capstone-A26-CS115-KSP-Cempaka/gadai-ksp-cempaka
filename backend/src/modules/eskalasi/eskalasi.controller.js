@@ -1,6 +1,11 @@
-import { daftarEskalasi, tandaiDitindaklanjuti } from './eskalasi.service.js';
+import {
+  balasEskalasi,
+  daftarEskalasi,
+  detailEskalasi,
+  tandaiSelesai,
+} from './eskalasi.service.js';
 
-/** Controller eskalasi keluhan (FR-29). Modul: eskalasi · Penanggung jawab: Hafizh */
+/** Controller Pesan Anggota (FR-29). Modul: eskalasi · Penanggung jawab: Hafizh (sesi obrolan: Daniel) */
 const jalankan = (fn) => async (req, res, next) => {
   try {
     res.json({ data: await fn(req) });
@@ -10,6 +15,8 @@ const jalankan = (fn) => async (req, res, next) => {
 };
 
 export const getDaftar = jalankan((req) => daftarEskalasi(req.validated.query));
-export const patchStatus = jalankan((req) =>
-  tandaiDitindaklanjuti(req.user.id, req.validated.params.id),
+export const getDetail = jalankan((req) => detailEskalasi(req.validated.params.id));
+export const postPesan = jalankan((req) =>
+  balasEskalasi(req.user.id, req.validated.params.id, req.body.isi),
 );
+export const patchStatus = jalankan((req) => tandaiSelesai(req.user.id, req.validated.params.id));

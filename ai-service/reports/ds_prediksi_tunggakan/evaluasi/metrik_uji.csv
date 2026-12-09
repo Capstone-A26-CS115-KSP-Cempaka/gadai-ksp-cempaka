@@ -1,0 +1,3 @@
+model,pr_auc,roc_auc,brier,capture_20,recall_tinggi,presisi_tinggi,f1_tinggi,porsi_tinggi,porsi_rendah,menunggak_di_rendah
+Aturan B: + rasio telat,0.6785,0.8631,,0.6912,0.7736,0.574,0.659,0.2885,0.5919,0.0565
+LightGBM v1,0.7531,0.8724,0.0903,0.6921,0.7728,0.5924,0.6707,0.2792,0.5546,0.0566

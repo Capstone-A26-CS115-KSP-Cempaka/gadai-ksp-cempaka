@@ -26,10 +26,12 @@ const tanggalLalu = (label) =>
       'any.invalid': `${label} tidak boleh melewati hari ini.`,
     });
 
-const metode = Joi.string()
-  .valid('tunai', 'transfer')
-  .default('tunai')
-  .messages({ '*': 'Metode tunai atau transfer.' });
+const rupiah = (pesan) =>
+  Joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER).messages({ '*': pesan });
+// Nominal yang dilihat pengurus; server menghitung ulang dan menolak bila berbeda.
+const nominal = rupiah('Nominal tagihan wajib dikirim (bilangan bulat rupiah).').required();
+// Tunai: uang yang diterima dari anggota; kembalian dihitung server. Kurang dari tagihan → 400.
+const uangDiterima = rupiah('Uang diterima harus bilangan bulat rupiah.');
 
 /** POST /transaksi/:kode/pembayaran (FR-13). */
 export const pembayaranBody = Joi.object({
@@ -40,7 +42,8 @@ export const pembayaranBody = Joi.object({
     .required()
     .messages({ '*': `Jumlah bulan dibayar 1–${JUMLAH_BULAN_MAKS}.` }),
   tanggal_bayar: tanggalLalu('Tanggal bayar'),
-  metode,
+  nominal,
+  uang_diterima: uangDiterima,
   // shortcut: kolom catatan belum ada di PembayaranBunga; diterima tapi belum disimpan sampai skema ditambah.
   catatan: Joi.string()
     .trim()
@@ -50,10 +53,28 @@ export const pembayaranBody = Joi.object({
 });
 
 /** GET /transaksi/:kode/tagihan (rincian tebus sebelum konfirmasi, BR-05). */
-export const tagihanQuery = Joi.object({ tanggal: tanggalLalu('Tanggal') });
+export const tagihanQuery = Joi.object({
+  tanggal: tanggalLalu('Tanggal'),
+  // Pratinjau bayar bunga di panel pengurus: berapa bulan yang akan dibayar.
+  jumlah_bulan: Joi.number()
+    .integer()
+    .min(1)
+    .max(JUMLAH_BULAN_MAKS)
+    .default(1)
+    .messages({ '*': `Jumlah bulan 1–${JUMLAH_BULAN_MAKS}.` }),
+});
 
 /** POST /transaksi/:kode/tebus (FR-15). */
-export const tebusBody = Joi.object({ tanggal_tebus: tanggalLalu('Tanggal tebus'), metode });
+const centang = Joi.boolean().valid(true).required();
+export const tebusBody = Joi.object({
+  tanggal_tebus: tanggalLalu('Tanggal tebus'),
+  nominal,
+  uang_diterima: uangDiterima,
+  // Checklist serah terima (P7): ketiganya wajib dicentang sebelum barang diserahkan.
+  serah_terima: Joi.object({ identitas: centang, barang: centang, kondisi: centang })
+    .required()
+    .messages({ '*': 'Lengkapi checklist serah terima: identitas, barang dari gudang, kondisi.' }),
+});
 
 /** POST /transaksi/:kode/lelang (FR-21). */
 export const lelangBody = Joi.object({

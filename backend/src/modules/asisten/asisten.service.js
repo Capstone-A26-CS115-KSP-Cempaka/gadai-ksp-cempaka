@@ -2,7 +2,7 @@ import { prisma } from '../../lib/prisma.js';
 import { callAiService } from '../../lib/aiClient.js';
 import { AppError } from '../../utils/AppError.js';
 import { samarkanNomorIdentitas } from '../../utils/samarkan.js';
-import { buatEskalasi } from '../eskalasi/eskalasi.service.js';
+import { bukaSesi, pesanAnggota, sesiAnggota } from '../eskalasi/eskalasi.service.js';
 import { tandaiKedaluwarsa } from '../pengajuan/pengajuan.kedaluwarsa.js';
 import { daftarGadaiSaya } from '../transaksi/transaksi.anggota.js';
 
@@ -24,6 +24,9 @@ const INTENT = [
   'keluhan',
   'di_luar_konteks',
 ];
+
+/** Ditambahkan ke pertanyaan yang disimpan bila anggota melampirkan foto (fotonya tidak disimpan). */
+export const TANDA_FOTO = '[foto terlampir]';
 
 export const JAWABAN_SIBUK =
   'Asisten sedang sibuk. Coba lagi sebentar, atau tanyakan langsung ke pengurus di kantor.';
@@ -79,14 +82,37 @@ export async function konteksTransaksi(penggunaId, anggotaId) {
 }
 
 /**
+ * Isi multipart untuk /chat/image ai-service: foto pertama `file`, berikutnya `file_2`, dst.
+ * @param {string} userId
+ * @param {string} pesan
+ * @param {{ buffer: Buffer, mime: string }[]} foto
+ */
+function formFoto(userId, pesan, foto) {
+  const fd = new FormData();
+  fd.append('user_id', userId);
+  fd.append('message', pesan);
+  foto.forEach((f, i) => {
+    const ext = f.mime === 'image/png' ? 'png' : 'jpg';
+    fd.append(
+      i ? `file_${i + 1}` : 'file',
+      new Blob([f.buffer], { type: f.mime }),
+      `foto-${i + 1}.${ext}`,
+    );
+  });
+  return fd;
+}
+
+/**
  * Satu pertanyaan anggota. Bila ai-service mati, lambat (> batas waktu), atau balasannya rusak,
  * anggota mendapat jawaban sibuk dan tidak ada yang disimpan.
  * @param {number} penggunaId
  * @param {{ sesi_id: string, pesan: string }} body
+ * @param {{ buffer: Buffer, mime: string }[]} [foto] lampiran (maks 2) yang sudah dicek JPG/PNG.
+ *   Hanya diteruskan ke ai-service; yang disimpan cuma tanda bahwa ada foto.
  * @returns {Promise<{ percakapan_id: number|null, jawaban: string, intent: string|null,
  *   sumber: string[], fallback: boolean }>}
  */
-export async function tanyaAsisten(penggunaId, { sesi_id, pesan }) {
+export async function tanyaAsisten(penggunaId, { sesi_id, pesan }, foto = []) {
   const anggota = await prisma.anggota.findUnique({
     where: { pengguna_id: penggunaId },
     select: { id: true },
@@ -99,13 +125,16 @@ export async function tanyaAsisten(penggunaId, { sesi_id, pesan }) {
     console.error('Konteks transaksi asisten gagal dibaca:', err.message);
     return null;
   });
+  // Riwayat di ai-service disimpan per user_id: satu sesi obrolan satu anggota, tidak pernah dibagi.
+  const userId = `ag${anggota.id}-${sesi_id}`;
   const mulai = Date.now();
-  const ai = await callAiService('/api/v1/assistant/chat', {
-    message: pertanyaan,
-    // Riwayat di ai-service disimpan per user_id: satu sesi obrolan satu anggota, tidak pernah dibagi.
-    user_id: `ag${anggota.id}-${sesi_id}`,
-    transaction_context: konteks,
-  });
+  const ai = foto.length
+    ? await callAiService('/api/v1/assistant/chat/image', formFoto(userId, pertanyaan, foto))
+    : await callAiService('/api/v1/assistant/chat', {
+        message: pertanyaan,
+        user_id: userId,
+        transaction_context: konteks,
+      });
   const latensi = Date.now() - mulai;
 
   if (typeof ai?.reply !== 'string' || !ai.reply.trim()) {
@@ -124,7 +153,7 @@ export async function tanyaAsisten(penggunaId, { sesi_id, pesan }) {
     data: {
       sesi_id,
       anggota_id: anggota.id,
-      pertanyaan,
+      pertanyaan: foto.length ? `${pertanyaan}\n${TANDA_FOTO}` : pertanyaan,
       jawaban,
       intent,
       // shortcut: ai-service belum mengirim tingkat keyakinan, jadi 0; isi bila kontraknya menambah.
@@ -139,18 +168,46 @@ export async function tanyaAsisten(penggunaId, { sesi_id, pesan }) {
   return { percakapan_id: simpan.id, jawaban, intent, sumber: [], fallback: false };
 }
 
-/**
- * Anggota menekan "Teruskan ke Pengurus" pada jawaban keluhan (keputusan review #47: eskalasi
- * hanya dengan persetujuan anggota). Aman ditekan ulang.
- * @param {number} penggunaId
- * @param {number} percakapanId
- * @throws {AppError} 404 bila percakapan bukan miliknya atau bukan keluhan
- */
-export async function teruskanKeluhan(penggunaId, percakapanId) {
-  const percakapan = await prisma.percakapanAsisten.findFirst({
-    where: { id: percakapanId, intent: 'keluhan', anggota: { pengguna_id: penggunaId } },
-    select: { id: true, pertanyaan: true },
+/** Anggota milik akun yang masuk. @throws {AppError} 403 bila akun bukan anggota */
+async function anggotaSaya(penggunaId) {
+  const anggota = await prisma.anggota.findUnique({
+    where: { pengguna_id: penggunaId },
+    select: { id: true, pengguna_id: true },
   });
-  if (!percakapan) throw AppError.notFound('Keluhan tidak ditemukan.');
-  return prisma.$transaction((tx) => buatEskalasi(tx, percakapan.id, percakapan.pertanyaan));
+  if (!anggota) throw AppError.forbidden();
+  return anggota;
+}
+
+/**
+ * Anggota menekan "Chat dengan Pengurus" (keputusan review #47: hanya atas persetujuan anggota).
+ * Dari jawaban asisten: pertanyaannya menjadi pesan pertama. Tanpa jawaban (asisten sibuk atau tombol
+ * umum): anggota menulis pesannya sendiri. Sesi yang masih terbuka mendapat pesan tambahan.
+ * @param {number} penggunaId
+ * @param {{ percakapan_id?: number, pesan?: string }} body
+ * @throws {AppError} 404 percakapan bukan miliknya, 409 di luar jam kerja
+ */
+export async function teruskanKePengurus(penggunaId, { percakapan_id, pesan }) {
+  const anggota = await anggotaSaya(penggunaId);
+  let percakapan = null;
+  if (percakapan_id) {
+    percakapan = await prisma.percakapanAsisten.findFirst({
+      where: { id: percakapan_id, anggota_id: anggota.id },
+      select: { id: true, pertanyaan: true },
+    });
+    if (!percakapan) throw AppError.notFound('Percakapan tidak ditemukan.');
+  }
+  return bukaSesi(anggota, {
+    percakapanId: percakapan?.id ?? null,
+    isi: pesan ?? percakapan.pertanyaan,
+  });
+}
+
+/** Sesi Pesan Anggota terakhir milik anggota (dipantau halaman asisten). */
+export async function sesiPengurusSaya(penggunaId) {
+  return sesiAnggota((await anggotaSaya(penggunaId)).id);
+}
+
+/** Pesan lanjutan anggota ke pengurus pada sesi terbuka. @throws {AppError} 409 sesi tertutup */
+export async function kirimPesanPengurus(penggunaId, isi) {
+  return pesanAnggota(await anggotaSaya(penggunaId), isi);
 }

@@ -53,6 +53,17 @@ export const buktiBody = Joi.object({
     .allow('')
     .max(200)
     .messages({ '*': 'Catatan maksimal 200 karakter.' }),
+  // Opsional, membantu pengurus mencocokkan dengan mutasi rekening.
+  nama_pengirim: Joi.string()
+    .trim()
+    .allow('')
+    .max(100)
+    .messages({ '*': 'Nama pengirim maksimal 100 karakter.' }),
+  no_referensi: Joi.string()
+    .trim()
+    .allow('')
+    .max(40)
+    .messages({ '*': 'No. referensi maksimal 40 karakter.' }),
 });
 
 /** GET /bukti-bayar?transaksi=GD-… */

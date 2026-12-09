@@ -1,16 +1,29 @@
-/** Tes verifikasi bukti transfer (FR-48, BR-23, BR-25). Prisma tiruan. */
+/** Tes verifikasi bukti transfer (FR-48, BR-23, BR-25): konfirmasi mutasi, bukti duplikat, audit. Prisma tiruan. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
-  buktiPembayaran: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
+  buktiPembayaran: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    updateMany: vi.fn(),
+  },
+  penebusan: { findFirst: vi.fn(), create: vi.fn() },
+  jejakAudit: { create: vi.fn() },
   transaksiGadai: { updateMany: vi.fn() },
   pembayaranBunga: { aggregate: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
   notifikasi: { create: vi.fn() },
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(), // sp_getapplock nomor kuitansi
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
+const pemicu = vi.hoisted(() => ({ perbaruiPrediksi: vi.fn() }));
+vi.mock('../src/modules/prediksi/prediksi.service.js', async (asli) => ({
+  ...(await asli()),
+  perbaruiPrediksi: pemicu.perbaruiPrediksi, // FR-19: prediksi diperbarui setelah kejadian
+}));
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
@@ -45,6 +58,9 @@ const bukti = (ubah = {}) => ({
   tanggal_transfer: new Date('2026-12-08T00:00:00Z'),
   catatan: null,
   berkas_id: 12,
+  berkas: { sha256: 'a'.repeat(64) },
+  nama_pengirim: 'BUDI CONTOH',
+  no_referensi: '2611030941',
   dibuat_pada: new Date('2026-12-08T05:00:00Z'),
   rekening_tujuan: {
     nama_bank: 'Bank Contoh',
@@ -54,8 +70,17 @@ const bukti = (ubah = {}) => ({
   transaksi: transaksi(),
   ...ubah,
 });
+// Terima selalu disertai konfirmasi mutasi (wajib) kecuali tes yang sengaja menghilangkannya.
+const MUTASI = { mutasi_dikonfirmasi: true, jam_mutasi: '09:41' };
 const verifikasi = (body, peran = 'pengurus', id = 5) =>
-  request(app).patch(`/api/v1/bukti-bayar/${id}`).set('Authorization', token(peran)).send(body);
+  request(app)
+    .patch(`/api/v1/bukti-bayar/${id}`)
+    .set('Authorization', token(peran))
+    .send(
+      body.aksi === 'terima' && !('mutasi_dikonfirmasi' in body) && !body.alasan
+        ? { ...body, ...MUTASI }
+        : body,
+    );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -67,7 +92,11 @@ beforeEach(() => {
   db.transaksiGadai.updateMany.mockResolvedValue({ count: 1 });
   db.pembayaranBunga.aggregate.mockResolvedValue({ _max: { bulan_sampai: null } });
   db.pembayaranBunga.findFirst.mockResolvedValue(null);
-  db.pembayaranBunga.create.mockResolvedValue({});
+  db.pembayaranBunga.create.mockResolvedValue({ id: 41 });
+  db.buktiPembayaran.findFirst.mockResolvedValue(null);
+  db.penebusan.findFirst.mockResolvedValue(null);
+  db.penebusan.create.mockResolvedValue({ id: 3 });
+  db.jejakAudit.create.mockResolvedValue({});
   db.notifikasi.create.mockResolvedValue({});
 });
 afterEach(() => vi.useRealTimers());
@@ -90,8 +119,18 @@ describe('PATCH /bukti-bayar/:id — terima', () => {
     });
     expect(db.buktiPembayaran.updateMany.mock.calls[0][0]).toMatchObject({
       where: { id: 5, status: 'menunggu' },
-      data: { status: 'diterima', diverifikasi_oleh: 7 },
+      data: {
+        status: 'diterima',
+        diverifikasi_oleh: 7,
+        mutasi_dikonfirmasi: true,
+        jam_mutasi: '09:41',
+      },
     });
+    const audit = db.jejakAudit.create.mock.calls.map((c) => c[0].data);
+    expect(audit.map((a) => [a.entitas, a.aksi])).toEqual([
+      ['PembayaranBunga', 'simpan'],
+      ['BuktiPembayaran', 'verifikasi'],
+    ]);
     expect(db.pembayaranBunga.create.mock.calls[0][0].data).toMatchObject({
       bukti_id: 5,
       metode: 'transfer',
@@ -104,6 +143,7 @@ describe('PATCH /bukti-bayar/:id — terima', () => {
       pengguna_id: 40,
       judul: 'Bukti transfer diterima',
     });
+    expect(pemicu.perbaruiPrediksi).toHaveBeenCalledWith(99);
   });
 
   it('bukti tebus: transaksi Ditebus via transfer tanpa baris pembayaran', async () => {
@@ -130,6 +170,42 @@ describe('PATCH /bukti-bayar/:id — terima', () => {
       bunga_tebus: 70_000n,
     });
     expect(db.pembayaranBunga.create).not.toHaveBeenCalled();
+    expect(db.penebusan.create.mock.calls[0][0].data).toMatchObject({
+      bukti_id: 5,
+      metode: 'transfer',
+    });
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
+  });
+
+  it('tanpa konfirmasi mutasi atau jam mutasi → 400, tidak ada yang disimpan', async () => {
+    for (const body of [
+      { aksi: 'terima', mutasi_dikonfirmasi: false, jam_mutasi: '09:41' },
+      { aksi: 'terima', mutasi_dikonfirmasi: true },
+      { aksi: 'terima', mutasi_dikonfirmasi: true, jam_mutasi: '25:00' },
+    ]) {
+      expect((await verifikasi(body)).status).toBe(400);
+    }
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('bukti duplikat (gambar sama / nominal+tanggal+no. ref sudah dipakai) → 409 arahkan ke tolak', async () => {
+    db.buktiPembayaran.findFirst.mockResolvedValue({ kode: 'BP-2611-0009' });
+    const res = await verifikasi({ aksi: 'terima' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/BP-2611-0009.*Tolak bukti ini/);
+    expect(db.buktiPembayaran.findFirst.mock.calls[0][0].where).toEqual({
+      id: { not: 5 },
+      status: { in: ['menunggu', 'diterima'] },
+      OR: [
+        { berkas: { sha256: 'a'.repeat(64) } },
+        {
+          nominal_transfer: 70_000n,
+          tanggal_transfer: new Date('2026-12-08T00:00:00Z'),
+          no_referensi: '2611030941',
+        },
+      ],
+    });
+    expect(db.$transaction).not.toHaveBeenCalled();
   });
 
   it('BR-23: nominal transfer beda dengan tagihan → 409, tidak ada yang disimpan', async () => {
@@ -199,6 +275,13 @@ describe('PATCH /bukti-bayar/:id — tolak & validasi', () => {
     });
     expect(db.notifikasi.create.mock.calls[0][0].data.pesan).toMatch(/Foto bukti buram/);
     expect(db.transaksiGadai.updateMany).not.toHaveBeenCalled();
+    expect(pemicu.perbaruiPrediksi).not.toHaveBeenCalled();
+    expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
+      entitas: 'BuktiPembayaran',
+      entitas_id: 5,
+      aksi: 'tolak',
+      pelaku_id: 7,
+    });
   });
 
   it.each([
@@ -228,7 +311,7 @@ describe('GET /bukti-bayar', () => {
         transaksi: {
           kode: 'GD-2611-0005',
           nama_barang_snap: 'Laptop Asus',
-          anggota: { nama_sesuai_ktp: 'Budi Contoh' },
+          anggota: { nama_sesuai_ktp: 'Budi Contoh', kode_anggota: 'AG-2611-0001' },
         },
       },
     ]);

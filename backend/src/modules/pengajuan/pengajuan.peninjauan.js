@@ -6,6 +6,7 @@ import { awalanKode, kodeBerikutnya } from '../../utils/kodeDokumen.js';
 import { bungaBulanan, jatuhTempo, pinjamanDisarankan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
+import { perbaruiPrediksi } from '../prediksi/prediksi.service.js';
 import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
 
 /**
@@ -103,6 +104,7 @@ export async function tinjauPengajuan(penggunaId, kode, body, ip = '') {
     throw bentrokGd(err);
   }
   await kirimNotifikasi('gadai_aktif', t.kode);
+  perbaruiPrediksi(t.id); // FR-19, tidak ditunggu
   return ringkasanPeninjauan(p, body, h, t, sekarang);
 }
 
@@ -112,7 +114,6 @@ export const bentrokGd = (err) =>
 
 /**
  * Hitungan peninjauan sebelum disimpan (BR-02, BR-08, BR-31): bunga, grade, pinjaman disarankan.
- * Dipakai peninjauan pengajuan online dan gadai langsung (FR-06).
  * @throws {AppError} 400 pinjaman di atas maks tanpa konfirmasi
  */
 export async function siapkanPeninjauan(p, body) {

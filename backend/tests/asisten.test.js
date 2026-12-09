@@ -7,12 +7,16 @@ const db = vi.hoisted(() => ({
   anggota: { findUnique: vi.fn() },
   pengajuanGadai: { findMany: vi.fn() },
   percakapanAsisten: { create: vi.fn(), findFirst: vi.fn() },
-  eskalasi: { upsert: vi.fn() },
   $transaction: vi.fn(),
 }));
 const ai = vi.hoisted(() => ({ callAiService: vi.fn() }));
+const esk = vi.hoisted(() => ({ bukaSesi: vi.fn() }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 vi.mock('../src/lib/aiClient.js', () => ai);
+vi.mock('../src/modules/eskalasi/eskalasi.service.js', async (asli) => ({
+  ...(await asli()),
+  bukaSesi: esk.bukaSesi,
+}));
 vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', async (asli) => ({
   ...(await asli()),
   tandaiKedaluwarsa: async () => {},
@@ -65,7 +69,6 @@ beforeEach(() => {
   ]);
   db.percakapanAsisten.create.mockResolvedValue({ id: 900 });
   db.$transaction.mockImplementation((fn) => fn(db));
-  db.eskalasi.upsert.mockResolvedValue({ id: 31, status: 'baru' });
 });
 
 describe('POST /asisten/chat', () => {
@@ -142,6 +145,58 @@ describe('POST /asisten/chat', () => {
     expect(db.percakapanAsisten.create).not.toHaveBeenCalled();
   });
 
+  it('2 foto lampiran: dikirim ke /chat/image sebagai file & file_2, yang disimpan hanya tandanya', async () => {
+    ai.callAiService.mockResolvedValueOnce({ intent: 'jenis_barang', reply: 'Bisa digadaikan.' });
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9]);
+    const res = await request(app)
+      .post('/api/v1/asisten/chat')
+      .set('Authorization', token())
+      .field('sesi_id', SESI)
+      .field('pesan', 'barang ini bisa digadai?')
+      .attach('foto', jpg, { filename: 'depan.jpg', contentType: 'image/jpeg' })
+      .attach('foto', png, { filename: 'belakang.png', contentType: 'image/png' });
+    expect(res.status).toBe(200);
+    const [jalur, fd] = ai.callAiService.mock.calls[0];
+    expect(jalur).toBe('/api/v1/assistant/chat/image');
+    expect(fd.get('message')).toBe('barang ini bisa digadai?');
+    expect(fd.get('user_id')).toMatch(/^ag\d+-/);
+    expect(fd.get('file').type).toBe('image/jpeg');
+    expect(Buffer.from(await fd.get('file').arrayBuffer())).toEqual(jpg);
+    expect(fd.get('file_2').type).toBe('image/png');
+    expect(Buffer.from(await fd.get('file_2').arrayBuffer())).toEqual(png);
+    const simpan = db.percakapanAsisten.create.mock.calls[0][0].data;
+    expect(simpan.pertanyaan).toBe('barang ini bisa digadai?\n[foto terlampir]');
+  });
+
+  it('tanpa foto tetap ke /chat (JSON)', async () => {
+    ai.callAiService.mockResolvedValueOnce({ intent: 'cara_tebus', reply: 'Datang ke kantor.' });
+    await chat({ sesi_id: SESI, pesan: 'cara tebus?' });
+    expect(ai.callAiService.mock.calls[0][0]).toBe('/api/v1/assistant/chat');
+    expect(ai.callAiService.mock.calls[0][1]).not.toBeInstanceOf(FormData);
+  });
+
+  it('foto palsu 415, foto > 2 MB 400, lebih dari 2 foto 400; ai-service tidak dipanggil', async () => {
+    const kirimFoto = (isi, nama, jumlah = 1) => {
+      const req = request(app)
+        .post('/api/v1/asisten/chat')
+        .set('Authorization', token())
+        .field('sesi_id', SESI)
+        .field('pesan', 'ini apa?');
+      for (let i = 0; i < jumlah; i++) {
+        req.attach('foto', isi, { filename: `${i}-${nama}`, contentType: 'image/jpeg' });
+      }
+      return req;
+    };
+    expect((await kirimFoto(Buffer.from('MZ program'), 'virus.jpg')).status).toBe(415);
+    const besar = Buffer.alloc(2 * 1024 * 1024 + 1, 0xff);
+    expect((await kirimFoto(besar, 'besar.jpg')).status).toBe(400);
+    const tiga = await kirimFoto(Buffer.from([0xff, 0xd8, 0xff, 1]), 'a.jpg', 3);
+    expect(tiga.status).toBe(400);
+    expect(tiga.body.error.message).toBe('Jumlah berkas melebihi batas.');
+    expect(ai.callAiService).not.toHaveBeenCalled();
+  });
+
   it('intent di luar daftar tabel dipetakan', () => {
     expect(intentResmi('cara_tebus')).toBe('cara_tebus');
     expect(intentResmi('keluhan_followup')).toBe('keluhan');
@@ -151,7 +206,12 @@ describe('POST /asisten/chat', () => {
 });
 
 describe('POST /asisten/teruskan', () => {
-  it('meneruskan keluhan milik sendiri menjadi eskalasi', async () => {
+  beforeEach(() => {
+    db.anggota.findUnique.mockResolvedValue({ id: 42, pengguna_id: 7, status_akun: 'aktif' });
+    esk.bukaSesi.mockResolvedValue({ id: 31, status: 'menunggu' });
+  });
+
+  it('dari jawaban asisten: pertanyaannya menjadi pesan pertama (intent apa pun)', async () => {
     db.percakapanAsisten.findFirst.mockResolvedValue({
       id: 900,
       pertanyaan: 'Antrean lama sekali',
@@ -159,23 +219,31 @@ describe('POST /asisten/teruskan', () => {
     const res = await teruskan({ percakapan_id: 900 });
 
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ id: 31, status: 'baru' });
+    expect(res.body.data).toEqual({ id: 31, status: 'menunggu' });
     expect(db.percakapanAsisten.findFirst.mock.calls[0][0].where).toEqual({
       id: 900,
-      intent: 'keluhan',
-      anggota: { pengguna_id: 7 },
+      anggota_id: 42,
     });
-    expect(db.eskalasi.upsert.mock.calls[0][0].create).toMatchObject({
-      percakapan_id: 900,
-      ringkasan: 'Antrean lama sekali',
-      status: 'baru',
+    expect(esk.bukaSesi).toHaveBeenCalledWith(
+      { id: 42, pengguna_id: 7, status_akun: 'aktif' },
+      { percakapanId: 900, isi: 'Antrean lama sekali' },
+    );
+  });
+
+  it('tanpa percakapan (asisten sibuk / tombol umum): pakai pesan anggota', async () => {
+    const res = await teruskan({ pesan: '  Saya mau tanya langsung  ' });
+    expect(res.status).toBe(200);
+    expect(esk.bukaSesi.mock.calls[0][1]).toEqual({
+      percakapanId: null,
+      isi: 'Saya mau tanya langsung',
     });
   });
 
-  it('percakapan orang lain atau bukan keluhan → 404; id tidak valid → 400', async () => {
+  it('percakapan orang lain → 404; body kosong atau id tidak valid → 400', async () => {
     db.percakapanAsisten.findFirst.mockResolvedValue(null);
     expect((await teruskan({ percakapan_id: 901 })).status).toBe(404);
+    expect((await teruskan({})).status).toBe(400);
     expect((await teruskan({ percakapan_id: 'x' })).status).toBe(400);
-    expect(db.eskalasi.upsert).not.toHaveBeenCalled();
+    expect(esk.bukaSesi).not.toHaveBeenCalled();
   });
 });

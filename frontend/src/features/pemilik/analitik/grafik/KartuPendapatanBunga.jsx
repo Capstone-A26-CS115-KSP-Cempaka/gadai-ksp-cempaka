@@ -1,9 +1,8 @@
-import { useId } from 'react';
 import {
   Area,
-  AreaChart,
-  CartesianGrid,
+  ComposedChart,
   LabelList,
+  Line,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -12,17 +11,8 @@ import {
 } from 'recharts';
 import { KartuAnalitik } from '../KartuAnalitik';
 import { catatan } from '../catatan';
-import {
-  angka,
-  bulanPendek,
-  juta,
-  namaBulan,
-  rentangBulan,
-  rupiah,
-  skalaSumbu,
-  waktuBatas,
-} from '../format';
-import { WARNA, sumbu } from './gaya';
+import { bulanPendek, juta, namaBulan, rupiah, skalaSumbu, waktuBatas } from '../format';
+import { WARNA } from './gaya';
 import { opsiAnimasi } from './animasi.js';
 import { TooltipGrafik } from './TooltipGrafik';
 import { useAnimasiMasuk } from './useAnimasiMasuk';
@@ -54,11 +44,10 @@ function SatuBulan({ d }) {
 
 /**
  * BQ-03: pendapatan bunga per bulan dalam juta rupiah. Bulan berjalan (belum lengkap) ditandai
- * "*" dan titik berlubang; tertinggi/terendah/rata-rata dari API sudah tanpa bulan itu.
+ * "*" dan titik abu; tertinggi/terendah/rata-rata dari API sudah tanpa bulan itu.
  * Garis tergambar dari kiri saat data tampil (opsiAnimasi).
  */
 function Grafik({ d }) {
-  const idGradasi = useId();
   const kurangiGerak = useKurangiGerak();
   const { selesai, tandaiSelesai } = useAnimasiMasuk(d.per_bulan.length);
   const akhir = d.per_bulan.length - 1;
@@ -87,91 +76,108 @@ function Grafik({ d }) {
           ? WARNA.jelek
           : null;
   const nilai = data.map((b) => b.nilai);
-  const { bawah, atas, ticks } = skalaSumbu(Math.min(...nilai), Math.max(...nilai));
+  const { bawah, atas } = skalaSumbu(Math.min(...nilai), Math.max(...nilai));
 
   const titik = ({ cx, cy, index }) => {
-    if (data[index]?.belumLengkap)
-      return (
-        <circle
-          key={index}
-          cx={cx}
-          cy={cy}
-          r={4}
-          fill="#fff"
-          stroke={WARNA.abuTua}
-          strokeWidth={2}
-        />
-      );
-    const w = warnaTitik(data[index]);
-    if (!w) return <g key={index} />;
-    return <circle key={index} cx={cx} cy={cy} r={4.5} fill={w} stroke="#fff" strokeWidth={2} />;
+    const b = data[index];
+    const w = warnaTitik(b);
+    const belum = b?.belumLengkap;
+    return (
+      <circle
+        key={index}
+        cx={cx}
+        cy={cy}
+        r={4}
+        fill={w ?? '#fff'}
+        stroke={w ?? (belum ? WARNA.abuTua : WARNA.baik)}
+        strokeWidth={2}
+      />
+    );
   };
   const label = ({ x, y, index }) => {
     const b = data[index];
     const w = warnaTitik(b);
     if (!w) return null;
-    const naik = w === WARNA.baik;
+    // Label di ujung kiri/kanan digeser ke dalam agar tidak terpotong.
+    const anchor = index === 0 ? 'start' : index === akhir ? 'end' : 'middle';
+    const geser = index === 0 ? -4 : index === akhir ? 4 : 0;
     return (
-      <text
-        x={x}
-        y={naik ? y - 10 : y + 18}
-        textAnchor="middle"
-        className="font-heading"
-        fontSize={12}
-        fontWeight={700}
-        fill={w}
-      >
-        {angka(b.nilai, 1)}
+      <text x={x + geser} y={y - 10} textAnchor={anchor} fontSize={12} fontWeight={600} fill={w}>
+        {juta(b.total, 1)}
       </text>
     );
   };
+  const labelRata = ({ viewBox }) => (
+    <text x={viewBox.x} y={viewBox.y + 14} fontSize={12} fontWeight={500} fill={WARNA.muted}>
+      Rata-rata {juta(d.rata_rata, 1)}
+    </text>
+  );
 
   return (
-    <>
-      {d.rata_rata != null && (
-        <p className="mb-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
-          <span className="w-3 border-t border-dashed border-muted-foreground" />
-          rata-rata {angka(d.rata_rata / 1e6, 1)}
-        </p>
-      )}
-      <ResponsiveContainer width="100%" height={200}>
-        <AreaChart data={data} margin={{ top: 18, right: 4, bottom: 0, left: -24 }}>
-          <defs>
-            <linearGradient id={idGradasi} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={WARNA.abuTua} stopOpacity={0.28} />
-              <stop offset="1" stopColor={WARNA.abuTua} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} stroke={WARNA.garis} />
-          <XAxis dataKey="nama" {...sumbu} interval={0} tick={{ ...sumbu.tick, fontSize: 10 }} />
-          <YAxis
-            {...sumbu}
-            domain={[bawah, atas]}
-            ticks={ticks}
-            tickFormatter={(v) => angka(v, Number.isInteger(v) ? 0 : 1)}
-          />
-          {d.rata_rata != null && (
-            <ReferenceLine y={d.rata_rata / 1e6} stroke={WARNA.muted} strokeDasharray="4 3" />
-          )}
-          <Tooltip
-            content={<TooltipGrafik seri={SERI_TOOLTIP} detail={detailTooltip} />}
-            isAnimationActive={false}
-          />
-          <Area
-            dataKey="nilai"
+    <ResponsiveContainer width="100%" height={220}>
+      <ComposedChart data={data} margin={{ top: 26, right: 14, bottom: 0, left: 14 }}>
+        <XAxis
+          dataKey="nama"
+          axisLine={{ stroke: WARNA.garis }}
+          tickLine={false}
+          interval={0}
+          tick={TickBulan}
+        />
+        <YAxis hide domain={[bawah, atas]} />
+        <Tooltip
+          content={<TooltipGrafik seri={SERI_TOOLTIP} detail={detailTooltip} />}
+          isAnimationActive={false}
+        />
+        <Area
+          dataKey="nilai"
+          stroke="none"
+          fill={WARNA.hijauPucat}
+          fillOpacity={1}
+          activeDot={false}
+          {...opsiAnimasi(kurangiGerak, 0, selesai)}
+        />
+        {d.rata_rata != null && (
+          <ReferenceLine
+            y={d.rata_rata / 1e6}
             stroke={WARNA.abuTua}
-            strokeWidth={2}
-            fill={`url(#${idGradasi})`}
-            dot={titik}
-            activeDot={false}
-            {...opsiAnimasi(kurangiGerak, 0, selesai)}
-            onAnimationEnd={tandaiSelesai}
-          >
-            <LabelList content={label} />
-          </Area>
-        </AreaChart>
-      </ResponsiveContainer>
-    </>
+            strokeDasharray="4 3"
+            label={labelRata}
+          />
+        )}
+        <Line
+          dataKey="nilai"
+          stroke={WARNA.baik}
+          strokeWidth={2}
+          dot={titik}
+          activeDot={false}
+          {...opsiAnimasi(kurangiGerak, 0, selesai)}
+          onAnimationEnd={tandaiSelesai}
+        >
+          <LabelList content={label} />
+        </Line>
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Nama bulan di sumbu bawah; dikecilkan bertahap bila jatah tiap bulan sempit (12 bulan di HP). */
+function TickBulan({ x, y, payload, width, visibleTicksCount }) {
+  // Titik pertama & terakhir di ujung sumbu, jadi jarak antarbulan = lebar / (jumlah - 1).
+  // Ambang dari lebar "Nov" + "Des*" agar tetap berjarak ±2 px.
+  const jatah = width / Math.max(visibleTicksCount - 1, 1);
+  const ukuran = jatah >= 26.5 ? 12 : jatah >= 24.5 ? 11 : 10;
+  return (
+    <text
+      x={x}
+      y={y}
+      dy="0.71em"
+      textAnchor="middle"
+      fontSize={ukuran}
+      fontWeight={500}
+      fill={WARNA.muted}
+    >
+      {payload.value}
+    </text>
   );
 }
 
@@ -183,10 +189,8 @@ export function KartuPendapatanBunga({ hasil, className }) {
         d.per_bulan.length === 1
           ? `${namaBulan(d.periode.sampai)} · bayar bunga + bunga saat tebus` +
             (d.periode.sementara ? ` · s.d. ${waktuBatas(d.periode)}` : '')
-          : `Juta rupiah, ${rentangBulan(d.periode.dari, d.periode.sampai)} · bayar bunga + bunga saat tebus` +
-            (d.periode.sementara
-              ? ` · * ${bulanPendek(d.periode.sampai)} belum lengkap (s.d. ${waktuBatas(d.periode)})`
-              : '')
+          : 'Juta rupiah · bayar bunga + bunga saat tebus' +
+            (d.periode.sementara ? ` · * ${bulanPendek(d.periode.sampai)} belum lengkap` : '')
       }
       saran={catatan.pendapatanBunga}
       hasil={hasil}

@@ -4,6 +4,7 @@ import { AppError } from '../../utils/AppError.js';
 import { bungaBulanan, jatuhTempo, pinjamanDisarankan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
+import { perbaruiPrediksi } from '../prediksi/prediksi.service.js';
 import { tanpaBuktiMenunggu } from './transaksi.service.js';
 
 /**
@@ -123,8 +124,8 @@ export async function koreksiTransaksi(pelaku, kode, body) {
     const p = body.pinjaman_disetujui;
     const diminta = Number(t.pinjaman_diminta);
     const maks = Number(t.pinjaman_maks_acuan);
-    // Gadai langsung (FR-06) dibuat dengan diajukan = diterima pada saat yang sama, dan di sana
-    // yang diminta = yang disetujui; koreksinya ikut menggeser pinjaman_diminta.
+    // Transaksi gadai langsung lama (FR-06, kini di luar lingkup) dibuat dengan diajukan = diterima
+    // pada saat yang sama, dan di sana yang diminta = yang disetujui; koreksinya ikut menggeser pinjaman_diminta.
     const langsung =
       t.pengajuan?.diterima_pada?.getTime() === t.pengajuan?.diajukan_pada?.getTime();
     // CHECK DB: pinjaman_disetujui ≤ pinjaman_diminta (pengajuan online: yang diminta anggota).
@@ -179,7 +180,7 @@ export async function koreksiTransaksi(pelaku, kode, body) {
   }
 
   const uang = berubah.some((k) => UANG.includes(k));
-  return prisma.$transaction(async (tx) => {
+  const hasil = await prisma.$transaction(async (tx) => {
     if (uang) {
       await tanpaBuktiMenunggu(tx, t); // juga mengunci baris gadai
       const bayar = await tx.pembayaranBunga.findFirst({
@@ -223,6 +224,9 @@ export async function koreksiTransaksi(pelaku, kode, body) {
     });
     return { kode: t.kode, dikoreksi: berubah, ...baru };
   });
+  // FR-19: pinjaman/tanggal gadai mengubah fitur dan periode → prediksi lama dibuang, dihitung ulang.
+  if (uang) perbaruiPrediksi(t.id, { hapusBelumDinilai: true });
+  return hasil;
 }
 
 /** PATCH /api/v1/transaksi/:kode (pengurus, FR-12) */

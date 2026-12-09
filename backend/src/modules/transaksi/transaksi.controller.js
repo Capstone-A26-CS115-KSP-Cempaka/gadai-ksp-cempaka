@@ -1,12 +1,15 @@
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 import {
   batalkanPembayaran,
+  batalkanTebus,
   catatPembayaran,
   lelangTransaksi,
   detailTransaksi,
   tagihanTebus,
   tebusTransaksi,
 } from './transaksi.service.js';
+
+const pelakuDari = (req) => ({ id: req.user.id, ip: req.ip ?? '' });
 
 /** GET /api/v1/transaksi/:kode (pengurus) */
 export async function getDetail(req, res, next) {
@@ -20,7 +23,7 @@ export async function getDetail(req, res, next) {
 /** POST /api/v1/transaksi/:kode/pembayaran (pengurus) */
 export async function postPembayaran(req, res, next) {
   try {
-    const data = await catatPembayaran(req.user.id, req.validated.params.kode, req.body);
+    const data = await catatPembayaran(pelakuDari(req), req.validated.params.kode, req.body);
     await kirimNotifikasi('pembayaran_tercatat', data.kuitansi);
     res.status(201).json({ data });
   } catch (err) {
@@ -32,7 +35,11 @@ export async function postPembayaran(req, res, next) {
 export async function getTagihan(req, res, next) {
   try {
     res.json({
-      data: await tagihanTebus(req.validated.params.kode, req.validated.query?.tanggal),
+      data: await tagihanTebus(
+        req.validated.params.kode,
+        req.validated.query?.tanggal,
+        req.validated.query?.jumlah_bulan,
+      ),
     });
   } catch (err) {
     next(err);
@@ -42,7 +49,7 @@ export async function getTagihan(req, res, next) {
 /** POST /api/v1/transaksi/:kode/tebus (pengurus) */
 export async function postTebus(req, res, next) {
   try {
-    const data = await tebusTransaksi(req.validated.params.kode, req.body);
+    const data = await tebusTransaksi(pelakuDari(req), req.validated.params.kode, req.body);
     await kirimNotifikasi('gadai_ditebus', data.kode);
     res.json({ data });
   } catch (err) {
@@ -66,6 +73,17 @@ export async function patchBatalPembayaran(req, res, next) {
     const { kode, id } = req.validated.params;
     const pelaku = { id: req.user.id, ip: req.ip ?? '' };
     res.json({ data: await batalkanPembayaran(pelaku, kode, id, req.body.alasan) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** PATCH /api/v1/transaksi/:kode/tebus/batal (pengurus): batalkan tebus tidak valid, hari yang sama */
+export async function patchBatalTebus(req, res, next) {
+  try {
+    const data = await batalkanTebus(pelakuDari(req), req.validated.params.kode, req.body.alasan);
+    await kirimNotifikasi('tebus_dibatalkan', data.kode);
+    res.json({ data });
   } catch (err) {
     next(err);
   }

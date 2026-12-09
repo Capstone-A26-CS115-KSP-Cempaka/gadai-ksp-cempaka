@@ -39,6 +39,23 @@ test('pendapatan: bulan lengkap tetap seperti sebelumnya', () => {
   );
 });
 
+test('pendapatan: satu bulan lengkap menyebut sumber terbesar', () => {
+  const d = {
+    periode,
+    total: 45_870_000,
+    rata_rata: 45_870_000,
+    porsi_bayar_bunga_persen: 81.6,
+    tertinggi: { bulan: '2026-04', total: 45_870_000 },
+    terendah: { bulan: '2026-04', total: 45_870_000 },
+    per_bulan: [{ bulan: '2026-04', total: 45_870_000 }],
+  };
+  assert.equal(catatan.pendapatanBunga(d), 'Sebagian besar dari bayar bunga (81,6%)');
+  assert.equal(
+    catatan.pendapatanBunga({ ...d, porsi_bayar_bunga_persen: 30 }),
+    'Sebagian besar dari bunga saat tebus (70,0%)',
+  );
+});
+
 test('barang masuk', () => {
   const d = {
     total_gadai_baru: 3,
@@ -51,5 +68,32 @@ test('barang masuk', () => {
   assert.equal(
     catatan.barangMasuk({ total_gadai_baru: 0, per_jenis: [] }),
     'Belum ada barang masuk pada periode ini',
+  );
+});
+
+test('wilayah: dua tertinggi, sisanya di atas rata-rata cukup jumlahnya', () => {
+  const kec = (kecamatan, persen_dilelang) => ({ kecamatan, persen_dilelang });
+  const d = {
+    minimal_anggota: 10,
+    rata_dilelang_persen: 6.97,
+    kecamatan: [
+      kec('Mejayan', 6.88),
+      kec('Wonoasri', 7.09),
+      kec('Pilangkenceng', 8.92),
+      kec('Saradan', 8.36),
+      kec('Gemarang', 3.42),
+    ],
+  };
+  assert.equal(
+    catatan.wilayah(d),
+    'Periksa taksiran di Pilangkenceng, Saradan, dan 1 kecamatan lain di atas rata-rata',
+  );
+  assert.equal(
+    catatan.wilayah({ ...d, rata_dilelang_persen: 7.5 }),
+    'Periksa taksiran di Pilangkenceng dan Saradan (lelang tertinggi)',
+  );
+  assert.equal(
+    catatan.wilayah({ ...d, kecamatan: [kec('Kare', 6.37)] }),
+    'Periksa taksiran di Kare (lelang tertinggi)',
   );
 });

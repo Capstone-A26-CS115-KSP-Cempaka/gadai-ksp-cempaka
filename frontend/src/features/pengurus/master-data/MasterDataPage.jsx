@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Clock, Loader2, Lock, Plus, Search, Settings } from 'lucide-react';
+import { Clock, Loader2, Lock, Pencil, Plus, Search, Settings } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
-import { ambilJenisBarang } from '@/api/katalog';
 import { ambilParameter } from '@/api/parameter';
 import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu } from '../verifikasi/gaya';
 import { daftar } from './api';
-import { ModalForm, ModalRiwayat } from './ModalMasterData';
+import { ModalForm, ModalJenis, ModalRiwayat } from './ModalMasterData';
 import { RekeningTujuan } from './RekeningTujuan';
 import { STATUS } from './status';
 
@@ -45,6 +44,7 @@ function Tag({ status, nonaktif }) {
 function Katalog() {
   const [jenis, setJenis] = useState(null);
   const [hariTinjau, setHariTinjau] = useState(null);
+  const [rentangPersen, setRentangPersen] = useState(null);
   const [jenisId, setJenisId] = useState('');
   const [merek, setMerek] = useState(null);
   const [merekId, setMerekId] = useState(null);
@@ -57,19 +57,26 @@ function Katalog() {
   const [hanyaUsang, setHanyaUsang] = useState(false);
   const [modal, setModal] = useState(null);
 
-  useEffect(() => {
-    ambilJenisBarang().then(
+  // Termasuk jenis nonaktif; pilihan dipertahankan selama jenisnya masih ada.
+  const muatJenis = useCallback(() => {
+    daftar('jenis').then(
       (d) => {
-        setJenis(d.jenis_barang);
-        setJenisId(String(d.jenis_barang[0]?.id ?? ''));
+        setJenis(d);
+        setJenisId((id) => (d.some((j) => String(j.id) === id) ? id : String(d[0]?.id ?? '')));
       },
       (e) => setGalat(e.message),
     );
+  }, []);
+  useEffect(() => {
+    muatJenis();
     ambilParameter().then(
-      (d) => setHariTinjau(d.parameter.find((p) => p.kunci === 'hari_tinjau_harga').nilai),
+      (d) => {
+        setHariTinjau(d.parameter.find((p) => p.kunci === 'hari_tinjau_harga').nilai);
+        setRentangPersen(d.rentang_persen);
+      },
       (e) => setGalat(e.message),
     );
-  }, []);
+  }, [muatJenis]);
 
   const muatMerek = useCallback(() => {
     if (!jenisId) return;
@@ -112,6 +119,7 @@ function Katalog() {
   function selesai(teks) {
     setModal(null);
     setPesan(teks);
+    muatJenis();
     muatMerek();
     muatModel();
   }
@@ -141,20 +149,39 @@ function Katalog() {
               className="w-full bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
             />
           </label>
-          <label>
-            <span className="sr-only">Jenis barang</span>
-            <select
-              value={jenisId}
-              onChange={(e) => setJenisId(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-[#e4e7ec] bg-white px-3 text-xs font-semibold text-[#101828]"
+          <div className="flex gap-1.5">
+            <label className="min-w-0 flex-1">
+              <span className="sr-only">Jenis barang</span>
+              <select
+                value={jenisId}
+                onChange={(e) => setJenisId(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-[#e4e7ec] bg-white px-3 text-xs font-semibold text-[#101828]"
+              >
+                {jenis?.map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.nama} · {formatPersen(j.persen_pinjaman_maks)}
+                    {!j.aktif && ' · nonaktif'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              onClick={() => setModal({ jenis: 'jenis-barang', data: jenisDipilih })}
+              disabled={!jenisDipilih || !rentangPersen}
+              aria-label="Ubah jenis barang"
+              className={cn(tombolKecil, 'size-11 bg-[#f5f7f6] px-0')}
             >
-              {jenis?.map((j) => (
-                <option key={j.id} value={j.id}>
-                  {j.nama} · {formatPersen(j.persen_pinjaman_maks)}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Pencil className="size-3.5" aria-hidden />
+            </button>
+            <button
+              onClick={() => setModal({ jenis: 'jenis-barang', data: null })}
+              disabled={!rentangPersen}
+              aria-label="Tambah jenis barang"
+              className={cn(tombolKecil, 'size-11 bg-[#b6f24a] px-0')}
+            >
+              <Plus className="size-3.5" aria-hidden />
+            </button>
+          </div>
           <p className="text-xs font-medium text-[#667085]">MEREK</p>
           {!merek && !galat && (
             <Loader2 className="size-4 animate-spin text-[#667085]" aria-label="Memuat" />
@@ -393,6 +420,14 @@ function Katalog() {
       {modal?.jenis === 'form' && (
         <ModalForm {...modal} onTutup={() => setModal(null)} onSelesai={selesai} />
       )}
+      {modal?.jenis === 'jenis-barang' && (
+        <ModalJenis
+          data={modal.data}
+          rentang={rentangPersen}
+          onTutup={() => setModal(null)}
+          onSelesai={selesai}
+        />
+      )}
       {modal?.jenis === 'riwayat' && (
         <ModalRiwayat judul={modal.judul} sumber={modal.sumber} onTutup={() => setModal(null)} />
       )}
@@ -416,7 +451,6 @@ export function MasterDataPage() {
   );
   return (
     <div className="space-y-4">
-      <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
       <div role="tablist" className="flex gap-1 rounded-full bg-white p-1 sm:w-fit">
         {TAB.map(([nilai, teks]) => (
           <button

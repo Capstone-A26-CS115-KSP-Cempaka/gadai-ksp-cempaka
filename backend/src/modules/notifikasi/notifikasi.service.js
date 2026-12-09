@@ -28,7 +28,7 @@ const bulan = (b) =>
 const ANGGOTA = { select: { pengguna_id: true } };
 const TRANSAKSI = { select: { kode: true, nama_barang_snap: true, anggota: ANGGOTA } };
 
-/** Cara membaca data kejadian dari kuncinya (id anggota, kode PG/GD, atau kode kuitansi). */
+/** Cara membaca data kejadian dari kuncinya (id anggota, kode PG/GD, kode kuitansi, atau id sesi pesan). */
 const MUAT = {
   anggota: (id) =>
     prisma.anggota.findUnique({
@@ -69,6 +69,8 @@ const MUAT = {
         transaksi: TRANSAKSI,
       },
     }),
+  eskalasi: (id) =>
+    prisma.eskalasi.findUnique({ where: { id }, select: { ringkasan: true, anggota: ANGGOTA } }),
 };
 
 const alasan = (d) => (d.alasan_tolak ? ` Alasan: ${d.alasan_tolak}` : '');
@@ -105,7 +107,7 @@ const JENIS = {
     'pengajuan',
     (p) => [
       'Pengajuan ditolak',
-      `${p.kode} · ${p.nama_barang_snap} ditolak.${alasan(p)}`,
+      `${p.kode}, ${p.nama_barang_snap} ditolak.${alasan(p)}`,
       kePengajuan(p),
     ],
   ],
@@ -129,13 +131,22 @@ const JENIS = {
     'pembayaran',
     (b) => [
       'Pembayaran tercatat',
-      `Bunga bulan ${bulan(b)} ${b.transaksi.kode} sebesar ${rupiah(b.nominal)} sudah tercatat · kuitansi ${b.kode_kuitansi}`,
+      `Bunga bulan ${bulan(b)} ${b.transaksi.kode} sebesar ${rupiah(b.nominal)} sudah tercatat, kuitansi ${b.kode_kuitansi}.`,
       keGadai(b.transaksi),
     ],
   ],
   gadai_ditebus: [
     'transaksi',
-    (t) => ['Barang ditebus', `${t.kode} · ${t.nama_barang_snap} sudah ditebus.`, keGadai(t)],
+    (t) => ['Barang ditebus', `${t.kode}, ${t.nama_barang_snap} sudah ditebus.`, keGadai(t)],
+  ],
+  // Pengurus membatalkan penebusan yang salah catat (hari yang sama): gadai aktif kembali.
+  tebus_dibatalkan: [
+    'transaksi',
+    (t) => [
+      'Penebusan dibatalkan',
+      `Penebusan ${t.kode}, ${t.nama_barang_snap} dibatalkan pengurus. Gadai aktif kembali, jatuh tempo ${tanggal(t.jatuh_tempo)}.`,
+      keGadai(t),
+    ],
   ],
   jatuh_tempo: [
     'transaksi',
@@ -143,6 +154,14 @@ const JENIS = {
       `Jatuh tempo dalam ${ambang} hari`,
       `${t.kode} jatuh tempo ${tanggal(t.jatuh_tempo)}. Bayar bunga ${rupiah(t.bunga_per_bulan)} di kantor atau via transfer.`,
       keGadai(t),
+    ],
+  ],
+  pesan_pengurus: [
+    'eskalasi',
+    (e) => [
+      'Pengurus membalas pesan Anda',
+      `Pertanyaan Anda "${e.ringkasan}" sudah dibalas. Buka Asisten untuk melanjutkan obrolan.`,
+      '/anggota/asisten',
     ],
   ],
 };

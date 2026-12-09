@@ -6,3 +6,4 @@ nbconvert==7.17.2
 nbformat==5.11.1
 ipykernel==7.4.0
 pytest==9.2.0
+httpx==0.28.1  # TestClient FastAPI (tests/ds_prediksi_tunggakan/test_api.py)

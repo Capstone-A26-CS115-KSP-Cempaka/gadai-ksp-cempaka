@@ -18,10 +18,25 @@ export function TabRingkasan({ mode, api, versi }) {
   const tunggakan = useAnalitik('tunggakan', berperiode, versi);
   const harian = useAnalitik('transaksi-harian', berperiode, versi);
   const penyelesaian = useAnalitik('penyelesaian', berperiode, versi);
-  const pendapatan = useAnalitik('pendapatan-bunga', berperiode, versi);
+  const bungaPeriode = useAnalitik('pendapatan-bunga', berperiode, versi);
   const jenisBarang = useAnalitik('jenis-barang', snapshot, versi);
   const rentang = mode === 'rentang';
   const barangMasuk = useAnalitik('barang-masuk', berperiode, versi, rentang);
+  // Mode satu bulan: bunga bulan ini + bulan sebelumnya untuk selisih di kotak Bunga.
+  const pendapatanBanding = useAnalitik(
+    'pendapatan-bunga',
+    { bulan_akhir: berperiode.bulan_akhir, jumlah_bulan: 2 },
+    versi,
+    mode === 'bulan',
+  );
+  // "Coba lagi" di kartu bunga ikut memuat ulang data pembanding.
+  const pendapatan = {
+    ...bungaPeriode,
+    muatUlang: () => {
+      bungaPeriode.muatUlang();
+      if (pendapatanBanding.galat) pendapatanBanding.muatUlang();
+    },
+  };
 
   return (
     <>
@@ -29,6 +44,7 @@ export function TabRingkasan({ mode, api, versi }) {
         tunggakan={tunggakan}
         jenisBarang={jenisBarang}
         pendapatan={pendapatan}
+        pendapatanBanding={pendapatanBanding}
         penyelesaian={penyelesaian}
       />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

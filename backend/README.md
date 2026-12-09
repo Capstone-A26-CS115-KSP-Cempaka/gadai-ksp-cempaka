@@ -158,7 +158,8 @@ tahun itu tidak diterima, ditambah `JenisBarang.batas_umur_tahun`; riwayat harga
 | `JWT_EXPIRES_IN`                       | tidak | masa berlaku token, bawaan `8h`        |
 | `CORS_ORIGIN`                          | tidak | alamat front-end, pisahkan dengan koma |
 | `KTP_ENCRYPTION_KEY`                   | ya    | 64 karakter hex                        |
-| `AI_SERVICE_URL`, `AI_SERVICE_API_KEY` | tidak | alamat dan kunci layanan ai-service/      |
+| `AI_SERVICE_URL`, `AI_SERVICE_API_KEY` | tidak | alamat ai-service (mis. `http://localhost:8000`) dan kuncinya; kunci **harus sama** dengan `AI_SERVICE_API_KEY` di `ai-service/.env`. Kosong = asisten & prediksi tunggakan nonaktif |
+| `AI_SERVICE_TIMEOUT_MS`                | tidak | batas waktu panggilan ai-service, bawaan `8000` |
 
 ## Format galat
 

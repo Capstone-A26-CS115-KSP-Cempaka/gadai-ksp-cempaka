@@ -1,57 +1,104 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight, Info, Loader2, Search } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
-import { formatRupiah, formatTanggalJam } from '@/lib/format';
+import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { STATUS } from '@/features/anggota/pengajuan/status';
-import { kartu, pill, warna } from '../verifikasi/gaya';
-import { PanelPeninjauan } from './PanelPeninjauan';
+import { kartu, warna } from '../verifikasi/gaya';
+import { DetailPengajuan } from './DetailPengajuan';
 
+const HARI = 86_400_000;
+// Diterima yang batas kedatangannya ≤ 1 hari lagi (sama dengan saringan backend, FR-20).
+const akanKedaluwarsa = (p) =>
+  p.status === 'diterima' && new Date(p.batas_kedatangan) <= new Date(Date.now() + HARI);
+
+// Figma "04 Pengajuan Masuk": [kunci, label, cocok?, tampilkan jumlah?]
 const TAB = [
-  ['diajukan', 'Menunggu review'],
-  ['diterima', 'Menunggu kedatangan'],
-  ['akan_kedaluwarsa', 'Akan kedaluwarsa'],
-  ['ditolak', 'Ditolak'],
+  ['diajukan', 'Diajukan', (p) => p.status === 'diajukan', true],
+  ['diterima', 'Diterima', (p) => p.status === 'diterima', true],
+  ['selesai', 'Selesai', (p) => p.status === 'selesai', true],
+  ['ditolak', 'Ditolak / Dibatalkan', (p) => ['ditolak', 'dibatalkan'].includes(p.status)],
+  ['kedaluwarsa', 'Kedaluwarsa', (p) => p.status === 'kedaluwarsa'],
 ];
+// Dari ubin Beranda; hanya muncul sebagai tab bila sedang dipilih.
+const TAB_AKAN = ['akan_kedaluwarsa', 'Akan kedaluwarsa', akanKedaluwarsa, true];
 
-const ambilDaftar = (status) => api.get('/pengajuan', { params: { status } }).then((r) => r.data);
+// "Rp 2,27 jt" seperti kolom MIN – MAKS di Figma.
+const ringkas = new Intl.NumberFormat('id-ID', {
+  notation: 'compact',
+  maximumFractionDigits: 2,
+});
+const rentang = (p) => `Rp ${ringkas.format(p.pinjaman_min)} – ${ringkas.format(p.pinjaman_maks)}`;
+
+// shortcut: semua pengajuan diambil sekali lalu disaring di browser (angka tab, cari, jenis);
+// pindah ke saringan + paginasi backend bila datanya sudah ribuan.
+const ambilSemua = () => api.get('/pengajuan').then((r) => r.data);
 const ambilDetail = (kode) => api.get(`/pengajuan/${kode}`).then((r) => r.data);
 const kirimReview = (kode, body) =>
   api.patch(`/pengajuan/${kode}/review`, body).then((r) => r.data);
 
 const muat = <Loader2 className="mx-auto size-6 animate-spin text-[#667085]" aria-label="Memuat" />;
 
-/** FR-35 sisi pengurus: daftar pengajuan + review terima/tolak. Ponsel: daftar dan detail dua layar. */
+/** Judul topbar: daftar (Figma 04), Review (16), atau Peninjauan Barang (05). */
+function judulHalaman(kode, d) {
+  if (!kode) return ['Pengajuan Masuk', 'Tinjau pengajuan, periksa barang, lalu simpan transaksi'];
+  if (!d || d.kode !== kode) return ['Pengajuan', kode];
+  const siapa = `${d.anggota?.nama_sesuai_ktp} (${d.anggota?.kode_anggota})`;
+  return d.status === 'diterima'
+    ? ['Peninjauan Barang', `${kode} · ${siapa}`]
+    : ['Review Pengajuan', `${kode} · ${siapa} · diajukan ${formatTanggal(d.diajukan_pada)}`];
+}
+
+/**
+ * FR-35/36 sisi pengurus: daftar pengajuan (Figma 04), lalu detail sebagai layar sendiri:
+ * review terima/tolak (Figma 16) dan peninjauan barang di kantor (Figma 05).
+ */
 export function PengajuanPage() {
-  useJudul('Pengajuan Masuk', 'Review pengajuan dari anggota: terima atau tolak');
   const { kode } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? 'diajukan';
+  const [cari, setCari] = useState('');
+  const [jenis, setJenis] = useState('');
 
-  const [daftar, setDaftar] = useState(null);
+  const [semua, setSemua] = useState(null);
   const [galatDaftar, setGalatDaftar] = useState('');
   const [detail, setDetail] = useState(null);
   const [galatDetail, setGalatDetail] = useState('');
-  const [tolak, setTolak] = useState(false);
-  const [alasan, setAlasan] = useState('');
-  const [proses, setProses] = useState(false);
-  const [galat, setGalat] = useState('');
   const [pesan, setPesan] = useState('');
+  useJudul(...judulHalaman(kode, detail));
 
   const muatDaftar = useCallback(() => {
-    ambilDaftar(status).then(
+    ambilSemua().then(
       (d) => {
         setGalatDaftar('');
-        setDaftar(d.pengajuan);
+        setSemua(d.pengajuan);
       },
       (e) => setGalatDaftar(e.message),
     );
-  }, [status]);
+  }, []);
   useEffect(muatDaftar, [muatDaftar]);
+
+  const tabTampil = status === TAB_AKAN[0] ? [...TAB, TAB_AKAN] : TAB;
+  const [, labelTab, cocokTab] = tabTampil.find(([k]) => k === status) ?? TAB[0];
+  const daftarJenis = [...new Set((semua ?? []).map((p) => p.jenis))].sort();
+  const kata = cari.trim().toLowerCase();
+  const daftar =
+    semua &&
+    semua
+      .filter(cocokTab)
+      .filter((p) => !jenis || p.jenis === jenis)
+      .filter(
+        (p) =>
+          !kata ||
+          [p.kode, p.nama_barang, p.anggota?.nama_sesuai_ktp, p.anggota?.kode_anggota].some((t) =>
+            t?.toLowerCase().includes(kata),
+          ),
+      )
+      .sort((a, b) => new Date(a.diajukan_pada) - new Date(b.diajukan_pada)); // terlama dulu
 
   useEffect(() => {
     if (!kode) return;
@@ -64,240 +111,215 @@ export function PengajuanPage() {
     );
   }, [kode]);
 
-  const bukaDetail = () => {
-    setDetail(null);
-    setTolak(false);
-    setAlasan('');
-    setGalat('');
-  };
+  const bukaDetail = () => setDetail(null);
+  const keDaftar = { pathname: '/pengurus/pengajuan', search: params.toString() };
 
+  // Galat dilempar ulang supaya kartu Keputusan menampilkannya.
   async function review(body) {
-    setProses(true);
-    setGalat('');
-    try {
-      const hasil = await kirimReview(kode, body);
-      setPesan(
-        body.aksi === 'terima'
-          ? `${hasil.kode} diterima. Batas kedatangan ${formatTanggalJam(hasil.batas_kedatangan)}.`
-          : `${hasil.kode} ditolak.`,
-      );
-      muatDaftar();
-      navigate({ pathname: '/pengurus/pengajuan', search: params.toString() });
-    } catch (e) {
-      setGalat(e.details?.[0]?.message ?? e.message);
-    } finally {
-      setProses(false);
-    }
+    const hasil = await kirimReview(kode, body);
+    setPesan(
+      body.aksi === 'terima'
+        ? `${hasil.kode} diterima. Batas kedatangan ${formatTanggalJam(hasil.batas_kedatangan)}.`
+        : `${hasil.kode} ditolak.`,
+    );
+    muatDaftar();
+    navigate(keDaftar);
   }
-
-  const alasanValid = alasan.trim().length >= 5;
-  const baris = detail && [
-    ['Jenis / merek', `${detail.jenis} · ${detail.merek}`],
-    ['Jumlah', `${detail.jumlah} ${detail.satuan ?? ''}`],
-    ['Tahun', detail.tahun_barang ?? '-'],
-    ['Nilai acuan', `${formatRupiah(detail.nilai_acuan)} (${detail.sumber_acuan})`],
-    [
-      'Rentang pinjaman',
-      `${formatRupiah(detail.pinjaman_min)} – ${formatRupiah(detail.pinjaman_maks)}`,
-    ],
-    ['Diminta', formatRupiah(detail.pinjaman_diminta)],
-    ['Estimasi bunga / bulan', formatRupiah(detail.estimasi_bunga)],
-    ['Diajukan', formatTanggalJam(detail.diajukan_pada)],
-  ];
 
   return (
     <div className="space-y-5">
       {pesan && <Alert variant="success">{pesan}</Alert>}
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <div className={cn('min-w-0 flex-1 space-y-4', kode && 'hidden lg:block')}>
-          <div
-            role="tablist"
-            className="grid grid-cols-2 gap-1 rounded-3xl bg-white p-1 sm:flex sm:overflow-x-auto sm:rounded-full"
-          >
-            {TAB.map(([nilai, label]) => (
-              <button
-                key={nilai}
-                role="tab"
-                aria-selected={status === nilai}
-                onClick={() => {
-                  setDaftar(null);
-                  setParams(nilai === 'diajukan' ? {} : { status: nilai });
-                }}
-                className={cn(
-                  'min-h-11 shrink-0 rounded-full px-3.5 text-xs font-semibold',
-                  status === nilai ? warna.gelap : 'text-[#667085]',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {galatDaftar && <Alert variant="error">{galatDaftar}</Alert>}
-          {!daftar && !galatDaftar && muat}
-          {daftar?.length === 0 && (
-            <p className={cn(kartu, 'text-center text-sm text-[#667085]')}>Tidak ada pengajuan.</p>
-          )}
-          <ul className="space-y-2.5">
-            {daftar?.map((p) => (
-              <li key={p.kode}>
-                <Link
-                  to={{ pathname: `/pengurus/pengajuan/${p.kode}`, search: params.toString() }}
-                  onClick={bukaDetail}
+      {!kode && (
+        <div className="space-y-5">
+          <div className="flex flex-col gap-2.5 2xl:flex-row 2xl:items-center">
+            <div
+              role="tablist"
+              className="flex flex-wrap gap-1 rounded-3xl bg-white p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-full xl:shrink-0"
+            >
+              {tabTampil.map(([nilai, label, cocok, angka]) => (
+                <button
+                  key={nilai}
+                  type="button"
+                  role="tab"
+                  aria-selected={status === nilai}
+                  onClick={() => setParams(nilai === 'diajukan' ? {} : { status: nilai })}
                   className={cn(
-                    kartu,
-                    'flex min-h-11 items-center gap-3',
-                    p.kode === kode && 'ring-2 ring-[#059638]',
+                    'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap',
+                    status === nilai ? warna.gelap : 'text-[#667085]',
                   )}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-[#101828]">{p.nama_barang}</p>
-                    <p className="truncate text-xs text-[#667085]">
-                      {p.kode} · {p.anggota?.nama_sesuai_ktp} · {formatTanggalJam(p.diajukan_pada)}
-                    </p>
-                  </div>
-                  <span className="text-sm font-semibold whitespace-nowrap">
-                    {formatRupiah(p.pinjaman_diminta)}
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-[#667085]" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {kode && (
-          <section className={cn(kartu, 'w-full space-y-4 lg:w-105 lg:shrink-0')}>
-            <Link
-              to={{ pathname: '/pengurus/pengajuan', search: params.toString() }}
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#667085] lg:hidden"
-            >
-              <ArrowLeft className="size-4" aria-hidden /> Kembali
-            </Link>
-            {galatDetail && <Alert variant="error">{galatDetail}</Alert>}
-            {!detail && !galatDetail && muat}
-            {detail && (
-              <>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="font-heading text-lg font-bold text-[#101828]">
-                      {detail.nama_barang}
-                    </h2>
-                    <p className="text-xs text-[#667085]">
-                      {detail.kode} · {detail.anggota?.kode_anggota} ·{' '}
-                      {detail.anggota?.nama_sesuai_ktp}
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      'shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold',
-                      STATUS[detail.status]?.kelas,
-                    )}
-                  >
-                    {STATUS[detail.status]?.label ?? detail.status}
-                  </span>
-                </div>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-                  {baris.map(([k, v]) => (
-                    <div key={k} className="min-w-0">
-                      <dt className="text-xs text-[#667085]">{k}</dt>
-                      <dd className="font-medium break-words text-[#101828]">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <div>
-                  <p className="text-xs text-[#667085]">Deskripsi</p>
-                  <p className="text-sm text-[#101828]">{detail.deskripsi}</p>
-                </div>
-                {detail.alasan_tolak && (
-                  <Alert variant="error">Alasan ditolak: {detail.alasan_tolak}</Alert>
-                )}
-                {detail.batas_kedatangan && (
-                  <p className="text-sm text-[#101828]">
-                    Batas kedatangan: {formatTanggalJam(detail.batas_kedatangan)}
-                  </p>
-                )}
-
-                {detail.status === 'diterima' && (
-                  <PanelPeninjauan
-                    key={detail.kode}
-                    pengajuan={detail}
-                    onSelesai={(hasil) => {
-                      muatDaftar();
-                      if (!hasil.transaksi) {
-                        setPesan(`${detail.kode} ditolak setelah cek fisik.`);
-                        navigate({ pathname: '/pengurus/pengajuan', search: params.toString() });
-                      }
-                    }}
-                  />
-                )}
-
-                {detail.status === 'diajukan' && (
-                  <div className="space-y-2">
-                    {tolak && (
-                      <>
-                        <label
-                          htmlFor="alasan"
-                          className="block text-xs font-semibold text-[#101828]"
-                        >
-                          Alasan penolakan (wajib)
-                        </label>
-                        <textarea
-                          id="alasan"
-                          rows={3}
-                          maxLength={200}
-                          value={alasan}
-                          onChange={(e) => setAlasan(e.target.value)}
-                          placeholder="Contoh: Foto barang buram, mohon ajukan ulang dengan foto yang jelas."
-                          className="w-full rounded-xl border-[1.5px] border-[#e4e7ec] px-3 py-2.5 text-base outline-none focus:border-[#059638] sm:text-sm"
-                        />
-                        {!alasanValid && (
-                          <p className="text-xs text-[#667085]">Tulis alasan minimal 5 karakter.</p>
-                        )}
-                      </>
-                    )}
-                    {galat && <Alert variant="error">{galat}</Alert>}
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        onClick={() => setTolak(!tolak)}
-                        disabled={proses}
-                        className={cn(pill, warna.soft)}
-                      >
-                        {tolak ? 'Batal' : 'Tolak'}
-                      </button>
-                      {tolak ? (
-                        <button
-                          onClick={() => review({ aksi: 'tolak', alasan: alasan.trim() })}
-                          disabled={!alasanValid || proses}
-                          className={cn(pill, warna.danger, 'px-3')}
-                        >
-                          {proses && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                          Tolak Pengajuan
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => review({ aksi: 'terima' })}
-                          disabled={proses}
-                          className={cn(pill, warna.lime)}
-                        >
-                          {proses && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                          Terima
-                        </button>
+                  {label}
+                  {angka && semua && (
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5',
+                        status === nilai ? 'bg-[#99ff00] text-[#0e2a1a]' : 'bg-[#f5f7f6]',
                       )}
-                    </div>
-                    {!tolak && (
-                      <p className="text-xs text-[#667085]">
-                        Terima = anggota diminta membawa barang ke kantor sebelum batas kedatangan.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </>
+                    >
+                      {semua.filter(cocok).length}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:justify-end">
+              <label className="flex h-11 items-center gap-2 rounded-full bg-white pl-3.5 sm:w-60">
+                <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
+                <span className="sr-only">Cari pengajuan</span>
+                <input
+                  type="search"
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  placeholder="Cari nomor PG / nama"
+                  className="min-w-0 flex-1 bg-transparent pr-3.5 text-base outline-none placeholder:text-[#667085] sm:text-sm"
+                />
+              </label>
+              <label className="sr-only" htmlFor="saring-jenis">
+                Jenis barang
+              </label>
+              <select
+                id="saring-jenis"
+                value={jenis}
+                onChange={(e) => setJenis(e.target.value)}
+                className="h-11 rounded-full border border-[#e4e7ec] bg-white px-3.5 text-xs font-semibold text-[#101828]"
+              >
+                <option value="">Semua jenis barang</option>
+                {daftarJenis.map((j) => (
+                  <option key={j} value={j}>
+                    {j}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2.5 rounded-2xl bg-[#e8f0fe] px-4 py-3 text-sm text-[#101828]">
+            <Info className="mt-0.5 size-4.5 shrink-0 text-[#2563eb]" aria-hidden />
+            <p>
+              Anggota yang pengajuannya diterima perlu datang dalam 7 hari; lewat dari itu pengajuan
+              otomatis kedaluwarsa. Estimasi hanya perkiraan — pinjaman akhir ditentukan saat barang
+              diperiksa.
+            </p>
+          </div>
+
+          <section className={cn(kartu, 'space-y-3.5')} aria-label={`Pengajuan ${labelTab}`}>
+            <div className="flex items-center">
+              <h2 className="flex-1 font-heading text-base font-bold text-[#101828]">{labelTab}</h2>
+              <p className="text-xs font-medium text-[#667085]">Urut terlama lebih dulu</p>
+            </div>
+            {galatDaftar && <Alert variant="error">{galatDaftar}</Alert>}
+            {!daftar && !galatDaftar && muat}
+            {daftar?.length === 0 && (
+              <p className="py-6 text-center text-sm text-[#667085]">Tidak ada pengajuan.</p>
+            )}
+            {daftar?.length > 0 && (
+              <div className="overflow-hidden rounded-2xl border border-[#e4e7ec]">
+                <div className="hidden h-10 items-center gap-3 border-b border-[#e4e7ec] bg-[#f5f7f6] px-4 text-xs font-semibold tracking-[0.6px] text-[#667085] xl:flex">
+                  <span className="w-28 shrink-0">NO. PG</span>
+                  <span className="min-w-0 flex-1">ANGGOTA</span>
+                  <span className="w-44 shrink-0">BARANG</span>
+                  <span className="w-28 shrink-0">DIMINTA</span>
+                  <span className="w-36 shrink-0">MIN – MAKS</span>
+                  <span className="w-24 shrink-0">STATUS</span>
+                  <span className="w-20 shrink-0" />
+                </div>
+                <ul className="divide-y divide-[#e4e7ec]">
+                  {daftar.map((p, i) => (
+                    <li key={p.kode}>
+                      <Link
+                        to={{
+                          pathname: `/pengurus/pengajuan/${p.kode}`,
+                          search: params.toString(),
+                        }}
+                        onClick={bukaDetail}
+                        className="flex min-h-14.5 items-center gap-3 px-4 py-2.5 hover:bg-[#f9faf9]"
+                      >
+                        <span className="w-28 shrink-0 text-sm font-semibold text-[#0b5d2a] max-xl:hidden">
+                          {p.kode}
+                        </span>
+                        <span className="min-w-0 flex-1 text-sm font-medium">
+                          <span className="block truncate text-[#101828]">
+                            <span className="xl:hidden">{p.nama_barang}</span>
+                            <span className="max-xl:hidden">{p.anggota?.nama_sesuai_ktp}</span>
+                          </span>
+                          <span className="block truncate text-xs text-[#667085]">
+                            <span className="xl:hidden">
+                              {p.kode} · {p.anggota?.nama_sesuai_ktp}
+                            </span>
+                            <span className="max-xl:hidden">{p.anggota?.kode_anggota}</span>
+                          </span>
+                        </span>
+                        <span className="w-44 shrink-0 text-sm font-medium max-xl:hidden">
+                          <span className="block truncate text-[#101828]">{p.nama_barang}</span>
+                          <span className="block truncate text-xs text-[#667085]">
+                            {p.deskripsi}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-sm font-medium text-[#101828] xl:w-28">
+                          {formatRupiah(p.pinjaman_diminta)}
+                        </span>
+                        <span className="w-36 shrink-0 text-sm font-medium max-xl:hidden">
+                          <span className="block text-[#101828]">{rentang(p)}</span>
+                          <span className="block text-xs text-[#667085]">
+                            acuan Rp {ringkas.format(p.nilai_acuan)} · {p.persen}%
+                          </span>
+                        </span>
+                        <span className="w-24 shrink-0 max-xl:hidden">
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs font-semibold',
+                              STATUS[p.status]?.kelas,
+                            )}
+                          >
+                            <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                            {STATUS[p.status]?.label ?? p.status}
+                          </span>
+                        </span>
+                        <span className="w-20 shrink-0 max-xl:hidden">
+                          <span
+                            className={cn(
+                              'inline-flex h-8.5 items-center rounded-full px-3.5 text-xs font-semibold',
+                              i === 0 && status === 'diajukan' ? warna.lime : warna.soft,
+                            )}
+                          >
+                            Tinjau
+                          </span>
+                        </span>
+                        <ChevronRight
+                          className="size-4 shrink-0 text-[#667085] xl:hidden"
+                          aria-hidden
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </section>
-        )}
-      </div>
+        </div>
+      )}
+
+      {kode && (
+        <>
+          {galatDetail && <Alert variant="error">{galatDetail}</Alert>}
+          {!detail && !galatDetail && muat}
+          {detail && (
+            <DetailPengajuan
+              p={detail}
+              kembali={keDaftar}
+              onReview={review}
+              onPeninjauanSelesai={(hasil) => {
+                muatDaftar();
+                if (!hasil.transaksi) {
+                  setPesan(`${detail.kode} ditolak setelah cek fisik.`);
+                  navigate(keDaftar);
+                }
+              }}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

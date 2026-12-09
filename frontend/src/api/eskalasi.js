@@ -1,15 +1,27 @@
 import { api } from './axios';
 
-// Keluhan anggota yang diteruskan ke pengurus (FR-29). Penanggung jawab: Hafizh.
+// Pesan Anggota: sesi obrolan anggota ↔ pengurus (FR-29). Penanggung jawab: Hafizh (sesi obrolan: Daniel).
 
-/** GET /api/v1/eskalasi @param {'baru'|'ditindaklanjuti'} status */
+/** GET /api/v1/eskalasi @param {'terbuka'|'selesai'} status */
 export async function ambilEskalasi(status) {
   const { data } = await api.get('/eskalasi', { params: { status } });
   return data.data;
 }
 
-/** PATCH /api/v1/eskalasi/:id → ditindaklanjuti */
-export async function tandaiDitindaklanjuti(id) {
-  const { data } = await api.patch(`/eskalasi/${id}`, { status: 'ditindaklanjuti' });
+/** GET /api/v1/eskalasi/:id → sesi + semua pesan */
+export async function ambilSesiEskalasi(id) {
+  const { data } = await api.get(`/eskalasi/${id}`);
+  return data.data;
+}
+
+/** POST /api/v1/eskalasi/:id/pesan → balasan pengurus */
+export async function balasEskalasi(id, isi) {
+  const { data } = await api.post(`/eskalasi/${id}/pesan`, { isi });
+  return data.data;
+}
+
+/** PATCH /api/v1/eskalasi/:id → selesai (anggota kembali ke asisten) */
+export async function tandaiSelesai(id) {
+  const { data } = await api.patch(`/eskalasi/${id}`, { status: 'selesai' });
   return data.data;
 }

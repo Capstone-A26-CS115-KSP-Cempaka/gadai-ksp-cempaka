@@ -147,8 +147,8 @@ function Baris({ judul, label = judul, ket, nilai, onUbah }) {
   return (
     <li className="flex items-center gap-3 rounded-2xl bg-[#f5f7f6] p-3">
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold break-words text-[#101828]">{judul}</p>
-        {ket && <p className="text-xs break-words text-[#667085]">{ket}</p>}
+        <p className="text-sm font-semibold wrap-break-word text-[#101828]">{judul}</p>
+        {ket && <p className="text-xs wrap-break-word text-[#667085]">{ket}</p>}
       </div>
       <p className="shrink-0 text-right font-heading text-base font-bold text-[#101828]">{nilai}</p>
       {onUbah && (
@@ -192,7 +192,6 @@ export function DaftarParameter({ bisaUbah = false }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs font-bold tracking-wider text-[#b42318]">DATA CONTOH</p>
       {pesan && <Alert variant="success">{pesan}</Alert>}
       {galat && <Alert variant="error">{galat}</Alert>}
       {!data && !galat && (

@@ -109,7 +109,8 @@ function kuitansiTebus(t) {
   if (!t.tebus) throw AppError.conflict('Gadai ini belum ditebus.');
   return {
     judul: 'Kuitansi Penebusan',
-    nomor: t.kode,
+    // Nomor KW dari tabel Penebusan; tebus lama (sebelum tabel itu ada) belum punya, pakai GD.
+    nomor: t.tebus.kuitansi ?? t.kode,
     cap: 'LUNAS',
     atas: [
       verifikasi(t),
@@ -131,7 +132,6 @@ const GAYA = `
 *{box-sizing:border-box}
 body{margin:0;padding:24px 16px;background:#e9edeb;color:#101828;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 article{max-width:480px;margin:0 auto;padding:24px;background:#fff;border-radius:8px}
-.contoh{margin:0 0 8px;color:#b42318;font-size:11px;font-weight:700;letter-spacing:.06em}
 header{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding-bottom:10px;border-bottom:2px solid #059638}
 header b{display:block}
 header span{color:#667085}
@@ -165,7 +165,6 @@ const halaman = ({ judul, nomor, cap, batal, atas, bawah }) => `<!doctype html>
 </head>
 <body>
 <article>
-<p class="contoh">DATA CONTOH</p>
 <header><div><b>KSP CEMPAKA CHARTA SEJAHTERA</b><span>${aman(judul)}</span></div><div class="cap${batal ? ' batal' : ''}">${aman(cap)}</div></header>
 ${daftar(atas)}
 ${daftar(bawah)}

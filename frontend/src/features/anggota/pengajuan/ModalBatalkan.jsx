@@ -34,7 +34,7 @@ export function ModalBatalkan({ pengajuan, onTutup, onBerhasil }) {
       onTutup={proses ? undefined : onTutup}
     >
       <p className="mt-2 text-sm text-muted-foreground">
-        {pengajuan.kode} · {pengajuan.nama_barang}. Pengajuan yang dibatalkan tidak bisa diproses
+        {pengajuan.kode}, {pengajuan.nama_barang}. Pengajuan yang dibatalkan tidak bisa diproses
         lagi, tapi Anda boleh mengajukan ulang.
       </p>
       {galat && (
