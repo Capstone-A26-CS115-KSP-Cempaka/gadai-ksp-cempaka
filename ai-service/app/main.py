@@ -12,7 +12,7 @@ app = FastAPI(
         "Layanan FastAPI untuk asisten virtual hybrid (Linear SVM Intent Router + FAISS Vector DB "
         "+ Kalkulator Deterministik + Gemini Multimodal RAG) dan prediksi risiko tunggakan KSP Cempaka Charta Sejahtera."
     ),
-    version="2.11.0",
+    version="2.10.2",
 )
 
 # Layanan ini dipanggil backend Node.js (server-to-server), sehingga tidak membuka CORS wildcard (*).
@@ -61,7 +61,7 @@ def detect_real_image_mime(data: bytes) -> str | None:
         return "image/jpeg"
     if len(data) >= 8 and data[:8] == b"\x89PNG\r\n\x1a\n":
         return "image/png"
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+    if len(data) >= 12 and data[:4] == b"RIFF" and data == b"WEBP":
         return "image/webp"
     return None
 
@@ -145,7 +145,6 @@ class ChatResponse(BaseModel):
     intent: str
     source: str
     reply: str
-    chart_data: dict | None = None
 
 
 class ImageAnalysisResponse(BaseModel):
@@ -155,7 +154,6 @@ class ImageAnalysisResponse(BaseModel):
     items: list[dict] = []
     followup_template: str = ""
     reply: str
-    chart_data: dict | None = None
 
 
 def cek_kunci_api(x_api_key: str | None = Header(default=None)):
@@ -172,7 +170,7 @@ def health_check():
     return {
         "status": "ok",
         "service": "KSP Cempaka AI Assistant",
-        "version": "2.11.0",
+        "version": "2.10.2",
         "vector_mode": assistant.embedding_mode,
         "knowledge_chunks": len(assistant.knowledge_chunks),
     }
@@ -203,7 +201,6 @@ def chat_endpoint(payload: ChatRequest, x_api_key: str | None = Header(default=N
             intent=hasil["intent"],
             source=hasil["source"],
             reply=hasil["reply"],
-            chart_data=hasil.get("chart_data"),
         )
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
@@ -302,7 +299,6 @@ async def chat_image_endpoint(
             items=hasil.get("items", []),
             followup_template=hasil.get("followup_template", ""),
             reply=hasil["reply"],
-            chart_data=hasil.get("chart_data"),
         )
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))

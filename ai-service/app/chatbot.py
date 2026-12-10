@@ -306,46 +306,21 @@ class KSPAssistant:
                 return float(digits)
         return None
 
-    def _build_bar_chart(
-        self,
-        title: str,
-        subtitle: str,
-        items: List[Tuple[str, int]],
-        unit: str = "IDR",
-    ) -> Dict[str, Any]:
-        """Susun payload grafik batang standar untuk dirender di UI frontend."""
-        return {
-            "type": "bar",
-            "title": title,
-            "subtitle": subtitle,
-            "unit": unit,
-            "labels": [label for label, _ in items],
-            "values": [int(val) for _, val in items],
-            "items": [
-                {
-                    "label": label,
-                    "value": int(val),
-                    "formatted": _format_rupiah(val) if unit == "IDR" else f"{val}%",
-                }
-                for label, val in items
-            ],
-        }
-
-    def _compute_pawn_math_with_chart(
+    def _compute_pawn_math(
         self,
         user_message: str,
         history_text: str = "",
         rates_override: Optional[Dict[str, Any]] = None,
-    ) -> Tuple[str, Optional[Dict[str, Any]]]:
+    ) -> str:
         cat_pcts, monthly_rate = self._resolve_rates(rates_override)
         combined = f"{history_text}\n{user_message}"
         cat_key = self._detect_category_from_text(combined)
         if cat_key == "bukan_barang_gadai":
-            return "", None
+            return ""
 
         amount = self._extract_rupiah_amount(user_message) or self._extract_rupiah_amount(history_text)
         if not amount or amount <= 0:
-            return "", None
+            return ""
 
         rate_display = f"{monthly_rate * 100:.2f}".rstrip("0").rstrip(".")
 
@@ -356,7 +331,7 @@ class KSPAssistant:
             sepeda_loan = int(round(amount * cat_pcts["sepeda"]))
             rt_loan = int(round(amount * cat_pcts["elektronik_rumah_tangga"]))
 
-            note = (
+            return (
                 f"Catatan Simulasi (Jenis Barang Belum Disebutkan — Nilai Taksiran {_format_rupiah(amount)}):\n"
                 f"- Wajib tanyakan balik kepada anggota jenis barang apa yang ingin digadaikan karena plafon berbeda tiap kategori:\n"
                 f"  1) Emas / Logam Mulia (85%): {_format_rupiah(emas_loan)}\n"
@@ -365,18 +340,6 @@ class KSPAssistant:
                 f"  4) Elektronik Rumah Tangga (70%): {_format_rupiah(rt_loan)}\n"
                 f"- Bunga standar koperasi: {rate_display}% per bulan dari pokok pinjaman."
             )
-            chart = self._build_bar_chart(
-                title=f"Perbandingan Plafon Pinjaman (Taksiran {_format_rupiah(amount)})",
-                subtitle=f"Bunga standar {rate_display}% per bulan • Pilih kategori barang untuk rincian pasti",
-                items=[
-                    ("Emas (85%)", emas_loan),
-                    ("Gadget / Motor (80%)", gadget_loan),
-                    ("Sepeda (75%)", sepeda_loan),
-                    ("Elektronik RT (70%)", rt_loan),
-                ],
-                unit="IDR",
-            )
-            return note, chart
 
         pct = cat_pcts[cat_key]
         cat_label = CATEGORY_LABELS[cat_key]
@@ -386,7 +349,7 @@ class KSPAssistant:
 
         pct_display = f"{pct * 100:.1f}".rstrip("0").rstrip(".")
 
-        note = (
+        return (
             f"Hasil Simulasi Kalkulator Resmi:\n"
             f"- Kategori Terdeteksi: {cat_label} (Plafon maksimal {pct_display}%)\n"
             f"- Nilai Taksiran: {_format_rupiah(amount)}\n"
@@ -394,27 +357,6 @@ class KSPAssistant:
             f"- Bunga per Bulan ({rate_display}%): {_format_rupiah(monthly_interest)}\n"
             f"- Estimasi Total Tebus 1 Bulan: {_format_rupiah(total_redeem)}"
         )
-        chart = self._build_bar_chart(
-            title=f"Simulasi Gadai {cat_label}",
-            subtitle=f"Plafon {pct_display}% • Bunga {rate_display}% per bulan",
-            items=[
-                ("Nilai Taksiran", int(round(amount))),
-                (f"Pokok Pinjaman ({pct_display}%)", max_loan),
-                (f"Bunga 1 Bln ({rate_display}%)", monthly_interest),
-                ("Total Tebus 1 Bln", total_redeem),
-            ],
-            unit="IDR",
-        )
-        return note, chart
-
-    def _compute_pawn_math(
-        self,
-        user_message: str,
-        history_text: str = "",
-        rates_override: Optional[Dict[str, Any]] = None,
-    ) -> str:
-        note, _ = self._compute_pawn_math_with_chart(user_message, history_text, rates_override)
-        return note
 
     def classify_intent(self, message: str) -> str:
         low = message.lower().strip()
@@ -500,7 +442,7 @@ class KSPAssistant:
         item_ctx: Dict[str, Any],
         hist: deque,
         rates_override: Optional[Dict[str, Any]] = None,
-    ) -> Tuple[str, str, Dict[str, Any]]:
+    ) -> Tuple[str, str]:
         cat_pcts, monthly_rate = self._resolve_rates(rates_override)
         cat_key = item_ctx.get("category_key", "elektronik_rumah_tangga")
         if cat_key not in cat_pcts:
@@ -567,18 +509,6 @@ class KSPAssistant:
             f"Silakan buka menu **Cek Barang** untuk melihat tabel nilai acuan resmi atau lanjutkan ke **Ajukan Gadai** untuk pengecekan fisik oleh petugas."
         )
 
-        chart = self._build_bar_chart(
-            title=f"Simulasi Kasar: {refined_name}",
-            subtitle=f"Plafon {pct_display}% • Bunga {rate_display}%/bln (Bukan nilai resmi)",
-            items=[
-                ("Pasar Kasar (Min)", est_min),
-                ("Pasar Kasar (Max)", est_max),
-                ("Pinjaman (Min)", loan_min),
-                ("Pinjaman (Max)", loan_max),
-            ],
-            unit="IDR",
-        )
-
         updated_item = dict(item_ctx)
         updated_item.update({
             "item_name": refined_name,
@@ -589,7 +519,7 @@ class KSPAssistant:
         })
         hist.append({"role": "user", "text": user_message})
         hist.append({"role": "assistant", "text": reply, "vision_items": [updated_item]})
-        return reply, "vision_followup_appraisal", chart
+        return reply, "vision_followup_appraisal"
 
     def reply(
         self,
@@ -608,21 +538,19 @@ class KSPAssistant:
                 ),
                 "intent": "sapaan",
                 "source": "rule_empty",
-                "chart_data": None,
             }
 
         hist = self._get_session(user_id)
         has_recent_image, latest_vision_item = self._has_recent_image_context(hist)
 
         if has_recent_image and latest_vision_item and self._is_collateral_followup_detail(clean_msg, has_recent_image):
-            reply_text, src, chart_data = self._handle_collateral_followup_reestimate(
+            reply_text, src = self._handle_collateral_followup_reestimate(
                 clean_msg, latest_vision_item, hist, rates_override=rates_override
             )
             return {
                 "reply": _clean_markdown_output(reply_text),
                 "intent": "jenis_barang",
                 "source": src,
-                "chart_data": chart_data,
             }
 
         intent = self.classify_intent(clean_msg)
@@ -640,7 +568,6 @@ class KSPAssistant:
                 "reply": reply_text,
                 "intent": intent,
                 "source": "escalation_handler",
-                "chart_data": None,
             }
 
         search_query = clean_msg
@@ -652,7 +579,7 @@ class KSPAssistant:
         context = self.retrieve_context(search_query, top_k=4)
         history_lines = [f"{h['role'].upper()}: {h['text']}" for h in list(hist)[-6:]]
         history_text = "\n".join(history_lines) if history_lines else "(Belum ada percakapan sebelumnya)"
-        math_note, chart_data = self._compute_pawn_math_with_chart(
+        math_note = self._compute_pawn_math(
             clean_msg, history_text, rates_override=rates_override
         )
         tx_block = (
@@ -708,7 +635,6 @@ class KSPAssistant:
             "reply": final_reply,
             "intent": intent,
             "source": source,
-            "chart_data": chart_data,
         }
 
     def analyze_collateral_images(
@@ -718,7 +644,7 @@ class KSPAssistant:
         user_id: str = "guest",
         rates_override: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        cat_pcts, monthly_rate = self._resolve_rates(rates_override)
+        cat_pcts, _ = self._resolve_rates(rates_override)
         hist = self._get_session(user_id)
 
         if self.gemini_client is None:
@@ -732,7 +658,6 @@ class KSPAssistant:
                 "items": [],
                 "followup_template": "",
                 "reply": fallback_reply,
-                "chart_data": None,
             }
 
         vision_prompt = (
@@ -796,7 +721,6 @@ class KSPAssistant:
                 "items": [],
                 "followup_template": "",
                 "reply": busy_reply,
-                "chart_data": None,
             }
 
         parsed_items: List[Dict[str, Any]] = []
@@ -876,7 +800,6 @@ class KSPAssistant:
         reply_blocks: List[str] = []
         template_blocks: List[str] = []
         has_valid_collateral = False
-        first_valid_item: Optional[Dict[str, Any]] = None
 
         for item in parsed_items:
             if item["category_key"] == "bukan_barang_gadai":
@@ -891,8 +814,6 @@ class KSPAssistant:
                 continue
 
             has_valid_collateral = True
-            if first_valid_item is None:
-                first_valid_item = item
             pct_display = f"{item['max_loan_percentage'] * 100:.1f}".rstrip("0").rstrip(".")
             block = (
                 f"**Hasil Identifikasi Awal: {item['item_name']}**\n"
@@ -907,22 +828,8 @@ class KSPAssistant:
             template_blocks.append("\n".join(t_lines))
 
         followup_template = "\n\n".join(template_blocks)
-        chart_data: Optional[Dict[str, Any]] = None
 
-        if has_valid_collateral and first_valid_item is not None:
-            pct_display = f"{first_valid_item['max_loan_percentage'] * 100:.1f}".rstrip("0").rstrip(".")
-            rate_display = f"{monthly_rate * 100:.2f}".rstrip("0").rstrip(".")
-            chart_data = self._build_bar_chart(
-                title=f"Simulasi Kasar Foto: {first_valid_item['item_name']}",
-                subtitle=f"Plafon {pct_display}% • Bunga {rate_display}%/bln (Bukan nilai resmi)",
-                items=[
-                    ("Pasar Kasar (Min)", first_valid_item["estimated_price_min"]),
-                    ("Pasar Kasar (Max)", first_valid_item["estimated_price_max"]),
-                    ("Pinjaman (Min)", first_valid_item["estimated_loan_min"]),
-                    ("Pinjaman (Max)", first_valid_item["estimated_loan_max"]),
-                ],
-                unit="IDR",
-            )
+        if has_valid_collateral:
             full_reply = (
                 "Foto barang Anda sudah berhasil APIS identifikasi! Berikut gambaran awalnya:\n\n"
                 + "\n\n".join(reply_blocks)
@@ -946,5 +853,4 @@ class KSPAssistant:
             "items": parsed_items,
             "followup_template": followup_template,
             "reply": full_reply,
-            "chart_data": chart_data,
         }
