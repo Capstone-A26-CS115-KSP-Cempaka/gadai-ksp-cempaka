@@ -6,6 +6,7 @@ import { awalanKode, kodeBerikutnya } from '../../utils/kodeDokumen.js';
 import { bungaBulanan, jatuhTempo, pinjamanDisarankan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
+import { tulisAudit } from '../jejak-audit/jejak-audit.catat.js';
 import { perbaruiPrediksi } from '../prediksi/prediksi.service.js';
 import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
 
@@ -28,7 +29,6 @@ export const peninjauanBody = Joi.object({
   lokasi_barang: simpanSaja(Joi.string().trim().min(1).max(30).required()).messages({
     '*': 'Lokasi barang wajib diisi, maksimal 30 karakter.',
   }),
-  // shortcut: grade default A sampai panel saran FR-52 dibuat.
   grade_kondisi: simpanSaja(Joi.string().valid('A', 'B', 'C').default('A')).messages({
     '*': 'Grade kondisi A, B, atau C.',
   }),
@@ -80,6 +80,15 @@ export async function tinjauPengajuan(penggunaId, kode, body, ip = '') {
       },
     });
     if (count === 0) throw berubah();
+    await tulisAudit({
+      pelakuId: penggunaId,
+      ip,
+      entitas: 'PengajuanGadai',
+      entitasId: p.id,
+      aksi: 'peninjauan_tolak',
+      lama: { status: 'diterima' },
+      baru: { status: 'ditolak', alasan: body.alasan },
+    });
     await kirimNotifikasi('pengajuan_ditolak', kode);
     return { pengajuan: { kode, status: 'ditolak' }, transaksi: null };
   }
@@ -118,19 +127,25 @@ export const bentrokGd = (err) =>
  */
 export async function siapkanPeninjauan(p, body) {
   const pinjaman = body.pinjaman_disetujui;
-  const maks = Number(p.pinjaman_maks);
+  const kunciGrade = `faktor_grade_${body.grade_kondisi.toLowerCase()}`;
+  const param = await bacaParameter(['bunga_persen', kunciGrade]);
+  const faktor = param[kunciGrade];
+  // BR-08: batas maks ikut grade kondisi (acuan × jumlah × faktor grade × % jenis), sama dengan saran.
+  const maks = pinjamanDisarankan(
+    Number(p.nilai_acuan_snap),
+    Number(p.jumlah),
+    faktor,
+    Number(p.persen_snap),
+  );
   const diAtasMaks = pinjaman > maks;
   if (diAtasMaks && !body.konfirmasi_di_atas_maks) {
     throw AppError.badRequest('Data yang dikirim belum sesuai.', [
       {
         field: 'konfirmasi_di_atas_maks',
-        message: `Pinjaman melebihi maksimal Rp${maks.toLocaleString('id-ID')}. Centang konfirmasi untuk melanjutkan.`,
+        message: `Pinjaman melebihi maksimal grade ${body.grade_kondisi} Rp${maks.toLocaleString('id-ID')}. Centang konfirmasi untuk melanjutkan.`,
       },
     ]);
   }
-  const kunciGrade = `faktor_grade_${body.grade_kondisi.toLowerCase()}`;
-  const param = await bacaParameter(['bunga_persen', kunciGrade]);
-  const faktor = param[kunciGrade];
   // CHECK DB: bunga_per_bulan > 0, jadi pinjaman yang bunganya Rp0 ditolak di sini, bukan 500.
   if (bungaBulanan(pinjaman, param.bunga_persen) <= 0) {
     throw AppError.badRequest('Data yang dikirim belum sesuai.', [
@@ -147,12 +162,7 @@ export async function siapkanPeninjauan(p, body) {
     faktor,
     bungaPersen: param.bunga_persen,
     bunga: bungaBulanan(pinjaman, param.bunga_persen),
-    disarankan: pinjamanDisarankan(
-      Number(p.nilai_acuan_snap),
-      Number(p.jumlah),
-      faktor,
-      Number(p.persen_snap),
-    ),
+    disarankan: maks,
   };
 }
 
@@ -207,6 +217,24 @@ export async function simpanPeninjauan(tx, p, body, h, { penggunaId, ip, sekaran
     },
     select: { id: true, kode: true, kode_verifikasi: true },
   });
+  // FR-31: peninjauan yang membuat transaksi selalu dicatat.
+  await tulisAudit(
+    {
+      pelakuId: penggunaId,
+      ip,
+      entitas: 'TransaksiGadai',
+      entitasId: baru.id,
+      aksi: 'tambah',
+      lama: { pengajuan: p.kode, status: 'diterima' },
+      baru: {
+        kode: baru.kode,
+        grade_kondisi: body.grade_kondisi,
+        pinjaman_disetujui: h.pinjaman,
+        lokasi_barang: body.lokasi_barang,
+      },
+    },
+    tx,
+  );
   if (h.diAtasMaks) {
     // BR-08: pinjaman di atas maks wajib tercatat di jejak audit.
     await tx.jejakAudit.create({
@@ -214,7 +242,7 @@ export async function simpanPeninjauan(tx, p, body, h, { penggunaId, ip, sekaran
         entitas: 'TransaksiGadai',
         entitas_id: baru.id,
         aksi: 'pinjaman_di_atas_maks',
-        nilai_lama: JSON.stringify({ pinjaman_maks: h.maks }),
+        nilai_lama: JSON.stringify({ pinjaman_maks: h.maks, grade_kondisi: body.grade_kondisi }),
         nilai_baru: JSON.stringify({ pinjaman_disetujui: h.pinjaman }),
         pelaku_id: penggunaId,
         ip,

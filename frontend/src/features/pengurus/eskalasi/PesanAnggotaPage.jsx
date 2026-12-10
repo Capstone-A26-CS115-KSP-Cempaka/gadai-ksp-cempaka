@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { HITUNG_BERUBAH } from '../PengurusLayout';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import { sisaWaktu, waktuAktivitas } from '../waktu';
 
@@ -30,6 +31,8 @@ const STATUS = {
   kedaluwarsa: ['Waktu habis', 'bg-[#fef4e2] text-[#d97706]'],
 };
 const terbuka = (s) => s === 'menunggu' || s === 'aktif';
+/** Daftar & badge menu dimuat ulang langsung setelah status sesi berubah. */
+const kabariBerubah = () => window.dispatchEvent(new Event(HITUNG_BERUBAH));
 
 /** Memanggil `fn` sekarang lalu tiap `jeda` ms selama komponen tampil. */
 function useBerkala(fn, jeda) {
@@ -61,6 +64,10 @@ function Daftar({ status, aktifId }) {
     );
   }, [status]);
   useBerkala(muat, JEDA_DAFTAR);
+  useEffect(() => {
+    window.addEventListener(HITUNG_BERUBAH, muat);
+    return () => window.removeEventListener(HITUNG_BERUBAH, muat);
+  }, [muat]);
   const kini = hasil?.status === status ? hasil : null;
 
   return (
@@ -161,6 +168,7 @@ function Obrolan({ id }) {
     try {
       setSesi(await balasEskalasi(id, isi));
       setTeks('');
+      kabariBerubah(); // menunggu → aktif
     } catch (err) {
       setGalat(err.message);
       muat();
@@ -175,6 +183,7 @@ function Obrolan({ id }) {
     try {
       setSesi(await tandaiSelesai(id));
       setInfo('Sesi ditandai selesai. Anggota kembali dilayani asisten.');
+      kabariBerubah();
     } catch (err) {
       setGalat(err.message);
       muat();
@@ -243,9 +252,20 @@ function Obrolan({ id }) {
           <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-[#101828]">
             Jawaban asisten sebelumnya
           </summary>
-          <p className="pb-3 wrap-break-word whitespace-pre-line text-[#667085]">
-            {sesi.asisten.jawaban}
-          </p>
+          <dl className="space-y-2 pb-3 text-[#667085]">
+            <div>
+              <dt className="text-xs font-semibold text-[#101828]">Pertanyaan anggota</dt>
+              <dd className="wrap-break-word whitespace-pre-line">
+                {sesi.asisten.pertanyaan || '-'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold text-[#101828]">Jawaban asisten</dt>
+              <dd className="wrap-break-word whitespace-pre-line">
+                {sesi.asisten.jawaban?.trim() || 'Asisten tidak memberi jawaban.'}
+              </dd>
+            </div>
+          </dl>
         </details>
       )}
 

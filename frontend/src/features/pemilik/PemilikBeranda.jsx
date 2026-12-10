@@ -9,13 +9,14 @@ import { IkonJam, IkonPeringatan, IkonPermata } from '@/features/pengurus/ikon';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
 import { cn } from '@/lib/utils';
 import { rupiahRingkas } from './format';
+import { useAmbangHari } from '@/features/pengurus/useParameter';
 
 // Sorotan risiko (Figma P02): [kunci berisiko, judul, keterangan, ikon, gaya ikon]
 const RISIKO = [
   [
     'mendekati_jatuh_tempo',
     'Jatuh tempo dekat',
-    'dalam 7 hari',
+    'dalam {n} hari',
     IkonJam,
     'bg-[#fef4e2] text-[#d97706]',
   ],
@@ -64,6 +65,7 @@ function Kpi({ judul, nilai, sub, gelap }) {
 
 /** Beranda Pemilik (Figma "P02 Beranda — Pemilik" 99:3413). Hanya baca. */
 export function PemilikBeranda() {
+  const ambang = useAmbangHari();
   const [nama, setNama] = useState('');
   useJudul(nama ? `Halo, ${nama}` : 'Beranda', hariIni());
   const [dasbor, setDasbor] = useState(null);
@@ -132,7 +134,8 @@ export function PemilikBeranda() {
             </Link>
           </div>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {RISIKO.map(([kunci, judul, sub, Ikon, gayaIkon]) => {
+            {RISIKO.map(([kunci, judul, subAsli, Ikon, gayaIkon]) => {
+              const sub = subAsli.replace('{n}', ambang);
               const gelap = kunci === 'siap_lelang';
               return (
                 <li

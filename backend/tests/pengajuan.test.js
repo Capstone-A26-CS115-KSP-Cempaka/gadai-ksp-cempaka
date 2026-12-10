@@ -18,6 +18,7 @@ const db = vi.hoisted(() => ({
     create: vi.fn(),
     updateMany: vi.fn(),
   },
+  transaksiGadai: { count: vi.fn() },
   berkas: { createMany: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() },
   $transaction: vi.fn(),
 }));
@@ -81,6 +82,7 @@ beforeEach(() => {
     },
   });
   db.pengajuanGadai.count.mockResolvedValue(0);
+  db.transaksiGadai.count.mockResolvedValue(0);
   db.pengajuanGadai.findFirst.mockResolvedValue(null);
   db.pengajuanGadai.create.mockResolvedValue({ id: 55 });
 });
@@ -172,6 +174,21 @@ describe('POST /pengajuan', () => {
     expect(db.pengajuanGadai.create).not.toHaveBeenCalled();
   });
 
+  it('gadai aktif ikut dihitung kuota: 2 gadai aktif + 1 pengajuan → 409', async () => {
+    db.transaksiGadai.count.mockResolvedValue(2);
+    db.pengajuanGadai.count.mockResolvedValue(1);
+    const res = await kirim();
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toContain('2 gadai aktif dan 1 pengajuan berjalan');
+    expect(db.pengajuanGadai.create).not.toHaveBeenCalled();
+  });
+
+  it('2 gadai aktif tanpa pengajuan masih boleh mengajukan 1', async () => {
+    db.transaksiGadai.count.mockResolvedValue(2);
+    const res = await kirim();
+    expect(res.status).toBe(201);
+  });
+
   it('pinjaman di bawah minimal → 400 dengan pesan rupiah', async () => {
     const res = await kirim({ ubah: { pinjaman_diminta: 3_000_000 } });
     expect(res.status).toBe(400);
@@ -213,7 +230,11 @@ describe('POST /pengajuan', () => {
   it('lebih dari 3 foto → 400 BERKAS_TIDAK_VALID', async () => {
     const res = await kirim({ foto: [JPG, JPG, JPG, JPG] });
     expect(res.status).toBe(400);
-    expect(res.body.error.message).toBe('Jumlah berkas melebihi batas.');
+    // Pesan menyebut kolom foto (TC-035).
+    expect(res.body.error).toMatchObject({
+      code: 'BERKAS_TIDAK_VALID',
+      details: [{ field: 'foto', message: 'Unggah tepat 3 foto barang.' }],
+    });
   });
 
   it('foto lebih dari 2 MB → 400 BERKAS_TIDAK_VALID', async () => {
@@ -248,6 +269,7 @@ describe('GET /pengajuan & /pengajuan/:kode', () => {
     expect(res.status).toBe(200);
     expect(db.pengajuanGadai.findMany.mock.calls[0][0].where).toEqual({ anggota_id: 10 });
     expect(res.body.maks_aktif).toBe(3);
+    expect(res.body.gadai_aktif).toBe(0);
     expect(res.body.pengajuan[0]).toMatchObject({
       pinjaman_diminta: 4_000_000,
       persen: 80,

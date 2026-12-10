@@ -96,6 +96,7 @@ export async function koreksiTransaksi(pelaku, kode, body) {
       deskripsi: true,
       lokasi_barang: true,
       grade_kondisi: true,
+      faktor_grade_snap: true,
       pengajuan: { select: { diajukan_pada: true, diterima_pada: true } },
     },
   });
@@ -120,10 +121,23 @@ export async function koreksiTransaksi(pelaku, kode, body) {
 
   const data = {};
   for (const k of ['deskripsi', 'lokasi_barang']) if (berubah.includes(k)) data[k] = body[k];
+  // Grade baru (bila dikoreksi) atau grade tersimpan menentukan faktor; dipakai juga untuk batas maks.
+  let faktor = t.faktor_grade_snap == null ? null : Number(t.faktor_grade_snap);
+  const disarankan = (f) =>
+    pinjamanDisarankan(Number(t.nilai_acuan_snap), Number(t.jumlah), f, Number(t.persen_snap));
+  if (berubah.includes('grade_kondisi')) {
+    const kunci = `faktor_grade_${body.grade_kondisi.toLowerCase()}`;
+    faktor = (await bacaParameter([kunci]))[kunci];
+    data.grade_kondisi = body.grade_kondisi;
+    data.faktor_grade_snap = faktor;
+    data.pinjaman_disarankan = BigInt(disarankan(faktor));
+  }
   if (berubah.includes('pinjaman_disetujui')) {
     const p = body.pinjaman_disetujui;
     const diminta = Number(t.pinjaman_diminta);
-    const maks = Number(t.pinjaman_maks_acuan);
+    // BR-08: batas maks ikut grade, sama dengan peninjauan. Gadai lama tanpa faktor grade → maks acuan.
+    const maks = faktor == null ? Number(t.pinjaman_maks_acuan) : disarankan(faktor);
+    const grade = body.grade_kondisi ?? t.grade_kondisi;
     // Transaksi gadai langsung lama (FR-06, kini di luar lingkup) dibuat dengan diajukan = diterima
     // pada saat yang sama, dan di sana yang diminta = yang disetujui; koreksinya ikut menggeser pinjaman_diminta.
     const langsung =
@@ -138,7 +152,7 @@ export async function koreksiTransaksi(pelaku, kode, body) {
     if (p > maks && !body.konfirmasi_di_atas_maks) {
       throw salah(
         'konfirmasi_di_atas_maks',
-        `Pinjaman melebihi maksimal ${rupiah(maks)}. Centang konfirmasi untuk melanjutkan.`,
+        `Pinjaman melebihi maksimal${faktor == null ? '' : ` grade ${grade}`} ${rupiah(maks)}. Centang konfirmasi untuk melanjutkan.`,
       );
     }
     const bunga = bungaBulanan(p, Number(t.bunga_persen));
@@ -163,20 +177,6 @@ export async function koreksiTransaksi(pelaku, kode, body) {
     const jamWib = (t.tanggal_gadai.getTime() + JAM_WIB) % HARI;
     data.tanggal_gadai = new Date(Date.parse(`${body.tanggal_gadai}T00:00:00Z`) - JAM_WIB + jamWib);
     data.jatuh_tempo = jatuhTempo(tanggalWib(data.tanggal_gadai));
-  }
-  if (berubah.includes('grade_kondisi')) {
-    const kunci = `faktor_grade_${body.grade_kondisi.toLowerCase()}`;
-    const faktor = (await bacaParameter([kunci]))[kunci];
-    data.grade_kondisi = body.grade_kondisi;
-    data.faktor_grade_snap = faktor;
-    data.pinjaman_disarankan = BigInt(
-      pinjamanDisarankan(
-        Number(t.nilai_acuan_snap),
-        Number(t.jumlah),
-        faktor,
-        Number(t.persen_snap),
-      ),
-    );
   }
 
   const uang = berubah.some((k) => UANG.includes(k));

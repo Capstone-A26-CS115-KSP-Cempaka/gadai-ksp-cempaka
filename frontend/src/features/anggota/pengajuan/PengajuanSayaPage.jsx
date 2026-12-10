@@ -73,6 +73,7 @@ export function PengajuanSayaPage() {
   const isiTab = TAB.find(([k]) => k === tab)[2];
   const tampil = isiTab ? daftar.filter((p) => isiTab.includes(p.status)) : daftar;
   const aktif = hitung(['diajukan', 'diterima']);
+  const gadaiAktif = data.gadai_aktif ?? 0;
 
   return (
     <section className="space-y-4">
@@ -109,7 +110,7 @@ export function PengajuanSayaPage() {
         <Button
           className="ml-auto rounded-full"
           onClick={() => navigate('/anggota/ajukan')}
-          disabled={aktif >= data.maks_aktif}
+          disabled={aktif + gadaiAktif >= data.maks_aktif}
         >
           <Plus className="size-4" aria-hidden /> Ajukan gadai
         </Button>
@@ -185,8 +186,8 @@ export function PengajuanSayaPage() {
 
       <p className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-sm">
         <Info className="size-4 shrink-0 text-blue-600" aria-hidden />
-        Maksimal {data.maks_aktif} pengajuan berstatus Diajukan atau Diterima sekaligus. Saat ini
-        Anda punya {aktif}.
+        Maksimal {data.maks_aktif} gadai aktif dan pengajuan berjalan sekaligus. Saat ini Anda punya{' '}
+        {gadaiAktif} gadai aktif dan {aktif} pengajuan berjalan.
       </p>
 
       {dibatalkan && (

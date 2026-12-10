@@ -50,7 +50,9 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
 
   const saran = pengajuan.saran?.[grade];
   const nominal = Number(pinjaman.replace(/\D/g, ''));
-  const diAtasMaks = nominal > pengajuan.pinjaman_maks;
+  // BR-08: batas maks ikut grade kondisi (= saran sistem), sama dengan hitungan back-end.
+  const maks = saran?.pinjaman ?? pengajuan.pinjaman_maks;
+  const diAtasMaks = nominal > maks;
   // Pengajuan online: tidak boleh melebihi yang diminta anggota (back-end menolak dengan 400).
   const lewatDiminta = nominal > pengajuan.pinjaman_diminta;
   const bisaSimpan = nominal > 0 && lokasi.trim() && !lewatDiminta && (!diAtasMaks || konfirmasi);
@@ -165,7 +167,10 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
                     key={g}
                     type="button"
                     aria-pressed={pilih}
-                    onClick={() => setGrade(g)}
+                    onClick={() => {
+                      setGrade(g);
+                      setKonfirmasi(false);
+                    }}
                     className={cn(
                       'flex min-h-11 flex-col gap-1 rounded-2xl px-3 py-2.5 text-left',
                       pilih
@@ -216,10 +221,8 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
                 )}
               </div>
               <div className="text-right">
-                <p className="text-xs font-medium text-white/70">Batas maks.</p>
-                <p className="text-sm font-semibold text-white">
-                  {formatRupiah(pengajuan.pinjaman_maks)}
-                </p>
+                <p className="text-xs font-medium text-white/70">Batas maks. grade {grade}</p>
+                <p className="text-sm font-semibold text-white">{formatRupiah(maks)}</p>
               </div>
               <button
                 type="button"
@@ -283,7 +286,7 @@ export function PanelPeninjauan({ pengajuan, onSelesai }) {
                 onChange={(e) => setKonfirmasi(e.target.checked)}
                 className="mt-0.5 size-5 shrink-0"
               />
-              Pinjaman melebihi maksimal {formatRupiah(pengajuan.pinjaman_maks)}. Saya yakin dan
+              Pinjaman melebihi maksimal grade {grade} {formatRupiah(maks)}. Saya yakin dan
               keputusan ini akan dicatat di jejak audit.
             </label>
           )}

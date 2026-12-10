@@ -81,17 +81,28 @@ export function PilihFoto({ sisa, maks, disabled, onPilih, onGalat }) {
 
   return (
     <>
-      <input ref={input} type="file" accept="image/*" multiple hidden onChange={pilih} />
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png"
+        multiple
+        hidden
+        onChange={pilih}
+      />
       <button
         type="button"
         aria-label="Lampirkan foto"
         aria-haspopup="menu"
         aria-expanded={menu}
-        disabled={disabled || sisa < 1}
+        disabled={disabled}
         title={sisa < 1 ? `Maksimal ${maks} foto sekali kirim` : undefined}
-        onClick={() =>
-          window.matchMedia?.('(pointer: coarse)').matches ? setMenu((b) => !b) : buka(null)
-        }
+        onClick={() => {
+          // Tombol tetap bisa ditekan saat draf penuh supaya anggota tahu alasannya.
+          if (sisa < 1)
+            return onGalat(`Maksimal ${maks} foto sekali kirim. Hapus salah satu foto dulu.`);
+          if (window.matchMedia?.('(pointer: coarse)').matches) setMenu((b) => !b);
+          else buka(null);
+        }}
         className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
       >
         <ImagePlus className="size-5" aria-hidden />

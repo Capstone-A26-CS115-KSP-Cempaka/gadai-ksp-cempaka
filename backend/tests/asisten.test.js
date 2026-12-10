@@ -44,7 +44,7 @@ vi.mock('../src/modules/transaksi/transaksi.anggota.js', async (asli) => ({
 
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
-const { intentResmi } = await import('../src/modules/asisten/asisten.service.js');
+const { intentResmi, JAWABAN_SIBUK } = await import('../src/modules/asisten/asisten.service.js');
 
 const app = createApp();
 const SESI = '3f2b8c1e-4d5a-4b6c-8e7f-9a0b1c2d3e4f';
@@ -135,14 +135,26 @@ describe('POST /asisten/chat', () => {
     expect(ai.callAiService.mock.calls[0][1].transaction_context).toBeNull();
   });
 
-  it('ai-service mati atau balasan rusak: jawaban sibuk, tidak ada yang disimpan', async () => {
+  it('ai-service mati atau balasan rusak: 503 jawaban sibuk, percakapan dicatat fallback', async () => {
     for (const balasan of [null, {}, { reply: '   ' }]) {
       ai.callAiService.mockResolvedValueOnce(balasan);
       const res = await chat({ sesi_id: SESI, pesan: 'halo' });
-      expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ percakapan_id: null, fallback: true, intent: null });
+      expect(res.status).toBe(503);
+      expect(res.body.error).toMatchObject({ code: 'LAYANAN_AI_GAGAL', message: JAWABAN_SIBUK });
     }
-    expect(db.percakapanAsisten.create).not.toHaveBeenCalled();
+    expect(db.percakapanAsisten.create).toHaveBeenCalledTimes(3);
+    expect(db.percakapanAsisten.create.mock.calls[0][0].data).toMatchObject({
+      pertanyaan: 'halo',
+      jawaban: JAWABAN_SIBUK,
+      status: 'fallback',
+    });
+  });
+
+  it('gagal mencatat fallback tetap 503 (tidak jadi 500)', async () => {
+    ai.callAiService.mockResolvedValueOnce(null);
+    db.percakapanAsisten.create.mockRejectedValueOnce(new Error('DB putus'));
+    const res = await chat({ sesi_id: SESI, pesan: 'halo' });
+    expect(res.status).toBe(503);
   });
 
   it('2 foto lampiran: dikirim ke /chat/image sebagai file & file_2, yang disimpan hanya tandanya', async () => {
@@ -193,7 +205,42 @@ describe('POST /asisten/chat', () => {
     expect((await kirimFoto(besar, 'besar.jpg')).status).toBe(400);
     const tiga = await kirimFoto(Buffer.from([0xff, 0xd8, 0xff, 1]), 'a.jpg', 3);
     expect(tiga.status).toBe(400);
-    expect(tiga.body.error.message).toBe('Jumlah berkas melebihi batas.');
+    expect(tiga.body.error).toMatchObject({
+      code: 'BERKAS_TIDAK_VALID',
+      message: 'Maksimal 2 foto sekali kirim.',
+      details: [{ field: 'foto', message: 'Maksimal 2 foto sekali kirim.' }],
+    });
+    // PDF asli (byte %PDF) ditolak walau dikirim sebagai image/jpeg; .exe dengan tipe asli ditolak filter.
+    const pdf = await kirimFoto(Buffer.from('%PDF-1.4 isi'), 'surat.jpg');
+    expect(pdf.status).toBe(415);
+    expect(pdf.body.error).toMatchObject({
+      code: 'BERKAS_TIDAK_VALID',
+      message: 'Foto harus JPG atau PNG.',
+    });
+    const exe = await request(app)
+      .post('/api/v1/asisten/chat')
+      .set('Authorization', token())
+      .field('sesi_id', SESI)
+      .field('pesan', 'ini apa?')
+      .attach('foto', Buffer.from('MZ'), {
+        filename: 'a.exe',
+        contentType: 'application/x-msdownload',
+      });
+    expect(exe.status).toBe(415);
+    expect(exe.body.error).toMatchObject({
+      code: 'BERKAS_TIDAK_VALID',
+      message: 'Foto harus JPG atau PNG.',
+    });
+    const pdfAsli = await request(app)
+      .post('/api/v1/asisten/chat')
+      .set('Authorization', token())
+      .field('sesi_id', SESI)
+      .field('pesan', 'ini apa?')
+      .attach('foto', Buffer.from('%PDF-1.4'), {
+        filename: 'a.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(pdfAsli.status).toBe(415);
     expect(ai.callAiService).not.toHaveBeenCalled();
   });
 

@@ -67,19 +67,19 @@ function Baris({ n, onBuka }) {
           </span>
           <time
             dateTime={n.dibuat_pada}
-            title={LENGKAP.format(waktu)}
+            title={`${LENGKAP.format(waktu)} WIB`}
             className="mt-1 block text-xs text-muted-foreground sm:hidden"
           >
-            {(baru ? JAM : TANGGAL).format(waktu)}
+            {baru ? `${JAM.format(waktu)} WIB` : TANGGAL.format(waktu)}
           </time>
         </span>
         <span className="flex shrink-0 items-center gap-2 self-center text-xs text-muted-foreground">
           <time
             dateTime={n.dibuat_pada}
-            title={LENGKAP.format(waktu)}
+            title={`${LENGKAP.format(waktu)} WIB`}
             className="hidden whitespace-nowrap sm:inline"
           >
-            {(baru ? JAM : TANGGAL).format(waktu)}
+            {baru ? `${JAM.format(waktu)} WIB` : TANGGAL.format(waktu)}
           </time>
           {!n.dibaca && (
             <span className="size-2 rounded-full bg-destructive">
