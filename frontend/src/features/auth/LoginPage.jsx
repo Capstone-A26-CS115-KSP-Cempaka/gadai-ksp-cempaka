@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { CircleAlert, Lock, User } from 'lucide-react';
+import { CircleAlert, Eye, EyeOff, Lock, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,6 +32,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [galat, setGalat] = useState(null);
   const [lupa, setLupa] = useState(false);
+  const [lihatSandi, setLihatSandi] = useState(false);
   const [ketentuan, setKetentuan] = useState(null);
   useEffect(() => {
     ambilKetentuan().then(setKetentuan, () => {});
@@ -115,7 +116,23 @@ export function LoginPage() {
             <Input
               id="password"
               ikon={Lock}
-              type="password"
+              type={lihatSandi ? 'text' : 'password'}
+              akhir={
+                <button
+                  type="button"
+                  onClick={() => setLihatSandi((v) => !v)}
+                  aria-label={lihatSandi ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  aria-pressed={lihatSandi}
+                  className="-mr-2 flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {/* Ikon menunjukkan keadaan sekarang: mata terbuka = sandi terlihat. */}
+                  {lihatSandi ? (
+                    <Eye className="size-4" aria-hidden />
+                  ) : (
+                    <EyeOff className="size-4" aria-hidden />
+                  )}
+                </button>
+              }
               autoComplete="current-password"
               invalid={!!errors.password}
               {...register('password', { required: 'Kata sandi wajib diisi.' })}
