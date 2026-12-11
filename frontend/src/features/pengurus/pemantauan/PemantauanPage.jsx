@@ -10,6 +10,9 @@ import { IkonJam, IkonPeringatan, IkonPermata } from '../ikon';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import { ModalLelang } from './Lelang';
 import { chipRisiko, RISIKO, ringkasPrediksi, tanggalPendek, URUTAN, urutkan } from './prediksi';
+import { useAmbangHari } from '../useParameter';
+import { SaringanGadai } from '../SaringanGadai';
+import { rentangTempo } from '../tempo';
 
 // Urutan = tingkat keparahan, sama dengan back-end. [label lencana, gaya lencana, warna titik]
 const PENANDA = {
@@ -26,7 +29,7 @@ const KARTU = [
   [
     'mendekati_jatuh_tempo',
     'Mendekati jatuh tempo',
-    '7 hari lagi atau kurang',
+    '{n} hari lagi atau kurang',
     IkonJam,
     'bg-[#fef4e2] text-[#d97706]',
     'text-[#d97706]',
@@ -151,28 +154,33 @@ function BarisMemuat() {
  * Tata letak mengikuti Figma "10 Pemantauan" (kartu ringkasan, tab segmen, tabel Daftar prioritas).
  */
 export function PemantauanPage() {
+  const ambang = useAmbangHari();
   useJudul('Pemantauan', 'Gadai aktif yang perlu ditindaklanjuti, paling mendesak di atas');
   const [params, setParams] = useSearchParams();
   const penanda = params.get('penanda') ?? '';
   const cari = params.get('cari') ?? '';
   const risiko = params.get('risiko') ?? '';
   const urut = params.get('urut') ?? '';
+  const jenis = params.get('jenis') ?? '';
+  const tempo = params.get('tempo') ?? '';
   const [kata, setKata] = useState(cari);
   const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
   const [lelang, setLelang] = useState(null); // gadai yang sedang ditandai dilelang
   const [segar, setSegar] = useState(0);
 
-  const kunci = `${penanda}|${risiko}|${cari}`;
+  const kunci = `${penanda}|${risiko}|${cari}|${jenis}|${tempo}`;
   // Jumlah baris yang tampil; kembali ke 20 setiap saringan berubah.
   const [batas, setBatas] = useState({ kunci, n: PER_HALAMAN });
   const tampil = batas.kunci === kunci ? batas.n : PER_HALAMAN;
   useEffect(() => {
     let usang = false;
-    const k = `${penanda}|${risiko}|${cari}`;
+    const k = `${penanda}|${risiko}|${cari}|${jenis}|${tempo}`;
     ambilPemantauan({
       penanda: penanda || undefined,
       risiko: risiko || undefined,
       cari: cari || undefined,
+      jenis_barang_id: jenis || undefined,
+      ...rentangTempo(tempo),
     }).then(
       (d) => !usang && setHasil({ kunci: k, d }),
       (e) => !usang && setHasil({ kunci: k, galat: e.message }),
@@ -180,7 +188,7 @@ export function PemantauanPage() {
     return () => {
       usang = true;
     };
-  }, [penanda, risiko, cari, segar]);
+  }, [penanda, risiko, cari, jenis, tempo, segar]);
   // Hasil saringan lama tidak ditampilkan saat saringan baru dimuat.
   const kini = hasil?.kunci === kunci ? hasil : null;
 
@@ -194,7 +202,7 @@ export function PemantauanPage() {
     setKata('');
     setParams(urut ? { urut } : {}, { replace: true });
   };
-  const adaFilter = Boolean(penanda || risiko || cari);
+  const adaFilter = Boolean(penanda || risiko || cari || jenis || tempo);
   const ringkasan = kini?.d?.ringkasan ?? hasil?.d?.ringkasan;
   const daftar = kini?.d ? urutkan(kini.d.data, urut) : [];
 
@@ -212,7 +220,8 @@ export function PemantauanPage() {
     <div className="space-y-4">
       {/* Kartu ringkasan = jalan pintas filter penanda (klik lagi untuk melepas). */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {KARTU.map(([k, judul, ket, Ikon, gayaIkon, warnaAngka]) => {
+        {KARTU.map(([k, judul, ketAsli, Ikon, gayaIkon, warnaAngka]) => {
+          const ket = ketAsli.replace('{n}', ambang);
           const gelap = k === 'siap_lelang';
           const aktif = penanda === k;
           return (
@@ -339,6 +348,13 @@ export function PemantauanPage() {
             </span>
           </button>
         ))}
+        <SaringanGadai
+          jenis={jenis}
+          tempo={tempo}
+          onJenis={(v) => ubah('jenis', v)}
+          onTempo={(v) => ubah('tempo', v)}
+          kelas="text-xs"
+        />
         <label className="ml-auto flex min-h-11 items-center gap-1.5 rounded-full border border-[#e4e7ec] bg-white pl-3.5 text-xs font-semibold text-[#667085]">
           Urutkan
           <select

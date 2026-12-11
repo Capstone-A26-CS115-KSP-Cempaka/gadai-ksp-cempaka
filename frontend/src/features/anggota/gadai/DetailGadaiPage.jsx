@@ -168,7 +168,17 @@ export function DetailGadaiPage() {
         </div>
 
         <div className="rounded-3xl bg-background p-5">
-          <h2 className="font-bold">Riwayat pembayaran</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-bold">Riwayat pembayaran</h2>
+            <p className="text-sm text-muted-foreground">
+              Total bunga terbayar{' '}
+              <span className="font-semibold text-foreground">
+                {formatRupiah(
+                  g.riwayat.filter((b) => b.status !== 'batal').reduce((n, b) => n + b.nominal, 0),
+                )}
+              </span>
+            </p>
+          </div>
           {!g.riwayat.length && (
             <p className="mt-4 text-sm text-muted-foreground">Belum ada pembayaran bunga.</p>
           )}

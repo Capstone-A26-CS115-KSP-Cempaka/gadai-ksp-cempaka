@@ -50,6 +50,7 @@ const transaksi = (ubah = {}) => ({
   deskripsi: 'Laptop mulus, charger lengkap',
   lokasi_barang: 'Rak A1',
   grade_kondisi: 'A',
+  faktor_grade_snap: 1,
   pengajuan: {
     diajukan_pada: new Date('2026-11-01T03:00:00Z'),
     diterima_pada: new Date('2026-11-02T03:00:00Z'),
@@ -159,6 +160,32 @@ describe('PATCH /transaksi/:kode — nilai & tanggal', () => {
       alasan,
     });
     expect(dengan.status).toBe(200);
+  });
+
+  it('BR-08: maks ikut grade, sama dengan peninjauan (grade B: 5,5 jt × 85% × 80% = 3.740.000)', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue(
+      transaksi({ grade_kondisi: 'B', faktor_grade_snap: 0.85 }),
+    );
+    const res = await koreksi({ pinjaman_disetujui: 3_800_000, alasan });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0]).toMatchObject({
+      field: 'konfirmasi_di_atas_maks',
+      message: expect.stringMatching(/grade B Rp3\.740\.000/),
+    });
+    expect((await koreksi({ pinjaman_disetujui: 3_700_000, alasan })).status).toBe(200);
+  });
+
+  it('BR-08: pinjaman + grade dikoreksi bersamaan → maks memakai grade baru', async () => {
+    const res = await koreksi({ pinjaman_disetujui: 3_800_000, grade_kondisi: 'B', alasan });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details[0].message).toMatch(/grade B Rp3\.740\.000/);
+  });
+
+  it('gadai lama tanpa faktor grade → tetap memakai maks acuan', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue(
+      transaksi({ faktor_grade_snap: null, grade_kondisi: null }),
+    );
+    expect((await koreksi({ pinjaman_disetujui: 3_900_000, alasan })).status).toBe(200);
   });
 });
 

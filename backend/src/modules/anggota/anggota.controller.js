@@ -2,13 +2,22 @@ import {
   daftarAnggota,
   detailAnggota,
   profilAnggota,
+  ubahStatusAnggota,
   verifikasiAnggota,
 } from './anggota.service.js';
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
 
+// Data pribadi dari KTP tidak dikirim ke pemilik (PRD 2.1: tanpa NIK/KTP).
+const KOLOM_PRIBADI = ['nik_tersamar', 'ktp_berkas_id', 'alamat', 'nomor_telepon'];
+const untukPeran = (req, a) =>
+  req.user.peran === 'pemilik'
+    ? Object.fromEntries(Object.entries(a).filter(([k]) => !KOLOM_PRIBADI.includes(k)))
+    : a;
+
 export async function getDaftar(req, res, next) {
   try {
-    res.json({ data: await daftarAnggota(req.validated.query) });
+    const data = await daftarAnggota(req.validated.query);
+    res.json({ data: data.map((a) => untukPeran(req, a)) });
   } catch (err) {
     next(err);
   }
@@ -25,7 +34,7 @@ export async function getDetail(req, res, next) {
 /** GET /api/v1/anggota/:id/profil (pengurus, Figma 23) */
 export async function getProfil(req, res, next) {
   try {
-    res.json({ data: await profilAnggota(req.validated.params.id) });
+    res.json({ data: untukPeran(req, await profilAnggota(req.validated.params.id)) });
   } catch (err) {
     next(err);
   }
@@ -39,6 +48,19 @@ export async function patchVerifikasi(req, res, next) {
       req.body.aksi === 'terima' ? 'pendaftaran_diterima' : 'pendaftaran_ditolak',
       id,
     );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** PATCH /api/v1/anggota/:id/status {status_akun:'aktif'|'nonaktif', alasan} (BR-14) */
+export async function patchStatus(req, res, next) {
+  try {
+    const data = await ubahStatusAnggota(req.validated.params.id, req.body, {
+      id: req.user.id,
+      ip: req.ip,
+    });
     res.json({ data });
   } catch (err) {
     next(err);

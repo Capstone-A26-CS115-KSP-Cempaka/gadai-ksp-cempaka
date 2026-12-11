@@ -30,7 +30,7 @@ import { peninjauanBody, postPeninjauan } from './pengajuan.peninjauan.js';
  *     -> 201 { kode: 'PG-YYMM-NNNN', status: 'diajukan', ...estimasi }
  *     -> 400 VALIDASI_GAGAL, 400/415 BERKAS_TIDAK_VALID, 403 AKSES_DITOLAK (akun belum Aktif),
  *        409 KONFLIK (sudah 3 pengajuan aktif, BR-13), 422 (tahun tidak diterima)
- *   GET   /api/v1/pengajuan              (anggota: miliknya)
+ *   GET   /api/v1/pengajuan              (anggota: miliknya; pengurus & pemilik: semua, tanpa berkas)
  *   GET   /api/v1/pengajuan/:kode        (anggota pemilik; selain itu 404)
  *   GET   /api/v1/pengajuan/:kode/berkas/:id  (anggota pemilik: foto & dokumen barang; selain itu 404)
  *                                       (pengurus: berkas barang pengajuan mana pun, untuk review)
@@ -45,19 +45,24 @@ router.use(requireAuth);
 router.post(
   '/',
   requireRole('anggota'),
-  upload.fields([
-    { name: 'foto', maxCount: 3 },
-    { name: 'dokumen', maxCount: 5 },
-  ]),
+  upload.fields(
+    [
+      { name: 'foto', maxCount: 3 },
+      { name: 'dokumen', maxCount: 5 },
+    ],
+    { foto: 'Unggah tepat 3 foto barang.', dokumen: 'Dokumen pendukung paling banyak 5 berkas.' },
+  ),
   validate({ body: pengajuanBody }),
   postPengajuan,
 );
-// Satu path dua peran: pengurus melihat semua pengajuan, anggota hanya miliknya.
+// Satu path dua peran: pengurus (dan pemilik, hanya daftar) melihat semua pengajuan,
+// anggota hanya miliknya.
 const perPeran = (pengurus, anggota) => (req, res, next) =>
-  (req.user.peran === 'pengurus' ? pengurus : anggota)(req, res, next);
+  (req.user.peran === 'anggota' ? anggota : pengurus)(req, res, next);
+// Pemilik hanya baca daftar (PRD 2.1); detail berisi id foto/dokumen, jadi tetap pengurus.
 router.get(
   '/',
-  requireRole('anggota', 'pengurus'),
+  requireRole('anggota', 'pengurus', 'pemilik'),
   validate({ query: daftarQuery }),
   perPeran(getDaftarPengurus, getDaftar),
 );

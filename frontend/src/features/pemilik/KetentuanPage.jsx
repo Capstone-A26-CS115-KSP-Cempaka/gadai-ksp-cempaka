@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
+import { Select } from '@/components/ui/select';
 import { useJudul } from '@/features/anggota/useJudul';
 import { IkonPermata } from '@/features/pengurus/ikon';
 import { Lencana } from '@/features/pengurus/pemantauan/PemantauanPage';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
-import { formatTanggal } from '@/lib/format';
+import { formatRupiah, formatTanggal } from '@/lib/format';
 import { rupiahRingkas } from './format';
 
 const ambil = (url) => api.get(url).then((r) => r.data);
@@ -34,6 +35,115 @@ function Kunci({ label, nilai, satuan }) {
         />
       </p>
     </div>
+  );
+}
+
+/**
+ * Harga acuan per merek, model & tahun, hanya baca (PRD 2.1 Master Data "Lihat"; IA pemilik
+ * Ketentuan). Sumber harga & riwayat tidak ditampilkan (khusus Pengurus).
+ */
+function HargaAcuan({ katalog }) {
+  const [jenisId, setJenisId] = useState('');
+  const [merekId, setMerekId] = useState('');
+  const [model, setModel] = useState(null);
+  const [galat, setGalat] = useState('');
+  const jenis = katalog.find((j) => String(j.id) === jenisId);
+  const merek = jenis?.merek.find((m) => String(m.id) === merekId);
+
+  useEffect(() => {
+    if (!merekId) return undefined;
+    let usang = false;
+    api.get('/master-data/model', { params: { merek_id: merekId } }).then(
+      (r) => !usang && setModel(r.data.data),
+      (err) => !usang && setGalat(err.message),
+    );
+    return () => {
+      usang = true;
+    };
+  }, [merekId]);
+
+  return (
+    <section className={kartu} aria-labelledby="judul-harga">
+      <h2 id="judul-harga" className="font-heading font-bold text-[#101828]">
+        Harga acuan per model & tahun
+      </h2>
+      <p className="text-xs text-muted-foreground">Hanya baca, diatur oleh Pengurus</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <label className="space-y-1 text-xs font-semibold text-muted-foreground">
+          Jenis barang
+          <Select
+            value={jenisId}
+            onChange={(e) => {
+              setJenisId(e.target.value);
+              setMerekId('');
+              setModel(null);
+            }}
+          >
+            <option value="">Pilih jenis</option>
+            {katalog.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.nama}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="space-y-1 text-xs font-semibold text-muted-foreground">
+          Merek
+          <Select
+            value={merekId}
+            disabled={!jenis}
+            onChange={(e) => {
+              setMerekId(e.target.value);
+              setModel(null);
+              setGalat('');
+            }}
+          >
+            <option value="">Pilih merek</option>
+            {jenis?.merek.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nama}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </div>
+      {merek && (
+        <p className="mt-3 text-sm text-[#101828]">
+          Nilai acuan merek {merek.nama}: <b>{formatRupiah(merek.nilai_acuan)}</b>
+        </p>
+      )}
+      {galat && <Alert variant="error">{galat}</Alert>}
+      {merekId && !model && !galat && <p className="mt-3 text-sm text-muted-foreground">Memuat…</p>}
+      {model?.length === 0 && (
+        <p className="mt-3 text-sm text-muted-foreground">Merek ini tidak punya model.</p>
+      )}
+      {model?.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {model.map((m) => (
+            <li key={m.id} className="rounded-2xl bg-muted p-3">
+              <p className="text-sm font-semibold text-[#101828]">
+                {m.nama}
+                {m.aktif === false && ' (nonaktif)'}
+              </p>
+              {m.nilai_acuan?.length ? (
+                <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+                  {m.nilai_acuan.map((t) => (
+                    <div key={t.id} className="flex justify-between gap-2">
+                      <dt className={t.aktif === false ? 'text-muted-foreground line-through' : ''}>
+                        {t.tahun}
+                      </dt>
+                      <dd className="font-medium text-[#101828]">{formatRupiah(t.nilai_acuan)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="text-xs text-muted-foreground">Belum ada baris tahun.</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -162,6 +272,7 @@ export function KetentuanPage() {
           )}
         </section>
       </div>
+      {katalog && <HargaAcuan katalog={katalog} />}
     </div>
   );
 }

@@ -52,6 +52,17 @@ const MAKS_PESAN = 500;
 const MAKS_PESAN_PENGURUS = 1000;
 /** Foto paling banyak per kirim (sama dengan backend); setelah terkirim boleh melampirkan lagi. */
 const MAKS_FOTO = 2;
+const HARI_MS = 86_400_000;
+
+/** Pesan sesi pengurus dalam bentuk gelembung yang sama dengan obrolan asisten. */
+const keGelembung = (p) => ({
+  id: `p${p.id}`,
+  dari: p.dari === 'anggota' ? 'saya' : 'pengurus',
+  dariPengurus: p.dari === 'pengurus',
+  pengirim: p.pengirim,
+  teks: p.isi,
+  waktu: new Date(p.dibuat_pada),
+});
 const TERBUKA = ['menunggu', 'aktif'];
 const JEDA_PENGURUS = 5000;
 const SESI_SELESAI =
@@ -310,6 +321,8 @@ export function AsistenPage() {
   // { sesi, jam_kerja, jam_layanan } dari GET /asisten/pesan-pengurus
   const [pengurus, setPengurus] = useState(null);
   const idSesiBuka = useRef(null);
+  const sesiTerakhir = useRef(null); // sesi terbuka terakhir yang terbaca
+  const sudahMuat = useRef(false);
   const layar = useRef(null);
   const nomor = useRef(1);
 
@@ -337,10 +350,27 @@ export function AsistenPage() {
   const terima = useCallback(
     (d) => {
       const buka = d.sesi && TERBUKA.includes(d.sesi.status) ? d.sesi.id : null;
+      // Muat pertama (mis. halaman dimuat ulang): sesi yang tertutup ≤ 24 jam lalu tetap ditampilkan.
+      if (!sudahMuat.current && d.sesi && !buka) {
+        const tutupPada = new Date(d.sesi.ditangani_pada ?? d.sesi.berakhir_pada).getTime();
+        if (Date.now() - tutupPada <= HARI_MS) {
+          setHurufSapaan(SAPAAN.length);
+          for (const p of d.sesi.pesan ?? []) tambah(keGelembung(p));
+          tambah({
+            dari: 'asisten',
+            teks: d.sesi.status === 'selesai' ? SESI_SELESAI : SESI_HABIS,
+          });
+        }
+      }
+      sudahMuat.current = true;
       if (idSesiBuka.current && idSesiBuka.current !== buka) {
+        // Isi sesi yang baru tertutup tetap tampil di obrolan asisten, termasuk balasan pengurus.
+        const tutup = d.sesi?.id === idSesiBuka.current ? d.sesi : sesiTerakhir.current;
+        for (const p of tutup?.pesan ?? []) tambah(keGelembung(p));
         tambah({ dari: 'asisten', teks: d.sesi?.status === 'selesai' ? SESI_SELESAI : SESI_HABIS });
       }
       idSesiBuka.current = buka;
+      sesiTerakhir.current = buka ? d.sesi : null;
       setPengurus(d);
     },
     [tambah],
@@ -462,14 +492,7 @@ export function AsistenPage() {
   const terakhir = pesan.at(-1);
   const jamKerja = pengurus?.jam_kerja ?? true;
   // Pesan sesi pengurus dalam bentuk gelembung yang sama.
-  const pesanPengurus = sesiBuka?.pesan.map((p) => ({
-    id: `p${p.id}`,
-    dari: p.dari === 'anggota' ? 'saya' : 'pengurus',
-    dariPengurus: p.dari === 'pengurus',
-    pengirim: p.pengirim,
-    teks: p.isi,
-    waktu: new Date(p.dibuat_pada),
-  }));
+  const pesanPengurus = sesiBuka?.pesan.map(keGelembung);
 
   return (
     <section className="grid gap-4 lg:h-[calc(100dvh-7rem)] lg:min-h-120 lg:grid-cols-[300px_1fr]">

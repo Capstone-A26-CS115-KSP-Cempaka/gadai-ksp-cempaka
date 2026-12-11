@@ -13,7 +13,7 @@ export async function kirimPengajuan(formData) {
   return data;
 }
 
-/** GET /api/v1/pengajuan → { pengajuan: object[], maks_aktif: number } */
+/** GET /api/v1/pengajuan → { pengajuan: object[], maks_aktif: number, gadai_aktif: number } */
 export async function ambilPengajuanSaya() {
   const { data } = await api.get('/pengajuan');
   return data;

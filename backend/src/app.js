@@ -33,6 +33,14 @@ export function createApp() {
       limit: 300,
       standardHeaders: true,
       legacyHeaders: false,
+      // Obrolan asisten punya batas sendiri supaya kirim pesan beruntun tidak memblokir fitur lain.
+      skip: (req) => req.path === '/v1/asisten/chat',
+      message: {
+        error: {
+          code: 'TERLALU_BANYAK',
+          message: 'Terlalu banyak permintaan dari perangkat ini. Coba lagi dalam 15 menit.',
+        },
+      },
     }),
   );
 

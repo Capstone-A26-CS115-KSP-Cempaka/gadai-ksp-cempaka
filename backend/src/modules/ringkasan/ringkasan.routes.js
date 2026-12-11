@@ -7,6 +7,7 @@ import {
 } from './ringkasan.controller.js';
 import { getRingkasan } from './ringkasan.peringatan.js';
 import { getRingkasanPengurus } from './ringkasan.pengurus.js';
+import { getRekap, getRekapEkspor, rekapQuery } from './ringkasan.rekap.js';
 import { transaksiPemantauanQuery } from './ringkasan.validation.js';
 
 /**
@@ -19,6 +20,8 @@ import { transaksiPemantauanQuery } from './ringkasan.validation.js';
  *   GET /api/v1/ringkasan/transaksi  (pemilik)           -> { data: [...], meta: { page, limit, total } }
  *   GET /api/v1/ringkasan/pengurus   (pengurus)          -> { data: { bulan_ini, transaksi_terakhir,
  *        pembayaran_terakhir } }  (Daniel, beranda Pengurus)
+ *   GET /api/v1/ringkasan/rekap?bulan=YYYY-MM         (pengurus, pemilik) -> { data: rekap } (FR-24)
+ *   GET /api/v1/ringkasan/rekap/ekspor?bulan=YYYY-MM  (pengurus, pemilik) -> unduhan CSV
  */
 const router = Router();
 
@@ -32,5 +35,8 @@ router.get(
   validate({ query: transaksiPemantauanQuery }),
   getTransaksiPemantauan,
 );
+const rekap = [requireAuth, requireRole('pengurus', 'pemilik'), validate({ query: rekapQuery })];
+router.get('/rekap', ...rekap, getRekap);
+router.get('/rekap/ekspor', ...rekap, getRekapEkspor);
 
 export default router;

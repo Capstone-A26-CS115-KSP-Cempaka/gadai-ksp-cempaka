@@ -18,8 +18,7 @@ import { STATUS, tautanAjukanUlang } from './status';
  * Modul: anggota · Penanggung jawab: Hafizh
  * Angka acuan diambil dari snapshot saat diajukan (BR-16), bukan katalog terbaru.
  *
- * TODO(konfirmasi tim): kotak "Catatan dari Pengurus" di Figma belum punya kolom di database;
- * sementara alasan tolak ditampilkan di linimasa.
+ * Alasan tolak tampil sebagai kotak "Alasan penolakan" di atas dan juga di linimasa.
  */
 
 const juta = (n) => `${(n / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} jt`;
@@ -156,6 +155,13 @@ export function DetailPengajuanPage() {
           </div>
           <LencanaStatus status={p.status} />
         </div>
+
+        {p.status === 'ditolak' && p.alasan_tolak && (
+          <div className="rounded-3xl bg-destructive/10 p-5 text-sm">
+            <p className="font-semibold text-destructive">Alasan penolakan</p>
+            <p className="mt-1 wrap-break-word">{p.alasan_tolak}</p>
+          </div>
+        )}
 
         <div className="rounded-3xl bg-background p-5">
           <h2 className="font-bold">Data & foto barang</h2>

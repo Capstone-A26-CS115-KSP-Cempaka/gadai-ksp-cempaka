@@ -27,4 +27,9 @@ export class AppError extends Error {
   static conflict(message) {
     return new AppError(409, 'KONFLIK', message);
   }
+
+  /** ai-service mati, lambat (> 8 detik), atau balasannya rusak (NFR-09). */
+  static aiGagal(message) {
+    return new AppError(503, 'LAYANAN_AI_GAGAL', message);
+  }
 }

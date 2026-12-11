@@ -89,7 +89,8 @@ function ModalUbah({ item, onTutup, onSelesai }) {
   const [galat, setGalat] = useState('');
   const rentang = `${denganSatuan(item.min, item.satuan)} sampai ${denganSatuan(item.maks, item.satuan)}`;
   const n = Number(isi);
-  const valid = isi !== '' && n >= item.min && n <= item.maks && n !== item.nilai;
+  const diLuar = isi !== '' && !(n >= item.min && n <= item.maks); // NaN juga di luar rentang
+  const valid = isi !== '' && !diLuar && n !== item.nilai;
 
   async function kirim(e) {
     e.preventDefault();
@@ -119,9 +120,16 @@ function ModalUbah({ item, onTutup, onSelesai }) {
             onChange={(e) => setIsi(e.target.value)}
             autoFocus
             required
+            aria-invalid={diLuar || undefined}
+            aria-describedby="rentang-parameter"
           />
         </Isian>
-        <p className="text-xs text-[#667085]">
+        {diLuar && (
+          <p role="alert" className="text-xs font-medium text-[#dc2626]">
+            Nilai harus {rentang}.
+          </p>
+        )}
+        <p id="rentang-parameter" className="text-xs text-[#667085]">
           {rentang}. {item.berlaku}
         </p>
         {galat && <Alert variant="error">{galat}</Alert>}

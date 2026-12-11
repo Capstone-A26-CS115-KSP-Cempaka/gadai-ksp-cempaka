@@ -10,6 +10,9 @@ import { cn } from '@/lib/utils';
 import { IkonKeluar } from './ikon';
 import { getPendaftaran } from './verifikasi/api';
 
+/** Nama event window untuk memuat ulang badge tanpa pindah halaman (mis. setelah sesi ditandai selesai). */
+export const HITUNG_BERUBAH = 'hitung-berubah';
+
 // Jumlah yang perlu ditindaklanjuti (badge "Count" di Nav Item Pengurus).
 const HITUNG = {
   pendaftaran: () => getPendaftaran('menunggu').then((d) => d.length),
@@ -52,13 +55,18 @@ export function PengurusLayout({
       .catch(() => {}); // chip memakai teks cadangan bila profil gagal dimuat
   }, []);
 
-  // Dimuat ulang tiap pindah halaman supaya badge ikut berkurang setelah verifikasi/review.
+  // Dimuat ulang tiap pindah halaman (dan saat event HITUNG_BERUBAH) supaya badge ikut berkurang.
   useEffect(() => {
-    for (const [kunci, ambil] of Object.entries(penghitung))
-      ambil().then(
-        (n) => setJumlah((j) => ({ ...j, [kunci]: n })),
-        () => {}, // badge disembunyikan bila gagal; halaman tetap bisa dipakai
-      );
+    const muat = () => {
+      for (const [kunci, ambil] of Object.entries(penghitung))
+        ambil().then(
+          (n) => setJumlah((j) => ({ ...j, [kunci]: n })),
+          () => {}, // badge disembunyikan bila gagal; halaman tetap bisa dipakai
+        );
+    };
+    muat();
+    window.addEventListener(HITUNG_BERUBAH, muat);
+    return () => window.removeEventListener(HITUNG_BERUBAH, muat);
   }, [pathname, penghitung]);
 
   const beranda = menu[0].item[0].to;

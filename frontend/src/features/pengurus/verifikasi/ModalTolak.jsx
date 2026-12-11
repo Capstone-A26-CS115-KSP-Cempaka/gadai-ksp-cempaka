@@ -76,7 +76,7 @@ export function ModalTolak({ anggota, proses, galat, onBatal, onKirim }) {
 
         <div className="space-y-1.5">
           <label htmlFor="pesan-tolak" className="block text-xs font-semibold text-[#101828]">
-            Pesan untuk calon anggota{pilihan === 'Lainnya' && ' (wajib)'}
+            Pesan untuk calon anggota{pilihan === 'Lainnya' ? ' (wajib)' : ' (opsional)'}
           </label>
           <textarea
             id="pesan-tolak"

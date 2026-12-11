@@ -18,6 +18,7 @@ const db = vi.hoisted(() => ({
   transaksiGadai: { findUnique: vi.fn(), findMany: vi.fn() },
   pembayaranBunga: { findUnique: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
+  jejakAudit: { create: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn(),
 }));

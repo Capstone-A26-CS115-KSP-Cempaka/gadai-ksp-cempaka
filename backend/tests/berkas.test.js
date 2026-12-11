@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
   berkas: {
     findUnique: vi.fn(),
   },
+  jejakAudit: { create: vi.fn() },
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 
@@ -91,6 +92,14 @@ describe('GET /api/v1/berkas/:id', () => {
     expect(Buffer.from(res.body).equals(gambarKtp)).toBe(true);
     // Prisma menolak id berupa teks di DB sungguhan; id harus angka hasil validasi Joi.
     expect(db.berkas.findUnique.mock.calls[0][0].where).toEqual({ id: 1 });
+    // FR-43: akses KTP oleh pengurus tercatat di jejak audit.
+    expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
+      entitas: 'Berkas',
+      entitas_id: 1,
+      aksi: 'akses_berkas',
+      nilai_baru: JSON.stringify({ jenis: 'ktp' }),
+      pelaku_id: 1,
+    });
   });
 
   it('mengembalikan 404 jika berkas tidak ditemukan', async () => {

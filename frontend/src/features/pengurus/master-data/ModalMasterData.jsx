@@ -198,7 +198,7 @@ export function ModalForm({ entitas, data, induk, sub, onTutup, onSelesai }) {
           </>
         )}
         {hargaBerubah && (
-          <Isian label="Alasan perubahan harga (wajib)">
+          <Isian label="Alasan perubahan harga (wajib, minimal 5 karakter)">
             <textarea
               rows={2}
               className={cn(kolom, 'py-2.5')}

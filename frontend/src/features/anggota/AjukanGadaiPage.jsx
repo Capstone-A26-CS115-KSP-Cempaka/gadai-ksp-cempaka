@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Modal } from '@/components/ui/modal';
 import { Select } from '@/components/ui/select';
 import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
-import { kirimPengajuan } from '@/api/pengajuan';
+import { ambilPengajuanSaya, kirimPengajuan } from '@/api/pengajuan';
 import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { GambarBerkas } from './Gambar';
@@ -222,6 +222,7 @@ export function AjukanGadaiPage() {
   const [proses, setProses] = useState(false);
   const [galatKirim, setGalatKirim] = useState(null);
   const [terkirim, setTerkirim] = useState(null);
+  const [kuota, setKuota] = useState(null);
   useJudul('Ajukan Gadai', `Langkah ${langkah} dari 3: ${LANGKAH[langkah - 1].toLowerCase()}`);
 
   const {
@@ -278,6 +279,17 @@ export function AjukanGadaiPage() {
       })
       .catch((err) => setGalatMuat(err.message));
   }, [params, setValue]);
+
+  // Kuota dicek di awal supaya anggota tidak mengisi formulir yang pasti ditolak (BR-13).
+  // Gagal memuat kuota tidak menghalangi formulir; back-end tetap menolak dengan 409.
+  useEffect(() => {
+    ambilPengajuanSaya()
+      .then((d) => {
+        const berjalan = d.pengajuan.filter((p) => ['diajukan', 'diterima'].includes(p.status));
+        setKuota({ berjalan: berjalan.length, gadai: d.gadai_aktif ?? 0, maks: d.maks_aktif });
+      })
+      .catch(() => {});
+  }, []);
 
   // Estimasi dihitung back-end setiap isian barang berubah (jeda 300 ms agar tidak membanjiri server).
   const siapHitung =
@@ -387,6 +399,20 @@ export function AjukanGadaiPage() {
 
   if (galatMuat) return <Alert variant="error">{galatMuat}</Alert>;
   if (!katalog) return <p className="text-muted-foreground">Memuat katalog barang…</p>;
+  if (kuota && !terkirim && kuota.berjalan + kuota.gadai >= kuota.maks) {
+    return (
+      <section className="space-y-4 rounded-2xl bg-background p-5">
+        <Alert variant="error">
+          Maksimal {kuota.maks} gadai aktif dan pengajuan berjalan sekaligus. Saat ini Anda punya{' '}
+          {kuota.gadai} gadai aktif dan {kuota.berjalan} pengajuan berjalan. Tebus gadai atau tunggu
+          pengajuan selesai sebelum mengajukan lagi.
+        </Alert>
+        <Button variant="outline" onClick={() => navigate('/anggota/pengajuan')}>
+          Lihat Pengajuan Saya
+        </Button>
+      </section>
+    );
+  }
 
   const langkahBerikut = langkah < 3 ? langkah + 1 : null;
   const nominal = angka(nominalTeks);
@@ -543,7 +569,11 @@ export function AjukanGadaiPage() {
                 id="nilai_acuan"
                 label="Nilai acuan (otomatis)"
                 petunjuk={
-                  estimasi?.sumber_acuan === 'merek' ? 'Memakai nilai acuan merek.' : undefined
+                  estimasi?.sumber_acuan === 'merek'
+                    ? 'Memakai nilai acuan merek.'
+                    : estimasi?.sumber_acuan === 'tahun_terdekat'
+                      ? 'Dari tahun terdekat; Pengurus akan mengecek ulang.'
+                      : undefined
                 }
               >
                 <Input

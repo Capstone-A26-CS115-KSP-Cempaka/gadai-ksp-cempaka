@@ -1,4 +1,4 @@
-import { AppError } from '../../utils/AppError.js';
+import { galatTipe, tipeDiizinkan } from '../../middlewares/upload.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
 import {
   kirimPesanPengurus,
@@ -18,9 +18,8 @@ export async function postChat(req, res, next) {
   try {
     const foto = (req.files ?? []).map((f) => {
       const mime = jenisBerkas(f.buffer);
-      if (!['image/jpeg', 'image/png'].includes(mime)) {
-        throw new AppError(415, 'BERKAS_TIDAK_VALID', 'Foto harus JPG atau PNG.');
-      }
+      // PDF ditolak juga di sini walau lolos filter tipe dari browser: asisten hanya menerima foto.
+      if (!tipeDiizinkan('foto').includes(mime)) throw galatTipe('foto');
       return { buffer: f.buffer, mime };
     });
     res.json(await tanyaAsisten(req.user.id, req.body, foto));
