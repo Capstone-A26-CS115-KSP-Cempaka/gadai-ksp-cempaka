@@ -5,6 +5,8 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { tandaiDibaca, tandaiSemuaDibaca } from '@/api/notifikasi';
 import { cn } from '@/lib/utils';
+import { potongHalaman } from '../halaman';
+import { Paginasi } from '../Paginasi';
 import { TeksUtuh } from '../TeksUtuh';
 import { useJudul } from '../useJudul';
 import { gaya } from './gaya';
@@ -21,6 +23,7 @@ const TAB = [
   ['gadai', 'Gadai'],
   ['pendaftaran', 'Pendaftaran'],
 ];
+const PER_HALAMAN = 20;
 /** Awalan jenis menentukan tab; selain pengajuan & pendaftaran termasuk Gadai. */
 const tabDari = ({ jenis }) =>
   ['pengajuan', 'pendaftaran'].find((t) => jenis.startsWith(`${t}_`)) ?? 'gadai';
@@ -98,6 +101,7 @@ export function NotifikasiPage() {
   const navigate = useNavigate();
   const { data, belumDibaca, galat, muat, tandaiLokal } = useNotifikasi();
   const [tab, setTab] = useState('semua');
+  const [halaman, setHalaman] = useState(1);
   const [galatAksi, setGalatAksi] = useState(null);
 
   if (!data) {
@@ -127,9 +131,10 @@ export function NotifikasiPage() {
   };
 
   const tampil = tab === 'semua' ? data : data.filter((n) => tabDari(n) === tab);
+  const potong = potongHalaman(tampil, halaman, PER_HALAMAN);
   // Daftar sudah terbaru dulu, jadi urutan kelompok mengikuti urutan data.
   const perKelompok = new Map();
-  for (const n of tampil) {
+  for (const n of potong.isi) {
     const k = kelompok(n.dibuat_pada);
     perKelompok.set(k, [...(perKelompok.get(k) ?? []), n]);
   }
@@ -148,7 +153,10 @@ export function NotifikasiPage() {
               type="button"
               role="tab"
               aria-selected={tab === k}
-              onClick={() => setTab(k)}
+              onClick={() => {
+                setTab(k);
+                setHalaman(1);
+              }}
               className={cn(
                 'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
                 tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
@@ -194,6 +202,7 @@ export function NotifikasiPage() {
           </div>
         ))}
       </div>
+      <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
     </section>
   );
 }

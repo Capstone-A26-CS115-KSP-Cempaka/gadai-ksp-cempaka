@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { ambilPengajuanSaya } from '@/api/pengajuan';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { potongHalaman } from '../halaman';
+import { Paginasi } from '../Paginasi';
 import { useJudul } from '../useJudul';
 import { ModalBatalkan } from './ModalBatalkan';
 import { STATUS, TAB, keteranganStatus, tautanAjukanUlang } from './status';
@@ -14,6 +16,8 @@ import { STATUS, TAB, keteranganStatus, tautanAjukanUlang } from './status';
  * A08 Pengajuan Saya: daftar pengajuan milik anggota + tab status (FR-35, BR-11, BR-13).
  * Modul: anggota · Penanggung jawab: Hafizh
  */
+
+const PER_HALAMAN = 10;
 
 /** Lencana status dengan titik berwarna. */
 export function LencanaStatus({ status }) {
@@ -55,6 +59,7 @@ export function PengajuanSayaPage() {
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState(null);
   const [tab, setTab] = useState('semua');
+  const [halaman, setHalaman] = useState(1);
   const [dibatalkan, setDibatalkan] = useState(null);
 
   const muat = useCallback(() => {
@@ -72,6 +77,7 @@ export function PengajuanSayaPage() {
     isi ? daftar.filter((p) => isi.includes(p.status)).length : daftar.length;
   const isiTab = TAB.find(([k]) => k === tab)[2];
   const tampil = isiTab ? daftar.filter((p) => isiTab.includes(p.status)) : daftar;
+  const potong = potongHalaman(tampil, halaman, PER_HALAMAN);
   const aktif = hitung(['diajukan', 'diterima']);
   const gadaiAktif = data.gadai_aktif ?? 0;
 
@@ -89,7 +95,10 @@ export function PengajuanSayaPage() {
               type="button"
               role="tab"
               aria-selected={tab === k}
-              onClick={() => setTab(k)}
+              onClick={() => {
+                setTab(k);
+                setHalaman(1);
+              }}
               className={cn(
                 'inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-sm font-medium',
                 tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
@@ -122,7 +131,7 @@ export function PengajuanSayaPage() {
             {daftar.length ? 'Tidak ada pengajuan dengan status ini.' : 'Belum ada pengajuan.'}
           </p>
         )}
-        {tampil.map((p) => {
+        {potong.isi.map((p) => {
           const ket = keteranganStatus(p);
           const Ikon = p.satuan === 'gram' ? Gem : Package;
           return (
@@ -183,6 +192,7 @@ export function PengajuanSayaPage() {
           );
         })}
       </div>
+      <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
 
       <p className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-sm">
         <Info className="size-4 shrink-0 text-blue-600" aria-hidden />
