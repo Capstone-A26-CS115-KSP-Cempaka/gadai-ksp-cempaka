@@ -52,7 +52,8 @@ PAWN_MONTHLY_RATE = float(os.getenv("PAWN_MONTHLY_RATE", "0.02"))
 DEFAULT_MONTHLY_INTEREST_RATE = PAWN_MONTHLY_RATE
 
 GEMINI_CANDIDATE_MODELS: List[str] = [
-    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
 ]
 MAX_ACTIVE_SESSIONS = 200
