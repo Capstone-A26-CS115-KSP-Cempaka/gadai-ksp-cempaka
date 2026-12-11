@@ -18,10 +18,18 @@ export const PENANDA = ['siap_lelang', 'mendekati_lelang', 'menunggak', 'mendeka
 export const RISIKO = [...LABEL_RISIKO, 'belum_ada'];
 const HARI = 86_400_000;
 
+const tanggal = Joi.string()
+  .pattern(/^\d{4}-\d{2}-\d{2}$/)
+  .messages({ '*': 'Tanggal jatuh tempo harus berformat YYYY-MM-DD.' });
+
 export const daftarQuery = Joi.object({
   penanda: Joi.string().valid(...PENANDA),
   risiko: Joi.string().valid(...RISIKO),
   cari: Joi.string().trim().max(100).allow(''),
+  // FR-11: saring jenis barang & rentang jatuh tempo (YYYY-MM-DD, inklusif).
+  jenis_barang_id: Joi.number().integer().positive(),
+  jatuh_tempo_dari: tanggal,
+  jatuh_tempo_sampai: tanggal,
 });
 
 /**
@@ -43,7 +51,10 @@ export function penanda(tertunggak, sisaHari, { ambang, batasLelang }, adaBukti 
  * (untuk chip filter). `ringkasan.risiko` = jumlah per label prediksi (belum_ada = tanpa prediksi).
  * @param {{ penanda?: string, risiko?: string, cari?: string }} q
  */
-export async function daftarPemantauan({ penanda: saring, risiko, cari }, sekarang = new Date()) {
+export async function daftarPemantauan(
+  { penanda: saring, risiko, cari, jenis_barang_id, jatuh_tempo_dari, jatuh_tempo_sampai },
+  sekarang = new Date(),
+) {
   const { ambang_jatuh_tempo_hari: ambang, batas_lelang_bulan: batasLelang } = await bacaParameter([
     'ambang_jatuh_tempo_hari',
     'batas_lelang_bulan',
@@ -66,6 +77,7 @@ export async function daftarPemantauan({ penanda: saring, risiko, cari }, sekara
     },
     select: {
       kode: true,
+      jenis_barang_id: true,
       nama_barang_snap: true,
       tanggal_gadai: true,
       jatuh_tempo: true,
@@ -106,6 +118,7 @@ export async function daftarPemantauan({ penanda: saring, risiko, cari }, sekara
     const adaBukti = t._count.bukti_pembayaran > 0;
     return {
       kode: t.kode,
+      jenis_barang_id: t.jenis_barang_id,
       nama_barang: t.nama_barang_snap,
       anggota: { kode_anggota: t.anggota.kode_anggota, nama: t.anggota.nama_sesuai_ktp },
       pinjaman: Number(t.pinjaman_disetujui),
@@ -130,8 +143,16 @@ export async function daftarPemantauan({ penanda: saring, risiko, cari }, sekara
     RISIKO.map((r) => [r, semua.filter((t) => labelRisiko(t) === r).length]),
   );
   const tingkat = (t) => (t.penanda ? PENANDA.indexOf(t.penanda) : PENANDA.length);
+  // Kartu ringkasan tetap menghitung semua gadai aktif; saringan hanya untuk daftar.
   const data = semua
-    .filter((t) => (!saring || t.penanda === saring) && (!risiko || labelRisiko(t) === risiko))
+    .filter(
+      (t) =>
+        (!saring || t.penanda === saring) &&
+        (!risiko || labelRisiko(t) === risiko) &&
+        (!jenis_barang_id || t.jenis_barang_id === jenis_barang_id) &&
+        (!jatuh_tempo_dari || t.jatuh_tempo >= jatuh_tempo_dari) &&
+        (!jatuh_tempo_sampai || t.jatuh_tempo <= jatuh_tempo_sampai),
+    )
     .sort((a, b) => tingkat(a) - tingkat(b) || a.sisa_hari - b.sisa_hari);
   return { ringkasan: { ...ringkasan, total_aktif: semua.length }, data };
 }

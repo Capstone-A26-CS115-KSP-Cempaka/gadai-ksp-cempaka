@@ -39,8 +39,6 @@ describe('POST /api/v1/auth/login', () => {
       username: 'pengurus01',
       password_hash: HASH_BENAR,
       peran: 'pengurus',
-      gagal_login: 0,
-      terkunci_sampai: null,
       anggota: null,
     });
 
@@ -59,97 +57,83 @@ describe('POST /api/v1/auth/login', () => {
     });
   });
 
-  it('sandi salah pada percobaan ke-1 mengembalikan 401 dan menambah gagal_login', async () => {
-    db.pengguna.findUnique.mockResolvedValue({
-      id: 2,
-      username: 'pengurus02',
-      password_hash: HASH_BENAR,
-      peran: 'pengurus',
-      gagal_login: 0,
-      terkunci_sampai: null,
-      anggota: null,
-    });
+  const PENGURUS02 = {
+    id: 2,
+    username: 'pengurus02',
+    password_hash: HASH_BENAR,
+    peran: 'pengurus',
+    anggota: null,
+  };
+  const login = (password, ip = '10.0.0.1', username = 'pengurus02') =>
+    request(app).post('/api/v1/auth/login').set('X-Forwarded-For', ip).send({ username, password });
+  const salahKali = async (n, ip) => {
+    for (let i = 0; i < n; i += 1) await login('salah', ip);
+  };
 
-    const res = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ username: 'pengurus02', password: 'salah' });
+  it('sandi salah pada percobaan ke-1 mengembalikan 401 tanpa mengubah akun', async () => {
+    db.pengguna.findUnique.mockResolvedValue(PENGURUS02);
+
+    const res = await login('salah');
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('BELUM_MASUK');
     expect(db.jejakAudit.create).not.toHaveBeenCalled(); // login gagal tidak dicatat sebagai login
-    expect(db.pengguna.update).toHaveBeenCalledWith({
-      where: { id: 2 },
-      data: { gagal_login: 1, terkunci_sampai: null },
-    });
+    expect(db.pengguna.update).not.toHaveBeenCalled();
   });
 
-  it('sandi salah ke-5 mengunci akun selama 15 menit (429 TERLALU_BANYAK)', async () => {
-    db.pengguna.findUnique.mockResolvedValue({
-      id: 2,
-      username: 'pengurus02',
-      password_hash: HASH_BENAR,
-      peran: 'pengurus',
-      gagal_login: 4,
-      terkunci_sampai: null,
-      anggota: null,
-    });
+  it('sandi salah ke-5 dari perangkat yang sama mengunci 15 menit (429 TERLALU_BANYAK)', async () => {
+    db.pengguna.findUnique.mockResolvedValue(PENGURUS02);
+    await salahKali(4, '10.0.0.2');
 
-    const res = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ username: 'pengurus02', password: 'salah' });
+    const res = await login('salah', '10.0.0.2');
 
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('TERLALU_BANYAK');
-    expect(db.pengguna.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: 2 },
-        data: expect.objectContaining({
-          gagal_login: 5,
-          terkunci_sampai: expect.any(Date),
-        }),
-      }),
-    );
+    expect(res.body.error.message).toContain('perangkat ini');
+    // Sandi benar dari perangkat yang sama tetap ditolak selama terkunci.
+    expect((await login('Password123!', '10.0.0.2')).status).toBe(429);
   });
 
-  it('login selama akun masih terkunci ditolak 429 meski sandi benar', async () => {
-    db.pengguna.findUnique.mockResolvedValue({
-      id: 2,
-      username: 'pengurus02',
-      password_hash: HASH_BENAR,
-      peran: 'pengurus',
-      gagal_login: 5,
-      terkunci_sampai: new Date(Date.now() + 10 * 60 * 1000),
-      anggota: null,
-    });
+  it('akun yang terkunci di satu perangkat tetap bisa masuk dari perangkat lain', async () => {
+    db.pengguna.findUnique.mockResolvedValue(PENGURUS02);
+    await salahKali(5, '10.0.0.3');
 
-    const res = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ username: 'pengurus02', password: 'Password123!' });
+    const res = await login('Password123!', '10.0.0.4');
+
+    expect(res.status).toBe(200);
+  });
+
+  it('username yang tidak terdaftar ikut dihitung dan dikunci', async () => {
+    db.pengguna.findUnique.mockResolvedValue(null);
+    await salahKali(4, '10.0.0.5');
+
+    const res = await login('salah', '10.0.0.5');
 
     expect(res.status).toBe(429);
-    expect(res.body.error.code).toBe('TERLALU_BANYAK');
   });
 
-  it('kunci yang sudah habis masa 15 menitnya dihitung ulang dari 0 saat salah lagi', async () => {
-    db.pengguna.findUnique.mockResolvedValue({
-      id: 2,
-      username: 'pengurus02',
-      password_hash: HASH_BENAR,
-      peran: 'pengurus',
-      gagal_login: 5,
-      terkunci_sampai: new Date(Date.now() - 60 * 1000), // sudah lewat 1 menit
-      anggota: null,
-    });
+  it('kunci yang sudah habis 15 menit dihitung ulang dari 0', async () => {
+    db.pengguna.findUnique.mockResolvedValue(PENGURUS02);
+    await salahKali(5, '10.0.0.6');
+    const kini = Date.now();
+    const jam = vi.spyOn(Date, 'now').mockReturnValue(kini + 16 * 60 * 1000);
 
-    const res = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ username: 'pengurus02', password: 'salah' });
+    const salah = await login('salah', '10.0.0.6');
+    const benar = await login('Password123!', '10.0.0.6');
+    jam.mockRestore();
+
+    expect(salah.status).toBe(401);
+    expect(benar.status).toBe(200);
+  });
+
+  it('login berhasil menghapus hitungan salah sebelumnya', async () => {
+    db.pengguna.findUnique.mockResolvedValue(PENGURUS02);
+    await salahKali(4, '10.0.0.7');
+    expect((await login('Password123!', '10.0.0.7')).status).toBe(200);
+
+    const res = await login('salah', '10.0.0.7');
 
     expect(res.status).toBe(401);
-    expect(db.pengguna.update).toHaveBeenCalledWith({
-      where: { id: 2 },
-      data: { gagal_login: 1, terkunci_sampai: null },
-    });
   });
 });
 

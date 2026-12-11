@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronLeft, Lock } from 'lucide-react';
+import { ChevronLeft, Lock, UserCog } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { useJudul } from '@/features/anggota/useJudul';
 import { STATUS as STATUS_PENGAJUAN } from '@/features/anggota/pengajuan/status';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { ubahStatusAnggota } from '../verifikasi/api';
 import { FotoKtp } from '../verifikasi/FotoKtp';
 import { kartu, pill, ukuranAngka, warna } from '../verifikasi/gaya';
 import { Baris, Tag, Memuat } from './bagian';
@@ -82,11 +85,73 @@ function Tabel({ kolom, baris, kosong }) {
 
 /**
  * Figma "23 Profil Anggota": ringkasan, riwayat gadai/pengajuan/pembayaran, data pribadi minimal.
- * Reset sandi & Nonaktifkan belum ditampilkan: fiturnya belum ada di back-end.
+ * Tombol Nonaktifkan / Aktifkan kembali (BR-14) memakai PATCH /anggota/:id/status, alasan wajib.
+ * Reset sandi belum ditampilkan: fiturnya belum ada di back-end.
  */
+
+/** Modal ubah status akun Aktif ↔ Nonaktif dengan alasan (5–200 karakter). */
+function ModalStatus({ p, onTutup, onBerhasil }) {
+  const tujuan = p.status_akun === 'aktif' ? 'nonaktif' : 'aktif';
+  const [alasan, setAlasan] = useState('');
+  const [proses, setProses] = useState(false);
+  const [galat, setGalat] = useState('');
+  const cukup = alasan.trim().length >= 5;
+
+  async function simpan() {
+    setProses(true);
+    setGalat('');
+    try {
+      await ubahStatusAnggota(p.id, { status_akun: tujuan, alasan: alasan.trim() });
+      onBerhasil();
+    } catch (e) {
+      setGalat(e.message);
+      setProses(false);
+    }
+  }
+
+  return (
+    <Modal
+      judul={tujuan === 'nonaktif' ? 'Nonaktifkan anggota?' : 'Aktifkan kembali anggota?'}
+      ikon={UserCog}
+      kelasIkon={tujuan === 'nonaktif' ? 'bg-[#fdecec] text-[#dc2626]' : undefined}
+      onTutup={onTutup}
+    >
+      <div className="mt-3 space-y-3 text-left">
+        <p className="text-sm text-[#667085]">
+          {tujuan === 'nonaktif'
+            ? `${p.nama_sesuai_ktp} tidak bisa mengajukan gadai dan membuka fitur gadai sampai diaktifkan lagi. Gadai yang sudah berjalan tetap tercatat.`
+            : `${p.nama_sesuai_ktp} bisa kembali mengajukan gadai.`}
+        </p>
+        <label className="block space-y-1.5 text-xs font-semibold text-[#101828]">
+          Alasan (wajib, minimal 5 karakter)
+          <textarea
+            rows={3}
+            maxLength={200}
+            value={alasan}
+            onChange={(e) => setAlasan(e.target.value)}
+            className="w-full rounded-xl border border-[#e4e7ec] p-3 text-base font-normal sm:text-sm"
+          />
+        </label>
+        <p className="text-xs text-[#667085]">Perubahan ini dicatat di jejak audit.</p>
+        {galat && <Alert variant="error">{galat}</Alert>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onTutup} disabled={proses}>
+            Batal
+          </Button>
+          <Button onClick={simpan} disabled={!cukup} loading={proses}>
+            {tujuan === 'nonaktif' ? 'Nonaktifkan' : 'Aktifkan kembali'}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function ProfilAnggotaPage() {
   const { id } = useParams();
-  const { p, galat } = useProfil(id);
+  const [versi, setVersi] = useState(0);
+  const { p, galat } = useProfil(id, versi);
+  const [ubahStatus, setUbahStatus] = useState(false);
   const [tab, setTab] = useState('gadai');
   const [ktp, setKtp] = useState(false);
   const [hariIni] = useState(hariIniWib);
@@ -239,7 +304,27 @@ export function ProfilAnggotaPage() {
             {p.diverifikasi_oleh_nama && ` · diterima oleh ${p.diverifikasi_oleh_nama}`}
           </p>
         </div>
+        {['aktif', 'nonaktif'].includes(p.status_akun) && (
+          <Button
+            variant="outline"
+            onClick={() => setUbahStatus(true)}
+            className="rounded-full max-sm:w-full"
+          >
+            <UserCog className="size-4" aria-hidden />
+            {p.status_akun === 'aktif' ? 'Nonaktifkan' : 'Aktifkan kembali'}
+          </Button>
+        )}
       </section>
+      {ubahStatus && (
+        <ModalStatus
+          p={p}
+          onTutup={() => setUbahStatus(false)}
+          onBerhasil={() => {
+            setUbahStatus(false);
+            setVersi((v) => v + 1);
+          }}
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {statistik.map(([label, nilai, kelas]) => (

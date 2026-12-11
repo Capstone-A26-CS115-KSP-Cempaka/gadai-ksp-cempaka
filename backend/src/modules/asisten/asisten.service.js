@@ -104,13 +104,14 @@ function formFoto(userId, pesan, foto) {
 
 /**
  * Satu pertanyaan anggota. Bila ai-service mati, lambat (> batas waktu), atau balasannya rusak,
- * anggota mendapat jawaban sibuk dan tidak ada yang disimpan.
+ * pertanyaan tetap dicatat berstatus fallback (FR-30) lalu dibalas 503 berisi jawaban sibuk.
  * @param {number} penggunaId
  * @param {{ sesi_id: string, pesan: string }} body
  * @param {{ buffer: Buffer, mime: string }[]} [foto] lampiran (maks 2) yang sudah dicek JPG/PNG.
  *   Hanya diteruskan ke ai-service; yang disimpan cuma tanda bahwa ada foto.
- * @returns {Promise<{ percakapan_id: number|null, jawaban: string, intent: string|null,
- *   sumber: string[], fallback: boolean }>}
+ * @returns {Promise<{ percakapan_id: number, jawaban: string, intent: string,
+ *   sumber: string[], fallback: false }>}
+ * @throws {AppError} 503 LAYANAN_AI_GAGAL bila ai-service tidak memberi jawaban
  */
 export async function tanyaAsisten(penggunaId, { sesi_id, pesan }, foto = []) {
   const anggota = await prisma.anggota.findUnique({
@@ -137,14 +138,29 @@ export async function tanyaAsisten(penggunaId, { sesi_id, pesan }, foto = []) {
       });
   const latensi = Date.now() - mulai;
 
+  const disimpan = foto.length ? `${pertanyaan}\n${TANDA_FOTO}` : pertanyaan;
   if (typeof ai?.reply !== 'string' || !ai.reply.trim()) {
-    return {
-      percakapan_id: null,
-      jawaban: JAWABAN_SIBUK,
-      intent: null,
-      sumber: [],
-      fallback: true,
-    };
+    // Gagal mencatat tidak boleh menutupi 503; anggota tetap mendapat jawaban sibuk.
+    try {
+      await prisma.percakapanAsisten.create({
+        data: {
+          sesi_id,
+          anggota_id: anggota.id,
+          pertanyaan: disimpan,
+          jawaban: JAWABAN_SIBUK,
+          // shortcut: intent tidak diketahui karena ai-service tidak menjawab; kolom wajib diisi, jadi
+          // di_luar_konteks. Baris ini dibedakan lewat status fallback.
+          intent: 'di_luar_konteks',
+          keyakinan: 0,
+          sumber: '',
+          status: 'fallback',
+          latensi_ms: latensi,
+        },
+      });
+    } catch (err) {
+      console.error('Percakapan fallback gagal dicatat:', err.message);
+    }
+    throw AppError.aiGagal(JAWABAN_SIBUK);
   }
 
   const intent = intentResmi(ai.intent);
@@ -153,7 +169,7 @@ export async function tanyaAsisten(penggunaId, { sesi_id, pesan }, foto = []) {
     data: {
       sesi_id,
       anggota_id: anggota.id,
-      pertanyaan: foto.length ? `${pertanyaan}\n${TANDA_FOTO}` : pertanyaan,
+      pertanyaan: disimpan,
       jawaban,
       intent,
       // shortcut: ai-service belum mengirim tingkat keyakinan, jadi 0; isi bila kontraknya menambah.

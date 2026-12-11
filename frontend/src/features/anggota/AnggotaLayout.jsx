@@ -15,7 +15,7 @@ import { StatusPendaftaran } from './StatusPendaftaran';
  * Kerangka halaman peran Anggota: sidebar kiri + topbar (Figma "Komponen Halaman Anggota").
  * Modul: anggota · Penanggung jawab: Hafizh
  * Khusus anggota; layout pengurus & pemilik tetap memakai AppLayout.
- * Akun menunggu/ditolak melihat StatusPendaftaran, bukan portal (A03, A03b).
+ * Akun menunggu/ditolak/nonaktif melihat StatusPendaftaran, bukan portal (A03, A03b, BR-14).
  * Di ponsel sidebar menjadi laci (drawer) yang dibuka dari tombol menu.
  *
  * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, lencana?: boolean }[] }[] }} props
@@ -56,13 +56,14 @@ export function AnggotaLayout({ menu }) {
     setPesan(null);
     const data = await muatProfil();
     if (data?.status_akun === 'menunggu') setPesan('Pendaftaran Anda masih menunggu verifikasi.');
+    if (data?.status_akun === 'nonaktif') setPesan('Akun Anda masih nonaktif.');
     setMemuat(false);
   };
 
   const nama = profil?.anggota?.nama_sesuai_ktp ?? profil?.username ?? 'Anggota';
   const kodeAnggota = profil?.anggota?.kode_anggota;
   const statusAkun = profil?.status_akun ?? sesi?.status_akun;
-  if (statusAkun === 'menunggu' || statusAkun === 'ditolak') {
+  if (['menunggu', 'ditolak', 'nonaktif'].includes(statusAkun)) {
     return (
       <>
         <StatusPendaftaran

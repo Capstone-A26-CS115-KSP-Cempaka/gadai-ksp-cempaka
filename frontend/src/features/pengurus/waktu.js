@@ -12,7 +12,7 @@ const tanggal = new Intl.DateTimeFormat('id-ID', {
 const hariWib = (d) => new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
 /**
- * Kolom WAKTU Aktivitas Terbaru (Figma): "Hari ini, 10.12", "Kemarin, 15.02", lainnya "1 Des, 08.00".
+ * Kolom WAKTU Aktivitas Terbaru (Figma): "Hari ini, 10.12 WIB", "Kemarin, 15.02 WIB", lainnya "1 Des, 08.00 WIB".
  * @param {string} iso waktu UTC dari API
  * @param {Date} [sekarang]
  */
@@ -26,7 +26,7 @@ export function waktuAktivitas(iso, sekarang = new Date()) {
       : hari === hariWib(kemarin)
         ? 'Kemarin'
         : tanggal.format(d);
-  return `${awalan}, ${jam.format(d)}`;
+  return `${awalan}, ${jam.format(d)} WIB`;
 }
 
 /**
@@ -39,4 +39,12 @@ export function sisaWaktu(iso, sekarang = new Date()) {
   if (menit <= 0) return 'habis';
   const jam = Math.floor(menit / 60);
   return jam ? `${jam} j ${menit % 60} m` : `${menit} m`;
+}
+
+/** Daftar "YYYY-MM-DD" dari `hariIni` mundur `hari` hari (pilihan PilihTanggal). */
+export function daftarTanggal(hariIni, hari) {
+  const awal = new Date(`${hariIni}T00:00:00Z`).getTime();
+  return Array.from({ length: hari }, (_, i) =>
+    new Date(awal - i * 86_400_000).toISOString().slice(0, 10),
+  );
 }

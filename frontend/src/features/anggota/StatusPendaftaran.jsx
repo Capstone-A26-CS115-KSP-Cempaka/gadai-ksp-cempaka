@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Check, CircleAlert, Clock, Globe, Info, LogOut, X } from 'lucide-react';
+import { Ban, Check, CircleAlert, Clock, Globe, Info, LogOut, X } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
  * Status pendaftaran untuk akun yang belum aktif: Figma "A03 Menunggu" dan "A03b Ditolak"
  * (FR-41, FR-42, BR-14). Modul: anggota · Penanggung jawab: Hafizh
  * Ditampilkan AnggotaLayout menggantikan portal, jadi menu gadai belum terlihat.
+ * Akun yang dinonaktifkan Pengurus (BR-14) memakai layar yang sama tanpa linimasa pendaftaran.
  *
  * TODO(menunggu Atfal): dibuat_pada & diverifikasi_pada belum dikirim GET /auth/saya;
  * jamnya tampil otomatis setelah kedua kolom itu ada.
@@ -28,6 +29,12 @@ const ISI = {
     judul: 'Pendaftaran belum dapat diterima',
     teks: 'Pengurus menolak pendaftaran Anda dengan alasan di bawah. Anda boleh mendaftar ulang kapan saja.',
     ikon: CircleAlert,
+    kelasIkon: 'bg-destructive/10 text-destructive',
+  },
+  nonaktif: {
+    judul: 'Akun Anda dinonaktifkan',
+    teks: 'Pengurus menonaktifkan akun Anda, jadi menu portal belum bisa dipakai. Hubungi kantor koperasi untuk mengaktifkan kembali.',
+    ikon: Ban,
     kelasIkon: 'bg-destructive/10 text-destructive',
   },
 };
@@ -68,7 +75,7 @@ function Linimasa({ langkah }) {
 }
 
 /**
- * @param {{ status: 'menunggu'|'ditolak', profil: object|null, memuat: boolean, pesan: string|null,
+ * @param {{ status: 'menunggu'|'ditolak'|'nonaktif', profil: object|null, memuat: boolean, pesan: string|null,
  *   galat: string|null, onMuatUlang: () => void, onKeluar: () => void }} props
  *   profil dari GET /auth/saya; null selama belum termuat.
  */
@@ -138,16 +145,16 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
           <h1 className="text-2xl font-bold">{judul}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{teks}</p>
         </div>
-        {anggota?.kode_pendaftaran && (
+        {status !== 'nonaktif' && anggota?.kode_pendaftaran && (
           <p className="rounded-full bg-muted px-4 py-2 text-sm text-muted-foreground">
             Nomor pendaftaran{' '}
             <span className="ml-1 font-bold text-success">{anggota.kode_pendaftaran}</span>
           </p>
         )}
 
-        <Linimasa langkah={langkah} />
+        {status !== 'nonaktif' && <Linimasa langkah={langkah} />}
 
-        {status === 'menunggu' ? (
+        {status !== 'ditolak' ? (
           <p className="flex w-full gap-3 rounded-xl bg-blue-50 p-4 text-left text-sm">
             <Info className="size-4 shrink-0 text-blue-600" aria-hidden />
             Butuh bantuan? Datang ke kantor koperasi, {ALAMAT_KANTOR}. {JAM_KANTOR}.
@@ -168,7 +175,7 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
         )}
         {pesan && <Alert className="w-full text-left">{pesan}</Alert>}
 
-        {status === 'menunggu' || galat ? (
+        {status !== 'ditolak' || galat ? (
           <Button
             variant="ghost"
             className="w-full rounded-full bg-muted"

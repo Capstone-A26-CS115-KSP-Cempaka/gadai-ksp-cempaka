@@ -107,7 +107,7 @@ const JENIS = {
     'pengajuan',
     (p) => [
       'Pengajuan ditolak',
-      `${p.kode} · ${p.nama_barang_snap} ditolak.${alasan(p)}`,
+      `${p.kode}, ${p.nama_barang_snap} ditolak.${alasan(p)}`,
       kePengajuan(p),
     ],
   ],
@@ -131,20 +131,20 @@ const JENIS = {
     'pembayaran',
     (b) => [
       'Pembayaran tercatat',
-      `Bunga bulan ${bulan(b)} ${b.transaksi.kode} sebesar ${rupiah(b.nominal)} sudah tercatat · kuitansi ${b.kode_kuitansi}`,
+      `Bunga bulan ${bulan(b)} ${b.transaksi.kode} sebesar ${rupiah(b.nominal)} sudah tercatat, kuitansi ${b.kode_kuitansi}.`,
       keGadai(b.transaksi),
     ],
   ],
   gadai_ditebus: [
     'transaksi',
-    (t) => ['Barang ditebus', `${t.kode} · ${t.nama_barang_snap} sudah ditebus.`, keGadai(t)],
+    (t) => ['Barang ditebus', `${t.kode}, ${t.nama_barang_snap} sudah ditebus.`, keGadai(t)],
   ],
   // Pengurus membatalkan penebusan yang salah catat (hari yang sama): gadai aktif kembali.
   tebus_dibatalkan: [
     'transaksi',
     (t) => [
       'Penebusan dibatalkan',
-      `Penebusan ${t.kode} · ${t.nama_barang_snap} dibatalkan pengurus. Gadai aktif kembali, jatuh tempo ${tanggal(t.jatuh_tempo)}.`,
+      `Penebusan ${t.kode}, ${t.nama_barang_snap} dibatalkan pengurus. Gadai aktif kembali, jatuh tempo ${tanggal(t.jatuh_tempo)}.`,
       keGadai(t),
     ],
   ],

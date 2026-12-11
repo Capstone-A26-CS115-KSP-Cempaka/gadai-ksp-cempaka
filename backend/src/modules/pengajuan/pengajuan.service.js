@@ -81,12 +81,16 @@ export async function buatPengajuan(penggunaId, data, berkas) {
     return await prisma.$transaction(async (tx) => {
       // shortcut: dua kiriman di saat yang sama bisa sama-sama lolos hitungan ini;
       // cukup untuk satu anggota di satu peramban, ganti dengan kunci baris bila jadi masalah.
-      const aktif = await tx.pengajuanGadai.count({
-        where: { anggota_id: anggota.id, status: { in: STATUS_AKTIF } },
-      });
-      if (aktif >= maksAktif) {
+      // Gadai aktif ikut dihitung: gadai aktif + pengajuan berjalan paling banyak maksAktif.
+      const [aktif, gadaiAktif] = await Promise.all([
+        tx.pengajuanGadai.count({
+          where: { anggota_id: anggota.id, status: { in: STATUS_AKTIF } },
+        }),
+        tx.transaksiGadai.count({ where: { anggota_id: anggota.id, status: 'gadai_aktif' } }),
+      ]);
+      if (aktif + gadaiAktif >= maksAktif) {
         throw AppError.conflict(
-          `Maksimal ${maksAktif} pengajuan berstatus Diajukan atau Diterima sekaligus. Batalkan atau tunggu salah satu selesai.`,
+          `Maksimal ${maksAktif} gadai aktif dan pengajuan berjalan sekaligus. Saat ini Anda punya ${gadaiAktif} gadai aktif dan ${aktif} pengajuan berjalan.`,
         );
       }
 
@@ -224,7 +228,7 @@ export const keJson = (p) => ({
 /**
  * Pengajuan milik anggota yang masuk, terbaru dulu (A08 Pengajuan Saya).
  * @param {number} penggunaId
- * @returns {Promise<{ pengajuan: object[], maks_aktif: number }>}
+ * @returns {Promise<{ pengajuan: object[], maks_aktif: number, gadai_aktif: number }>}
  */
 export async function daftarPengajuanSaya(penggunaId) {
   const anggota = await anggotaDari(penggunaId);
@@ -234,8 +238,15 @@ export async function daftarPengajuanSaya(penggunaId) {
     orderBy: { diajukan_pada: 'desc' },
     select: PILIH,
   });
-  const { maks_pengajuan_aktif } = await bacaParameter(['maks_pengajuan_aktif']);
-  return { pengajuan: baris.map(keJson), maks_aktif: maks_pengajuan_aktif };
+  const [{ maks_pengajuan_aktif }, gadaiAktif] = await Promise.all([
+    bacaParameter(['maks_pengajuan_aktif']),
+    prisma.transaksiGadai.count({ where: { anggota_id: anggota.id, status: 'gadai_aktif' } }),
+  ]);
+  return {
+    pengajuan: baris.map(keJson),
+    maks_aktif: maks_pengajuan_aktif,
+    gadai_aktif: gadaiAktif,
+  };
 }
 
 /**

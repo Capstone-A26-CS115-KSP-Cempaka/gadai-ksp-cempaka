@@ -27,6 +27,8 @@ import {
   judulLangkah,
 } from './bagian';
 import { CekBukti } from './CekBukti';
+import { ModalKoreksi, RiwayatSingkat } from './KoreksiTransaksi';
+import { PilihTanggal } from '../PilihTanggal';
 import { selisihHari, teksBulan } from './hitung';
 
 /**
@@ -147,12 +149,10 @@ function IsianTransfer({ isi, ubah, rekening, tagihan }) {
           >
             Tanggal transfer
           </label>
-          <input
+          <PilihTanggal
             id="tgl-transfer"
-            type="date"
-            max={hariIniWib()}
             value={isi.tanggal}
-            onChange={(e) => ubah({ tanggal: e.target.value })}
+            onChange={(tanggal) => ubah({ tanggal })}
             className={masukan}
           />
         </div>
@@ -221,6 +221,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
   const [proses, setProses] = useState(false);
   const [galat, setGalat] = useState('');
   const [hasil, setHasil] = useState(null);
+  const [koreksi, setKoreksi] = useState(false);
+  const [versi, setVersi] = useState(0);
   // Satu Idempotency-Key per isian yang dikonfirmasi; retry / klik ganda memakai kunci yang sama.
   const kunci = useRef(kunciBaru());
 
@@ -237,7 +239,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     return () => {
       batal = true;
     };
-  }, [kode]);
+  }, [kode, versi]);
 
   // Nominal bunga, jatuh tempo baru, dan total tebus dihitung server; dimuat ulang tiap bulan berubah.
   const aktif = d?.status === 'gadai_aktif';
@@ -406,6 +408,25 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
               ? `Terlambat ${lewat} hari, tanpa denda`
               : `Jatuh tempo ${formatTanggal(d.jatuh_tempo)}, ${-lewat} hari lagi`}
           </p>
+          <p className="text-xs font-semibold text-[#101828]">Riwayat pembayaran</p>
+          <RiwayatSingkat d={d} />
+          <button
+            type="button"
+            onClick={() => setKoreksi(true)}
+            className="min-h-11 rounded-full border border-[#e4e7ec] px-4 text-xs font-semibold text-[#101828] hover:bg-[#f5f7f6]"
+          >
+            Koreksi data transaksi
+          </button>
+          {koreksi && (
+            <ModalKoreksi
+              d={d}
+              onTutup={() => setKoreksi(false)}
+              onTersimpan={() => {
+                setKoreksi(false);
+                setVersi((v) => v + 1);
+              }}
+            />
+          )}
         </>
       ),
     });
@@ -438,8 +459,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
                   {bulan} bulan
                 </p>
                 <p className="text-xs text-[#667085]">
-                  Bulan {teksBulan(dari, dari + bulan - 1)}, jatuh tempo{' '}
-                  {formatTanggal(d.jatuh_tempo)}
+                  Bulan {teksBulan(dari, dari + bulan - 1)}, jatuh tempo baru{' '}
+                  {tempoBaru ? formatTanggal(tempoBaru) : '…'}
                 </p>
               </div>
               <button

@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { STATUS } from '@/features/anggota/pengajuan/status';
 import { kartu, warna } from '../verifikasi/gaya';
 import { DetailPengajuan } from './DetailPengajuan';
+import { useParameter } from '../useParameter';
 
 const HARI = 86_400_000;
 // Diterima yang batas kedatangannya ≤ 1 hari lagi (sama dengan saringan backend, FR-20).
@@ -57,6 +58,7 @@ function judulHalaman(kode, d) {
  * review terima/tolak (Figma 16) dan peninjauan barang di kantor (Figma 05).
  */
 export function PengajuanPage() {
+  const param = useParameter();
   const { kode } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -197,8 +199,9 @@ export function PengajuanPage() {
           <div className="flex items-start gap-2.5 rounded-2xl bg-[#e8f0fe] px-4 py-3 text-sm text-[#101828]">
             <Info className="mt-0.5 size-4.5 shrink-0 text-[#2563eb]" aria-hidden />
             <p>
-              Anggota yang pengajuannya diterima perlu datang dalam 7 hari; lewat dari itu pengajuan
-              otomatis kedaluwarsa. Estimasi hanya perkiraan — pinjaman akhir ditentukan saat barang
+              Anggota yang pengajuannya diterima perlu datang dalam{' '}
+              {param.batas_kedatangan_hari ?? 7} hari; lewat dari itu pengajuan otomatis
+              kedaluwarsa. Estimasi hanya perkiraan — pinjaman akhir ditentukan saat barang
               diperiksa.
             </p>
           </div>

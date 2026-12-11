@@ -8,8 +8,13 @@ const db = vi.hoisted(() => ({
   findMany: vi.fn(),
   update: vi.fn(),
 }));
+const audit = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock('../src/lib/prisma.js', () => ({
-  prisma: { anggota: db, $transaction: (fn) => fn({ anggota: db }) },
+  prisma: {
+    anggota: db,
+    jejakAudit: audit,
+    $transaction: (fn) => fn({ anggota: db, jejakAudit: audit }),
+  },
 }));
 
 const { createApp } = await import('../src/app.js');
@@ -202,5 +207,82 @@ describe('GET /anggota/:id/profil', () => {
     db.findUnique.mockResolvedValue(null);
     expect((await profil()).status).toBe(404);
     expect((await profil('anggota')).status).toBe(403);
+  });
+});
+
+describe('PATCH /anggota/:id/status (BR-14)', () => {
+  const ubah = (body, peran = 'pengurus') =>
+    request(app).patch('/api/v1/anggota/1/status').set('Authorization', token(peran)).send(body);
+  const alasan = 'Permintaan anggota sendiri';
+
+  it('aktif → nonaktif berhasil dan tercatat di jejak audit', async () => {
+    db.findUnique.mockResolvedValue({ status_akun: 'aktif' });
+    db.update.mockResolvedValue({ id: 1, status_akun: 'nonaktif' });
+    const res = await ubah({ status_akun: 'nonaktif', alasan });
+    expect(res.status).toBe(200);
+    expect(db.update.mock.calls[0][0]).toMatchObject({
+      where: { id: 1 },
+      data: { status_akun: 'nonaktif' },
+    });
+    expect(audit.create.mock.calls[0][0].data).toMatchObject({
+      entitas: 'Anggota',
+      entitas_id: 1,
+      aksi: 'ubah_status',
+      nilai_lama: JSON.stringify({ status_akun: 'aktif' }),
+      nilai_baru: JSON.stringify({ status_akun: 'nonaktif', alasan }),
+      pelaku_id: 7,
+    });
+  });
+
+  it('nonaktif → aktif berhasil', async () => {
+    db.findUnique.mockResolvedValue({ status_akun: 'nonaktif' });
+    db.update.mockResolvedValue({ id: 1, status_akun: 'aktif' });
+    expect((await ubah({ status_akun: 'aktif', alasan })).status).toBe(200);
+  });
+
+  it('status sama atau masih menunggu → 409, tanpa perubahan', async () => {
+    db.findUnique.mockResolvedValue({ status_akun: 'aktif' });
+    expect((await ubah({ status_akun: 'aktif', alasan })).status).toBe(409);
+    db.findUnique.mockResolvedValue({ status_akun: 'menunggu' });
+    expect((await ubah({ status_akun: 'nonaktif', alasan })).status).toBe(409);
+    expect(db.update).not.toHaveBeenCalled();
+    expect(audit.create).not.toHaveBeenCalled();
+  });
+
+  it('tanpa alasan atau status tidak dikenal → 400', async () => {
+    expect((await ubah({ status_akun: 'nonaktif' })).status).toBe(400);
+    expect((await ubah({ status_akun: 'ditolak', alasan })).status).toBe(400);
+  });
+
+  it('anggota tidak ada → 404; pemilik → 403', async () => {
+    db.findUnique.mockResolvedValue(null);
+    expect((await ubah({ status_akun: 'nonaktif', alasan })).status).toBe(404);
+    expect((await ubah({ status_akun: 'nonaktif', alasan }, 'pemilik')).status).toBe(403);
+  });
+});
+
+describe('pemilik hanya baca anggota (PRD 2.1)', () => {
+  it('daftar tanpa NIK/KTP/alamat/HP; detail, verifikasi → 403', async () => {
+    db.findMany.mockResolvedValue([
+      {
+        id: 1,
+        kode_anggota: 'AG-2611-0001',
+        nama_sesuai_ktp: 'Budi (CONTOH)',
+        nik_tersamar: '3201********0001',
+        status_akun: 'aktif',
+        _count: { transaksi: 2 },
+      },
+    ]);
+    const res = await request(app)
+      .get('/api/v1/anggota?status_akun=aktif')
+      .set('Authorization', token('pemilik'));
+    expect(res.status).toBe(200);
+    expect(res.body.data[0]).toMatchObject({ kode_anggota: 'AG-2611-0001', gadai_aktif: 2 });
+    expect(res.body.data[0]).not.toHaveProperty('nik_tersamar');
+    const detail = await request(app)
+      .get('/api/v1/anggota/1')
+      .set('Authorization', token('pemilik'));
+    expect(detail.status).toBe(403);
+    expect((await verifikasi({ aksi: 'terima' }, 'pemilik')).status).toBe(403);
   });
 });

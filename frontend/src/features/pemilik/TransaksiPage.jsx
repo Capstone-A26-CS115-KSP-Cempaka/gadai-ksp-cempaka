@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Lock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock, Search } from 'lucide-react';
 import { api } from '@/api/axios';
 import { ambilTransaksiPemantauan } from '@/api/ringkasan';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { IkonPeringatan, IkonPermata } from '@/features/pengurus/ikon';
 import { Lencana } from '@/features/pengurus/pemantauan/PemantauanPage';
+import { SaringanGadai } from '@/features/pengurus/SaringanGadai';
+import { rentangTempo } from '@/features/pengurus/tempo';
 import { ringkasPrediksi } from '@/features/pengurus/pemantauan/prediksi';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
 import { formatRupiah } from '@/lib/format';
@@ -95,25 +97,25 @@ function Halaman({ halaman, total, onGanti, keterangan }) {
   );
 }
 
-function DaftarTransaksi({ status, onTotal }) {
+function DaftarTransaksi({ status, saringan, onTotal }) {
   const [halaman, setHalaman] = useState(1);
   const [hasil, setHasil] = useState(null);
   const [galat, setGalat] = useState('');
 
   useEffect(() => {
     let aktif = true;
-    ambilTransaksiPemantauan({ status, page: halaman, limit: PER_HALAMAN }).then(
+    ambilTransaksiPemantauan({ status, page: halaman, limit: PER_HALAMAN, ...saringan }).then(
       (r) => {
         if (!aktif) return;
         setHasil(r);
-        if (status === 'semua') onTotal(r.meta.total);
+        if (status === 'semua' && !Object.keys(saringan).length) onTotal(r.meta.total);
       },
       (err) => aktif && setGalat(err.message),
     );
     return () => {
       aktif = false;
     };
-  }, [status, halaman, onTotal]);
+  }, [status, halaman, onTotal, saringan]);
 
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!hasil) return <p className="text-sm text-muted-foreground">Memuat transaksi…</p>;
@@ -268,6 +270,11 @@ function Pemantauan({ data, galat }) {
                             ? `Prediksi: risiko ${p.label.toLowerCase()} · ${p.persen}`
                             : 'Prediksi belum tersedia'}
                         </span>
+                        {p?.alasan.length > 0 && (
+                          <span className="text-xs text-[#667085]">
+                            Alasan: {p.alasan.join(', ')}
+                          </span>
+                        )}
                       </span>
                     </li>
                   );
@@ -292,6 +299,18 @@ export function TransaksiPage() {
   const [param, setParam] = useSearchParams();
   const tab = param.get('tab') === 'pemantauan' ? 'pemantauan' : 'daftar';
   const [status, setStatus] = useState('semua');
+  const [jenis, setJenis] = useState('');
+  const [tempo, setTempo] = useState('');
+  const [kata, setKata] = useState('');
+  const [cari, setCari] = useState('');
+  const saringan = useMemo(
+    () => ({
+      ...(cari && { cari }),
+      ...(jenis && { jenis_barang_id: jenis }),
+      ...rentangTempo(tempo),
+    }),
+    [cari, jenis, tempo],
+  );
   const [jumlah, setJumlah] = useState(null);
   const [pantau, setPantau] = useState(null);
   const [galatPantau, setGalatPantau] = useState('');
@@ -366,9 +385,49 @@ export function TransaksiPage() {
         )}
       </div>
 
+      {tab === 'daftar' && (
+        <div className="flex flex-wrap items-center gap-2">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setCari(kata.trim());
+            }}
+            className="flex min-w-0 flex-1 gap-2 sm:max-w-96"
+          >
+            <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4">
+              <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
+              <span className="sr-only">Cari kode GD, barang, atau anggota</span>
+              <input
+                type="search"
+                value={kata}
+                onChange={(e) => {
+                  setKata(e.target.value);
+                  if (!e.target.value) setCari('');
+                }}
+                maxLength={100}
+                placeholder="Cari kode GD, barang, anggota"
+                className="w-full min-w-0 bg-transparent text-base outline-none sm:text-sm"
+              />
+            </label>
+            <button
+              type="submit"
+              className="min-h-11 rounded-full bg-secondary px-5 text-sm font-semibold text-white"
+            >
+              Cari
+            </button>
+          </form>
+          <SaringanGadai jenis={jenis} tempo={tempo} onJenis={setJenis} onTempo={setTempo} />
+        </div>
+      )}
+
       {tab === 'daftar' ? (
         <section className={kartu} aria-label="Daftar transaksi">
-          <DaftarTransaksi key={status} status={status} onTotal={setJumlah} />
+          <DaftarTransaksi
+            key={`${status}|${cari}|${jenis}|${tempo}`}
+            status={status}
+            saringan={saringan}
+            onTotal={setJumlah}
+          />
         </section>
       ) : (
         <Pemantauan data={pantau} galat={galatPantau} />

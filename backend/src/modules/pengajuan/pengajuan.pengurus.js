@@ -4,6 +4,7 @@ import { AppError } from '../../utils/AppError.js';
 import { pinjamanDisarankan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { kirimNotifikasi } from '../notifikasi/notifikasi.service.js';
+import { tulisAudit } from '../jejak-audit/jejak-audit.catat.js';
 import { ambilBerkasPrivat } from '../berkas/berkas.service.js';
 import { ENTITAS_BARANG, PILIH, keJson } from './pengajuan.service.js';
 import { tandaiKedaluwarsa } from './pengajuan.kedaluwarsa.js';
@@ -96,13 +97,14 @@ export async function detailPengajuanDenganBerkas(kode) {
     },
   });
   if (!p) throw AppError.notFound('Pengajuan tidak ditemukan.');
-  const [berkas, aktif, param] = await Promise.all([
+  const [berkas, aktif, gadaiAktif, param] = await Promise.all([
     prisma.berkas.findMany({
       where: { entitas_id: p.id, entitas: { in: ENTITAS_BARANG } },
       orderBy: { id: 'asc' },
       select: { id: true, entitas: true, mime: true },
     }),
     prisma.pengajuanGadai.count({ where: { anggota_id: p.anggota_id, status: { in: AKTIF } } }),
+    prisma.transaksiGadai.count({ where: { anggota_id: p.anggota_id, status: 'gadai_aktif' } }),
     bacaParameter([
       ...GRADE.map((g) => `faktor_grade_${g.toLowerCase()}`),
       'batas_kedatangan_hari',
@@ -124,6 +126,7 @@ export async function detailPengajuanDenganBerkas(kode) {
     saran,
     pemeriksaan: {
       pengajuan_aktif: aktif,
+      gadai_aktif: gadaiAktif,
       maks_pengajuan_aktif: param.maks_pengajuan_aktif,
       batas_kedatangan_hari: param.batas_kedatangan_hari,
     },
@@ -151,7 +154,7 @@ export async function berkasPengajuan(kode, id) {
  * Terima → Diterima + batas kedatangan; Tolak → Ditolak (tahap review) + alasan.
  * @throws {AppError} 404 tidak ada, 409 status bukan Diajukan (sudah final/dibatalkan)
  */
-export async function reviewPengajuan(penggunaId, kode, { aksi, alasan }) {
+export async function reviewPengajuan(penggunaId, kode, { aksi, alasan }, ip = '') {
   const sekarang = new Date();
   let data = { status: 'ditolak', alasan_tolak: alasan, tahap_tolak: 'review' };
   if (aksi === 'terima') {
@@ -175,8 +178,24 @@ export async function reviewPengajuan(penggunaId, kode, { aksi, alasan }) {
     if (!ada) throw AppError.notFound('Pengajuan tidak ditemukan.');
     throw AppError.conflict(`Pengajuan sudah berstatus ${ada.status}, tidak bisa direview.`);
   }
+  const [hasil, { id }] = await Promise.all([
+    detailPengajuan(kode),
+    prisma.pengajuanGadai.findUnique({ where: { kode }, select: { id: true } }),
+  ]);
+  await tulisAudit({
+    pelakuId: penggunaId,
+    ip,
+    entitas: 'PengajuanGadai',
+    entitasId: id,
+    aksi: aksi === 'terima' ? 'review_terima' : 'review_tolak',
+    lama: { status: 'diajukan' },
+    baru: {
+      status: data.status,
+      ...(aksi === 'terima' ? { batas_kedatangan: data.batas_kedatangan } : { alasan }),
+    },
+  });
   await kirimNotifikasi(aksi === 'terima' ? 'pengajuan_diterima' : 'pengajuan_ditolak', kode);
-  return detailPengajuan(kode);
+  return hasil;
 }
 
 export const getDaftarPengurus = async (req, res, next) => {
@@ -198,6 +217,15 @@ export const getBerkasPengurus = async (req, res, next) => {
   try {
     const { kode, id } = req.validated.params;
     const berkas = await berkasPengajuan(kode, id);
+    // FR-46: akses pengurus ke foto/dokumen barang dicatat.
+    await tulisAudit({
+      pelakuId: req.user.id,
+      ip: req.ip,
+      entitas: 'Berkas',
+      entitasId: berkas.id,
+      aksi: 'akses_berkas',
+      baru: { jenis: berkas.entitas, pengajuan: kode },
+    });
     res.set({
       'Content-Type': berkas.mime,
       'Content-Disposition': `inline; filename="berkas-${berkas.id}"`,
@@ -211,7 +239,7 @@ export const getBerkasPengurus = async (req, res, next) => {
 };
 export const patchReview = async (req, res, next) => {
   try {
-    res.json(await reviewPengajuan(req.user.id, req.validated.params.kode, req.body));
+    res.json(await reviewPengajuan(req.user.id, req.validated.params.kode, req.body, req.ip));
   } catch (err) {
     next(err);
   }

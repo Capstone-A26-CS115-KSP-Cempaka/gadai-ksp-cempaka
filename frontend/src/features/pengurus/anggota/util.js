@@ -7,7 +7,7 @@ import { api } from '@/api/axios';
 export const ambilProfil = (id) => api.get(`/anggota/${id}/profil`).then((r) => r.data.data);
 
 /** Profil anggota `id` → { p, galat }; respons untuk id lama diabaikan. */
-export function useProfil(id) {
+export function useProfil(id, versi = 0) {
   const [hasil, setHasil] = useState({ id: null, data: null, galat: '' });
   useEffect(() => {
     let usang = false;
@@ -18,7 +18,7 @@ export function useProfil(id) {
     return () => {
       usang = true;
     };
-  }, [id]);
+  }, [id, versi]);
   const kini = hasil.id === id;
   return { p: kini ? hasil.data : null, galat: kini ? hasil.galat : '' };
 }
@@ -48,6 +48,7 @@ export const AKUN = {
   aktif: ['Aktif', 'hijau'],
   menunggu: ['Menunggu', 'biru'],
   ditolak: ['Ditolak', 'merah'],
+  nonaktif: ['Nonaktif', 'abu'],
 };
 
 /** Status gadai; gadai aktif yang lewat jatuh tempo ditandai merah. */

@@ -1,5 +1,6 @@
 import { AppError } from '../../utils/AppError.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
+import { galatTipe } from '../../middlewares/upload.js';
 import { daftarBuktiSaya, gambarBukti, tagihanSaya, unggahBukti } from './bukti-bayar.service.js';
 
 /**
@@ -30,7 +31,7 @@ export async function postBukti(req, res, next) {
       ]);
     }
     if (!['image/jpeg', 'image/png'].includes(jenisBerkas(req.file.buffer))) {
-      throw new AppError(415, 'BERKAS_TIDAK_VALID', 'Gambar bukti harus JPG atau PNG.');
+      throw galatTipe('gambar');
     }
     const hasil = await unggahBukti(req.user.id, req.validated.params.kode, req.body, req.file);
     res.status(201).json(hasil);

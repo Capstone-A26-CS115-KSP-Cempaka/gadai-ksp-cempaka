@@ -94,7 +94,9 @@ function RincianAktif({ g }) {
         <span className="text-muted-foreground">
           {g.jatuh_tempo_terlewat ? 'Terlewat sejak' : 'Jatuh tempo berikutnya'}
         </span>
-        <span className="font-semibold">{formatTanggal(g.jatuh_tempo)}</span>
+        <span className="text-right font-semibold whitespace-nowrap">
+          {formatTanggal(g.jatuh_tempo)}
+        </span>
       </p>
       <p className="flex justify-between gap-3 text-sm">
         <span className="text-muted-foreground">Tagihan bunga</span>
@@ -174,7 +176,7 @@ export function GadaiSayaPage() {
       <div
         role="tablist"
         aria-label="Saring status"
-        className="inline-flex flex-wrap gap-1 rounded-full bg-background p-1"
+        className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-background p-1"
       >
         {TAB.map(([k, label]) => (
           <button
@@ -184,7 +186,7 @@ export function GadaiSayaPage() {
             aria-selected={tab === k}
             onClick={() => setTab(k)}
             className={cn(
-              'inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-sm font-medium',
+              'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
               tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
             )}
           >

@@ -187,6 +187,13 @@ function PanelBarang({ barang, ketentuan }) {
                   Bunga sekitar {formatRupiah(hasil.estimasi_bunga)} / bulan (
                   {formatPersen(ketentuan.bunga_persen)})
                 </p>
+                {hasil.sumber_acuan && hasil.sumber_acuan !== 'tepat' && (
+                  <p className="mt-2 text-xs text-white/80">
+                    Harga acuan{' '}
+                    {hasil.sumber_acuan === 'merek' ? 'memakai nilai merek' : 'dari tahun terdekat'}
+                    ; Pengurus akan mengecek ulang.
+                  </p>
+                )}
               </>
             ) : (
               <p className="mt-1 text-sm">{galat ?? (siap ? 'Menghitung…' : '-')}</p>

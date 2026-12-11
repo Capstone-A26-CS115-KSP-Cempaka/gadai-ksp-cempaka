@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 const db = vi.hoisted(() => ({
   pengajuanGadai: { findMany: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
+  jejakAudit: { create: vi.fn() },
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 // Kedaluwarsa otomatis dites terpisah di pengajuan-kedaluwarsa.test.js.
@@ -22,6 +23,7 @@ const token = (peran) =>
   `Bearer ${jwt.sign({ id: 7, peran, status_akun: 'aktif' }, env.jwtSecret)}`;
 const KODE = 'PG-2611-0001';
 const baris = {
+  id: 12,
   kode: KODE,
   status: 'diterima',
   jumlah: 1,
@@ -58,6 +60,14 @@ describe('PATCH /pengajuan/:kode/review', () => {
     expect(arg.where).toEqual({ kode: KODE, status: 'diajukan' });
     expect(arg.data).toMatchObject({ status: 'diterima', ditinjau_oleh: 7 });
     expect(arg.data.batas_kedatangan).toBeInstanceOf(Date);
+    // FR-31: review tercatat di jejak audit.
+    expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
+      entitas: 'PengajuanGadai',
+      entitas_id: 12,
+      aksi: 'review_terima',
+      nilai_lama: JSON.stringify({ status: 'diajukan' }),
+      pelaku_id: 7,
+    });
   });
 
   it('batas kedatangan mengikuti parameter batas_kedatangan_hari', async () => {
@@ -75,6 +85,10 @@ describe('PATCH /pengajuan/:kode/review', () => {
       status: 'ditolak',
       alasan_tolak: 'Foto barang buram',
       tahap_tolak: 'review',
+    });
+    expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
+      aksi: 'review_tolak',
+      nilai_baru: JSON.stringify({ status: 'ditolak', alasan: 'Foto barang buram' }),
     });
   });
 
@@ -109,6 +123,19 @@ describe('PATCH /pengajuan/:kode/review', () => {
 });
 
 describe('GET /pengajuan (pengurus)', () => {
+  it('pemilik boleh melihat daftar (hanya baca), tetapi tidak detail atau review', async () => {
+    db.pengajuanGadai.findMany.mockResolvedValue([]);
+    const daftar = await request(app)
+      .get('/api/v1/pengajuan')
+      .set('Authorization', token('pemilik'));
+    expect(daftar.status).toBe(200);
+    const detail = await request(app)
+      .get(`/api/v1/pengajuan/${KODE}`)
+      .set('Authorization', token('pemilik'));
+    expect(detail.status).toBe(403);
+    expect((await review({ aksi: 'terima' }, 'pemilik')).status).toBe(403);
+  });
+
   it('semua pengajuan dengan filter status', async () => {
     db.pengajuanGadai.findMany.mockResolvedValue([baris]);
     const res = await request(app)

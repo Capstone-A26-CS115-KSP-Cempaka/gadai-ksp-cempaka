@@ -1,5 +1,6 @@
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
+import { tulisAudit } from '../jejak-audit/jejak-audit.catat.js';
 
 // Logika verifikasi pendaftaran anggota (FR-42). Penanggung jawab: Daniel.
 // Nama kolom mengikuti ERD v2.3 / modul pendaftaran; model Anggota disiapkan Atfal.
@@ -184,4 +185,40 @@ export function verifikasiAnggota(id, { aksi, alasan }, penggunaId) {
       if (err.code === 'P2002') throw AppError.conflict('Kode anggota sedang dipakai. Coba lagi.');
       throw err;
     });
+}
+
+/**
+ * Mengubah status akun anggota Aktif ↔ Nonaktif (BR-14) dan mencatatnya di jejak audit.
+ * Anggota nonaktif tidak bisa membuka fitur gadai (requireActiveMember) sampai diaktifkan lagi.
+ * @throws {AppError} 404 tidak ada, 409 status awal bukan aktif/nonaktif atau sudah sama
+ */
+export function ubahStatusAnggota(id, { status_akun, alasan }, pelaku) {
+  return prisma.$transaction(async (tx) => {
+    const anggota = await tx.anggota.findUnique({ where: { id }, select: { status_akun: true } });
+    if (!anggota) throw AppError.notFound('Anggota tidak ditemukan.');
+    if (!['aktif', 'nonaktif'].includes(anggota.status_akun)) {
+      throw AppError.conflict('Hanya anggota Aktif atau Nonaktif yang statusnya bisa diubah.');
+    }
+    if (anggota.status_akun === status_akun) {
+      throw AppError.conflict(`Anggota sudah berstatus ${status_akun}.`);
+    }
+    const hasil = await tx.anggota.update({
+      where: { id },
+      data: { status_akun },
+      select: kolomDetail,
+    });
+    await tulisAudit(
+      {
+        pelakuId: pelaku.id,
+        ip: pelaku.ip,
+        entitas: 'Anggota',
+        entitasId: id,
+        aksi: 'ubah_status',
+        lama: { status_akun: anggota.status_akun },
+        baru: { status_akun, alasan },
+      },
+      tx,
+    );
+    return hasil;
+  });
 }

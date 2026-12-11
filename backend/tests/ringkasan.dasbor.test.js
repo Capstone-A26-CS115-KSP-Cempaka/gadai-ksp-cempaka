@@ -145,6 +145,27 @@ describe('GET /ringkasan/transaksi', () => {
     });
   });
 
+  it('FR-11: cari, jenis barang, dan rentang jatuh tempo masuk ke saringan', async () => {
+    daftarPemantauan.mockResolvedValue({ ringkasan: { menunggak: 0 }, data: [] });
+    db.transaksiGadai.count.mockResolvedValue(0);
+    db.transaksiGadai.findMany.mockResolvedValue([]);
+    const res = await ambil(
+      '/ringkasan/transaksi?status=ditebus&cari=GD-26&jenis_barang_id=3&jatuh_tempo_dari=2026-11-01&jatuh_tempo_sampai=2026-11-30',
+      'pemilik',
+    );
+    expect(res.status).toBe(200);
+    const { where } = db.transaksiGadai.findMany.mock.calls[0][0];
+    expect(where.AND[0]).toEqual({ status: 'ditebus' });
+    expect(where.AND[1].OR).toHaveLength(4);
+    expect(where.AND[2]).toEqual({ jenis_barang_id: 3 });
+    expect(where.AND[3]).toEqual({
+      jatuh_tempo: {
+        gte: new Date('2026-11-01T00:00:00Z'),
+        lte: new Date('2026-11-30T00:00:00Z'),
+      },
+    });
+  });
+
   it('menolak parameter query tidak valid (mis. status array) dengan 400', async () => {
     const res = await ambil('/ringkasan/transaksi?status=a&status=b', 'pemilik');
     expect(res.status).toBe(400);

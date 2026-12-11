@@ -61,33 +61,28 @@ export function rentangBulanWib(referensiTanggal, geserBulan = 0) {
 export async function getRingkasanDasbor(referensiTanggal = new Date()) {
   const bulanIni = rentangBulanWib(referensiTanggal, 0);
 
-  const [
-    jumlahGadaiAktif,
-    agregatPinjamanAktif,
-    agregatBungaBulanIni,
-    pemantauan,
-    rekapBulanan,
-  ] = await Promise.all([
-    prisma.transaksiGadai.count({
-      where: { status: 'gadai_aktif' },
-    }),
-    prisma.transaksiGadai.aggregate({
-      where: { status: 'gadai_aktif' },
-      _sum: { pinjaman_disetujui: true },
-    }),
-    prisma.pembayaranBunga.aggregate({
-      where: {
-        status: 'valid',
-        tanggal_bayar: {
-          gte: bulanIni.awal,
-          lt: bulanIni.akhir,
+  const [jumlahGadaiAktif, agregatPinjamanAktif, agregatBungaBulanIni, pemantauan, rekapBulanan] =
+    await Promise.all([
+      prisma.transaksiGadai.count({
+        where: { status: 'gadai_aktif' },
+      }),
+      prisma.transaksiGadai.aggregate({
+        where: { status: 'gadai_aktif' },
+        _sum: { pinjaman_disetujui: true },
+      }),
+      prisma.pembayaranBunga.aggregate({
+        where: {
+          status: 'valid',
+          tanggal_bayar: {
+            gte: bulanIni.awal,
+            lt: bulanIni.akhir,
+          },
         },
-      },
-      _sum: { nominal: true },
-    }),
-    daftarPemantauan({}),
-    hitungGrafikBulanan(referensiTanggal),
-  ]);
+        _sum: { nominal: true },
+      }),
+      daftarPemantauan({}),
+      hitungGrafikBulanan(referensiTanggal),
+    ]);
 
   return {
     jumlah_gadai_aktif: jumlahGadaiAktif,
@@ -137,6 +132,10 @@ export async function getDaftarTransaksiPemantauan({
   status = 'semua',
   page = 1,
   limit = 20,
+  cari,
+  jenis_barang_id,
+  jatuh_tempo_dari,
+  jatuh_tempo_sampai,
 } = {}) {
   const halaman = Math.max(1, Number(page) || 1);
   const batas = Math.min(100, Math.max(1, Number(limit) || 20));
@@ -172,6 +171,26 @@ export async function getDaftarTransaksiPemantauan({
       setKodeMenunggak = new Set((hasilPemantauan.data ?? []).map((item) => item.kode));
     }
   }
+
+  const kata = cari?.trim().replace(/[%_[]/g, '[$&]');
+  const saringan = [
+    kata && {
+      OR: [
+        { kode: { contains: kata } },
+        { nama_barang_snap: { contains: kata } },
+        { anggota: { nama_sesuai_ktp: { contains: kata } } },
+        { anggota: { kode_anggota: { contains: kata } } },
+      ],
+    },
+    jenis_barang_id && { jenis_barang_id },
+    (jatuh_tempo_dari || jatuh_tempo_sampai) && {
+      jatuh_tempo: {
+        ...(jatuh_tempo_dari && { gte: new Date(`${jatuh_tempo_dari}T00:00:00Z`) }),
+        ...(jatuh_tempo_sampai && { lte: new Date(`${jatuh_tempo_sampai}T00:00:00Z`) }),
+      },
+    },
+  ].filter(Boolean);
+  if (saringan.length) where = { AND: [where, ...saringan] };
 
   const [total, daftar] = await Promise.all([
     prisma.transaksiGadai.count({ where }),

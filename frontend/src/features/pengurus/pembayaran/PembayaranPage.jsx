@@ -12,6 +12,7 @@ import { teksTempo } from './hitung';
 import { PanelTagihan } from './PanelTagihan';
 import { TabRiwayat } from './TabRiwayat';
 import { TabVerifikasi } from './TabVerifikasi';
+import { useAmbangHari } from '../useParameter';
 
 /**
  * Pembayaran & Tebus (Figma P1–P8, Verifikasi transfer, Riwayat & kuitansi). FR-13–15, FR-48.
@@ -26,12 +27,13 @@ const TAB = [
 ];
 const FILTER = [
   ['semua', 'Semua'],
-  ['menunggak', 'Menunggak'],
-  ['tujuh_hari', '≤ 7 hari'],
+  // Nilai API tetap 'menunggak', isinya grup Perlu segera (menunggak + mendekati/siap lelang).
+  ['menunggak', 'Perlu segera'],
+  ['tujuh_hari', '≤ {n} hari'],
 ];
 const GRUP = [
   ['perlu_segera', 'Perlu segera', 'text-[#dc2626]'],
-  ['tujuh_hari', 'Jatuh tempo 7 hari ke depan', 'text-[#b54708]'],
+  ['tujuh_hari', 'Jatuh tempo {n} hari ke depan', 'text-[#b54708]'],
 ];
 const WARNA_TEMPO = { merah: 'text-[#dc2626]', oranye: 'text-[#b54708]' };
 
@@ -57,6 +59,11 @@ function BarisTagihan({ t, aktif, onPilih }) {
           <span className="block truncate text-xs text-[#667085]">
             {t.kode} · {t.nama_barang}
           </span>
+          {t.ada_bukti_menunggu && (
+            <span className="mt-1 inline-block rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-[#3538cd]">
+              Bukti transfer menunggu
+            </span>
+          )}
         </span>
         <span className="text-right">
           <span className="block text-sm font-semibold text-[#101828]">
@@ -82,6 +89,7 @@ function DaftarTagihan({
   onPilih,
   baruSaja,
 }) {
+  const ambang = useAmbangHari();
   return (
     <section aria-label="Tagihan hari ini" className="space-y-3 rounded-3xl bg-white p-5">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -111,7 +119,7 @@ function DaftarTagihan({
               filter === v ? warna.gelap : 'bg-[#f5f7f6] text-[#667085]',
             )}
           >
-            {l}
+            {l.replace('{n}', ambang)}
             {jumlah && (
               <span
                 className={cn(
@@ -146,7 +154,7 @@ function DaftarTagihan({
         return (
           <div key={g} className="space-y-2">
             <h3 className={cn('text-xs font-semibold tracking-[0.6px] uppercase', warnaJudul)}>
-              {label}
+              {label.replace('{n}', ambang)}
             </h3>
             <ul className="space-y-2">
               {isi.map((t) => (

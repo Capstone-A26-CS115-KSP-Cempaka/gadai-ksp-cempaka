@@ -40,7 +40,11 @@ export async function requireActiveMember(req, _res, next) {
 
     if (!anggota || anggota.status_akun !== 'aktif') {
       return next(
-        AppError.forbidden('Akun Anda belum diverifikasi Pengurus. Fitur gadai belum dapat diakses.'),
+        AppError.forbidden(
+          anggota?.status_akun === 'nonaktif'
+            ? 'Akun Anda dinonaktifkan Pengurus. Hubungi kantor koperasi untuk mengaktifkan kembali.'
+            : 'Akun Anda belum diverifikasi Pengurus. Fitur gadai belum dapat diakses.',
+        ),
       );
     }
 

@@ -1,5 +1,6 @@
 import { AppError } from '../../utils/AppError.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
+import { galatTipe } from '../../middlewares/upload.js';
 import {
   batalkanPengajuan,
   berkasPengajuanSaya,
@@ -31,12 +32,8 @@ export async function postPengajuan(req, res, next) {
     if (!dokumen.length) details.push({ field: 'dokumen', message: 'Unggah minimal 1 dokumen.' });
     if (details.length) throw AppError.badRequest('Data yang dikirim belum sesuai.', details);
 
-    if (foto.some((f) => !FOTO.includes(jenisBerkas(f.buffer)))) {
-      throw new AppError(415, 'BERKAS_TIDAK_VALID', 'Foto barang harus JPG atau PNG.');
-    }
-    if (dokumen.some((f) => !DOKUMEN.includes(jenisBerkas(f.buffer)))) {
-      throw new AppError(415, 'BERKAS_TIDAK_VALID', 'Dokumen harus JPG, PNG, atau PDF.');
-    }
+    if (foto.some((f) => !FOTO.includes(jenisBerkas(f.buffer)))) throw galatTipe('foto');
+    if (dokumen.some((f) => !DOKUMEN.includes(jenisBerkas(f.buffer)))) throw galatTipe('dokumen');
     res.status(201).json(await buatPengajuan(req.user.id, req.body, { foto, dokumen }));
   } catch (err) {
     next(err);
