@@ -12,7 +12,7 @@ app = FastAPI(
         "Layanan FastAPI untuk asisten virtual hybrid (Linear SVM Intent Router + FAISS Vector DB "
         "+ Kalkulator Deterministik + Gemini Multimodal RAG) dan prediksi risiko tunggakan KSP Cempaka Charta Sejahtera."
     ),
-    version="2.10.1",
+    version="2.10.2",
 )
 
 # Layanan ini dipanggil backend Node.js (server-to-server), sehingga tidak membuka CORS wildcard (*).
@@ -36,6 +36,7 @@ ALLOWED_IMAGE_FIELD_NAMES = {"file", "file_2", "file_3", "file_4"}
 ALLOWED_RATE_CATEGORIES = {
     "emas",
     "elektronik_gadget",
+    "kendaraan_motor",
     "sepeda",
     "elektronik_rumah_tangga",
     "umum",
@@ -169,7 +170,7 @@ def health_check():
     return {
         "status": "ok",
         "service": "KSP Cempaka AI Assistant",
-        "version": "2.10.1",
+        "version": "2.10.2",
         "vector_mode": assistant.embedding_mode,
         "knowledge_chunks": len(assistant.knowledge_chunks),
     }

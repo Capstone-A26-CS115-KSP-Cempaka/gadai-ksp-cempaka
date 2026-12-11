@@ -21,18 +21,16 @@ def test_health_and_endpoints_with_real_ksp_assistant():
     """Memastikan kontrak antarmuka antara app/main.py dan KSPAssistant asli berjalan 200 OK."""
     client = TestClient(app)
 
-    # 1. GET /health harus mengembalikan 200 OK dengan struktur respons main.py
     res_health = client.get("/health")
     assert res_health.status_code == 200
     health_data = res_health.json()
     assert health_data.get("status") == "ok"
     assert "vector_mode" in health_data
 
-    # 2. POST /api/v1/assistant/chat dengan transaction_context & bunga default 2%
     res_chat = client.post(
         "/api/v1/assistant/chat",
         json={
-            "message": "Apa arti bunga 8%?",
+            "message": "Simulasi gadai laptop harga Rp 5.000.000",
             "user_id": "test_user_hafizh",
             "transaction_context": "Gadai #GD-001: Laptop Asus, Pokok Rp2.000.000, Jatuh tempo 2026-12-20",
         },
@@ -44,7 +42,6 @@ def test_health_and_endpoints_with_real_ksp_assistant():
     assert "```" not in chat_data["reply"]
     assert PAWN_MONTHLY_RATE == 0.02
 
-    # 3. POST /api/v1/assistant/chat/image dengan mock Gemini client agar teruji jalur 2-tuple (bytes, mime)
     real_assistant = main_module.assistant
     original_client = real_assistant.gemini_client
     try:
@@ -73,11 +70,64 @@ def test_health_and_endpoints_with_real_ksp_assistant():
         )
         assert res_img.status_code == 200
         img_data = res_img.json()
+        assert "###" not in img_data["reply"]
         assert "Perkiraan Pasar Kasar dari Foto" in img_data["reply"]
         assert "Cek Barang" in img_data["reply"]
-        assert "###" not in img_data["reply"]
     finally:
         real_assistant.gemini_client = original_client
+
+
+def test_unknown_category_asks_back_with_category_comparison():
+    """Catatan Apis: nominal ada tanpa jenis barang -> tanya balik jenis barang & tampilkan perbandingan plafon."""
+    assistant = KSPAssistant()
+    note = assistant._compute_pawn_math("kalau barang saya 5 juta, cair berapa?")
+    assert "Jenis Barang Belum Disebutkan" in note
+    assert "Emas / Logam Mulia (85%): Rp4.250.000" in note
+    assert "Elektronik Gadget / Motor (80%): Rp4.000.000" in note
+
+
+def test_unknown_category_respects_dynamic_rates_override():
+    """Persentase pada blok jenis barang belum disebutkan harus mengikuti rates_override dinamis."""
+    assistant = KSPAssistant()
+    note = assistant._compute_pawn_math(
+        "kalau barang saya 5 juta, cair berapa?",
+        rates_override={
+            "category_percentages": {
+                "emas": 0.50,
+                "kendaraan_motor": 0.65,
+            }
+        },
+    )
+    assert "Emas / Logam Mulia (50%): Rp2.500.000" in note
+    assert "Kendaraan Motor (65%): Rp3.250.000" in note
+
+
+def test_non_simulation_messages_with_numbers_return_empty_math():
+    """Pesan status transaksi / tagihan / transfer bernominal tidak boleh memicu kalkulator simulasi."""
+    assistant = KSPAssistant()
+    non_sim_messages = [
+        "Tagihan saya Rp70.000 kapan jatuh temponya?",
+        "Nomor gadai saya GD-20261201 statusnya apa?",
+        "Saya sudah transfer 500 ribu kemarin, kok belum masuk?",
+    ]
+    for msg in non_sim_messages:
+        assert assistant.classify_intent(msg) == "status_transaksi"
+        assert assistant._compute_pawn_math(msg, history_text="USER: simulasi laptop 5 juta") == ""
+
+
+def test_hypothetical_simulation_with_status_words_still_computes_math():
+    """Kalimat simulasi hipotetis tetap masuk ketentuan_gadai & menghitung kalkulator meski ada kata 'gadai saya' / 'jatuh tempo'."""
+    assistant = KSPAssistant()
+    hypothetical_messages = [
+        "Kalau gadai saya emas 5 juta cair berapa?",
+        "Saya mau gadai saya laptop 5 juta dapat berapa?",
+        "Kalau HP saya 3 juta lewat jatuh tempo bunganya berapa?",
+    ]
+    for msg in hypothetical_messages:
+        assert assistant.classify_intent(msg) == "ketentuan_gadai"
+        math_out = assistant._compute_pawn_math(msg)
+        assert math_out != ""
+        assert "Hasil Simulasi Kalkulator Resmi" in math_out
 
 
 def test_complaint_escalation_follows_sop_and_operating_hours():
