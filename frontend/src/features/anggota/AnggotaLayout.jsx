@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
-import { Bell, Clock, Globe, LogOut, Menu, X } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Clock, Menu, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { ambilProfil } from '@/api/auth';
+import { ambilPengajuanSaya } from '@/api/pengajuan';
 import { ChipProfil } from '@/components/layout/ChipProfil';
 import { Merek } from '@/components/layout/Merek';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
+import { IkonBeranda, IkonKeluar, IkonLonceng } from '@/features/pengurus/ikon';
 import { NotifikasiContext, useMuatNotifikasi } from './notifikasi/useNotifikasi';
 import { ModalKeluar } from './ModalKeluar';
 import { StatusPendaftaran } from './StatusPendaftaran';
@@ -18,8 +20,8 @@ import { StatusPendaftaran } from './StatusPendaftaran';
  * Akun menunggu/ditolak/nonaktif melihat StatusPendaftaran, bukan portal (A03, A03b, BR-14).
  * Di ponsel sidebar menjadi laci (drawer) yang dibuka dari tombol menu.
  *
- * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, lencana?: boolean }[] }[] }} props
- *   `lencana` menampilkan jumlah notifikasi belum dibaca di menu itu.
+ * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, lencana?: 'notifikasi'|'pengajuan' }[] }[] }} props
+ *   `lencana`: angka merah di menu itu, notifikasi belum dibaca atau pengajuan Diterima (perlu datang ke kantor).
  *   Tambahkan item HANYA bila halamannya sudah berfungsi (NFR-13).
  */
 export function AnggotaLayout({ menu }) {
@@ -33,6 +35,16 @@ export function AnggotaLayout({ menu }) {
   const [pesan, setPesan] = useState(null);
   const notifikasi = useMuatNotifikasi();
   const { belumDibaca } = notifikasi;
+  const { pathname } = useLocation();
+  const [perluDatang, setPerluDatang] = useState(0);
+  // Dimuat ulang tiap pindah halaman supaya ikut berubah setelah batal/ajukan; gagal = lencana tidak tampil.
+  useEffect(() => {
+    ambilPengajuanSaya().then(
+      (d) => setPerluDatang(d.pengajuan.filter((p) => p.status === 'diterima').length),
+      () => {},
+    );
+  }, [pathname]);
+  const jumlahLencana = { notifikasi: belumDibaca, pengajuan: perluDatang };
   // Nama, kode, dan status terbaru dari GET /auth/saya; sesi login hanya berisi token & peran.
   // Gagal muat tidak menghalangi portal: chip memakai teks cadangan, status memakai sesi login.
   const muatProfil = useCallback(
@@ -82,13 +94,13 @@ export function AnggotaLayout({ menu }) {
   const isiSidebar = (
     <>
       <Merek subjudul="Portal Anggota" terang />
-      <nav className="mt-6 flex-1 space-y-5" aria-label="Menu anggota">
+      <nav className="mt-6 flex-1 space-y-4" aria-label="Menu anggota">
         {menu.map(({ grup, item }) => (
           <div key={grup}>
             <p className="px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               {grup}
             </p>
-            <div className="mt-2 space-y-1">
+            <div className="mt-1 space-y-0.5">
               {item
                 .filter((m) => !m.hanyaAktif || statusAkun === 'aktif')
                 .map(({ to, label, ikon: Ikon, lencana }) => (
@@ -99,26 +111,29 @@ export function AnggotaLayout({ menu }) {
                     onClick={() => setTerbuka(false)}
                     className={({ isActive }) =>
                       cn(
-                        'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium',
-                        isActive ? 'bg-secondary text-white' : 'hover:bg-muted',
+                        'flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium lg:min-h-9',
+                        isActive ? 'bg-secondary font-semibold text-white' : 'hover:bg-muted',
                       )
                     }
                   >
                     {({ isActive }) => (
                       <>
                         <Ikon
-                          className={cn('size-5', isActive ? 'text-primary' : 'text-foreground')}
+                          className={cn(
+                            'size-5',
+                            isActive ? 'text-primary' : 'text-muted-foreground',
+                          )}
                           aria-hidden
                         />
                         <span className="flex-1">{label}</span>
-                        {lencana && belumDibaca > 0 && (
+                        {jumlahLencana[lencana] > 0 && (
                           <span
                             className={cn(
                               'rounded-full px-2 py-0.5 text-xs font-semibold',
                               isActive ? 'bg-primary text-secondary' : 'bg-destructive text-white',
                             )}
                           >
-                            {belumDibaca}
+                            {jumlahLencana[lencana] > 99 ? '99+' : jumlahLencana[lencana]}
                           </span>
                         )}
                       </>
@@ -129,7 +144,7 @@ export function AnggotaLayout({ menu }) {
           </div>
         ))}
       </nav>
-      <div className="mt-6 rounded-xl bg-secondary p-4 text-sm text-white">
+      <div className="mt-6 rounded-2xl bg-secondary p-3.5 text-xs text-white">
         <p className="flex items-center gap-2 font-semibold text-primary">
           <Clock className="size-4" aria-hidden /> Kantor koperasi
         </p>
@@ -139,9 +154,9 @@ export function AnggotaLayout({ menu }) {
       </div>
       <Link
         to="/"
-        className="mt-4 flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-muted"
+        className="mt-2 flex min-h-11 items-center gap-2.5 rounded-full px-3 text-sm font-medium hover:bg-muted lg:min-h-9"
       >
-        <Globe className="size-5" aria-hidden /> Halaman depan
+        <IkonBeranda className="size-5" /> Halaman depan
       </Link>
       <button
         type="button"
@@ -149,9 +164,9 @@ export function AnggotaLayout({ menu }) {
           setTerbuka(false);
           setKeluar(true);
         }}
-        className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-destructive hover:bg-destructive/10"
+        className="flex min-h-11 items-center gap-2.5 rounded-full px-3 text-sm font-medium text-destructive hover:bg-destructive/10 lg:min-h-9"
       >
-        <LogOut className="size-5" aria-hidden /> Keluar
+        <IkonKeluar className="size-5" /> Keluar
       </button>
     </>
   );
@@ -202,14 +217,13 @@ export function AnggotaLayout({ menu }) {
             aria-label={belumDibaca ? `Notifikasi, ${belumDibaca} belum dibaca` : 'Notifikasi'}
             className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-background hover:bg-muted"
           >
-            <Bell className="size-5" aria-hidden />
+            <IkonLonceng className="size-5 text-foreground" />
+            {/* Figma: titik merah saja; jumlahnya ada di menu Notifikasi & aria-label. */}
             {belumDibaca > 0 && (
               <span
                 aria-hidden
-                className="absolute top-0.5 right-0 min-w-5 rounded-full bg-destructive px-1 text-center text-xs leading-5 font-semibold text-white"
-              >
-                {belumDibaca > 99 ? '99+' : belumDibaca}
-              </span>
+                className="absolute top-2.5 right-3 size-2 rounded-full bg-destructive ring-2 ring-background"
+              />
             )}
           </Link>
           <ChipProfil

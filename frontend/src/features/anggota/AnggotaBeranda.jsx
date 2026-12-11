@@ -1,22 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Clock, Gem, Inbox, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Bell, ChevronRight, Plus } from 'lucide-react';
 import { ambilProfil } from '@/api/auth';
 import { ambilGadaiSaya } from '@/api/gadai';
-import { tandaiDibaca } from '@/api/notifikasi';
 import { ambilPengajuanSaya } from '@/api/pengajuan';
 import { Alert } from '@/components/ui/alert';
-import { formatRupiah, formatTanggal } from '@/lib/format';
+import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { lencanaGadai } from './gadai/status';
-import { gaya } from './notifikasi/gaya';
 import { useNotifikasi } from './notifikasi/useNotifikasi';
-import { STATUS } from './pengajuan/status';
+import { IkonGaris, Spot, ikonJenis } from './Ilustrasi';
 import { TeksUtuh } from './TeksUtuh';
 import { useJudul } from './useJudul';
 
 /**
- * A04 Beranda Anggota: ringkasan gadai, pengajuan berjalan, aksi cepat, dan notifikasi terbaru.
+ * A04 Beranda Anggota (Figma SA-10): ringkasan gadai, hal yang perlu dilakukan, gadai aktif, aksi cepat.
  * Modul: anggota · Penanggung jawab: Hafizh
  * Semua angka dari API yang sama dengan Gadai Saya & Pengajuan Saya, jadi tidak bisa berbeda.
  */
@@ -28,150 +26,77 @@ const HARI_INI = new Intl.DateTimeFormat('id-ID', {
   year: 'numeric',
   timeZone: 'Asia/Jakarta',
 });
+// "15 Des 2026": muat di kartu ringkasan selebar setengah layar HP.
 const TANGGAL_PENDEK = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
   month: 'short',
+  year: 'numeric',
   timeZone: 'Asia/Jakarta',
 });
-const pendek = (d) => (d ? TANGGAL_PENDEK.format(new Date(d)) : '-');
+const pendek = (d) => TANGGAL_PENDEK.format(new Date(d));
 
 const AKSI = [
-  { to: '/anggota/ajukan/cek', label: 'Cek barang & estimasi' },
   { to: '/anggota/gadai', label: 'Lihat Gadai Saya' },
+  { to: '/anggota/ajukan/cek', label: 'Cek barang & estimasi' },
   { to: '/anggota/asisten', label: 'Tanya asisten' },
 ];
 
-function Kartu({ judul, nilai, sub, gelap, kelasNilai }) {
+/** Kartu ringkasan dengan Spot 3D 48 px; `sorot` = kartu pertama berlatar lime. */
+function Kartu({ spot, judul, nilai, sub, sorot, kelasNilai }) {
   return (
     <div
-      className={cn('min-w-0 rounded-2xl p-4', gelap ? 'bg-secondary text-white' : 'bg-background')}
+      className={cn(
+        'min-w-0 rounded-3xl border p-4 sm:p-5',
+        sorot ? 'border-primary bg-[#f2ffe0]' : 'border-transparent bg-background',
+      )}
     >
-      <p className={cn('text-xs', gelap ? 'text-white/80' : 'text-muted-foreground')}>{judul}</p>
+      <Spot nama={spot} />
+      <p className="mt-2 text-sm text-muted-foreground">{judul}</p>
       <p
         className={cn(
-          'mt-1 font-heading text-base font-bold whitespace-nowrap min-[400px]:text-xl sm:text-2xl',
-          gelap && 'text-primary',
+          'mt-0.5 font-heading text-base font-bold whitespace-nowrap min-[400px]:text-xl',
           kelasNilai,
         )}
       >
         {nilai}
       </p>
-      <p className={cn('mt-1 text-xs', gelap ? 'text-white/80' : 'text-muted-foreground')}>{sub}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
     </div>
   );
 }
 
-/** Tiga langkah pengajuan: Diajukan → Diterima → Selesai (BR-11). */
-function Langkah({ p }) {
-  const isi = STATUS[p.status].isi; // diajukan 1, diterima 2
-  const langkah = [
-    ['Diajukan', p.diajukan_pada],
-    ['Diterima', p.diterima_pada],
-    ['Selesai', null],
-  ];
-  return (
-    <ol className="mt-4 grid grid-cols-3 gap-2 text-xs">
-      {langkah.map(([label, waktu], i) => (
-        <li key={label}>
-          <span
-            aria-hidden
-            className={cn(
-              'block h-1.5 rounded-full',
-              i + 1 < isi ? 'bg-success' : i + 1 === isi ? 'bg-primary' : 'bg-border',
-            )}
-          />
-          <span className={cn('mt-1.5 block', i + 1 > isi && 'text-muted-foreground')}>
-            {label}
-            {i + 1 <= isi && waktu ? `, ${pendek(waktu)}` : ''}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function PengajuanBerjalan({ p, sekarang }) {
-  if (!p) {
-    return (
-      <div className="flex h-full flex-col items-start justify-center gap-3">
-        <p className="font-semibold">Tidak ada pengajuan berjalan</p>
-        <p className="text-sm text-muted-foreground">
-          Ajukan gadai online, lalu bawa barangnya ke kantor setelah pengajuan diterima.
-        </p>
-      </div>
-    );
-  }
-  const sisaHari = p.batas_kedatangan
-    ? Math.max(0, Math.ceil((new Date(p.batas_kedatangan) - sekarang) / 86_400_000))
-    : null;
-  return (
+/** Satu baris daftar: ikon garis, judul, keterangan, lalu elemen kanan (tombol/lencana). */
+function Baris({ ikon, judul, sub, children, to }) {
+  const isi = (
     <>
-      <div className="flex flex-wrap items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-violet-50">
-          <Inbox className="size-5 text-violet-600" aria-hidden />
+      <IkonGaris ikon={ikon} />
+      <span className="min-w-0 flex-1 basis-40">
+        <span className="block text-sm font-semibold wrap-break-word">{judul}</span>
+        <span className="block text-xs text-muted-foreground">
+          <TeksUtuh>{sub}</TeksUtuh>
         </span>
-        <div className="min-w-0 flex-1 basis-44">
-          <p className="font-semibold wrap-break-word">
-            Pengajuan berjalan, <span className="whitespace-nowrap">{p.kode}</span>
-          </p>
-          <p className="text-xs text-muted-foreground wrap-break-word">
-            {p.nama_barang}, diminta {formatRupiah(p.pinjaman_diminta)}
-          </p>
-        </div>
-        <span
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
-            STATUS[p.status].kelas,
-          )}
-        >
-          <span className="size-1.5 rounded-full bg-current" aria-hidden />
-          {STATUS[p.status].label}
-        </span>
-      </div>
-      <Langkah p={p} />
-      <Link
-        to={`/anggota/pengajuan/${p.kode}`}
-        className={cn(
-          'mt-4 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl p-3 text-sm',
-          p.status === 'diterima' ? 'bg-warning/10' : 'bg-muted',
-        )}
-      >
-        <Clock
-          className={cn(
-            'size-4 shrink-0',
-            p.status === 'diterima' ? 'text-warning' : 'text-muted-foreground',
-          )}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1 basis-48">
-          {p.status === 'diterima' ? (
-            <>
-              <span className="block font-semibold">
-                Bawa barang, dokumen & KTP asli ke kantor sebelum{' '}
-                {formatTanggal(p.batas_kedatangan)}
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                Sebutkan nomor <span className="whitespace-nowrap">{p.kode}</span> ke petugas
-                {sisaHari !== null ? `, ${sisaHari ? `${sisaHari} hari lagi` : 'hari ini'}` : ''}
-              </span>
-            </>
-          ) : (
-            <span className="block">
-              Menunggu tinjauan pengurus. Notifikasi dikirim saat ada hasil.
-            </span>
-          )}
-        </span>
-        <span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-semibold text-success">
-          Lihat detail <ChevronRight className="size-4" aria-hidden />
-        </span>
-      </Link>
+      </span>
     </>
   );
+  const kelas = 'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-muted px-3.5 py-3';
+  return to ? (
+    <Link to={to} className={cn(kelas, 'hover:bg-border/60')}>
+      {isi}
+      {children}
+    </Link>
+  ) : (
+    <div className={kelas}>
+      {isi}
+      {children}
+    </div>
+  );
 }
 
+const kelasTombolBaris =
+  'ml-auto inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:brightness-95 sm:min-h-9';
+
 export function AnggotaBeranda() {
-  const navigate = useNavigate();
-  const { data: notifikasi, tandaiLokal, muat } = useNotifikasi();
+  const { belumDibaca } = useNotifikasi();
   const [nama, setNama] = useState('');
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState(null);
@@ -198,35 +123,40 @@ export function AnggotaBeranda() {
   const terdekat = aktif[0];
   const sisaPokok = aktif.reduce((n, g) => n + g.pinjaman, 0);
   const bungaBulan = aktif.reduce((n, g) => n + g.bunga_per_bulan, 0);
-  // GET /pengajuan terbaru dulu; ambil yang masih berjalan.
-  const berjalan = data.pengajuan.find((p) => ['diajukan', 'diterima'].includes(p.status));
   const lencanaTerdekat = terdekat && lencanaGadai(terdekat, data.ambang);
-
-  const bukaNotifikasi = (n) => {
-    if (!n.dibaca) {
-      tandaiLokal(n.id);
-      tandaiDibaca(n.id).catch(muat);
-    }
-    if (n.tautan) navigate(n.tautan);
-  };
+  // Yang perlu dilakukan: barang pengajuan Diterima dibawa ke kantor, lalu bunga yang mendekati/lewat jatuh tempo.
+  const perluDatang = data.pengajuan.filter((p) => p.status === 'diterima');
+  const perluBayar = aktif.filter((g) => lencanaGadai(g, data.ambang).label !== 'Lancar');
 
   return (
     <div className="space-y-4">
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Ringkasan gadai">
-        <Kartu gelap judul="Gadai aktif" nilai={aktif.length} sub="barang di gudang koperasi" />
         <Kartu
+          sorot
+          spot="spot-brankas"
+          judul="Gadai aktif"
+          nilai={aktif.length}
+          sub="di gudang koperasi"
+        />
+        <Kartu
+          spot="spot-kantong-uang"
           judul="Total sisa pokok"
           nilai={formatRupiah(sisaPokok)}
           sub={`dari ${aktif.length} gadai`}
         />
         <Kartu
+          spot="spot-kalender"
           judul="Jatuh tempo terdekat"
           nilai={terdekat ? pendek(terdekat.jatuh_tempo) : '-'}
           kelasNilai={terdekat && lencanaTerdekat.label !== 'Lancar' ? 'text-warning' : undefined}
           sub={
             terdekat ? (
               <TeksUtuh>
-                {`${terdekat.jatuh_tempo_terlewat ? lencanaTerdekat.label : terdekat.hari_ke_jatuh_tempo ? `${terdekat.hari_ke_jatuh_tempo} hari lagi` : 'hari ini'}, ${terdekat.kode}`}
+                {terdekat.jatuh_tempo_terlewat
+                  ? lencanaTerdekat.label
+                  : terdekat.hari_ke_jatuh_tempo
+                    ? `${terdekat.hari_ke_jatuh_tempo} hari lagi`
+                    : 'hari ini'}
               </TeksUtuh>
             ) : (
               'tidak ada gadai aktif'
@@ -234,24 +164,103 @@ export function AnggotaBeranda() {
           }
         />
         <Kartu
+          spot="spot-dompet"
           judul="Bunga bulan ini"
           nilai={formatRupiah(bungaBulan)}
-          sub="di kantor atau via transfer"
+          sub="tunai atau transfer"
         />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="min-w-0 rounded-2xl bg-background p-5" aria-label="Pengajuan berjalan">
-          <PengajuanBerjalan p={berjalan} sekarang={sekarang} />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="min-w-0 rounded-3xl bg-background p-5" aria-labelledby="judul-tugas">
+          <h2 id="judul-tugas" className="font-heading font-bold">
+            Yang perlu Anda lakukan
+          </h2>
+          <ul className="mt-3 space-y-2.5">
+            {perluDatang.map((p) => (
+              <li key={p.kode}>
+                <Baris
+                  ikon={ikonJenis(p.jenis)}
+                  judul={`Bawa ${p.nama_barang}, dokumen & KTP ke kantor`}
+                  sub={`Diterima, bawa ke kantor sebelum ${pendek(p.batas_kedatangan)}`}
+                >
+                  <Link to={`/anggota/pengajuan/${p.kode}`} className={kelasTombolBaris}>
+                    Lihat
+                  </Link>
+                </Baris>
+              </li>
+            ))}
+            {perluBayar.map((g) => (
+              <li key={g.kode}>
+                <Baris
+                  ikon={ikonJenis(g.jenis_barang)}
+                  judul={`Bayar bunga ${g.nama_barang}`}
+                  sub={`${formatRupiah(g.tagihan_bunga)}, jatuh tempo ${pendek(g.jatuh_tempo)}`}
+                >
+                  {g.bukti_menunggu ? (
+                    <span className="ml-auto text-xs font-semibold text-warning">
+                      Bukti menunggu verifikasi
+                    </span>
+                  ) : (
+                    <Link to={`/anggota/gadai/${g.kode}/bayar`} className={kelasTombolBaris}>
+                      Bayar
+                    </Link>
+                  )}
+                </Baris>
+              </li>
+            ))}
+            {!perluDatang.length && !perluBayar.length && (
+              <li className="rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+                Tidak ada yang perlu dilakukan saat ini.
+              </li>
+            )}
+          </ul>
+
+          <h3 className="mt-5 text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase">
+            Gadai aktif
+          </h3>
+          {aktif.length ? (
+            <ul className="mt-2 space-y-2.5">
+              {aktif.map((g) => {
+                const l = lencanaGadai(g, data.ambang);
+                return (
+                  <li key={g.kode}>
+                    <Baris
+                      to={`/anggota/gadai/${g.kode}`}
+                      ikon={ikonJenis(g.jenis_barang)}
+                      judul={g.nama_barang}
+                      sub={`Bayar ${formatRupiah(g.tagihan_bunga)}, jatuh tempo ${pendek(g.jatuh_tempo)}`}
+                    >
+                      <span className="ml-auto flex items-center gap-3">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap',
+                            l.kelas,
+                          )}
+                        >
+                          <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                          {l.label}
+                        </span>
+                        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                      </span>
+                    </Baris>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">Belum ada gadai aktif.</p>
+          )}
         </section>
-        <section className="rounded-2xl bg-background p-5" aria-labelledby="judul-aksi">
+
+        <section className="rounded-3xl bg-background p-5" aria-labelledby="judul-aksi">
           <h2 id="judul-aksi" className="font-heading font-bold">
             Aksi cepat
           </h2>
-          <div className="mt-3 grid gap-2">
+          <div className="mt-3 grid gap-2.5">
             <Link
               to="/anggota/ajukan"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-95"
+              className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-95"
             >
               <Plus className="size-4" aria-hidden /> Ajukan gadai
             </Link>
@@ -259,125 +268,22 @@ export function AnggotaBeranda() {
               <Link
                 key={to}
                 to={to}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-4 text-sm font-semibold hover:bg-border"
+                className="inline-flex min-h-12 items-center justify-center rounded-full bg-muted px-4 text-sm font-semibold hover:bg-border"
               >
                 {label}
               </Link>
             ))}
+            {belumDibaca > 0 && (
+              <Link
+                to="/anggota/notifikasi"
+                className="flex min-h-11 items-center gap-2.5 rounded-2xl bg-[#e8f0fe] px-4 text-sm font-semibold"
+              >
+                <Bell className="size-4 text-[#2563eb]" aria-hidden />
+                <span className="flex-1">{belumDibaca} notifikasi baru</span>
+                <ChevronRight className="size-4 text-[#2563eb]" aria-hidden />
+              </Link>
+            )}
           </div>
-        </section>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="min-w-0 rounded-2xl bg-background p-5" aria-labelledby="judul-gadai">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="judul-gadai" className="font-heading font-bold">
-              Gadai aktif saya
-            </h2>
-            <Link
-              to="/anggota/gadai"
-              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-success"
-            >
-              Semua gadai <ChevronRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-          {aktif.length ? (
-            <ul className="mt-2 grid gap-3 sm:grid-cols-2">
-              {aktif.slice(0, 2).map((g) => {
-                const l = lencanaGadai(g, data.ambang);
-                return (
-                  <li key={g.kode}>
-                    <Link
-                      to={`/anggota/gadai/${g.kode}`}
-                      className="flex h-full flex-col gap-3 rounded-xl bg-muted p-4 hover:bg-border/60"
-                    >
-                      <span className="flex items-start gap-3">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-background">
-                          <Gem className="size-4 text-success" aria-hidden />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-semibold wrap-break-word">
-                            {g.nama_barang}
-                          </span>
-                          <span className="block text-xs whitespace-nowrap text-muted-foreground">
-                            {g.kode}
-                          </span>
-                        </span>
-                      </span>
-                      <span
-                        className={cn(
-                          'inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                          l.kelas,
-                        )}
-                      >
-                        <span className="size-1.5 rounded-full bg-current" aria-hidden />
-                        {l.label}
-                      </span>
-                      <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3">
-                        <span className="font-heading font-bold">{formatRupiah(g.pinjaman)}</span>
-                        <span className="text-xs text-muted-foreground">
-                          JT {pendek(g.jatuh_tempo)}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-muted-foreground">Belum ada gadai aktif.</p>
-          )}
-        </section>
-
-        <section className="min-w-0 rounded-2xl bg-background p-5" aria-labelledby="judul-notif">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="judul-notif" className="font-heading font-bold">
-              Notifikasi
-            </h2>
-            <Link
-              to="/anggota/notifikasi"
-              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-success"
-            >
-              Semua <ChevronRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-          {notifikasi === null ? (
-            <p className="mt-3 text-sm text-muted-foreground">Memuat…</p>
-          ) : notifikasi.length ? (
-            <ul className="mt-1 space-y-1">
-              {notifikasi.slice(0, 3).map((n) => {
-                const [Ikon, warna] = gaya(n);
-                return (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      onClick={() => bukaNotifikasi(n)}
-                      className="flex min-h-11 w-full items-start gap-3 rounded-xl p-2 text-left hover:bg-muted"
-                    >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
-                        <Ikon className={cn('size-4', warna)} aria-hidden />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5 text-sm font-semibold">
-                          <span className="min-w-0 truncate">{n.judul}</span>
-                          {!n.dibaca && (
-                            <span className="size-2 shrink-0 rounded-full bg-destructive">
-                              <span className="sr-only">Belum dibaca</span>
-                            </span>
-                          )}
-                        </span>
-                        <span className="line-clamp-1 text-xs text-muted-foreground">
-                          <TeksUtuh>{n.pesan}</TeksUtuh>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-muted-foreground">Belum ada notifikasi.</p>
-          )}
         </section>
       </div>
     </div>

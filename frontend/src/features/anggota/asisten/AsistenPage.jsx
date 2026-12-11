@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   Headset,
   Loader2,
   Lock,
   MessageSquareText,
   RotateCcw,
+  Send,
   SendHorizontal,
   X,
 } from 'lucide-react';
@@ -18,15 +22,19 @@ import {
   teruskanKePengurus,
 } from '@/api/asisten';
 import { sisaWaktu } from '@/features/pengurus/waktu';
+import { formatTanggal, formatTanggalJam } from '@/lib/format';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
+import { KepalaKonfirmasi, Nota, Ringkasan, SetelahIni, kelasAbu, kelasUtama } from '../Alur';
+import { BannerHalaman, Spot } from '../Ilustrasi';
 import { useJudul } from '../useJudul';
 import { siapkanFoto } from './fotoAsisten';
 import { PilihFoto } from './LampiranFoto';
 
 /**
  * A13 Asisten: obrolan tentang ketentuan gadai dan status milik sendiri (FR-26, FR-27).
- * Modul: anggota · Penanggung jawab: Hafizh
+ * Modul: anggota, penanggung jawab: Hafizh.
+ * Tampilan: layar pilih topik dulu, lalu layar percakapan; meneruskan ke Pengurus lewat konfirmasi + nota.
  * Pertanyaan yang tidak bisa dijawab asisten bisa diteruskan ke Pengurus atas persetujuan anggota
  * (FR-29, keputusan review #47): selama sesi terbuka (jam kerja, maks 2 jam) obrolan berpindah ke
  * Pengurus; setelah ditandai selesai atau waktunya habis, anggota kembali ke asisten.
@@ -68,20 +76,28 @@ const JEDA_PENGURUS = 5000;
 const SESI_SELESAI =
   'Pengurus menandai pertanyaan Anda sudah terjawab. Anda kembali mengobrol dengan Asisten.';
 const SESI_HABIS = 'Waktu sesi dengan Pengurus sudah habis. Anda kembali mengobrol dengan Asisten.';
-const CHIP = [
+const TOPIK = [
   [
     'Ketentuan gadai',
+    'spot-kuitansi',
     [
-      ['Arti bunga 8%', 'Apa arti bunga 8%?'],
+      ['Berapa bunga yang saya bayar?', 'Berapa bunga yang saya bayar per bulan?'],
       ['Masa gadai', 'Berapa lama masa gadai?'],
       ['Persentase pinjaman', 'Berapa persen pinjaman dari nilai taksiran?'],
       ['Jenis barang diterima', 'Barang apa saja yang bisa digadaikan?'],
+    ],
+  ],
+  [
+    'Cara tebus & bayar',
+    'spot-dompet',
+    [
       ['Cara tebus & bayar', 'Bagaimana cara menebus barang dan membayar bunga?'],
       ['Aturan lelang', 'Bagaimana aturan lelang?'],
     ],
   ],
   [
-    'Status transaksi',
+    'Status transaksi saya',
+    'spot-perhiasan',
     [
       ['Sisa tagihan', 'Berapa sisa tagihan saya?'],
       ['Jatuh tempo', 'Kapan jatuh tempo gadai saya?'],
@@ -178,7 +194,7 @@ function Gelembung({ p, ketik, onUlangi, onTeruskan, onTolak }) {
               disabled={p.meneruskan}
               className="min-h-9 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:opacity-60"
             >
-              Chat dengan Pengurus
+              Teruskan ke Pengurus
             </button>
             <button
               type="button"
@@ -318,6 +334,11 @@ export function AsistenPage() {
   const [foto, setFoto] = useState([]);
   const [menunggu, setMenunggu] = useState(false);
   const [formPengurus, setFormPengurus] = useState(false);
+  // Layar pilih topik tampil dulu; berpindah ke percakapan setelah anggota bertanya.
+  const [topik, setTopik] = useState(true);
+  const [hariIni] = useState(() => formatTanggal(new Date()));
+  const [konfirmasi, setKonfirmasi] = useState(null); // gelembung yang akan diteruskan
+  const [nota, setNota] = useState(null); // { pertanyaan, waktu } setelah berhasil diteruskan
   // { sesi, jam_kerja, jam_layanan } dari GET /asisten/pesan-pengurus
   const [pengurus, setPengurus] = useState(null);
   const idSesiBuka = useRef(null);
@@ -355,6 +376,7 @@ export function AsistenPage() {
         const tutupPada = new Date(d.sesi.ditangani_pada ?? d.sesi.berakhir_pada).getTime();
         if (Date.now() - tutupPada <= HARI_MS) {
           setHurufSapaan(SAPAAN.length);
+          setTopik(false);
           for (const p of d.sesi.pesan ?? []) tambah(keGelembung(p));
           tambah({
             dari: 'asisten',
@@ -425,10 +447,12 @@ export function AsistenPage() {
 
   // Dari gelembung (keluhan atau asisten sibuk): pertanyaannya menjadi pesan pertama.
   const teruskan = async (p) => {
+    setKonfirmasi(null);
     ubahPesan(p.id, { meneruskan: true });
     try {
       await bukaPengurus(p.percakapanId ? { percakapan_id: p.percakapanId } : { pesan: p.ulangi });
       ubahPesan(p.id, { keluhan: false, ulangi: undefined, meneruskan: false });
+      setNota({ pertanyaan: p.pertanyaan ?? p.ulangi, waktu: new Date() });
     } catch (err) {
       ubahPesan(p.id, { meneruskan: false });
       tambah({ dari: 'asisten', teks: err.message || SIBUK, galat: true });
@@ -452,6 +476,7 @@ export function AsistenPage() {
     const bersih = isi.trim();
     if (!bersih || menunggu) return;
     setTeks('');
+    setTopik(false);
     if (sesiBuka) return kePengurus(bersih);
     setHurufSapaan(SAPAAN.length); // anggota tidak perlu menunggu sapaan selesai diketik
     setFoto([]);
@@ -494,167 +519,282 @@ export function AsistenPage() {
   // Pesan sesi pengurus dalam bentuk gelembung yang sama.
   const pesanPengurus = sesiBuka?.pesan.map(keGelembung);
 
-  return (
-    <section className="grid gap-4 lg:h-[calc(100dvh-7rem)] lg:min-h-120 lg:grid-cols-[300px_1fr]">
-      {/* Ponsel: chip di atas, obrolan satu layar, kontak di bawah. Laptop: semuanya satu panel kiri. */}
-      <aside className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:rounded-3xl lg:bg-background lg:p-5">
-        <div className="min-w-0 space-y-2 rounded-3xl bg-background p-4 lg:space-y-4 lg:p-0">
-          {CHIP.map(([judul, isi]) => (
-            <div key={judul}>
-              <h2 className="text-sm font-bold">{judul}</h2>
-              <div className="mt-1 flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:mt-2 lg:overflow-visible lg:pb-0">
-                {isi.map(([label, tanyaan]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    disabled={menunggu || !!sesiBuka}
-                    onClick={() => kirim(tanyaan)}
-                    className="min-h-9 shrink-0 rounded-full bg-muted px-3 text-xs font-semibold hover:bg-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="order-last space-y-3 rounded-3xl bg-background p-4 lg:order-0 lg:mt-auto lg:p-0">
-          <p className="flex gap-2 rounded-xl bg-muted p-3 text-xs">
-            <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-            Asisten hanya membaca data milik Anda. Pertanyaan yang tidak bisa dijawab asisten bisa
-            ditanyakan ke Pengurus pada jam kerja {pengurus?.jam_layanan ?? '07.00–19.00 WIB'}.
-          </p>
-          <Button
-            variant="secondary"
-            className="w-full rounded-full"
-            disabled={!!sesiBuka}
-            onClick={() => setFormPengurus(true)}
-          >
-            {sesiBuka ? 'Sedang chat dengan Pengurus' : 'Chat dengan Pengurus'}
-          </Button>
-        </div>
-      </aside>
+  const jamLayanan = pengurus?.jam_layanan ?? '07.00–19.00 WIB';
+  const layarTopik = topik && !sesiBuka;
 
-      <div className="flex h-[calc(100dvh-18rem)] min-h-80 min-w-0 flex-col rounded-3xl bg-background p-3 sm:p-4 lg:h-auto lg:min-h-0">
-        <div className="flex items-center gap-3 pb-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary">
-            {sesiBuka ? (
-              <Headset className="size-5 text-primary" aria-hidden />
-            ) : (
-              <MessageSquareText className="size-5 text-primary" aria-hidden />
-            )}
-          </span>
-          <div className="min-w-0" aria-live="polite">
-            <p className="font-bold">{sesiBuka ? 'Pengurus KSP Cempaka' : 'Asisten KSP Cempaka'}</p>
-            <p className="text-xs text-muted-foreground">
-              {!sesiBuka
-                ? 'Menjawab ketentuan & status gadai Anda'
-                : `${sesiBuka.status === 'menunggu' ? 'Menunggu balasan' : 'Terhubung'}, sisa ${sisaWaktu(sesiBuka.berakhir_pada)}`}
-            </p>
-          </div>
-        </div>
-
-        <ul
-          ref={layar}
-          role="log"
-          aria-label="Percakapan"
-          aria-busy={menunggu}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl bg-muted p-3 sm:p-4"
-        >
-          {sesiBuka
-            ? pesanPengurus.map((p) => <Gelembung key={p.id} p={p} />)
-            : pesan.map((p) => {
-                // Tombol hanya di pesan terakhir, supaya pilihan lama tidak bisa ditekan lagi.
-                const bisa = p === terakhir && !menunggu;
-                const sapaanDiketik = p.id === 0 && hurufSapaan < SAPAAN.length;
-                if (sapaanDiketik && hurufSapaan < 0) return <Mengetik key={p.id} />;
-                // Ditawari Pengurus: jawaban keluhan, atau asisten sibuk (jam kerja saja).
-                const tawari = bisa && jamKerja && (p.keluhan || (p.galat && p.ulangi && !p.tolak));
-                return (
-                  <Gelembung
-                    key={p.id}
-                    p={p}
-                    ketik={sapaanDiketik ? hurufSapaan : undefined}
-                    onUlangi={bisa && p.ulangi ? () => tanya(p.ulangi, p.ulangiFoto) : undefined}
-                    onTeruskan={tawari ? () => teruskan(p) : undefined}
-                    onTolak={() => ubahPesan(p.id, { keluhan: false, tolak: true })}
-                  />
-                );
-              })}
-          {menunggu && !sesiBuka && <Mengetik />}
-        </ul>
-
-        {foto.length > 0 && !sesiBuka && (
-          <div className="mt-3 flex items-center gap-3 rounded-2xl bg-muted p-2">
-            {foto.map((f, i) => (
-              <div key={f.url} className="relative shrink-0">
-                <img
-                  src={f.url}
-                  alt={`Draf foto ${i + 1}`}
-                  className="size-14 rounded-xl object-cover"
-                />
-                <button
-                  type="button"
-                  aria-label={`Hapus foto ${i + 1}`}
-                  onClick={() => hapusFoto(f)}
-                  className="absolute -top-2 -right-2 inline-flex size-6 items-center justify-center rounded-full bg-secondary text-white ring-2 ring-muted after:absolute after:-inset-2.5"
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              </div>
-            ))}
-            <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-              {foto.length}/{MAKS_FOTO} foto. Tulis pertanyaan Anda, lalu tekan Kirim.
-            </p>
-          </div>
+  const formTulis = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        kirim(teks);
+      }}
+      className="flex items-center gap-2"
+    >
+      {!sesiBuka && (
+        <span className="rounded-full border border-border">
+          <PilihFoto {...opsiFoto} disabled={menunggu} />
+        </span>
+      )}
+      <label htmlFor="pertanyaan" className="sr-only">
+        {sesiBuka ? 'Tulis pesan untuk Pengurus' : 'Tulis pertanyaan'}
+      </label>
+      <input
+        id="pertanyaan"
+        value={teks}
+        onChange={(e) => setTeks(e.target.value)}
+        onPaste={tempelFoto}
+        maxLength={sesiBuka ? MAKS_PESAN_PENGURUS : MAKS_PESAN}
+        placeholder={sesiBuka ? 'Tulis pesan untuk Pengurus…' : 'Tulis pertanyaan…'}
+        autoComplete="off"
+        className="min-h-12 min-w-0 flex-1 rounded-full border border-border bg-background px-5 text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:text-sm"
+      />
+      <button
+        type="submit"
+        aria-label="Kirim"
+        disabled={!teks.trim() || menunggu}
+        className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-60"
+      >
+        {menunggu && sesiBuka ? (
+          <Loader2 className="size-5 animate-spin" aria-hidden />
+        ) : (
+          <SendHorizontal className="size-5" aria-hidden />
         )}
+      </button>
+    </form>
+  );
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            kirim(teks);
-          }}
-          className={cn(
-            'relative mt-3 flex items-center gap-2 rounded-full border border-border p-1.5 focus-within:ring-2 focus-within:ring-ring',
-            sesiBuka ? 'pl-4' : 'gap-1',
-            foto.length > 0 && !sesiBuka && 'mt-2',
-          )}
-        >
-          {!sesiBuka && <PilihFoto {...opsiFoto} disabled={menunggu} />}
-          <label htmlFor="pertanyaan" className="sr-only">
-            {sesiBuka ? 'Tulis pesan untuk Pengurus' : 'Tulis pertanyaan'}
-          </label>
-          <input
-            id="pertanyaan"
-            value={teks}
-            onChange={(e) => setTeks(e.target.value)}
-            onPaste={tempelFoto}
-            maxLength={sesiBuka ? MAKS_PESAN_PENGURUS : MAKS_PESAN}
-            placeholder={sesiBuka ? 'Tulis pesan untuk Pengurus…' : 'Tulis pertanyaan…'}
-            autoComplete="off"
-            className="min-h-11 min-w-0 flex-1 bg-transparent text-base focus:outline-none"
-          />
+  const draftFoto = foto.length > 0 && !sesiBuka && (
+    <div className="flex items-center gap-3 rounded-2xl bg-muted p-2">
+      {foto.map((f, i) => (
+        <div key={f.url} className="relative shrink-0">
+          <img src={f.url} alt={`Draf foto ${i + 1}`} className="size-14 rounded-xl object-cover" />
           <button
-            type="submit"
-            aria-label="Kirim"
-            disabled={!teks.trim() || menunggu}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-60"
+            type="button"
+            aria-label={`Hapus foto ${i + 1}`}
+            onClick={() => hapusFoto(f)}
+            className="absolute -top-2 -right-2 inline-flex size-6 items-center justify-center rounded-full bg-secondary text-white ring-2 ring-muted after:absolute after:-inset-2.5"
           >
-            {menunggu && sesiBuka ? (
-              <Loader2 className="size-5 animate-spin" aria-hidden />
-            ) : (
-              <SendHorizontal className="size-5" aria-hidden />
-            )}
+            <X className="size-3.5" aria-hidden />
           </button>
-        </form>
-      </div>
+        </div>
+      ))}
+      <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+        {foto.length}/{MAKS_FOTO} foto. Tulis pertanyaan Anda, lalu tekan Kirim.
+      </p>
+    </div>
+  );
+
+  const hubungi = (
+    <button
+      type="button"
+      disabled={!!sesiBuka}
+      onClick={() => setFormPengurus(true)}
+      className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold hover:bg-background disabled:opacity-60"
+    >
+      <MessageSquareText className="size-4" aria-hidden />
+      {sesiBuka ? 'Sedang chat dengan Pengurus' : 'Hubungi Pengurus'}
+    </button>
+  );
+
+  return (
+    <section className="space-y-4">
+      {layarTopik ? (
+        <>
+          <BannerHalaman
+            nada="lime"
+            label="Asisten"
+            judul="Tanya soal gadai, kapan saja"
+            deskripsi="Jawaban sesuai ketentuan koperasi, bisa diteruskan ke Pengurus."
+            diorama="banner-asisten"
+            tombol={{ label: 'Hubungi Pengurus', onClick: () => setFormPengurus(true) }}
+          />
+          <div className="space-y-5 rounded-3xl bg-background p-5 sm:p-6">
+            <div>
+              <h2 className="text-xl font-bold">Mau tanya tentang apa?</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Pilih topik atau langsung tulis pertanyaan. Asisten hanya membaca data milik Anda.
+              </p>
+            </div>
+            <div className="grid items-start gap-3 md:grid-cols-3">
+              {TOPIK.map(([judul, spot, isi]) => (
+                <div key={judul} className="rounded-2xl bg-muted p-3">
+                  <h3 className="flex items-center gap-3 px-1 pb-2 font-sans text-sm font-semibold">
+                    <Spot nama={spot} />
+                    {judul}
+                  </h3>
+                  <ul className="space-y-2">
+                    {isi.map(([label, tanyaan]) => (
+                      <li key={label}>
+                        <button
+                          type="button"
+                          disabled={menunggu}
+                          onClick={() => kirim(tanyaan)}
+                          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-background px-3 text-left text-sm hover:bg-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+                        >
+                          {label}
+                          <ChevronRight className="size-4 shrink-0" aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            {draftFoto}
+            {formTulis}
+            {pesan.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setTopik(false)}
+                className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#0b5d2a] hover:underline"
+              >
+                Lanjutkan percakapan <ArrowRight className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {sesiBuka ? (
+              <p className="flex items-center gap-2 text-sm font-semibold" aria-live="polite">
+                <Headset className="size-4 text-[#0b5d2a]" aria-hidden />
+                Pengurus KSP Cempaka,{' '}
+                {sesiBuka.status === 'menunggu' ? 'menunggu balasan' : 'terhubung'}, sisa{' '}
+                {sisaWaktu(sesiBuka.berakhir_pada)}
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTopik(true)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
+              >
+                <ChevronLeft className="size-4" aria-hidden /> Topik
+              </button>
+            )}
+            {hubungi}
+          </div>
+          <div className="flex h-[calc(100dvh-14rem)] min-h-96 flex-col gap-3 rounded-3xl bg-background p-3 sm:p-4">
+            <ul
+              ref={layar}
+              role="log"
+              aria-label="Percakapan"
+              aria-busy={menunggu}
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl bg-muted p-3 sm:p-4"
+            >
+              <li className="flex justify-center">
+                <span className="rounded-full bg-background px-3 py-1 text-xs text-muted-foreground">
+                  Hari ini, {hariIni}
+                </span>
+              </li>
+              {sesiBuka
+                ? pesanPengurus.map((p) => <Gelembung key={p.id} p={p} />)
+                : pesan.map((p) => {
+                    // Tombol hanya di pesan terakhir, supaya pilihan lama tidak bisa ditekan lagi.
+                    const bisa = p === terakhir && !menunggu;
+                    const sapaanDiketik = p.id === 0 && hurufSapaan < SAPAAN.length;
+                    if (sapaanDiketik && hurufSapaan < 0) return <Mengetik key={p.id} />;
+                    // Ditawari Pengurus: jawaban keluhan, atau asisten sibuk (jam kerja saja).
+                    const tawari =
+                      bisa && jamKerja && (p.keluhan || (p.galat && p.ulangi && !p.tolak));
+                    return (
+                      <Gelembung
+                        key={p.id}
+                        p={p}
+                        ketik={sapaanDiketik ? hurufSapaan : undefined}
+                        onUlangi={
+                          bisa && p.ulangi ? () => tanya(p.ulangi, p.ulangiFoto) : undefined
+                        }
+                        onTeruskan={tawari ? () => setKonfirmasi(p) : undefined}
+                        onTolak={() => ubahPesan(p.id, { keluhan: false, tolak: true })}
+                      />
+                    );
+                  })}
+              {menunggu && !sesiBuka && <Mengetik />}
+            </ul>
+            {draftFoto}
+            {formTulis}
+          </div>
+        </>
+      )}
+
+      <p className="flex gap-2 px-1 text-xs text-muted-foreground">
+        <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        Pertanyaan yang tidak bisa dijawab asisten bisa diteruskan ke Pengurus pada jam kerja{' '}
+        {jamLayanan}.
+      </p>
 
       {formPengurus && (
         <FormPengurus
           jamKerja={jamKerja}
-          jamLayanan={pengurus?.jam_layanan ?? '07.00–19.00 WIB'}
-          onKirim={bukaPengurus}
+          jamLayanan={jamLayanan}
+          onKirim={async (body) => {
+            await bukaPengurus(body);
+            setTopik(false);
+          }}
           onTutup={() => setFormPengurus(false)}
+        />
+      )}
+
+      {konfirmasi && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Teruskan pertanyaan ke Pengurus"
+            className="w-full max-w-125 space-y-4 rounded-3xl bg-background p-5 sm:p-6"
+          >
+            <KepalaKonfirmasi
+              spot="spot-chat"
+              judul="Teruskan pertanyaan ke Pengurus?"
+              sub="Cek sekali lagi. Pengurus akan membaca percakapan ini."
+            />
+            <Ringkasan
+              baris={[['Pertanyaan', konfirmasi.pertanyaan ?? konfirmasi.ulangi ?? '-']]}
+            />
+            <SetelahIni
+              butir={[
+                'Pengurus membalas langsung di aplikasi',
+                'Anda mendapat notifikasi saat ada balasan',
+              ]}
+            />
+            <div className="flex flex-wrap justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setKonfirmasi(null)}
+                className={kelasAbu}
+                autoFocus
+              >
+                Kembali periksa
+              </button>
+              <button type="button" onClick={() => teruskan(konfirmasi)} className={kelasUtama}>
+                <Send className="size-4" aria-hidden /> Teruskan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {nota && (
+        <Nota
+          hero="hero-nota-asisten"
+          judul="Diteruskan ke Pengurus"
+          sub="Tunggu balasan Pengurus di percakapan ini."
+          baris={[
+            ['Pertanyaan', nota.pertanyaan ?? '-'],
+            ['Diteruskan', formatTanggalJam(nota.waktu)],
+          ]}
+          catatan="Anda mendapat notifikasi saat Pengurus membalas."
+          aksi={
+            <button
+              type="button"
+              onClick={() => setNota(null)}
+              className={`${kelasUtama} w-full`}
+              autoFocus
+            >
+              Kembali ke chat
+            </button>
+          }
         />
       )}
     </section>

@@ -1,15 +1,15 @@
-import { Link } from 'react-router-dom';
-import { Ban, Check, CircleAlert, Clock, Globe, Info, LogOut, X } from 'lucide-react';
-import logo from '@/assets/logo-ksp-cempaka.png';
+import { Check, Clock, Info, LogOut, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Merek } from '@/components/layout/Merek';
 import { formatTanggalJam } from '@/lib/format';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { clearSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
+import { Hero } from './Ilustrasi';
 
 /**
- * Status pendaftaran untuk akun yang belum aktif: Figma "A03 Menunggu" dan "A03b Ditolak"
+ * Status pendaftaran untuk akun yang belum aktif: Figma SA-06 Menunggu dan SA-07 Ditolak
  * (FR-41, FR-42, BR-14). Modul: anggota · Penanggung jawab: Hafizh
  * Ditampilkan AnggotaLayout menggantikan portal, jadi menu gadai belum terlihat.
  * Akun yang dinonaktifkan Pengurus (BR-14) memakai layar yang sama tanpa linimasa pendaftaran.
@@ -22,51 +22,48 @@ const ISI = {
   menunggu: {
     judul: 'Pendaftaran sedang diverifikasi',
     teks: 'Pengurus sedang mencocokkan data dan foto KTP Anda. Menu portal terbuka setelah pendaftaran diterima.',
-    ikon: Clock,
-    kelasIkon: 'bg-warning/10 text-warning',
+    hero: 'hero-menunggu-daftar',
+    lencana: ['Menunggu verifikasi', 'bg-[#e8f0fe] text-[#2563eb]'],
   },
   ditolak: {
     judul: 'Pendaftaran belum dapat diterima',
-    teks: 'Pengurus menolak pendaftaran Anda dengan alasan di bawah. Anda boleh mendaftar ulang kapan saja.',
-    ikon: CircleAlert,
-    kelasIkon: 'bg-destructive/10 text-destructive',
+    teks: 'Anda boleh mendaftar ulang kapan saja.',
+    hero: 'hero-ditolak-daftar',
+    lencana: ['Ditolak', 'bg-destructive/10 text-destructive'],
   },
   nonaktif: {
     judul: 'Akun Anda dinonaktifkan',
     teks: 'Pengurus menonaktifkan akun Anda, jadi menu portal belum bisa dipakai. Hubungi kantor koperasi untuk mengaktifkan kembali.',
-    ikon: Ban,
-    kelasIkon: 'bg-destructive/10 text-destructive',
+    hero: 'hero-ditolak-daftar',
+    lencana: ['Nonaktif', 'bg-destructive/10 text-destructive'],
   },
 };
 
-/** Tiga langkah pendaftaran; langkah tanpa ikon belum terjadi. */
+const NADA = {
+  sukses: 'bg-success/10 text-success',
+  info: 'bg-[#e8f0fe] text-[#2563eb]',
+  bahaya: 'bg-destructive/10 text-destructive',
+};
+
+/** Linimasa pendaftaran: ikon dalam lingkaran lembut, judul, keterangan. */
 function Linimasa({ langkah }) {
   return (
-    <ol className="w-full text-left">
-      {langkah.map(({ judul, ket, ikon: Ikon, kelas }, i) => (
-        <li key={judul} className="relative flex gap-4 pb-5 last:pb-0">
-          {i < langkah.length - 1 && (
-            <span
-              className={cn(
-                'absolute top-8 left-3.75 h-[calc(100%-32px)] w-0.5',
-                i === 0 ? 'bg-success' : 'bg-border',
-              )}
-              aria-hidden
-            />
-          )}
+    <ol className="w-full space-y-3 text-left">
+      {langkah.map(({ judul, ket, ikon: Ikon, nada, redup }) => (
+        <li key={judul} className="flex items-center gap-3.5">
           <span
             className={cn(
-              'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
-              kelas ?? 'bg-muted text-muted-foreground',
+              'flex size-9 shrink-0 items-center justify-center rounded-full',
+              NADA[nada],
             )}
           >
-            {Ikon ? <Ikon className="size-4" aria-hidden /> : i + 1}
+            <Ikon className="size-4" strokeWidth={2.5} aria-hidden />
           </span>
           <span>
-            <span className={cn('block font-semibold', !Ikon && 'text-muted-foreground')}>
+            <span className={cn('block text-sm font-semibold', redup && 'text-muted-foreground')}>
               {judul}
             </span>
-            {ket && <span className="block text-sm text-muted-foreground">{ket}</span>}
+            {ket && <span className="block text-xs text-muted-foreground">{ket}</span>}
           </span>
         </li>
       ))}
@@ -80,14 +77,14 @@ function Linimasa({ langkah }) {
  *   profil dari GET /auth/saya; null selama belum termuat.
  */
 export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuatUlang, onKeluar }) {
-  const { judul, teks, ikon: Ikon, kelasIkon } = ISI[status];
+  const { judul, teks, hero, lencana } = ISI[status];
   const anggota = profil?.anggota;
   const waktu = (nilai) => (nilai ? formatTanggalJam(nilai) : undefined);
   const dikirim = {
     judul: 'Pendaftaran dikirim',
     ket: waktu(anggota?.dibuat_pada),
     ikon: Check,
-    kelas: 'bg-success text-white',
+    nada: 'sukses',
   };
   const langkah =
     status === 'menunggu'
@@ -97,9 +94,15 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
             judul: 'Diverifikasi Pengurus',
             ket: 'Biasanya 1 hari kerja',
             ikon: Clock,
-            kelas: 'bg-warning text-white',
+            nada: 'info',
           },
-          { judul: 'Akun aktif', ket: 'Kode anggota dibuat otomatis' },
+          {
+            judul: 'Akun aktif',
+            ket: 'Kode anggota dibuat otomatis',
+            ikon: Clock,
+            nada: 'info',
+            redup: true,
+          },
         ]
       : [
           dikirim,
@@ -107,9 +110,8 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
             judul: 'Ditolak Pengurus',
             ket: waktu(anggota?.diverifikasi_pada),
             ikon: X,
-            kelas: 'bg-destructive text-white',
+            nada: 'bahaya',
           },
-          { judul: 'Daftar ulang', ket: 'Perbaiki data sesuai alasan dari Pengurus' },
         ];
 
   // Sesi lama dihapus lebih dulu supaya akun hasil daftar ulang masuk dengan sesi baru.
@@ -119,74 +121,76 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
   };
 
   return (
-    <div className="min-h-dvh bg-muted p-4 md:p-6">
-      <header className="flex items-center gap-3 rounded-full bg-background p-2 pl-4">
-        <img src={logo} alt="" className="size-8 shrink-0 object-contain" />
-        <span className="min-w-0 flex-1 text-sm font-semibold">KSP Cempaka, Portal Anggota</span>
-        <span className="hidden truncate text-sm sm:block">{anggota?.nama_sesuai_ktp}</span>
-        <Link
-          to="/"
-          aria-label="Halaman depan"
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-semibold hover:bg-muted"
-        >
-          <Globe className="size-4" aria-hidden />{' '}
-          <span className="max-sm:hidden">Halaman depan</span>
-        </Link>
-        <Button variant="ghost" className="rounded-full bg-muted" onClick={onKeluar}>
-          <LogOut className="size-4" aria-hidden /> Keluar
-        </Button>
+    <div className="min-h-dvh bg-muted px-4 py-4 sm:px-10 sm:py-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-[32px] bg-background py-2 pr-3 pl-4 sm:pl-6">
+        <Merek subjudul="Portal Anggota" terang />
+        <div className="flex items-center gap-3">
+          <span className="hidden truncate text-sm font-semibold sm:block">
+            {anggota?.nama_sesuai_ktp}
+          </span>
+          <Button variant="ghost" className="rounded-full bg-muted" onClick={onKeluar}>
+            <LogOut className="size-4" aria-hidden /> Keluar
+          </Button>
+        </div>
       </header>
 
-      <main className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-5 rounded-3xl bg-background p-6 text-center md:mt-16 md:p-10">
-        <span className={cn('flex size-16 items-center justify-center rounded-full', kelasIkon)}>
-          <Ikon className="size-8" aria-hidden />
+      <main className="mx-auto mt-6 flex max-w-140 flex-col gap-4 rounded-3xl bg-background p-5 sm:p-7">
+        <Hero nama={hero} className="max-w-full object-contain" />
+        <span
+          className={cn(
+            'inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold',
+            lencana[1],
+          )}
+        >
+          <span className="size-1.5 rounded-full bg-current" aria-hidden />
+          {lencana[0]}
         </span>
         <div>
-          <h1 className="text-2xl font-bold">{judul}</h1>
+          <h1 className="text-xl font-bold">{judul}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{teks}</p>
         </div>
         {status !== 'nonaktif' && anggota?.kode_pendaftaran && (
-          <p className="rounded-full bg-muted px-4 py-2 text-sm text-muted-foreground">
-            Nomor pendaftaran{' '}
-            <span className="ml-1 font-bold text-success">{anggota.kode_pendaftaran}</span>
+          <p
+            className={cn(
+              'flex justify-between gap-4 text-sm',
+              status === 'menunggu' && 'border-b border-border pb-4',
+            )}
+          >
+            <span className="text-muted-foreground">Nomor pendaftaran</span>
+            <span className="font-heading font-bold">{anggota.kode_pendaftaran}</span>
           </p>
+        )}
+        {status === 'ditolak' && anggota?.alasan_tolak && (
+          <div className="rounded-2xl bg-destructive/10 p-4 text-sm">
+            <p className="text-xs text-destructive">Alasan dari Pengurus</p>
+            <p className="mt-1 font-semibold wrap-break-word">{anggota.alasan_tolak}</p>
+          </div>
         )}
 
         {status !== 'nonaktif' && <Linimasa langkah={langkah} />}
 
-        {status !== 'ditolak' ? (
-          <p className="flex w-full gap-3 rounded-xl bg-blue-50 p-4 text-left text-sm">
-            <Info className="size-4 shrink-0 text-blue-600" aria-hidden />
-            Butuh bantuan? Datang ke kantor koperasi, {ALAMAT_KANTOR}. {JAM_KANTOR}.
+        {status === 'nonaktif' && (
+          <p className="flex gap-3 rounded-2xl bg-[#e8f0fe] p-4 text-sm">
+            <Info className="mt-0.5 size-4 shrink-0 text-[#2563eb]" aria-hidden />
+            Datang ke kantor koperasi, {ALAMAT_KANTOR}. {JAM_KANTOR}.
           </p>
-        ) : (
-          anggota?.alasan_tolak && (
-            <div className="w-full rounded-xl bg-destructive/10 p-4 text-left text-sm">
-              <p className="font-semibold text-destructive">Alasan dari Pengurus</p>
-              <p className="mt-1 wrap-break-word">{anggota.alasan_tolak}</p>
-            </div>
-          )
         )}
 
-        {galat && (
-          <Alert variant="error" className="w-full text-left">
-            {galat}
-          </Alert>
-        )}
-        {pesan && <Alert className="w-full text-left">{pesan}</Alert>}
+        {galat && <Alert variant="error">{galat}</Alert>}
+        {pesan && <Alert>{pesan}</Alert>}
 
         {status !== 'ditolak' || galat ? (
           <Button
             variant="ghost"
-            className="w-full rounded-full bg-muted"
+            className="min-h-12 w-full rounded-full bg-muted"
             loading={memuat}
             onClick={onMuatUlang}
           >
             Muat ulang status
           </Button>
         ) : (
-          <Button className="w-full rounded-full" onClick={daftarUlang}>
-            Daftar Ulang
+          <Button className="min-h-12 w-full rounded-full" onClick={daftarUlang}>
+            Daftar ulang
           </Button>
         )}
       </main>

@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
-  Clock,
-  Gem,
-  ReceiptText,
-  Upload,
+  Copy,
+  Image as IkonGambar,
+  Landmark,
+  Plus,
+  Send,
 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   ambilBuktiSaya,
@@ -23,23 +24,38 @@ import {
 import { formatRupiah, formatTanggal, formatTanggalJam, hariIniWib } from '@/lib/format';
 import { JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
-import { GambarBerkas } from '../Gambar';
+import {
+  KepalaKonfirmasi,
+  Nota,
+  Ringkasan,
+  SetelahIni,
+  Stepper,
+  kelasAbu,
+  kelasUtama,
+} from '../Alur';
+import { Spot } from '../Ilustrasi';
 import { useJudul } from '../useJudul';
-import { LencanaGadai } from './GadaiSayaPage';
 import { lencanaGadai, rincianTebus, teksBulan } from './status';
 
 /**
- * Bayar & Tebus anggota, satu langkah per layar (Figma "Anggota: Bayar & Tebus (disederhanakan)",
- * 3 Des 2026, menggantikan A15): pilih bunga/tebus → transfer nominal yang sudah dihitung →
- * unggah foto bukti → status verifikasi (FR-47, FR-49, BR-22 – BR-27).
- * Modul: anggota · Penanggung jawab: Hafizh
- * Nominal selalu dari back-end (GET /tagihan) dan dikirim apa adanya, sama dengan alur Pengurus.
+ * Bayar & Tebus anggota 4 langkah: pilih bunga/tebus, transfer, unggah bukti, konfirmasi
+ * (FR-47, FR-49, BR-22 – BR-27).
+ * Modul: anggota, penanggung jawab: Hafizh.
+ * Nominal selalu dari back-end (GET /tagihan) untuk tanggal transfer yang dipilih dan dikirim apa adanya;
+ * back-end menolak nominal yang tidak sama dengan tagihan, jadi nominal tidak bisa diubah anggota.
  * Bayar bunga = 1 bulan per bukti; bulan berikutnya dikirim setelah bukti ini diperiksa (BR-24).
  */
 
+const LANGKAH = ['Pilih', 'Transfer', 'Unggah bukti', 'Konfirmasi'];
 const MAKS_GAMBAR = 2 * 1024 * 1024; // 2 MB, sama dengan back-end
 const TIPE_GAMBAR = ['image/jpeg', 'image/png'];
-const JUMLAH_LANGKAH = 3;
+
+/** Tanggal YYYY-MM-DD digeser n hari. */
+const geserHari = (iso, n) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 
 /** Bukti terakhir ditolak dan belum ada pembayaran sesudahnya: anggota perlu kirim ulang. */
 function perluKirimUlang(bukti, riwayat) {
@@ -49,6 +65,8 @@ function perluKirimUlang(bukti, riwayat) {
     (p) => p.status === 'valid' && new Date(p.tanggal_bayar) > new Date(b.diverifikasi_pada),
   );
 }
+
+const teksDibayar = (x) => (x.jenis === 'tebus' ? 'Tebus barang' : `Bunga bulan ${teksBulan(x)}`);
 
 function TombolSalin({ teks, label, className }) {
   const [tersalin, setTersalin] = useState(false);
@@ -67,204 +85,236 @@ function TombolSalin({ teks, label, className }) {
       onClick={salin}
       aria-label={label}
       className={cn(
-        'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         className,
       )}
     >
-      {tersalin && <Check className="size-3.5" aria-hidden />}
+      {tersalin ? (
+        <Check className="size-3.5" aria-hidden />
+      ) : (
+        <Copy className="size-3.5" aria-hidden />
+      )}
       {tersalin ? 'Tersalin' : 'Salin'}
     </button>
   );
 }
 
-function Kemajuan({ ke }) {
+/** Kartu putih di tengah. */
+function Kartu({ children, lebar }) {
   return (
-    <div>
-      <p className="text-xs text-muted-foreground">
-        Langkah {ke} dari {JUMLAH_LANGKAH}
-      </p>
-      <div className="mt-2 grid grid-cols-3 gap-1.5" aria-hidden>
-        {Array.from({ length: JUMLAH_LANGKAH }, (_, i) => (
-          <span key={i} className={cn('h-1.5 rounded-full', i < ke ? 'bg-success' : 'bg-border')} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Kartu putih di tengah; `bawah` = tombol yang menempel di dasar kartu. */
-function Kartu({ children, bawah }) {
-  return (
-    <div className="mx-auto flex w-full max-w-155 flex-col rounded-3xl bg-background p-5 sm:p-8 lg:min-h-157">
-      <div className="space-y-4">{children}</div>
-      {bawah && <div className="mt-auto pt-6">{bawah}</div>}
-    </div>
-  );
-}
-
-const Judul = ({ children }) => (
-  <h2 className="font-heading text-xl font-bold sm:text-2xl">{children}</h2>
-);
-
-function TombolKembali({ onClick }) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      className="rounded-full px-6 text-[#0b5d2a]"
-      onClick={onClick}
+    <div
+      className={cn(
+        'mx-auto w-full space-y-5 rounded-3xl bg-background p-5 sm:p-6',
+        lebar ? 'max-w-none' : 'max-w-140',
+      )}
     >
-      Kembali
-    </Button>
+      {children}
+    </div>
   );
 }
 
-/** Satu pilihan di langkah 1; nominal pindah ke bawah judul di layar sempit. */
-function Pilihan({ ikon: Ikon, judul, sub, nominal, onClick }) {
+const Judul = ({ children }) => <h2 className="text-xl font-bold">{children}</h2>;
+
+function Tombol({ onKembali, labelKembali = 'Kembali', children }) {
+  return (
+    <div className="flex flex-wrap justify-end gap-3">
+      {onKembali && (
+        <button type="button" onClick={onKembali} className={kelasAbu}>
+          {labelKembali}
+        </button>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function Pilihan({ spot, judul, nominal, sub, aktif, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-2xl border border-border bg-muted p-4 text-left hover:border-success focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-3.5 sm:px-5"
+      aria-pressed={aktif}
+      className={cn(
+        'flex flex-col items-start gap-2 rounded-2xl border p-4 text-left sm:p-5',
+        aktif ? 'border-2 border-success bg-[#e7f6ec]' : 'border-border hover:bg-muted',
+      )}
     >
-      <span className="hidden size-12 shrink-0 items-center justify-center rounded-xl bg-background sm:flex">
-        <Ikon className="size-5.5" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-heading font-bold">{judul}</span>
-        <span className="block text-xs text-muted-foreground">{sub}</span>
-        <span className="mt-1 block font-heading font-bold sm:hidden">{nominal}</span>
-      </span>
-      <span className="hidden font-heading text-lg font-bold whitespace-nowrap sm:block">
-        {nominal}
-      </span>
-      <ChevronRight className="size-4 shrink-0" aria-hidden />
+      <Spot nama={spot} />
+      <span className="mt-1 text-sm font-semibold">{judul}</span>
+      <span className="font-heading text-xl font-bold">{nominal}</span>
+      <span className="text-xs text-muted-foreground">{sub}</span>
     </button>
   );
 }
 
-function LangkahPilih({ g, tagihan, galatTagihan, onPilih }) {
+function LangkahPilih({ g, tagihan, galatTagihan, jenis, onJenis, onLanjut }) {
   const lencana = lencanaGadai(g, g.ambang_hari);
   const tempo =
     lencana.label === 'Lancar' ? `Jatuh tempo ${formatTanggal(g.jatuh_tempo)}` : lencana.label;
   const { bunga, tebus } = tagihan ?? {};
   return (
-    <Kartu
-      bawah={
-        <p className="text-xs text-muted-foreground">
-          Mau bayar tunai? Datang ke kantor koperasi,{' '}
-          {JAM_KANTOR.charAt(0).toLowerCase() + JAM_KANTOR.slice(1)}.
-        </p>
-      }
-    >
-      <Kemajuan ke={1} />
+    <Kartu lebar>
       <Judul>Mau bayar apa?</Judul>
-      {galatTagihan ? (
+      {galatTagihan && !tagihan ? (
         <Alert variant="error">{galatTagihan}</Alert>
       ) : !tagihan ? (
         <p className="text-sm text-muted-foreground">Menghitung tagihan…</p>
       ) : (
-        <>
+        <div className="grid gap-3 sm:grid-cols-2">
           <Pilihan
-            ikon={ReceiptText}
+            spot="spot-dompet"
             judul="Bayar bunga"
-            sub={`Bulan ${teksBulan(bunga)}, jatuh tempo maju ke ${formatTanggal(bunga.jatuh_tempo_baru)}`}
             nominal={formatRupiah(bunga.nominal)}
-            onClick={() => onPilih('bunga')}
+            sub={`Bulan ${teksBulan(bunga)}, jatuh tempo maju ke ${formatTanggal(bunga.jatuh_tempo_baru)}`}
+            aktif={jenis === 'bunga'}
+            onClick={() => onJenis('bunga')}
           />
           <Pilihan
-            ikon={Gem}
+            spot="spot-perhiasan"
             judul="Tebus barang"
-            sub="Gadai selesai, barang diambil di kantor"
             nominal={formatRupiah(tebus.nominal)}
-            onClick={() => onPilih('tebus')}
+            sub="Gadai selesai, barang diambil di kantor"
+            aktif={jenis === 'tebus'}
+            onClick={() => onJenis('tebus')}
           />
-        </>
+        </div>
       )}
-      <p className={cn('rounded-xl px-3 py-2.5 text-xs', lencana.kelas)}>{tempo}, tanpa denda</p>
+      <p className="flex gap-2.5 rounded-2xl bg-[#fef4e2] px-4 py-3 text-sm">
+        <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+        {tempo}, tanpa denda.
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Mau bayar tunai? Datang ke kantor koperasi,{' '}
+          {JAM_KANTOR.charAt(0).toLowerCase() + JAM_KANTOR.slice(1)}.
+        </p>
+        <button
+          type="button"
+          onClick={onLanjut}
+          disabled={!jenis || !tagihan}
+          className={kelasUtama}
+        >
+          Lanjut <ChevronRight className="size-4" aria-hidden />
+        </button>
+      </div>
     </Kartu>
   );
 }
 
 function LangkahTransfer({ g, t, rekening, rekId, onRekening, onKembali, onLanjut }) {
-  const r = rekening.find((x) => x.id === rekId);
   return (
-    <Kartu
-      bawah={
-        <>
-          <p className="text-xs text-muted-foreground">
-            Biaya admin bank ditanggung anggota. Nominal yang masuk harus sama dengan tagihan.
-          </p>
-          <div className="mt-4 flex flex-col-reverse gap-2.5 sm:grid sm:grid-cols-[auto_1fr]">
-            <TombolKembali onClick={onKembali} />
-            <Button className="rounded-full" onClick={onLanjut}>
-              Saya sudah transfer
-            </Button>
-          </div>
-        </>
-      }
-    >
-      <Kemajuan ke={2} />
+    <Kartu>
       <Judul>Transfer ke rekening koperasi</Judul>
-      <div className="rounded-2xl bg-secondary p-5 text-white">
-        <p className="text-xs">Transfer tepat</p>
-        <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <p className="font-heading text-2xl font-bold whitespace-nowrap text-primary sm:text-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary p-5 text-white">
+        <div>
+          <p className="text-xs">Transfer tepat</p>
+          <p className="font-heading text-2xl font-bold whitespace-nowrap text-primary sm:text-3xl">
             {formatRupiah(t.nominal)}
           </p>
-          <TombolSalin
-            teks={String(t.nominal)}
-            label="Salin nominal transfer"
-            className="text-primary"
-          />
-        </div>
-        <p className="text-xs">
-          {t.jenis === 'bunga'
-            ? `Bunga bulan ${teksBulan(t)}, ${t.jumlah_bulan} bulan`
-            : rincianTebus(g)}
-        </p>
-      </div>
-      <div className="flex items-center gap-3 rounded-2xl border border-border p-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground">Rekening tujuan</p>
-          <p className="font-heading text-lg font-bold wrap-break-word">
-            {r.nama_bank} {r.nomor_rekening}
+          <p className="text-xs">
+            {t.jenis === 'bunga'
+              ? `Bunga bulan ${teksBulan(t)}, ${t.jumlah_bulan} bulan`
+              : rincianTebus(g)}
           </p>
-          <p className="text-xs wrap-break-word text-muted-foreground">a.n. {r.atas_nama}</p>
         </div>
         <TombolSalin
-          teks={r.nomor_rekening}
-          label={`Salin nomor rekening ${r.nama_bank}`}
-          className="text-success"
+          teks={String(t.nominal)}
+          label="Salin nominal transfer"
+          className="bg-primary text-primary-foreground"
         />
       </div>
-      {rekening.length > 1 && (
-        <div className="flex flex-wrap gap-x-4">
-          {rekening
-            .filter((x) => x.id !== rekId)
-            .map((x) => (
+      <div>
+        <p className="text-xs font-semibold">Rekening tujuan</p>
+        <ul className="mt-2 space-y-2">
+          {rekening.map((r) => (
+            <li
+              key={r.id}
+              className={cn(
+                'flex items-center gap-3 rounded-2xl border p-3',
+                r.id === rekId ? 'border-success bg-[#e7f6ec]' : 'border-transparent bg-muted',
+              )}
+            >
               <button
-                key={x.id}
                 type="button"
-                onClick={() => onRekening(x.id)}
-                className="min-h-11 text-xs font-semibold text-success hover:underline"
+                onClick={() => onRekening(r.id)}
+                aria-pressed={r.id === rekId}
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
               >
-                Pakai rekening {x.nama_bank}
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-background">
+                  <Landmark className="size-4.5 text-[#0b5d2a]" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold wrap-break-word">
+                    {r.nama_bank} {r.nomor_rekening}
+                  </span>
+                  <span className="block text-xs wrap-break-word text-muted-foreground">
+                    a.n. {r.atas_nama}
+                  </span>
+                </span>
               </button>
-            ))}
-        </div>
-      )}
+              <TombolSalin
+                teks={r.nomor_rekening}
+                label={`Salin nomor rekening ${r.nama_bank}`}
+                className="bg-background"
+              />
+            </li>
+          ))}
+        </ul>
+        {rekening.length > 1 && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Pilih rekening yang Anda pakai untuk transfer.
+          </p>
+        )}
+      </div>
+      <p className="flex gap-2.5 rounded-2xl bg-[#fef4e2] px-4 py-3 text-sm">
+        <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+        Biaya admin bank ditanggung anggota. Nominal yang masuk harus sama dengan tagihan.
+      </p>
+      <Tombol onKembali={onKembali}>
+        <button type="button" onClick={onLanjut} className={kelasUtama}>
+          Saya sudah transfer <ChevronRight className="size-4" aria-hidden />
+        </button>
+      </Tombol>
     </Kartu>
   );
 }
 
-function LangkahUnggah({ g, t, rekening, onKembali, onTerkirim }) {
-  const [gambar, setGambar] = useState(null);
-  const [galatGambar, setGalatGambar] = useState(null);
-  const [detailBuka, setDetailBuka] = useState(false);
-  const [isian, setIsian] = useState({ nama_pengirim: '', no_referensi: '', catatan: '' });
+function ChipTanggal({ aktif, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={aktif}
+      className={cn(
+        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium',
+        aktif
+          ? 'border-success bg-[#e7f6ec] font-semibold text-[#0b5d2a]'
+          : 'border-border bg-background hover:bg-muted',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function LangkahUnggah({
+  t,
+  r,
+  isian,
+  setIsian,
+  tanggal,
+  onTanggal,
+  galatTagihan,
+  onKembali,
+  onLanjut,
+}) {
   const [galat, setGalat] = useState(null);
-  const [proses, setProses] = useState(false);
+  const [catatanBuka, setCatatanBuka] = useState(!!(isian.no_referensi || isian.catatan));
+  const hariIni = hariIniWib();
+  const kemarin = geserHari(hariIni, -1);
+  const lainnya = tanggal !== hariIni && tanggal !== kemarin;
+  const [pilihLain, setPilihLain] = useState(lainnya);
+  const ubah = (k, v) => setIsian((s) => ({ ...s, [k]: v }));
 
   const pilihGambar = (berkas) => {
     if (!berkas) return;
@@ -273,24 +323,194 @@ function LangkahUnggah({ g, t, rekening, onKembali, onTerkirim }) {
       : berkas.size > MAKS_GAMBAR
         ? 'Ukuran foto maksimal 2 MB.'
         : null;
-    if (!pesan) setGambar(berkas);
-    setGalatGambar(pesan);
-    setGalat(null);
+    if (!pesan) ubah('gambar', berkas);
+    setGalat(pesan);
   };
+  const lanjut = () => {
+    if (!isian.gambar) return setGalat('Unggah foto bukti transfer.');
+    if (!isian.atas_nama_sendiri && !isian.nama_pengirim.trim()) {
+      return setGalat('Isi nama pemilik rekening pengirim.');
+    }
+    setGalat(null);
+    onLanjut();
+  };
+  const sinkron = t.tanggal === tanggal;
+
+  return (
+    <Kartu>
+      <Judul>Unggah bukti transfer</Judul>
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-3 rounded-2xl p-3',
+          isian.gambar ? 'bg-muted' : 'border-2 border-dashed border-success/60 bg-[#e7f6ec]',
+        )}
+      >
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#e8f0fe]">
+          <IkonGambar className="size-5 text-[#2563eb]" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">
+            {isian.gambar?.name ?? 'Pilih foto bukti'}
+          </span>
+          <span className="block text-xs text-muted-foreground">JPG atau PNG, maks. 2 MB</span>
+        </span>
+        <label className="inline-flex min-h-10 cursor-pointer items-center rounded-full bg-background px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-border">
+          {isian.gambar ? 'Ganti foto' : 'Pilih foto'}
+          <input
+            type="file"
+            accept={TIPE_GAMBAR.join(',')}
+            className="sr-only"
+            onChange={(e) => {
+              pilihGambar(e.target.files[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
+      </div>
+
+      <div className="space-y-4 rounded-2xl bg-muted p-4">
+        <div>
+          <p className="text-sm font-semibold">Detail transfer</p>
+          <p className="text-xs text-muted-foreground">
+            Nominal dihitung otomatis dari tanggal transfer.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold">Nominal yang ditransfer</p>
+            <p className="flex min-h-11 items-center rounded-xl border border-success bg-background px-4 text-sm font-semibold">
+              {sinkron ? formatRupiah(t.nominal) : 'Menghitung…'}
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold">Tanggal transfer</p>
+            <div className="flex flex-wrap gap-2">
+              <ChipTanggal
+                aktif={tanggal === hariIni && !pilihLain}
+                onClick={() => {
+                  setPilihLain(false);
+                  onTanggal(hariIni);
+                }}
+              >
+                Hari ini
+              </ChipTanggal>
+              <ChipTanggal
+                aktif={tanggal === kemarin && !pilihLain}
+                onClick={() => {
+                  setPilihLain(false);
+                  onTanggal(kemarin);
+                }}
+              >
+                Kemarin
+              </ChipTanggal>
+              {pilihLain ? (
+                <Input
+                  type="date"
+                  aria-label="Tanggal transfer lainnya"
+                  max={hariIni}
+                  value={tanggal}
+                  onChange={(e) => e.target.value && onTanggal(e.target.value)}
+                  className="w-auto rounded-full"
+                />
+              ) : (
+                <ChipTanggal aktif={false} onClick={() => setPilihLain(true)}>
+                  <CalendarDays className="size-4" aria-hidden /> Lainnya
+                </ChipTanggal>
+              )}
+            </div>
+          </div>
+        </div>
+        {galatTagihan && <Alert variant="error">{galatTagihan}</Alert>}
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Landmark className="size-4 text-[#0b5d2a]" aria-hidden /> Ke rekening koperasi{' '}
+          <span className="font-semibold text-foreground">
+            {r.nama_bank} {r.nomor_rekening}
+          </span>
+        </p>
+        <div className="space-y-3 rounded-2xl bg-background p-4">
+          <label className="flex cursor-pointer items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-5 shrink-0 accent-success"
+              checked={isian.atas_nama_sendiri}
+              onChange={(e) => ubah('atas_nama_sendiri', e.target.checked)}
+            />
+            <span>
+              <span className="block font-semibold">Dikirim dari rekening atas nama saya</span>
+              <span className="block text-xs text-muted-foreground">
+                Hapus centang bila memakai rekening orang lain, lalu isi nama sesuai bukti transfer.
+              </span>
+            </span>
+          </label>
+          {!isian.atas_nama_sendiri && (
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold">
+                Nama pemilik rekening<span className="text-destructive"> *</span>
+              </span>
+              <Input
+                maxLength={100}
+                placeholder="Sesuai yang tertera di bukti transfer"
+                value={isian.nama_pengirim}
+                onChange={(e) => ubah('nama_pengirim', e.target.value)}
+                autoFocus
+              />
+            </label>
+          )}
+        </div>
+      </div>
+
+      {catatanBuka ? (
+        <div className="space-y-3">
+          {[
+            ['no_referensi', 'No. referensi', 40, 'Ada di bukti transfer'],
+            ['catatan', 'Catatan', 200, 'Catatan untuk Pengurus, tanpa nomor rekening Anda'],
+          ].map(([k, label, maks, contoh]) => (
+            <label key={k} className="block space-y-1.5">
+              <span className="text-xs font-semibold">{label} (opsional)</span>
+              <Input
+                maxLength={maks}
+                placeholder={contoh}
+                value={isian[k]}
+                onChange={(e) => ubah(k, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setCatatanBuka(true)}
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0b5d2a] hover:underline"
+        >
+          <Plus className="size-4" aria-hidden /> Tambah no. referensi atau catatan (opsional)
+        </button>
+      )}
+
+      {galat && <Alert variant="error">{galat}</Alert>}
+      <Tombol onKembali={onKembali}>
+        <button type="button" onClick={lanjut} disabled={!sinkron} className={kelasUtama}>
+          Lanjut <ChevronRight className="size-4" aria-hidden />
+        </button>
+      </Tombol>
+    </Kartu>
+  );
+}
+
+function LangkahKonfirmasi({ g, t, r, isian, onKembali, onTerkirim }) {
+  const [galat, setGalat] = useState(null);
+  const [proses, setProses] = useState(false);
 
   const kirim = async () => {
-    if (!gambar) {
-      setGalatGambar('Unggah foto bukti transfer.');
-      return;
-    }
     const fd = new FormData();
     fd.append('jenis', t.jenis);
     if (t.jenis === 'bunga') fd.append('jumlah_bulan', t.jumlah_bulan);
-    fd.append('rekening_tujuan_id', rekening.id);
+    fd.append('rekening_tujuan_id', r.id);
     fd.append('nominal_transfer', t.nominal);
     fd.append('tanggal_transfer', t.tanggal);
-    for (const [k, v] of Object.entries(isian)) fd.append(k, v.trim());
-    fd.append('gambar', gambar);
+    fd.append('nama_pengirim', isian.atas_nama_sendiri ? '' : isian.nama_pengirim.trim());
+    fd.append('no_referensi', isian.no_referensi.trim());
+    fd.append('catatan', isian.catatan.trim());
+    fd.append('gambar', isian.gambar);
     setProses(true);
     setGalat(null);
     try {
@@ -304,246 +524,153 @@ function LangkahUnggah({ g, t, rekening, onKembali, onTerkirim }) {
     }
   };
 
-  const pilihFoto = (
-    <input
-      type="file"
-      accept={TIPE_GAMBAR.join(',')}
-      className="sr-only"
-      onChange={(e) => {
-        pilihGambar(e.target.files[0]);
-        e.target.value = '';
-      }}
-    />
-  );
-
   return (
-    <Kartu
-      bawah={
-        <div className="flex flex-col-reverse gap-2.5 sm:grid sm:grid-cols-[auto_1fr]">
-          <TombolKembali onClick={onKembali} />
-          <Button className="rounded-full" loading={proses} onClick={kirim}>
-            Kirim bukti
-          </Button>
-        </div>
-      }
-    >
-      <Kemajuan ke={3} />
-      <Judul>Unggah bukti transfer</Judul>
-      <div className="grid gap-5 sm:grid-cols-[220px_1fr]">
-        <div>
-          {gambar ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-success/60 bg-success/10 p-3.5">
-              <GambarBerkas
-                berkas={gambar}
-                alt="Pratinjau bukti transfer"
-                className="h-60 w-full rounded-xl bg-muted"
-                pas
-              />
-              <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3 text-xs font-semibold text-success focus-within:ring-2 focus-within:ring-ring">
-                Ganti foto
-                {pilihFoto}
-              </label>
-            </div>
-          ) : (
-            <label
-              className={cn(
-                'flex min-h-60 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed bg-success/10 p-4 text-center focus-within:ring-2 focus-within:ring-ring',
-                galatGambar ? 'border-destructive' : 'border-success/60',
-              )}
-            >
-              <Upload className="size-6 text-success" aria-hidden />
-              <span className="text-sm font-semibold">Pilih foto bukti</span>
-              <span className="text-xs text-muted-foreground">JPG atau PNG, maks. 2 MB</span>
-              {pilihFoto}
-            </label>
-          )}
-          {galatGambar && <p className="mt-2 text-sm text-destructive">{galatGambar}</p>}
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">Pastikan foto menampilkan:</p>
-          <ul className="mt-3 space-y-3">
-            {[
-              ['Nominal', formatRupiah(t.nominal)],
-              ['Rekening tujuan', `${rekening.nama_bank} ${rekening.nomor_rekening}`],
-              ['Tanggal transfer', formatTanggal(t.tanggal)],
-            ].map(([k, v]) => (
-              <li key={k} className="flex items-center gap-2.5">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success/10">
-                  <Check className="size-3 text-foreground" aria-hidden />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xs text-muted-foreground">{k}</span>
-                  <span className="block text-sm font-semibold wrap-break-word">{v}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          {detailBuka ? (
-            <div className="mt-4 space-y-3">
-              {[
-                ['nama_pengirim', 'Nama pengirim', 100, 'Sesuai bukti transfer'],
-                ['no_referensi', 'No. referensi', 40, 'Ada di bukti transfer'],
-                ['catatan', 'Catatan', 200, 'Catatan untuk Pengurus, tanpa nomor rekening Anda'],
-              ].map(([k, label, maks, contoh], i) => (
-                <label key={k} className="block">
-                  <span className="text-xs text-muted-foreground">{label} (opsional)</span>
-                  <Input
-                    className="mt-1"
-                    maxLength={maks}
-                    placeholder={contoh}
-                    value={isian[k]}
-                    onChange={(e) => setIsian((s) => ({ ...s, [k]: e.target.value }))}
-                    autoFocus={i === 0}
-                  />
-                </label>
-              ))}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setDetailBuka(true)}
-              className="mt-2 min-h-11 text-xs font-semibold text-success hover:underline"
-            >
-              + Tambah detail transfer atau catatan (opsional)
-            </button>
-          )}
-        </div>
-      </div>
+    <Kartu>
+      <KepalaKonfirmasi
+        spot="spot-dompet"
+        judul={`Kirim bukti transfer ${formatRupiah(t.nominal)}?`}
+        sub="Cek sekali lagi sebelum bukti dikirim ke Pengurus."
+      />
+      <Ringkasan
+        baris={[
+          ['Gadai', `${g.kode}, ${g.nama_barang}`],
+          ['Dibayar', teksDibayar(t)],
+          ['Nominal', formatRupiah(t.nominal), 'font-semibold'],
+          ['Rekening tujuan', `${r.nama_bank} ${r.nomor_rekening}`],
+          [
+            'Tanggal transfer',
+            `${formatTanggal(t.tanggal)}${t.tanggal === hariIniWib() ? ' (hari ini)' : ''}`,
+          ],
+          ['Nama pengirim', isian.atas_nama_sendiri ? 'Atas nama saya' : isian.nama_pengirim],
+          ['Foto bukti', isian.gambar.name],
+        ]}
+      />
+      <SetelahIni
+        butir={[
+          'Pengurus mengecek dana di rekening koperasi, biasanya kurang dari 1 jam kerja',
+          'Setelah diterima, pembayaran tercatat dan kuitansi siap',
+        ]}
+      />
       {galat && <Alert variant="error">{galat}</Alert>}
+      <div className="flex flex-wrap justify-between gap-3">
+        <button type="button" onClick={onKembali} className={kelasAbu}>
+          Kembali periksa
+        </button>
+        <button type="button" onClick={kirim} disabled={proses} className={kelasUtama}>
+          <Send className="size-4" aria-hidden />
+          {proses ? 'Mengirim…' : 'Kirim bukti'}
+        </button>
+      </div>
     </Kartu>
   );
 }
 
-function Bulatan({ kelas, besar, children }) {
-  return (
-    <span
-      className={cn(
-        'flex shrink-0 items-center justify-center rounded-full',
-        besar ? 'size-18' : 'size-7',
-        kelas,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-function Terkirim({ bukti, onRiwayat }) {
+function NotaTerkirim({ g, bukti, onRiwayat }) {
   const tahap = [
-    {
-      judul: 'Bukti terkirim',
-      sub: formatTanggalJam(bukti.dibuat_pada),
-      ikon: <Check className="size-3.5" aria-hidden />,
-      kelas: 'bg-success/10',
-    },
-    {
-      judul: 'Dicek Pengurus',
-      sub: 'Biasanya kurang dari 1 jam kerja',
-      ikon: <Clock className="size-3.5" aria-hidden />,
-      kelas: 'bg-warning/10',
-    },
-    { judul: 'Tercatat & kuitansi siap', sub: 'Anda akan dapat notifikasi', kelas: 'bg-muted' },
+    ['Bukti terkirim', formatTanggalJam(bukti.dibuat_pada), 'bg-success'],
+    ['Dicek Pengurus', 'Biasanya kurang dari 1 jam kerja', 'bg-[#2563eb]'],
+    ['Tercatat & kuitansi siap', 'Anda akan dapat notifikasi', 'bg-border'],
   ];
   return (
-    <Kartu
-      bawah={
-        <div className="flex flex-col-reverse gap-2.5 sm:grid sm:grid-cols-2">
-          <Button variant="ghost" className="rounded-full bg-muted" onClick={onRiwayat}>
+    <Nota
+      hero="hero-nota-bayar"
+      judul="Bukti terkirim"
+      sub="Pengurus akan mengecek dana di rekening koperasi."
+      baris={[
+        ['Gadai', `${g.kode}, ${g.nama_barang}`],
+        ['Dibayar', teksDibayar(bukti)],
+        // Back-end memisahkan bank & nomor dengan titik tengah; di UI anggota cukup spasi.
+        ['Rekening tujuan', bukti.rekening.replace(' · ', ' ')],
+        ['Dikirim', formatTanggalJam(bukti.dibuat_pada)],
+        ['Nominal', formatRupiah(bukti.nominal_transfer), 'font-semibold'],
+      ]}
+      aksi={
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={onRiwayat} className={cn(kelasAbu, 'bg-background')}>
             Lihat riwayat
-          </Button>
-          <Link
-            to="/anggota/gadai"
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-95"
-          >
+          </button>
+          <Link to="/anggota/gadai" className={kelasUtama} autoFocus>
             Kembali ke Gadai Saya
           </Link>
         </div>
       }
     >
-      <div className="flex flex-col items-center pt-2 text-center">
-        <Bulatan besar kelas="bg-success/10">
-          <span className="flex size-8 items-center justify-center rounded-full bg-foreground">
-            <Check className="size-4 text-background" aria-hidden />
-          </span>
-        </Bulatan>
-        <h2 className="mt-4 font-heading text-2xl font-bold">Bukti terkirim</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Pengurus akan mengecek dana di rekening koperasi.
-        </p>
-      </div>
-      <ol className="pt-2">
-        {tahap.map((s, i) => (
-          <li key={s.judul} className="flex items-center gap-3.5 py-2.5">
-            <Bulatan kelas={s.kelas}>{s.ikon}</Bulatan>
-            <span className="min-w-0">
+      <ol className="mt-4 space-y-3 rounded-2xl bg-muted p-4 text-left">
+        {tahap.map(([judul, sub, warna], i) => (
+          <li key={judul} className="flex gap-3">
+            <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', warna)} aria-hidden />
+            <span>
               <span
                 className={cn(
                   'block text-sm font-semibold',
                   i === tahap.length - 1 && 'text-muted-foreground',
                 )}
               >
-                {s.judul}
+                {judul}
               </span>
-              <span className="block text-xs text-muted-foreground">{s.sub}</span>
+              <span className="block text-xs text-muted-foreground">{sub}</span>
             </span>
           </li>
         ))}
       </ol>
-    </Kartu>
+    </Nota>
   );
 }
 
-function Ditolak({ bukti, onKirimUlang }) {
+function NotaDitolak({ g, bukti, onKirimUlang }) {
   return (
-    <Kartu
-      bawah={
-        <div className="flex flex-col-reverse gap-2.5 sm:grid sm:grid-cols-[140px_1fr]">
-          <Link
-            to="/anggota/asisten"
-            className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-[#0b5d2a] hover:bg-muted"
-          >
+    <Nota
+      hero="hero-ditolak-bayar"
+      judul="Bukti perlu dikirim ulang"
+      sub={`Bukti ditolak Pengurus, ${formatTanggalJam(bukti.diverifikasi_pada)}. Periksa alasannya, lalu kirim bukti yang benar.`}
+      baris={[
+        ['Gadai', `${g.kode}, ${g.nama_barang}`],
+        ['Bukti', bukti.kode],
+        ['Dibayar', teksDibayar(bukti)],
+        ['Nominal', formatRupiah(bukti.nominal_transfer), 'font-semibold'],
+      ]}
+      aksi={
+        <div className="grid grid-cols-2 gap-3">
+          <Link to="/anggota/asisten" className={cn(kelasAbu, 'bg-background')}>
             Tanya asisten
           </Link>
-          <Button className="rounded-full" onClick={onKirimUlang}>
+          <button type="button" onClick={onKirimUlang} className={kelasUtama} autoFocus>
             Kirim bukti ulang
-          </Button>
+          </button>
         </div>
       }
     >
-      <div className="flex flex-col items-center pt-2 text-center">
-        <Bulatan besar kelas="bg-destructive/10">
-          <CircleAlert className="size-8 fill-foreground text-background" aria-hidden />
-        </Bulatan>
-        <h2 className="mt-4 font-heading text-2xl font-bold">Bukti perlu dikirim ulang</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Dicek Pengurus, {formatTanggalJam(bukti.diverifikasi_pada)}
-        </p>
-      </div>
-      <div className="rounded-2xl bg-destructive/10 p-4 sm:px-4.5">
-        <p className="font-heading font-bold wrap-break-word text-destructive">
+      <div className="mt-4 rounded-2xl bg-destructive/10 p-4 text-left">
+        <p className="text-xs font-semibold text-destructive">Alasan dari Pengurus</p>
+        <p className="mt-1 text-sm font-semibold wrap-break-word">
           {bukti.alasan_tolak || 'Bukti ditolak Pengurus'}
         </p>
-        <p className="mt-1.5 text-sm">
-          Bukti {bukti.kode}:{' '}
-          {bukti.jenis === 'tebus' ? 'tebus' : `bunga bulan ${teksBulan(bukti)}`},{' '}
-          {formatRupiah(bukti.nominal_transfer)}. Perbaiki sesuai alasan di atas, lalu kirim bukti
-          ulang.
-        </p>
       </div>
-    </Kartu>
+    </Nota>
   );
 }
+
+const ISIAN_AWAL = {
+  gambar: null,
+  atas_nama_sendiri: true,
+  nama_pengirim: '',
+  no_referensi: '',
+  catatan: '',
+};
 
 export function BayarTransferPage() {
   const { kode } = useParams();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState(null);
-  const [langkah, setLangkah] = useState(null); // pilih | transfer | unggah | terkirim | ditolak
-  const [tagihan, setTagihan] = useState(null); // { bunga, tebus } per hari ini
+  // pilih | transfer | unggah | konfirmasi | terkirim | ditolak
+  const [langkah, setLangkah] = useState(null);
+  const [tanggal, setTanggal] = useState(hariIniWib);
+  const [tagihan, setTagihan] = useState(null); // { bunga, tebus } untuk `tanggal`
   const [galatTagihan, setGalatTagihan] = useState(null);
   const [jenis, setJenis] = useState(null);
   const [rekId, setRekId] = useState(null);
+  const [isian, setIsian] = useState(ISIAN_AWAL);
   const g = data?.g;
   useJudul('Bayar & Tebus', g ? `${g.kode}, ${g.nama_barang}` : kode);
 
@@ -551,7 +678,7 @@ export function BayarTransferPage() {
     Promise.all([ambilDetailGadai(kode), ambilRekening(), ambilBuktiSaya(kode)]).then(
       ([gadai, rekening, bukti]) => {
         setData({ g: gadai, rekening, bukti });
-        setRekId(rekening[0]?.id ?? null);
+        setRekId((id) => id ?? rekening[0]?.id ?? null);
         setLangkah(
           bukti[0]?.status === 'menunggu'
             ? 'terkirim'
@@ -565,68 +692,81 @@ export function BayarTransferPage() {
   }, [kode]);
   useEffect(muat, [muat]);
 
-  // Tagihan dihitung back-end per hari ini; tanggal yang sama dikirim sebagai tanggal transfer.
+  // Tagihan dihitung back-end per tanggal transfer; tanggal yang sama dikirim bersama bukti.
+  // Tagihan lama dipertahankan sampai yang baru datang supaya langkah tidak melompat.
   const aktif = g?.status === 'gadai_aktif';
   useEffect(() => {
     if (!aktif) return undefined;
     let batal = false;
-    const tanggal = hariIniWib();
     Promise.all([
       ambilTagihan(kode, { jenis: 'bunga', jumlah_bulan: 1, tanggal }),
       ambilTagihan(kode, { jenis: 'tebus', tanggal }),
     ]).then(
-      ([bunga, tebus]) => !batal && setTagihan({ bunga, tebus }),
+      ([bunga, tebus]) => {
+        if (batal) return;
+        setTagihan({ bunga, tebus });
+        setGalatTagihan(null);
+      },
       (err) => !batal && setGalatTagihan(err.message),
     );
     return () => {
       batal = true;
     };
-  }, [kode, aktif]);
+  }, [kode, aktif, tanggal]);
 
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!data) return <p className="text-muted-foreground">Memuat…</p>;
 
+  const ke = (l) => {
+    setLangkah(l);
+    window.scrollTo({ top: 0 });
+  };
   const keDetail = () => navigate(`/anggota/gadai/${kode}`);
   const halangan = !aktif
     ? 'Gadai ini sudah selesai, pembayaran tidak bisa dikirim lagi.'
-    : langkah === 'pilih' && !data.rekening.length
+    : !data.rekening.length && !['terkirim', 'ditolak'].includes(langkah)
       ? 'Belum ada rekening koperasi yang aktif. Silakan bayar tunai di kantor koperasi.'
       : null;
   const t = jenis && tagihan?.[jenis];
-  const rekening = data.rekening.find((r) => r.id === rekId);
+  const r = data.rekening.find((x) => x.id === rekId);
+  const urutan = ['pilih', 'transfer', 'unggah', 'konfirmasi'];
+  // Nota terkirim muncul di atas langkah 4; ditolak: mulai lagi dari langkah 1.
+  const nomor = langkah === 'terkirim' ? 4 : Math.max(urutan.indexOf(langkah), 0) + 1;
+  const mulaiUlang = () => {
+    setJenis(null);
+    setIsian(ISIAN_AWAL);
+    setTanggal(hariIniWib());
+    ke('pilih');
+  };
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-background p-4">
-        <Button variant="ghost" className="min-h-9 rounded-full bg-muted px-3" onClick={keDetail}>
-          <ChevronLeft className="size-4" aria-hidden /> Kembali
-        </Button>
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success/10">
-          <Gem className="size-4.5 text-success" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1 basis-40">
-          <p className="font-heading font-bold wrap-break-word">{g.nama_barang}</p>
-          <p className="text-xs text-muted-foreground">
-            {g.kode}, pokok {formatRupiah(g.pinjaman)}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {aktif && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">
-              <span className="size-1.5 rounded-full bg-current" aria-hidden />
-              Aktif
-            </span>
-          )}
-          <LencanaGadai gadai={g} ambang={g.ambang_hari} />
-        </div>
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {nomor > 1 && urutan.includes(langkah) ? (
+          <button
+            type="button"
+            onClick={() => ke(urutan[nomor - 2])}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
+          >
+            <ChevronLeft className="size-4" aria-hidden /> Kembali
+          </button>
+        ) : (
+          <Link
+            to={`/anggota/gadai/${kode}`}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
+          >
+            <ChevronLeft className="size-4" aria-hidden /> Detail gadai
+          </Link>
+        )}
+        <Stepper langkah={LANGKAH} aktif={nomor} />
       </div>
 
       {halangan ? (
         <Alert>{halangan}</Alert>
       ) : langkah === 'terkirim' ? (
-        <Terkirim bukti={data.bukti[0]} onRiwayat={keDetail} />
+        <NotaTerkirim g={g} bukti={data.bukti[0]} onRiwayat={keDetail} />
       ) : langkah === 'ditolak' ? (
-        <Ditolak bukti={data.bukti[0]} onKirimUlang={() => setLangkah('pilih')} />
+        <NotaDitolak g={g} bukti={data.bukti[0]} onKirimUlang={mulaiUlang} />
       ) : langkah === 'transfer' && t ? (
         <LangkahTransfer
           g={g}
@@ -634,15 +774,28 @@ export function BayarTransferPage() {
           rekening={data.rekening}
           rekId={rekId}
           onRekening={setRekId}
-          onKembali={() => setLangkah('pilih')}
-          onLanjut={() => setLangkah('unggah')}
+          onKembali={() => ke('pilih')}
+          onLanjut={() => ke('unggah')}
         />
-      ) : langkah === 'unggah' && t ? (
+      ) : langkah === 'unggah' && t && r ? (
         <LangkahUnggah
+          t={t}
+          r={r}
+          isian={isian}
+          setIsian={setIsian}
+          tanggal={tanggal}
+          onTanggal={setTanggal}
+          galatTagihan={galatTagihan}
+          onKembali={() => ke('transfer')}
+          onLanjut={() => ke('konfirmasi')}
+        />
+      ) : langkah === 'konfirmasi' && t && r && isian.gambar ? (
+        <LangkahKonfirmasi
           g={g}
           t={t}
-          rekening={rekening}
-          onKembali={() => setLangkah('transfer')}
+          r={r}
+          isian={isian}
+          onKembali={() => ke('unggah')}
           onTerkirim={muat}
         />
       ) : (
@@ -650,10 +803,9 @@ export function BayarTransferPage() {
           g={g}
           tagihan={tagihan}
           galatTagihan={galatTagihan}
-          onPilih={(j) => {
-            setJenis(j);
-            setLangkah('transfer');
-          }}
+          jenis={jenis}
+          onJenis={setJenis}
+          onLanjut={() => ke('transfer')}
         />
       )}
     </section>

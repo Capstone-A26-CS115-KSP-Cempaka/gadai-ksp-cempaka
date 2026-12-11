@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Check, ChevronLeft } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Check, ChevronLeft, Clock, MessageSquare, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { ambilDetailPengajuan } from '@/api/pengajuan';
 import { formatPersen, formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
+import { kelasAbu, kelasUtama } from '../Alur';
 import { useJudul } from '../useJudul';
 import { BerkasBarang } from './BerkasBarang';
 import { ModalBatalkan } from './ModalBatalkan';
@@ -15,7 +15,7 @@ import { STATUS, tautanAjukanUlang } from './status';
 
 /**
  * A09 Detail Pengajuan: data & snapshot acuan, linimasa status, petunjuk datang (FR-35, FR-04c).
- * Modul: anggota · Penanggung jawab: Hafizh
+ * Modul: anggota, penanggung jawab: Hafizh.
  * Angka acuan diambil dari snapshot saat diajukan (BR-16), bukan katalog terbaru.
  *
  * Alasan tolak tampil sebagai kotak "Alasan penolakan" di atas dan juga di linimasa.
@@ -68,26 +68,32 @@ function Linimasa({ p }) {
   ].filter(Boolean);
 
   return (
-    <ol className="space-y-4">
-      {langkah.map((l, i) => (
+    <ol className="space-y-3">
+      {langkah.map((l) => (
         <li key={l.judul} className="flex gap-3">
           <span
             className={cn(
-              'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+              'flex size-8 shrink-0 items-center justify-center rounded-full',
               l.gagal
-                ? 'bg-destructive text-white'
+                ? 'bg-destructive/10 text-destructive'
                 : l.selesai
-                  ? 'bg-success text-white'
+                  ? 'bg-success/10 text-success'
                   : 'bg-muted text-muted-foreground',
             )}
           >
-            {l.selesai && !l.gagal ? <Check className="size-3.5" aria-hidden /> : i + 1}
+            {l.gagal ? (
+              <X className="size-4" aria-hidden />
+            ) : l.selesai ? (
+              <Check className="size-4" aria-hidden />
+            ) : (
+              <Clock className="size-4" aria-hidden />
+            )}
           </span>
-          <div>
+          <div className="min-w-0">
             <p className={cn('text-sm font-semibold', !l.selesai && 'text-muted-foreground')}>
               {l.judul}
             </p>
-            <p className="text-xs text-muted-foreground">{l.ket}</p>
+            <p className="text-xs wrap-break-word text-muted-foreground">{l.ket}</p>
           </div>
         </li>
       ))}
@@ -133,37 +139,70 @@ export function DetailPengajuanPage() {
       `${formatRupiah(p.nilai_acuan)}${satuan === 'gram' ? ' / gram' : ''}`,
     ],
     ['Min – maks pinjaman', rentang(p.pinjaman_min, p.pinjaman_maks)],
-    ['Pinjaman diminta', formatRupiah(p.pinjaman_diminta)],
+    ['Pinjaman diminta', formatRupiah(p.pinjaman_diminta), 'font-semibold'],
   ];
 
   return (
-    <section className="grid gap-4 lg:grid-cols-[1fr_340px]">
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-background p-4">
-          <Button
-            variant="outline"
-            className="min-h-9 rounded-full px-3"
-            onClick={() => navigate('/anggota/pengajuan')}
-          >
-            <ChevronLeft className="size-4" aria-hidden /> Kembali
-          </Button>
-          <div className="flex-1">
-            <p className="font-heading font-bold whitespace-nowrap">{p.kode}</p>
-            <p className="text-xs text-muted-foreground">
-              Diajukan {formatTanggalJam(p.diajukan_pada)}
-            </p>
+    <section className="space-y-4">
+      <Link
+        to="/anggota/pengajuan"
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
+      >
+        <ChevronLeft className="size-4" aria-hidden /> Pengajuan Saya
+      </Link>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div className="space-y-4 rounded-3xl bg-background p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold">Status pengajuan</h2>
+            <LencanaStatus status={p.status} />
           </div>
-          <LencanaStatus status={p.status} />
+
+          {p.status === 'diterima' && (
+            <p className="flex gap-2.5 rounded-2xl bg-[#fef4e2] p-4 text-sm">
+              <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+              <span>
+                Bawa {p.jenis.toLowerCase()} beserta dokumen & KTP asli ke kantor sebelum{' '}
+                <span className="font-semibold">{formatTanggal(p.batas_kedatangan)}</span> (
+                {sisaHari} hari lagi). Sebutkan {p.kode} ke petugas. {ALAMAT_KANTOR}. {JAM_KANTOR}
+              </span>
+            </p>
+          )}
+          {p.status === 'ditolak' && p.alasan_tolak && (
+            <div className="rounded-2xl bg-destructive/10 p-4 text-sm">
+              <p className="text-xs font-semibold text-destructive">Alasan penolakan</p>
+              <p className="mt-1 font-semibold wrap-break-word">{p.alasan_tolak}</p>
+            </div>
+          )}
+
+          <Linimasa p={p} />
+
+          <div className="flex flex-wrap gap-3">
+            <Link to="/anggota/asisten" className={kelasAbu}>
+              <MessageSquare className="size-4" aria-hidden /> Tanya asisten
+            </Link>
+            {p.status === 'diajukan' && (
+              <button
+                type="button"
+                onClick={() => setBatal(true)}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-destructive/10 px-6 text-sm font-semibold text-destructive hover:bg-destructive/15"
+              >
+                Batalkan pengajuan
+              </button>
+            )}
+            {p.status === 'kedaluwarsa' && (
+              <button
+                type="button"
+                onClick={() => navigate(tautanAjukanUlang(p))}
+                className={kelasUtama}
+              >
+                Ajukan ulang
+              </button>
+            )}
+          </div>
         </div>
 
-        {p.status === 'ditolak' && p.alasan_tolak && (
-          <div className="rounded-3xl bg-destructive/10 p-5 text-sm">
-            <p className="font-semibold text-destructive">Alasan penolakan</p>
-            <p className="mt-1 wrap-break-word">{p.alasan_tolak}</p>
-          </div>
-        )}
-
-        <div className="rounded-3xl bg-background p-5">
+        <div className="rounded-3xl bg-background p-5 sm:p-6">
           <h2 className="font-bold">Data & foto barang</h2>
           <BerkasBarang kode={p.kode} foto={p.berkas.foto} dokumen={p.berkas.dokumen} />
           <dl className="mt-4 space-y-3 text-sm">
@@ -171,7 +210,7 @@ export function DetailPengajuanPage() {
               b ? (
                 <div key={b[0]} className="flex justify-between gap-6">
                   <dt className="text-muted-foreground">{b[0]}</dt>
-                  <dd className="text-right font-semibold">{b[1]}</dd>
+                  <dd className={cn('text-right wrap-break-word', b[2])}>{b[1]}</dd>
                 </div>
               ) : (
                 <hr key={i} className="border-border" />
@@ -187,52 +226,6 @@ export function DetailPengajuanPage() {
           )}
         </div>
       </div>
-
-      <aside className="space-y-4">
-        <div className="rounded-3xl bg-background p-5">
-          <h2 className="mb-4 font-bold">Linimasa status</h2>
-          <Linimasa p={p} />
-        </div>
-
-        {p.status === 'diterima' && (
-          <div className="rounded-3xl bg-secondary p-5 text-white">
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-bold text-primary">
-                Datang sebelum {formatTanggal(p.batas_kedatangan)}
-              </p>
-              <span className="rounded-full bg-primary/15 px-2.5 py-1 text-xs font-semibold text-primary">
-                {sisaHari} hari lagi
-              </span>
-            </div>
-            <ol className="mt-4 list-decimal space-y-2 pl-4 text-sm text-white/85">
-              <li>Bawa {p.jenis.toLowerCase()} beserta dokumen & KTP asli</li>
-              <li>Sebutkan nomor {p.kode} ke petugas</li>
-              <li>
-                {ALAMAT_KANTOR}. {JAM_KANTOR}
-              </li>
-            </ol>
-          </div>
-        )}
-
-        {p.status === 'diajukan' && (
-          <div className="space-y-3 rounded-3xl bg-background p-5 text-sm">
-            <p className="text-muted-foreground">Batalkan hanya bisa saat status Diajukan.</p>
-            <Button
-              variant="ghost"
-              className="w-full rounded-full bg-destructive/10 text-destructive"
-              onClick={() => setBatal(true)}
-            >
-              Batalkan pengajuan
-            </Button>
-          </div>
-        )}
-
-        {p.status === 'kedaluwarsa' && (
-          <Button className="w-full rounded-full" onClick={() => navigate(tautanAjukanUlang(p))}>
-            Ajukan ulang
-          </Button>
-        )}
-      </aside>
 
       {batal && (
         <ModalBatalkan
