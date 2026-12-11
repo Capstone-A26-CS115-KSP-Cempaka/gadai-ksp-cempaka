@@ -9,7 +9,7 @@ const diAtas = (kunci, rata, warna) => (b) =>
   rata != null && (b[kunci] ?? 0) > rata ? warna : WARNA.abu;
 
 /**
- * Tunggakan dan lelang per kecamatan (minimal 10 anggota), urut dari % menunggak tertinggi.
+ * Tunggakan dan lelang per kecamatan (minimal 10 anggota), urut dari jumlah transaksi terbanyak.
  * Kecamatan di atas rata-rata disorot: menunggak amber, dilelang merah.
  */
 export function KartuWilayah({ hasil, className }) {
@@ -28,15 +28,13 @@ export function KartuWilayah({ hasil, className }) {
       className={className}
     >
       {(d) => {
-        const data = [...d.kecamatan]
-          .sort((a, b) => (b.persen_menunggak ?? 0) - (a.persen_menunggak ?? 0))
-          .map((k) => ({
-            nama: k.kecamatan,
-            menunggak: k.persen_menunggak,
-            dilelang: k.persen_dilelang,
-            anggota: k.anggota,
-            transaksi: k.transaksi,
-          }));
+        const data = d.kecamatan.map((k) => ({
+          nama: k.kecamatan,
+          menunggak: k.persen_menunggak,
+          dilelang: k.persen_dilelang,
+          anggota: k.anggota,
+          transaksi: k.transaksi,
+        }));
         return (
           <>
             <Legenda
