@@ -11,10 +11,16 @@ import {
 
 const pelakuDari = (req) => ({ id: req.user.id, ip: req.ip ?? '' });
 
-/** GET /api/v1/transaksi/:kode (pengurus) */
+/** GET /api/v1/transaksi/:kode (pengurus; pemilik hanya baca) */
 export async function getDetail(req, res, next) {
   try {
-    res.json({ data: await detailTransaksi(req.validated.params.kode) });
+    const data = await detailTransaksi(req.validated.params.kode);
+    if (req.user.peran === 'pemilik') {
+      // Kode verifikasi (syarat tebus) dan bukti transfer khusus Pengurus.
+      delete data.kode_verifikasi;
+      delete data.bukti_menunggu;
+    }
+    res.json({ data });
   } catch (err) {
     next(err);
   }

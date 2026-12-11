@@ -368,6 +368,13 @@ describe('GET /transaksi/:kode', () => {
     tanggal_tebus: null,
     jenis_barang: { nama: 'Laptop' },
     anggota: { kode_anggota: 'AG-2611-0001', nama_sesuai_ktp: 'Budi Contoh' },
+    jumlah: 1,
+    persen_snap: 80,
+    nilai_acuan_snap: 5_000_000n,
+    estimasi_taksiran: 5_000_000n,
+    pinjaman_diminta: 4_000_000n,
+    pengajuan: { kode: 'PG-2611-0001' },
+    pembuat: { username: 'pengurus01' },
     pembayaran_bunga: [],
     ...ubah,
   });
@@ -398,7 +405,12 @@ describe('GET /transaksi/:kode', () => {
       pinjaman: 3_500_000,
       anggota: { kode_anggota: 'AG-2611-0001', nama: 'Budi Contoh' },
       ringkasan: { bulan_terbayar: 1, total_bunga_terbayar: 70_000, bulan_tertunggak: 2 },
+      estimasi_taksiran: 5_000_000,
+      pinjaman_diminta: 4_000_000,
+      kode_pengajuan: 'PG-2611-0001',
+      dibuat_oleh: 'pengurus01',
     });
+    expect(res.body.data.sisa_tagihan).toBeGreaterThan(3_500_000);
     expect(res.body.data.pembayaran).toHaveLength(2);
     expect(res.body.data.pembayaran[0]).toMatchObject({
       status: 'batal',
@@ -417,13 +429,20 @@ describe('GET /transaksi/:kode', () => {
     expect((await lihat()).body.data.ringkasan.bulan_tertunggak).toBe(0);
   });
 
-  it('kode tidak ada → 404; pemilik → 403', async () => {
+  it('kode tidak ada → 404', async () => {
     db.transaksiGadai.findUnique.mockResolvedValue(null);
     expect((await lihat()).status).toBe(404);
+  });
+
+  it('pemilik boleh baca, tanpa kode verifikasi & bukti transfer', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue(detail({ kode_verifikasi: 'A1B2C3' }));
     const res = await request(app)
       .get(`/api/v1/transaksi/${KODE}`)
       .set('Authorization', token('pemilik'));
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
+    expect(res.body.data.kode).toBe(KODE);
+    expect(res.body.data).not.toHaveProperty('kode_verifikasi');
+    expect(res.body.data).not.toHaveProperty('bukti_menunggu');
   });
 });
 

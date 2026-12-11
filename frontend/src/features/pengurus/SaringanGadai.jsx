@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Filter } from 'lucide-react';
 import { api } from '@/api/axios';
 import { PILIHAN_TEMPO } from './tempo';
 
@@ -9,7 +10,24 @@ import { PILIHAN_TEMPO } from './tempo';
 
 let janjiJenis = null;
 
-export function SaringanGadai({ jenis, tempo, onJenis, onTempo, kelas = '' }) {
+/** Bungkus select jadi pil berikon corong (Figma P04 Transaksi Pemilik). */
+export function PilSaring({ children }) {
+  return (
+    <span className="relative inline-flex">
+      <Filter
+        className="pointer-events-none absolute top-1/2 left-4 size-3.5 -translate-y-1/2 fill-current text-[#101828]"
+        aria-hidden
+      />
+      {children}
+    </span>
+  );
+}
+export const kelasPil =
+  'min-h-11 appearance-none rounded-full border border-border bg-white pr-4 pl-9 text-sm font-semibold text-[#101828]';
+
+const Polos = ({ children }) => children;
+
+export function SaringanGadai({ jenis, tempo, onJenis, onTempo, kelas = '', pil = false }) {
   const [daftarJenis, setDaftarJenis] = useState([]);
   useEffect(() => {
     let usang = false;
@@ -26,34 +44,41 @@ export function SaringanGadai({ jenis, tempo, onJenis, onTempo, kelas = '' }) {
     };
   }, []);
 
-  const gaya = `min-h-11 rounded-full border border-border bg-white px-4 text-sm font-medium ${kelas}`;
+  const gaya = pil
+    ? `${kelasPil} ${kelas}`
+    : `min-h-11 rounded-full border border-border bg-white px-4 text-sm font-medium ${kelas}`;
+  const Bungkus = pil ? PilSaring : Polos;
   return (
     <>
-      <select
-        aria-label="Jenis barang"
-        value={jenis}
-        onChange={(e) => onJenis(e.target.value)}
-        className={gaya}
-      >
-        <option value="">Semua jenis</option>
-        {daftarJenis.map((j) => (
-          <option key={j.id} value={j.id}>
-            {j.nama}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Jatuh tempo"
-        value={tempo}
-        onChange={(e) => onTempo(e.target.value)}
-        className={gaya}
-      >
-        {PILIHAN_TEMPO.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
+      <Bungkus>
+        <select
+          aria-label="Jenis barang"
+          value={jenis}
+          onChange={(e) => onJenis(e.target.value)}
+          className={gaya}
+        >
+          <option value="">Semua jenis</option>
+          {daftarJenis.map((j) => (
+            <option key={j.id} value={j.id}>
+              {j.nama}
+            </option>
+          ))}
+        </select>
+      </Bungkus>
+      <Bungkus>
+        <select
+          aria-label="Jatuh tempo"
+          value={tempo}
+          onChange={(e) => onTempo(e.target.value)}
+          className={gaya}
+        >
+          {PILIHAN_TEMPO.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </Bungkus>
     </>
   );
 }
