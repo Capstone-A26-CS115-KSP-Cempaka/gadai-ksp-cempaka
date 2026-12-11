@@ -122,7 +122,7 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
 
   return (
     <div className="min-h-dvh bg-muted px-4 py-4 sm:px-10 sm:py-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-[32px] bg-background py-2 pr-3 pl-4 sm:pl-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-4xl bg-background py-2 pr-3 pl-4 sm:pl-6">
         <Merek subjudul="Portal Anggota" terang />
         <div className="flex items-center gap-3">
           <span className="hidden truncate text-sm font-semibold sm:block">

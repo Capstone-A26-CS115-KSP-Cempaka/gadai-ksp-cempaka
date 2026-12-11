@@ -55,7 +55,7 @@ export function LoginPage() {
     <main className="min-h-dvh bg-muted p-4 md:flex md:gap-6 md:p-6">
       {/* Panel kiri Figma SA-00: ilustrasi 3D kantor koperasi, logo, dan kalimat utama. */}
       {/* Lebar panel mengikuti tinggi layar (rasio Figma ±0,85) supaya ilustrasi tidak terpotong. */}
-      <section className="relative isolate hidden w-full max-w-[calc((100dvh-3rem)*0.85)] min-w-0 shrink flex-col justify-between overflow-hidden rounded-[32px] px-12 pt-12 pb-10 md:flex">
+      <section className="relative isolate hidden w-full max-w-[calc((100dvh-3rem)*0.85)] min-w-0 shrink flex-col justify-between overflow-hidden rounded-4xl px-12 pt-12 pb-10 md:flex">
         <img
           src={gambarLogin}
           alt=""
@@ -68,10 +68,10 @@ export function LoginPage() {
         />
         <PilMerek />
         <div>
-          <h2 className="max-w-[36rem] text-[clamp(26px,4.1dvh,34px)] leading-[1.41] font-bold tracking-[-1.2px] text-[#101828]">
+          <h2 className="max-w-xl text-[clamp(26px,4.1dvh,34px)] leading-[1.41] font-bold tracking-[-1.2px] text-[#101828]">
             Pencatatan gadai yang cepat, akurat, dan transparan.
           </h2>
-          <p className="mt-2.5 max-w-[36rem] text-[#101828]/75">
+          <p className="mt-2.5 max-w-xl text-[#101828]/75">
             Satu tempat untuk mencatat transaksi, memantau jatuh tempo, dan melayani anggota
             koperasi.
           </p>

@@ -352,7 +352,7 @@ export function DaftarPage() {
 
   return (
     <main className="min-h-dvh bg-muted px-4 py-4 sm:px-10 sm:py-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-[32px] bg-background py-2 pr-3 pl-4 sm:pl-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-4xl bg-background py-2 pr-3 pl-4 sm:pl-6">
         <Merek subjudul="Portal Anggota" terang />
         <p className="flex items-center gap-3 text-sm text-muted-foreground">
           <span className="hidden sm:inline">Sudah punya akun?</span>
