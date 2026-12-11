@@ -5,6 +5,8 @@ import { Alert } from '@/components/ui/alert';
 import { ambilGadaiSaya } from '@/api/gadai';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { potongHalaman } from '../halaman';
+import { Paginasi } from '../Paginasi';
 import { useJudul } from '../useJudul';
 import { WARNA_BULAN, lencanaGadai, rincianTebus, ruasBulan } from './status';
 
@@ -18,6 +20,7 @@ const TAB = [
   ['ditebus', 'Ditebus'],
   ['dilelang', 'Dilelang'],
 ];
+const PER_HALAMAN = 10;
 
 /** Lencana status dengan titik berwarna. */
 export function LencanaGadai({ gadai, ambang }) {
@@ -158,6 +161,7 @@ export function GadaiSayaPage() {
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState(null);
   const [tab, setTab] = useState('gadai_aktif');
+  const [halaman, setHalaman] = useState(1);
 
   useEffect(() => {
     ambilGadaiSaya()
@@ -170,6 +174,7 @@ export function GadaiSayaPage() {
 
   const per = (status) => data.transaksi.filter((g) => g.status === status);
   const tampil = per(tab);
+  const potong = potongHalaman(tampil, halaman, PER_HALAMAN);
 
   return (
     <section className="space-y-4">
@@ -184,7 +189,10 @@ export function GadaiSayaPage() {
             type="button"
             role="tab"
             aria-selected={tab === k}
-            onClick={() => setTab(k)}
+            onClick={() => {
+              setTab(k);
+              setHalaman(1);
+            }}
             className={cn(
               'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
               tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
@@ -209,10 +217,11 @@ export function GadaiSayaPage() {
         </p>
       )}
       <div className="grid gap-4 xl:grid-cols-2">
-        {tampil.map((g) => (
+        {potong.isi.map((g) => (
           <KartuGadai key={g.kode} g={g} ambang={data.ambang_hari} />
         ))}
       </div>
+      <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
 
       <p className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-sm">
         <Lock className="size-4 shrink-0 text-blue-600" aria-hidden />
