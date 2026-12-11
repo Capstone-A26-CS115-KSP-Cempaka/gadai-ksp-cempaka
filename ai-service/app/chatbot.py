@@ -52,10 +52,10 @@ PAWN_MONTHLY_RATE = float(os.getenv("PAWN_MONTHLY_RATE", "0.02"))
 DEFAULT_MONTHLY_INTEREST_RATE = PAWN_MONTHLY_RATE
 
 GEMINI_CANDIDATE_MODELS: List[str] = [
-    "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
 ]
 MAX_ACTIVE_SESSIONS = 200
 
@@ -132,7 +132,10 @@ class KSPAssistant:
         self.gemini_client = (
             genai.Client(
                 api_key=api_key,
-                http_options=types.HttpOptions(timeout=7000),
+                http_options=types.HttpOptions(
+                    timeout=10000,
+                    client_args={"timeout": 7.0},
+                ),
             )
             if (HAS_GENAI and api_key)
             else None
@@ -431,9 +434,9 @@ class KSPAssistant:
 
         return "ketentuan_gadai"
 
-    def _call_gemini(self, prompt: str, json_mode: bool = False) -> Optional[str]:
+    def _call_gemini(self, prompt: str, json_mode: bool = False) -> Tuple[Optional[str], Optional[str]]:
         if self.gemini_client is None:
-            return None
+            return None, None
 
         config = self._build_gemini_config(json_mode=json_mode, temperature=0.3)
 
@@ -446,10 +449,10 @@ class KSPAssistant:
                 )
                 text = (resp.text or "").strip()
                 if text:
-                    return text
+                    return text, model_name
             except Exception:
                 continue
-        return None
+        return None, None
 
     def _has_recent_image_context(self, hist: deque) -> Tuple[bool, Optional[Dict[str, Any]]]:
         for entry in reversed(hist):
@@ -518,7 +521,7 @@ class KSPAssistant:
             "}"
         )
 
-        raw_json = self._call_gemini(prompt, json_mode=True)
+        raw_json, _ = self._call_gemini(prompt, json_mode=True)
         refined_name = item_name
         est_min = prev_min
         est_max = prev_max
@@ -648,10 +651,10 @@ class KSPAssistant:
             f"Pertanyaan Anggota:\n{clean_msg}"
         )
 
-        llm_reply = self._call_gemini(rag_prompt, json_mode=False)
+        llm_reply, used_model = self._call_gemini(rag_prompt, json_mode=False)
         if llm_reply:
             final_reply = _clean_markdown_output(llm_reply)
-            source = f"rag_{GEMINI_CANDIDATE_MODELS[0]}"
+            source = f"rag_{used_model or GEMINI_CANDIDATE_MODELS[0]}"
         else:
             if math_note:
                 final_reply = _clean_markdown_output(
