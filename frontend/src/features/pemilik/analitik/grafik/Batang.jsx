@@ -9,7 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import { opsiAnimasi } from './animasi.js';
-import { WARNA, warnaAngka } from './gaya';
+import { LAPISAN_TOOLTIP, WARNA, warnaAngka } from './gaya';
 import { TooltipGrafik } from './TooltipGrafik';
 import { useAnimasiMasuk } from './useAnimasiMasuk';
 import { useKurangiGerak } from './useKurangiGerak';
@@ -165,6 +165,7 @@ export function BatangH({ data, seri, detail, lencana, lebarNama = 104, lebarNil
           content={<TooltipGrafik seri={seri} detail={detail} />}
           cursor={{ fill: 'var(--border)', opacity: 0.4 }}
           isAnimationActive={false}
+          wrapperStyle={LAPISAN_TOOLTIP}
         />
         {seri.map((s, urutan) => (
           <Bar
@@ -217,6 +218,7 @@ export function BatangV({
           content={<TooltipGrafik seri={seri} detail={detail} />}
           cursor={{ fill: 'var(--border)', opacity: 0.4 }}
           isAnimationActive={false}
+          wrapperStyle={LAPISAN_TOOLTIP}
         />
         {seri.map((s, urutan) => (
           <Bar

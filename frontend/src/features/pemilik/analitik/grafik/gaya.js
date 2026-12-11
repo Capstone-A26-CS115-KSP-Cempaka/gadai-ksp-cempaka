@@ -20,3 +20,6 @@ export function warnaAngka(warnaBatang) {
   if (warnaBatang === WARNA.gelap) return WARNA.ink;
   return warnaBatang;
 }
+
+// Tooltip di atas kartu sebelahnya: tanpa z-index, grafik kartu berikutnya menutupinya (DB-41).
+export const LAPISAN_TOOLTIP = { zIndex: 20 };
