@@ -350,8 +350,9 @@ export function AsistenPage() {
   const sesiBuka = pengurus?.sesi && TERBUKA.includes(pengurus.sesi.status) ? pengurus.sesi : null;
 
   useEffect(() => {
-    layar.current.scrollTop = layar.current.scrollHeight;
-  }, [pesan, menunggu, sesiBuka?.pesan.length]);
+    // Layar topik tidak punya daftar percakapan.
+    if (layar.current) layar.current.scrollTop = layar.current.scrollHeight;
+  }, [pesan, menunggu, sesiBuka?.pesan.length, topik]);
 
   useEffect(() => {
     if (hurufSapaan >= SAPAAN.length) return;

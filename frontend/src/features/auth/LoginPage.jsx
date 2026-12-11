@@ -52,27 +52,33 @@ export function LoginPage() {
   };
 
   return (
-    <main className="min-h-dvh bg-muted p-4 md:grid md:grid-cols-2 md:gap-6 md:p-6">
+    <main className="min-h-dvh bg-muted p-4 md:flex md:gap-6 md:p-6">
       {/* Panel kiri Figma SA-00: ilustrasi 3D kantor koperasi, logo, dan kalimat utama. */}
-      <section className="relative isolate hidden flex-col justify-between overflow-hidden rounded-[32px] px-12 pt-12 pb-10 md:flex">
+      {/* Lebar panel mengikuti tinggi layar (rasio Figma ±0,85) supaya ilustrasi tidak terpotong. */}
+      <section className="relative isolate hidden w-full max-w-[calc((100dvh-3rem)*0.85)] min-w-0 shrink flex-col justify-between overflow-hidden rounded-[32px] px-12 pt-12 pb-10 md:flex">
         <img
           src={gambarLogin}
           alt=""
-          className="absolute inset-0 -z-10 size-full object-cover object-top"
+          className="absolute inset-0 -z-20 size-full object-cover object-bottom"
+        />
+        {/* Pudar ke warna alas gambar supaya teks tetap terbaca di layar yang sangat lebar. */}
+        <div
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 -z-10 h-1/4 bg-linear-to-t from-[#f3ebd6] via-[#f3ebd6]/70 to-transparent"
         />
         <PilMerek />
         <div>
-          <h2 className="text-[34px] leading-12 font-bold tracking-[-1.2px]">
+          <h2 className="max-w-[36rem] text-[clamp(26px,4.1dvh,34px)] leading-[1.41] font-bold tracking-[-1.2px] text-[#101828]">
             Pencatatan gadai yang cepat, akurat, dan transparan.
           </h2>
-          <p className="mt-2.5 opacity-75">
+          <p className="mt-2.5 max-w-[36rem] text-[#101828]/75">
             Satu tempat untuk mencatat transaksi, memantau jatuh tempo, dan melayani anggota
             koperasi.
           </p>
         </div>
       </section>
 
-      <div className="flex min-h-full flex-col items-center justify-center py-6">
+      <div className="flex min-h-full flex-1 flex-col items-center justify-center py-6 md:min-w-90">
         <div className="mb-4 w-full max-w-100">
           <KembaliKeLanding />
         </div>
@@ -163,7 +169,7 @@ export function LoginPage() {
 
           <p className="text-center text-sm text-muted-foreground">
             Belum jadi anggota?{' '}
-            <Link to="/daftar" className="font-semibold text-secondary hover:underline">
+            <Link to="/daftar" className="font-semibold text-[#0b5d2a] hover:underline">
               Daftar dengan KTP
             </Link>
           </p>
