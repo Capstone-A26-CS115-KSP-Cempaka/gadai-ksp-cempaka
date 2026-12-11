@@ -332,9 +332,9 @@ class KSPAssistant:
         low_msg = user_message.lower()
         # Tolak pesan pertanyaan status tagihan / konfirmasi transfer yang menyebut nominal uang
         non_sim_transaction_terms = [
-            "tagihan saya", "jatuh tempo", "nomor gadai", "statusnya",
-            "sudah transfer", "sudah bayar", "bukti transfer", "belum masuk",
-            "dikonfirmasi", "verifikasi pembayaran",
+            "tagihan saya", "nomor gadai", "statusnya", "status gadai",
+            "cek gadai saya", "sudah transfer", "sudah bayar", "bukti transfer",
+            "belum masuk", "dikonfirmasi", "verifikasi pembayaran",
         ]
         if any(term in low_msg for term in non_sim_transaction_terms):
             return ""
@@ -411,19 +411,24 @@ class KSPAssistant:
         if any(k in low for k in complaint_keywords):
             return "keluhan"
 
-        status_keywords = [
-            "tagihan saya", "jatuh tempo", "nomor gadai", "statusnya",
-            "sudah transfer", "bukti transfer", "belum masuk", "gadai saya",
-        ]
-        if any(k in low for k in status_keywords) or re.search(r"\bgd[-_]?\d+\b", low):
-            return "status_transaksi"
-
         hypothetical_patterns = [
             r"\bkalau\b", r"\bjika\b", r"\bmisal\b", r"\bsimulasi\b",
-            r"\bberapa\b.*(pinjaman|plafon|bunga|tebus|taksiran|cair)",
+            r"\b(dapat|cair)\s+berapa\b",
+            r"\bberapa\b.*(pinjaman|plafon|bunga|tebus|taksiran|cair|dapat)",
         ]
         if any(re.search(p, low) for p in hypothetical_patterns):
             return "ketentuan_gadai"
+
+        status_keywords = [
+            "tagihan saya", "nomor gadai", "statusnya", "status gadai",
+            "cek gadai saya", "sudah transfer", "bukti transfer", "belum masuk",
+        ]
+        if (
+            any(k in low for k in status_keywords)
+            or re.search(r"\bgd[-_]?\d+\b", low)
+            or re.search(r"\b(kapan|tanggal)\b.*\bjatuh tempo\b", low)
+        ):
+            return "status_transaksi"
 
         if self.intent_pipeline is not None:
             try:

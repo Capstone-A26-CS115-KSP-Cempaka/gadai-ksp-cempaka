@@ -115,6 +115,21 @@ def test_non_simulation_messages_with_numbers_return_empty_math():
         assert assistant._compute_pawn_math(msg, history_text="USER: simulasi laptop 5 juta") == ""
 
 
+def test_hypothetical_simulation_with_status_words_still_computes_math():
+    """Kalimat simulasi hipotetis tetap masuk ketentuan_gadai & menghitung kalkulator meski ada kata 'gadai saya' / 'jatuh tempo'."""
+    assistant = KSPAssistant()
+    hypothetical_messages = [
+        "Kalau gadai saya emas 5 juta cair berapa?",
+        "Saya mau gadai saya laptop 5 juta dapat berapa?",
+        "Kalau HP saya 3 juta lewat jatuh tempo bunganya berapa?",
+    ]
+    for msg in hypothetical_messages:
+        assert assistant.classify_intent(msg) == "ketentuan_gadai"
+        math_out = assistant._compute_pawn_math(msg)
+        assert math_out != ""
+        assert "Hasil Simulasi Kalkulator Resmi" in math_out
+
+
 def test_complaint_escalation_follows_sop_and_operating_hours():
     assistant = KSPAssistant()
     res = assistant.reply("Saya kecewa dan mau komplain pelayanan gadai saya", user_id="u_keluhan")
