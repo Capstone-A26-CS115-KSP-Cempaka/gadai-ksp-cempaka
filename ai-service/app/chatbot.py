@@ -52,8 +52,9 @@ PAWN_MONTHLY_RATE = float(os.getenv("PAWN_MONTHLY_RATE", "0.02"))
 DEFAULT_MONTHLY_INTEREST_RATE = PAWN_MONTHLY_RATE
 
 GEMINI_CANDIDATE_MODELS: List[str] = [
-    "gemini-3.5-flash",
     "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash-lite",
     "gemini-2.5-flash",
 ]
 MAX_ACTIVE_SESSIONS = 200
@@ -85,6 +86,10 @@ def _clean_markdown_output(text: str) -> str:
 def _format_rupiah(amount: float) -> str:
     val = int(round(amount))
     return f"Rp{val:,}".replace(",", ".")
+
+
+def _format_pct(pct: float) -> str:
+    return f"{pct * 100:.1f}".rstrip("0").rstrip(".")
 
 
 def _compress_image_bytes(
@@ -127,7 +132,7 @@ class KSPAssistant:
         self.gemini_client = (
             genai.Client(
                 api_key=api_key,
-                http_options=types.HttpOptions(timeout=15000),
+                http_options=types.HttpOptions(timeout=7000),
             )
             if (HAS_GENAI and api_key)
             else None
@@ -286,7 +291,10 @@ class KSPAssistant:
         return "unknown"
 
     def _extract_rupiah_amount(self, text: str) -> Optional[float]:
-        low = text.lower()
+        # Hapus nomor kode transaksi seperti GD-20261201 atau TRX-123456 agar tidak terbaca sebagai nominal uang
+        cleaned = re.sub(r"\b[a-zA-Z]{2,5}[-_/]?\d{4,}\b", " ", text)
+        low = cleaned.lower()
+
         m_unit = re.search(r"(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb)\b", low)
         if m_unit:
             num_str = m_unit.group(1).replace(",", ".")
@@ -312,33 +320,64 @@ class KSPAssistant:
         user_message: str,
         history_text: str = "",
         rates_override: Optional[Dict[str, Any]] = None,
+        intent: Optional[str] = None,
     ) -> str:
-        cat_pcts, monthly_rate = self._resolve_rates(rates_override)
-        combined = f"{history_text}\n{user_message}"
-        cat_key = self._detect_category_from_text(combined)
-        if cat_key == "bukan_barang_gadai":
+        resolved_intent = intent or self.classify_intent(user_message)
+        if resolved_intent == "status_transaksi":
             return ""
 
-        amount = self._extract_rupiah_amount(user_message) or self._extract_rupiah_amount(history_text)
+        low_msg = user_message.lower()
+        # Tolak pesan pertanyaan status tagihan / konfirmasi transfer yang menyebut nominal uang
+        non_sim_transaction_terms = [
+            "tagihan saya", "jatuh tempo", "nomor gadai", "statusnya",
+            "sudah transfer", "sudah bayar", "bukti transfer", "belum masuk",
+            "dikonfirmasi", "verifikasi pembayaran",
+        ]
+        if any(term in low_msg for term in non_sim_transaction_terms):
+            return ""
+
+        # Hanya ambil nominal & kategori dari pesan saat ini (jangan tarik angka lama dari history_text)
+        amount = self._extract_rupiah_amount(user_message)
         if not amount or amount <= 0:
             return ""
 
+        cat_key = self._detect_category_from_text(user_message)
+        if cat_key == "bukan_barang_gadai":
+            return ""
+
+        cat_pcts, monthly_rate = self._resolve_rates(rates_override)
         rate_display = f"{monthly_rate * 100:.2f}".rstrip("0").rstrip(".")
 
-        # Kasus catatan Apis: nominal ada, tetapi jenis barang belum disebutkan ("unknown")
+        # Kasus nominal ada pada pesan saat ini, tetapi jenis barang belum disebutkan ("unknown")
         if cat_key == "unknown":
-            emas_loan = int(round(amount * cat_pcts["emas"]))
-            gadget_loan = int(round(amount * cat_pcts["elektronik_gadget"]))
-            sepeda_loan = int(round(amount * cat_pcts["sepeda"]))
-            rt_loan = int(round(amount * cat_pcts["elektronik_rumah_tangga"]))
+            emas_pct = cat_pcts["emas"]
+            gadget_pct = cat_pcts["elektronik_gadget"]
+            motor_pct = cat_pcts["kendaraan_motor"]
+            sepeda_pct = cat_pcts["sepeda"]
+            rt_pct = cat_pcts["elektronik_rumah_tangga"]
+
+            emas_loan = int(round(amount * emas_pct))
+            gadget_loan = int(round(amount * gadget_pct))
+            motor_loan = int(round(amount * motor_pct))
+            sepeda_loan = int(round(amount * sepeda_pct))
+            rt_loan = int(round(amount * rt_pct))
+
+            gadget_motor_line = (
+                f"  2) Elektronik Gadget / Motor ({_format_pct(gadget_pct)}%): {_format_rupiah(gadget_loan)}\n"
+                if gadget_pct == motor_pct
+                else (
+                    f"  2) Elektronik Gadget ({_format_pct(gadget_pct)}%): {_format_rupiah(gadget_loan)}\n"
+                    f"     Kendaraan Motor ({_format_pct(motor_pct)}%): {_format_rupiah(motor_loan)}\n"
+                )
+            )
 
             return (
                 f"Catatan Simulasi (Jenis Barang Belum Disebutkan — Nilai Taksiran {_format_rupiah(amount)}):\n"
                 f"- Wajib tanyakan balik kepada anggota jenis barang apa yang ingin digadaikan karena plafon berbeda tiap kategori:\n"
-                f"  1) Emas / Logam Mulia (85%): {_format_rupiah(emas_loan)}\n"
-                f"  2) Elektronik Gadget / Motor (80%): {_format_rupiah(gadget_loan)}\n"
-                f"  3) Sepeda (75%): {_format_rupiah(sepeda_loan)}\n"
-                f"  4) Elektronik Rumah Tangga (70%): {_format_rupiah(rt_loan)}\n"
+                f"  1) Emas / Logam Mulia ({_format_pct(emas_pct)}%): {_format_rupiah(emas_loan)}\n"
+                f"{gadget_motor_line}"
+                f"  3) Sepeda ({_format_pct(sepeda_pct)}%): {_format_rupiah(sepeda_loan)}\n"
+                f"  4) Elektronik Rumah Tangga ({_format_pct(rt_pct)}%): {_format_rupiah(rt_loan)}\n"
                 f"- Bunga standar koperasi: {rate_display}% per bulan dari pokok pinjaman."
             )
 
@@ -347,8 +386,7 @@ class KSPAssistant:
         max_loan = int(round(amount * pct))
         monthly_interest = int(round(max_loan * monthly_rate))
         total_redeem = max_loan + monthly_interest
-
-        pct_display = f"{pct * 100:.1f}".rstrip("0").rstrip(".")
+        pct_display = _format_pct(pct)
 
         return (
             f"Hasil Simulasi Kalkulator Resmi:\n"
@@ -369,6 +407,13 @@ class KSPAssistant:
         ]
         if any(k in low for k in complaint_keywords):
             return "keluhan"
+
+        status_keywords = [
+            "tagihan saya", "jatuh tempo", "nomor gadai", "statusnya",
+            "sudah transfer", "bukti transfer", "belum masuk", "gadai saya",
+        ]
+        if any(k in low for k in status_keywords) or re.search(r"\bgd[-_]?\d+\b", low):
+            return "status_transaksi"
 
         hypothetical_patterns = [
             r"\bkalau\b", r"\bjika\b", r"\bmisal\b", r"\bsimulasi\b",
@@ -450,7 +495,7 @@ class KSPAssistant:
             cat_key = "elektronik_rumah_tangga"
         pct = cat_pcts[cat_key]
         cat_label = CATEGORY_LABELS[cat_key]
-        pct_display = f"{pct * 100:.1f}".rstrip("0").rstrip(".")
+        pct_display = _format_pct(pct)
         rate_display = f"{monthly_rate * 100:.2f}".rstrip("0").rstrip(".")
 
         item_name = item_ctx.get("item_name", "Barang Jaminan")
@@ -581,7 +626,7 @@ class KSPAssistant:
         history_lines = [f"{h['role'].upper()}: {h['text']}" for h in list(hist)[-6:]]
         history_text = "\n".join(history_lines) if history_lines else "(Belum ada percakapan sebelumnya)"
         math_note = self._compute_pawn_math(
-            clean_msg, history_text, rates_override=rates_override
+            clean_msg, history_text, rates_override=rates_override, intent=intent
         )
         tx_block = (
             f"Data Transaksi / Gadai Aktif Milik Anggota:\n{transaction_context.strip()}\n\n"
@@ -613,7 +658,7 @@ class KSPAssistant:
                     f"Siap, APIS bantu hitungkan simulasi gadainya ya!\n\n{math_note}\n\n"
                     "- Perhitungan di atas merupakan simulasi awal dan nilai resmi mengikuti pengecekan fisik oleh petugas penaksir."
                 )
-            elif tx_block and any(k in clean_msg.lower() for k in ["gadai saya", "tagihan", "jatuh tempo", "tebus", "status"]):
+            elif tx_block and any(k in clean_msg.lower() for k in ["gadai saya", "tagihan", "jatuh tempo", "tebus", "status", "transfer"]):
                 final_reply = _clean_markdown_output(
                     f"Berikut ringkasan data gadai Anda yang tercatat di sistem kami:\n\n- {transaction_context.strip()}"
                 )
@@ -815,7 +860,7 @@ class KSPAssistant:
                 continue
 
             has_valid_collateral = True
-            pct_display = f"{item['max_loan_percentage'] * 100:.1f}".rstrip("0").rstrip(".")
+            pct_display = _format_pct(item["max_loan_percentage"])
             block = (
                 f"**Hasil Identifikasi Awal: {item['item_name']}**\n"
                 f"- **Kategori Jaminan:** {item['category_label']} (Plafon maksimal {pct_display}%)\n"

@@ -70,6 +70,7 @@ def test_health_and_endpoints_with_real_ksp_assistant():
         )
         assert res_img.status_code == 200
         img_data = res_img.json()
+        assert "###" not in img_data["reply"]
         assert "Perkiraan Pasar Kasar dari Foto" in img_data["reply"]
         assert "Cek Barang" in img_data["reply"]
     finally:
@@ -81,8 +82,37 @@ def test_unknown_category_asks_back_with_category_comparison():
     assistant = KSPAssistant()
     note = assistant._compute_pawn_math("kalau barang saya 5 juta, cair berapa?")
     assert "Jenis Barang Belum Disebutkan" in note
-    assert "Rp4.250.000" in note  # Emas 85%
-    assert "Rp4.000.000" in note  # Gadget 80%
+    assert "Emas / Logam Mulia (85%): Rp4.250.000" in note
+    assert "Elektronik Gadget / Motor (80%): Rp4.000.000" in note
+
+
+def test_unknown_category_respects_dynamic_rates_override():
+    """Persentase pada blok jenis barang belum disebutkan harus mengikuti rates_override dinamis."""
+    assistant = KSPAssistant()
+    note = assistant._compute_pawn_math(
+        "kalau barang saya 5 juta, cair berapa?",
+        rates_override={
+            "category_percentages": {
+                "emas": 0.50,
+                "kendaraan_motor": 0.65,
+            }
+        },
+    )
+    assert "Emas / Logam Mulia (50%): Rp2.500.000" in note
+    assert "Kendaraan Motor (65%): Rp3.250.000" in note
+
+
+def test_non_simulation_messages_with_numbers_return_empty_math():
+    """Pesan status transaksi / tagihan / transfer bernominal tidak boleh memicu kalkulator simulasi."""
+    assistant = KSPAssistant()
+    non_sim_messages = [
+        "Tagihan saya Rp70.000 kapan jatuh temponya?",
+        "Nomor gadai saya GD-20261201 statusnya apa?",
+        "Saya sudah transfer 500 ribu kemarin, kok belum masuk?",
+    ]
+    for msg in non_sim_messages:
+        assert assistant.classify_intent(msg) == "status_transaksi"
+        assert assistant._compute_pawn_math(msg, history_text="USER: simulasi laptop 5 juta") == ""
 
 
 def test_complaint_escalation_follows_sop_and_operating_hours():
@@ -117,6 +147,7 @@ def test_non_collateral_item_rejected_in_vision():
     )
     assert out["items"][0]["category_key"] == "bukan_barang_gadai"
     assert "Tidak dapat digadaikan" in out["reply"]
+    assert "Simulasi Kasar Pokok Pinjaman" not in out["reply"]
 
 
 def test_followup_reestimate_and_strict_trigger():
