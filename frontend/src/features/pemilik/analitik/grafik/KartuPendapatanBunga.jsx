@@ -12,7 +12,7 @@ import {
 import { KartuAnalitik } from '../KartuAnalitik';
 import { catatan } from '../catatan';
 import { bulanPendek, juta, namaBulan, rupiah, skalaSumbu, waktuBatas } from '../format';
-import { WARNA } from './gaya';
+import { LAPISAN_TOOLTIP, WARNA } from './gaya';
 import { opsiAnimasi } from './animasi.js';
 import { TooltipGrafik } from './TooltipGrafik';
 import { useAnimasiMasuk } from './useAnimasiMasuk';
@@ -127,6 +127,7 @@ function Grafik({ d }) {
         <Tooltip
           content={<TooltipGrafik seri={SERI_TOOLTIP} detail={detailTooltip} />}
           isAnimationActive={false}
+          wrapperStyle={LAPISAN_TOOLTIP}
         />
         <Area
           dataKey="nilai"
