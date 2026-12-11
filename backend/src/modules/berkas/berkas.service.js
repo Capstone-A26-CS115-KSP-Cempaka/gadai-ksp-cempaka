@@ -31,6 +31,7 @@ export async function ambilBerkasPrivat(id) {
 
   return {
     id: berkas.id,
+    entitas: berkas.entitas,
     mime: berkas.mime,
     ukuran: bufferAsli.length,
     buffer: bufferAsli,

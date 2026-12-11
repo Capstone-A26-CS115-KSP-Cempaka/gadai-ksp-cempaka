@@ -9,6 +9,7 @@ import {
   IkonPembayaran,
   IkonPendaftaran,
   IkonPengajuan,
+  IkonTransaksi,
 } from './ikon';
 import { AnggotaPage } from './anggota/AnggotaPage';
 import { ProfilAnggotaPage } from './anggota/ProfilAnggotaPage';
@@ -21,11 +22,13 @@ import { PembayaranPage } from './pembayaran/PembayaranPage';
 import { PemantauanPage } from './pemantauan/PemantauanPage';
 import { ParameterPage } from './parameter/ParameterPage';
 import { PesanAnggotaPage } from './eskalasi/PesanAnggotaPage';
+import { RiwayatAsistenPage } from './eskalasi/RiwayatAsistenPage';
 import { AkunPage } from './akun/AkunPage';
+import { RekapPage } from './rekap/RekapPage';
 
 // Rute peran Pengurus (penanggung jawab: Daniel).
 // Grup & urutan mengikuti Sidebar Pengurus di Figma. Tambahkan item HANYA setelah halamannya
-// berfungsi (NFR-13): Transaksi, Laporan, Asisten menyusul bersama fiturnya.
+// berfungsi (NFR-13): Transaksi menyusul bersama fiturnya.
 export const menuPengurus = [
   { grup: 'Utama', item: [{ to: '/pengurus', label: 'Beranda', ikon: IkonBeranda }] },
   {
@@ -39,6 +42,7 @@ export const menuPengurus = [
       },
       { to: '/pengurus/pembayaran', label: 'Pembayaran & Tebus', ikon: IkonPembayaran },
       { to: '/pengurus/pemantauan', label: 'Pemantauan', ikon: IkonPemantauan },
+      { to: '/pengurus/rekap', label: 'Rekap & Ekspor', ikon: IkonTransaksi },
     ],
   },
   {
@@ -57,6 +61,7 @@ export const menuPengurus = [
         ikon: IkonAsisten,
         hitung: 'eskalasi',
       },
+      { to: '/pengurus/riwayat-asisten', label: 'Riwayat Asisten', ikon: IkonAsisten },
     ],
   },
   {
@@ -74,6 +79,8 @@ export const rutePengurus = {
   element: <PengurusLayout menu={menuPengurus} />,
   children: [
     { index: true, element: <PengurusBeranda /> },
+    { path: 'rekap', element: <RekapPage /> },
+    { path: 'riwayat-asisten', element: <RiwayatAsistenPage /> },
     { path: 'verifikasi', element: <VerifikasiPage /> },
     { path: 'verifikasi/:id', element: <VerifikasiPage /> },
     { path: 'pengajuan', element: <PengajuanPage /> },

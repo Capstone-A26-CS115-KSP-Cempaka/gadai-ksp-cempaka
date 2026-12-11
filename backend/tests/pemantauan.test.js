@@ -22,6 +22,7 @@ const ambil = (q = '', peran = 'pengurus') =>
 // Gadai 10 Nov 2026 10.00 WIB; jatuh tempo mengikuti bulan terbayar.
 const gadai = (kode, jatuhTempo, terbayar = 0, ubah = {}) => ({
   kode,
+  jenis_barang_id: 1,
   nama_barang_snap: 'Laptop Asus',
   tanggal_gadai: new Date('2026-11-10T03:00:00Z'),
   jatuh_tempo: new Date(`${jatuhTempo}T00:00:00Z`),
@@ -48,7 +49,7 @@ beforeEach(() => {
     }), // gadai 15 Nov, sisa 4 hari
     gadai('GD-C-TUNGGAK', '2027-02-10', 2), // jatuh tempo 10 Feb & 10 Mar lewat → 2 bulan
     gadai('GD-D-HAMPIR', '2027-01-10', 1), // 3 bulan → mendekati lelang
-    gadai('GD-E-LELANG', '2026-12-10', 0), // 4 bulan → siap lelang
+    gadai('GD-E-LELANG', '2026-12-10', 0, { jenis_barang_id: 2 }), // 4 bulan → siap lelang
   ]);
 });
 afterEach(() => vi.useRealTimers());
@@ -120,6 +121,19 @@ describe('GET /pemantauan', () => {
     const res = await ambil('?penanda=menunggak');
     expect(res.body.data.map((t) => t.kode)).toEqual(['GD-C-TUNGGAK']);
     expect(res.body.ringkasan.total_aktif).toBe(5);
+  });
+
+  it('FR-11: saring jenis barang & rentang jatuh tempo; ringkasan tetap semua', async () => {
+    const jenis = await ambil('?jenis_barang_id=2');
+    expect(jenis.body.data.map((t) => t.kode)).toEqual(['GD-E-LELANG']);
+    expect(jenis.body.ringkasan.total_aktif).toBe(5);
+    const tempo = await ambil('?jatuh_tempo_dari=2027-01-10&jatuh_tempo_sampai=2027-03-15');
+    expect(tempo.body.data.map((t) => t.kode).sort()).toEqual([
+      'GD-B-DEKAT',
+      'GD-C-TUNGGAK',
+      'GD-D-HAMPIR',
+    ]);
+    expect((await ambil('?jatuh_tempo_dari=10-01-2027')).status).toBe(400);
   });
 
   it('cari: kode, barang, nama anggota, atau no. HP', async () => {

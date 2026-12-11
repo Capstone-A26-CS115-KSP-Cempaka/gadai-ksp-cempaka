@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Modal } from '@/components/ui/modal';
 import { formatRupiah, formatTanggal, hariIniWib } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { PilihTanggal } from '../PilihTanggal';
 import { pill, warna } from '../verifikasi/gaya';
 
 const tandaiLelang = (kode, body) =>
@@ -92,14 +93,7 @@ export function ModalLelang({ t, onTutup, onSelesai }) {
       <form onSubmit={simpan} className="mt-4 space-y-3 text-left">
         <label className="block space-y-1.5">
           <span className="block text-xs font-semibold text-[#101828]">Tanggal lelang</span>
-          <input
-            type="date"
-            value={tanggal}
-            max={hariIniWib()}
-            onChange={(e) => setTanggal(e.target.value)}
-            required
-            className={kolom}
-          />
+          <PilihTanggal value={tanggal} onChange={setTanggal} className={kolom} />
         </label>
         <label className="block space-y-1.5">
           <span className="block text-xs font-semibold text-[#101828]">Hasil lelang, Rp</span>

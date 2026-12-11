@@ -49,6 +49,36 @@ describe('hak akses', () => {
     const res = await kirim('get', '/merek', undefined, 'anggota');
     expect(res.status).toBe(403);
   });
+  it('pemilik boleh melihat daftar tanpa sumber harga (PRD 2.1)', async () => {
+    db.modelBarang.findMany.mockResolvedValue([
+      {
+        id: 1,
+        nama: 'VivoBook 14',
+        nilai_acuan: [{ id: 3, tahun: 2024, nilai_acuan: 6000000n, sumber_harga: 'Toko A' }],
+      },
+    ]);
+    const res = await kirim('get', '/model', undefined, 'pemilik');
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].nilai_acuan[0]).toMatchObject({ tahun: 2024, nilai_acuan: 6000000 });
+    expect(res.body.data[0].nilai_acuan[0]).not.toHaveProperty('sumber_harga');
+  });
+  it('pemilik tidak boleh melihat riwayat harga atau mengubah data → 403', async () => {
+    const riwayat = await kirim(
+      'get',
+      '/riwayat-harga?entitas=merek&entitas_id=1',
+      undefined,
+      'pemilik',
+    );
+    expect(riwayat.status).toBe(403);
+    expect((await kirim('post', '/merek', { nama: 'X' }, 'pemilik')).status).toBe(403);
+    expect((await kirim('put', '/merek/1', { nama: 'X' }, 'pemilik')).status).toBe(403);
+    expect((await kirim('delete', '/merek/1', undefined, 'pemilik')).status).toBe(403);
+  });
+  it('pengurus tetap bisa membuka riwayat harga', async () => {
+    db.riwayatNilaiAcuan.findMany.mockResolvedValue([]);
+    const res = await kirim('get', '/riwayat-harga?entitas=merek&entitas_id=1');
+    expect(res.status).toBe(200);
+  });
   it('entitas tidak dikenal → 400', async () => {
     const res = await kirim('get', '/varian');
     expect(res.status).toBe(400);

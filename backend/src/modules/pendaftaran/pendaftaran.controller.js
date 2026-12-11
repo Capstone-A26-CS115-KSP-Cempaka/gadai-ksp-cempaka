@@ -1,5 +1,6 @@
 import { AppError } from '../../utils/AppError.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
+import { galatTipe } from '../../middlewares/upload.js';
 import { daftarAnggota } from './pendaftaran.service.js';
 
 /**
@@ -26,11 +27,7 @@ export async function postPendaftaran(req, res, next) {
     }
     // Isi berkas dicek dari byte awalnya, karena tipe dari browser bisa dipalsukan.
     if (!KTP_DIIZINKAN.includes(jenisBerkas(req.file.buffer))) {
-      throw new AppError(
-        415,
-        'BERKAS_TIDAK_VALID',
-        'Foto harus berformat JPG atau PNG. Pilih foto lain.',
-      );
+      throw galatTipe('ktp');
     }
     const hasil = await daftarAnggota(req.body, req.file);
     res.status(201).json(hasil);

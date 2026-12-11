@@ -105,7 +105,7 @@ function PanelRingkas({ id }) {
 /**
  * Figma "11 Anggota": daftar anggota aktif + ringkasan profil di panel kanan (layar lebar).
  * Di ponsel baris langsung membuka Profil Anggota (Figma 23).
- * Belum ada (fiturnya belum dibuat): tab Nonaktif & tombol Daftarkan di kantor.
+ * Tab Aktif / Nonaktif (BR-14). Belum ada (fiturnya belum dibuat): tombol Daftarkan di kantor.
  */
 export function AnggotaPage() {
   useJudul('Anggota', 'Cari anggota dan seluruh transaksinya');
@@ -113,12 +113,20 @@ export function AnggotaPage() {
   const [galat, setGalat] = useState('');
   const [cari, setCari] = useState('');
   const [pilih, setPilih] = useState(null);
+  const [status, setStatus] = useState('aktif');
   // Panel ringkas hanya di layar lebar; di ponsel tidak dirender agar profilnya tidak ikut dimuat.
   const [lebar] = useState(layarLebar);
 
   useEffect(() => {
-    getPendaftaran('aktif').then(setDaftar, (e) => setGalat(e.message));
-  }, []);
+    let usang = false;
+    getPendaftaran(status).then(
+      (d) => !usang && setDaftar(d),
+      (e) => !usang && setGalat(e.message),
+    );
+    return () => {
+      usang = true;
+    };
+  }, [status]);
 
   const kata = cari.trim().toLowerCase();
   const tersaring = daftar?.filter(
@@ -133,14 +141,33 @@ export function AnggotaPage() {
     <div className="space-y-4">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <div className="flex w-fit gap-1 rounded-full bg-white p-1">
-          <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0e2a1a] px-3.5 text-xs font-semibold text-white">
-            Anggota aktif
-            {daftar && (
-              <span className="rounded-full bg-[#99ff00] px-1.5 text-[#0e2a1a]">
-                {daftar.length}
-              </span>
-            )}
-          </span>
+          {[
+            ['aktif', 'Anggota aktif'],
+            ['nonaktif', 'Nonaktif'],
+          ].map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={status === k}
+              onClick={() => {
+                if (status === k) return;
+                setDaftar(null);
+                setGalat('');
+                setStatus(k);
+              }}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold',
+                status === k ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
+              )}
+            >
+              {label}
+              {status === k && daftar && (
+                <span className="rounded-full bg-[#99ff00] px-1.5 text-[#0e2a1a]">
+                  {daftar.length}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
         <label className="flex min-h-11 flex-1 items-center gap-2 rounded-full bg-white px-3.5 sm:ml-auto sm:max-w-60">
           <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
@@ -161,7 +188,11 @@ export function AnggotaPage() {
           {!daftar && !galat && <Memuat />}
           {tersaring?.length === 0 && (
             <p className="rounded-2xl bg-[#f5f7f6] p-4 text-sm text-[#667085]">
-              {kata ? 'Tidak ada anggota yang cocok.' : 'Belum ada anggota aktif.'}
+              {kata
+                ? 'Tidak ada anggota yang cocok.'
+                : status === 'aktif'
+                  ? 'Belum ada anggota aktif.'
+                  : 'Tidak ada anggota nonaktif.'}
             </p>
           )}
           {tersaring?.length > 0 && (

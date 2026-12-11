@@ -7,7 +7,45 @@ import { AppError } from '../../utils/AppError.js';
 const MAKS_GAGAL_LOGIN = 5;
 const DURASI_KUNCI_MS = 15 * 60 * 1000; // 15 menit
 
+/**
+ * Hitungan salah sandi per (username, IP). Kunci per akun saja membuat siapa pun bisa mengunci akun
+ * orang lain dari perangkatnya; kunci per IP saja bisa diakali dengan ganti perangkat. Dengan gabungan
+ * keduanya penebak terkunci 15 menit, sedangkan pemilik akun tetap bisa masuk dari jaringan lain.
+ * shortcut: disimpan di memori server, jadi hilang saat restart dan tidak dibagi antar-instance;
+ * pindahkan ke tabel bila backend dijalankan lebih dari satu instance.
+ * @type {Map<string, { gagal: number, kunciSampai: number, terakhir: number }>}
+ */
+const gagalLogin = new Map();
+const MAKS_ENTRI = 5000;
+
+/** Dipakai tes untuk mengosongkan hitungan antar kasus. */
+export function resetKunciLogin() {
+  gagalLogin.clear();
+}
+
+function buangLama(kini) {
+  if (gagalLogin.size < MAKS_ENTRI) return;
+  for (const [k, v] of gagalLogin) {
+    if (kini - v.terakhir > DURASI_KUNCI_MS && v.kunciSampai <= kini) gagalLogin.delete(k);
+  }
+}
+
+function sisaMenit(sampai, kini) {
+  return Math.max(1, Math.ceil((sampai - kini) / 60000));
+}
+
 export async function loginPengguna({ username, password }, ip = '') {
+  const kunci = `${username.toLowerCase()}|${ip}`;
+  const kini = Date.now();
+  const catatan = gagalLogin.get(kunci);
+  if (catatan && catatan.kunciSampai > kini) {
+    throw new AppError(
+      429,
+      'TERLALU_BANYAK',
+      `Akun terkunci sementara di perangkat ini karena 5x salah kata sandi. Coba lagi dalam ${sisaMenit(catatan.kunciSampai, kini)} menit.`,
+    );
+  }
+
   const pengguna = await prisma.pengguna.findUnique({
     where: { username },
     select: {
@@ -15,59 +53,34 @@ export async function loginPengguna({ username, password }, ip = '') {
       username: true,
       password_hash: true,
       peran: true,
-      gagal_login: true,
-      terkunci_sampai: true,
       anggota: {
         select: { status_akun: true },
       },
     },
   });
 
-  if (!pengguna) {
-    throw AppError.unauthorized('Nama pengguna atau kata sandi salah.');
-  }
-
-  const sekarang = new Date();
-  if (pengguna.terkunci_sampai && pengguna.terkunci_sampai > sekarang) {
-    const sisaMenit = Math.ceil((pengguna.terkunci_sampai.getTime() - sekarang.getTime()) / 60000);
-    throw new AppError(
-      429,
-      'TERLALU_BANYAK',
-      `Akun terkunci sementara karena 5x salah kata sandi. Coba lagi dalam ${sisaMenit} menit.`,
-    );
-  }
-
-  const sandiCocok = await bcrypt.compare(password, pengguna.password_hash);
+  // Username tidak dikenal ikut dihitung supaya tebakan nama pengguna juga dibatasi.
+  const sandiCocok = pengguna ? await bcrypt.compare(password, pengguna.password_hash) : false;
   if (!sandiCocok) {
-    const kunciLewat = Boolean(pengguna.terkunci_sampai && pengguna.terkunci_sampai <= sekarang);
-    const gagalBaru = (kunciLewat ? 0 : (pengguna.gagal_login ?? 0)) + 1;
-    const terkunci = gagalBaru >= MAKS_GAGAL_LOGIN;
-
-    await prisma.pengguna.update({
-      where: { id: pengguna.id },
-      data: {
-        gagal_login: gagalBaru,
-        terkunci_sampai: terkunci ? new Date(sekarang.getTime() + DURASI_KUNCI_MS) : null,
-      },
+    const gagal = (catatan && catatan.kunciSampai === 0 ? catatan.gagal : 0) + 1;
+    const terkunci = gagal >= MAKS_GAGAL_LOGIN;
+    buangLama(kini);
+    gagalLogin.set(kunci, {
+      gagal: terkunci ? 0 : gagal,
+      kunciSampai: terkunci ? kini + DURASI_KUNCI_MS : 0,
+      terakhir: kini,
     });
-
     if (terkunci) {
       throw new AppError(
         429,
         'TERLALU_BANYAK',
-        'Kata sandi salah 5 kali. Akun dikunci selama 15 menit.',
+        'Kata sandi salah 5 kali. Akun dikunci di perangkat ini selama 15 menit.',
       );
     }
-
     throw AppError.unauthorized('Nama pengguna atau kata sandi salah.');
   }
 
-  if (pengguna.gagal_login > 0 || pengguna.terkunci_sampai !== null) {
-    await prisma.pengguna.update({
-      where: { id: pengguna.id },
-      data: { gagal_login: 0, terkunci_sampai: null },
-    });
-  }
+  gagalLogin.delete(kunci);
 
   // Jejak login (FR-31): dipakai "Login terakhir" & jejak audit di halaman Akun pengurus.
   await prisma.jejakAudit.create({

@@ -5,8 +5,10 @@ import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
   pengajuanGadai: { findUnique: vi.fn(), count: vi.fn() },
+  transaksiGadai: { count: vi.fn() },
   berkas: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
+  jejakAudit: { create: vi.fn() },
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
 vi.mock('../src/modules/pengajuan/pengajuan.kedaluwarsa.js', () => ({
@@ -53,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.pengajuanGadai.findUnique.mockResolvedValue(baris);
   db.pengajuanGadai.count.mockResolvedValue(2);
+  db.transaksiGadai.count.mockResolvedValue(1);
   db.berkas.findMany.mockResolvedValue([]);
   db.parameterGadai.findMany.mockResolvedValue(
     Object.entries(PARAM).map(([kunci, nilai]) => ({ kunci, nilai })),
@@ -91,6 +94,7 @@ describe('GET /pengajuan/:kode (pengurus)', () => {
     expect(res.body.anggota.status_akun).toBe('aktif');
     expect(res.body.pemeriksaan).toEqual({
       pengajuan_aktif: 2,
+      gadai_aktif: 1,
       maks_pengajuan_aktif: 3,
       batas_kedatangan_hari: 7,
     });
@@ -121,6 +125,12 @@ describe('GET /pengajuan/:kode/berkas/:id (pengurus)', () => {
     expect(res.headers['content-type']).toContain('image/jpeg');
     expect(res.headers['cache-control']).toContain('no-store');
     expect(Buffer.from(res.body).equals(JPG)).toBe(true);
+    // FR-46: akses foto/dokumen oleh pengurus tercatat.
+    expect(db.jejakAudit.create.mock.calls[0][0].data).toMatchObject({
+      entitas: 'Berkas',
+      aksi: 'akses_berkas',
+      pelaku_id: 7,
+    });
   });
 
   it('berkas dicari hanya di pengajuan itu dan bukan KTP', async () => {

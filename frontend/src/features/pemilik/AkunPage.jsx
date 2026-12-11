@@ -14,10 +14,11 @@ import {
   IkonMasterData,
   IkonPemantauan,
 } from '@/features/pengurus/ikon';
+import { JejakAudit } from '@/features/pengurus/akun/JejakAudit';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
 import { formatTanggalJam } from '@/lib/format';
 
-// Panduan (Figma P12) hanya untuk halaman yang sudah ada; Rekap & Jejak audit menyusul bersama halamannya.
+// Panduan (Figma P12) hanya untuk halaman yang sudah ada; jejak audit tampil di bawah halaman ini.
 const PANDUAN = [
   ['/pemilik', IkonBeranda, 'Membaca Beranda', 'Arti kartu ringkasan & sorotan risiko'],
   [
@@ -42,7 +43,7 @@ const PANDUAN = [
 
 /** Akun Pemilik (Figma "P12 Akun — Pemilik" 101:4873): profil, kata sandi, panduan, keluar. */
 export function AkunPage() {
-  useJudul('Akun', 'Profil, keamanan, dan bantuan');
+  useJudul('Akun', 'Profil, keamanan, bantuan, dan jejak audit');
   const [profil, setProfil] = useState(null);
   const [galat, setGalat] = useState(null);
   const [login, setLogin] = useState(undefined);
@@ -150,6 +151,9 @@ export function AkunPage() {
             Keluar
           </button>
         </section>
+      </div>
+      <div className="lg:col-span-2">
+        <JejakAudit />
       </div>
       {keluar && <ModalKeluar onTutup={() => setKeluar(false)} />}
     </div>

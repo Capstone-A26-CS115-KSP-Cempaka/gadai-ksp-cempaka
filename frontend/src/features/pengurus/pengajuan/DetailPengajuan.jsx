@@ -156,6 +156,16 @@ function DataPengajuan({ p, review }) {
           <Baris label="Harga acuan saat diajukan" tebal>
             {formatRupiah(p.nilai_acuan)}
             {p.satuan && p.satuan !== 'unit' ? `/${p.satuan}` : ''}
+            {p.sumber_acuan && p.sumber_acuan !== 'tepat' && (
+              <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-normal text-[#667085]">
+                <span className="rounded-full bg-[#fef4e2] px-2 py-0.5 font-semibold text-[#b54708]">
+                  Perlu dicek
+                </span>
+                {p.sumber_acuan === 'merek'
+                  ? 'Memakai nilai acuan merek'
+                  : 'Dari tahun terdekat yang terdaftar, bukan tahun barang'}
+              </span>
+            )}
           </Baris>
           {!review && p.estimasi_taksiran != null && (
             <Baris label="Estimasi taksiran" tebal>
@@ -220,9 +230,9 @@ function PemeriksaanOtomatis({ p }) {
       `${p.anggota?.kode_anggota} · akun ${p.anggota?.status_akun ?? '-'}`,
     ],
     c && [
-      c.pengajuan_aktif <= c.maks_pengajuan_aktif,
-      `Pengajuan aktif ${c.pengajuan_aktif} dari maks. ${c.maks_pengajuan_aktif}`,
-      `Maksimal ${c.maks_pengajuan_aktif} pengajuan aktif per anggota`,
+      c.pengajuan_aktif + (c.gadai_aktif ?? 0) <= c.maks_pengajuan_aktif,
+      `Pengajuan berjalan ${c.pengajuan_aktif} + gadai aktif ${c.gadai_aktif ?? 0} dari maks. ${c.maks_pengajuan_aktif}`,
+      `Maksimal ${c.maks_pengajuan_aktif} gadai aktif dan pengajuan berjalan per anggota`,
     ],
     [
       dalamRentang,
