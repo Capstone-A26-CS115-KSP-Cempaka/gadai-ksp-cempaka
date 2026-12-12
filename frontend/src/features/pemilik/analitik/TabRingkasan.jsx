@@ -9,7 +9,7 @@ import { useAnalitik } from './useAnalitik';
 /**
  * Tab Ringkasan: empat angka utama dan grafik BQ-01 sampai BQ-05.
  * api.berperiode dipakai tunggakan, transaksi harian, lelang, dan pendapatan bunga.
- * Kartu barang: mode rentang → barang masuk selama rentang; bulan/tahun → isi gudang per akhir
+ * Kartu barang: beberapa bulan → barang masuk selama rentang; satu bulan → isi gudang per akhir
  * periode. Isi gudang (jenis-barang) selalu diambil untuk kotak "Gadai aktif".
  * `versi` naik = pembaruan latar.
  */
