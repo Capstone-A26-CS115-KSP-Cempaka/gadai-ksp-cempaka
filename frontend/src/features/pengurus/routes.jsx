@@ -1,4 +1,4 @@
-import { SlidersHorizontal } from 'lucide-react'; // Parameter Gadai belum ada di Figma
+import { Settings } from 'lucide-react';
 import {
   IkonAkun,
   IkonAnggota,
@@ -9,12 +9,11 @@ import {
   IkonPembayaran,
   IkonPendaftaran,
   IkonPengajuan,
-  IkonTransaksi,
 } from './ikon';
 import { AnggotaPage } from './anggota/AnggotaPage';
 import { ProfilAnggotaPage } from './anggota/ProfilAnggotaPage';
 import { PengurusLayout } from './PengurusLayout';
-import { PengurusBeranda } from './PengurusBeranda';
+import { AktivitasPage, PengurusBeranda } from './PengurusBeranda';
 import { VerifikasiPage } from './verifikasi/VerifikasiPage';
 import { MasterDataPage } from './master-data/MasterDataPage';
 import { PengajuanPage } from './pengajuan/PengajuanPage';
@@ -27,8 +26,8 @@ import { AkunPage } from './akun/AkunPage';
 import { RekapPage } from './rekap/RekapPage';
 
 // Rute peran Pengurus (penanggung jawab: Daniel).
-// Grup & urutan mengikuti Sidebar Pengurus di Figma. Tambahkan item HANYA setelah halamannya
-// berfungsi (NFR-13): Transaksi menyusul bersama fiturnya.
+// Grup & urutan mengikuti "Sidebar Pengurus · v-kode" di Figma (S-01). Rekap & Ekspor dibuka dari
+// Pembayaran & Tebus, Riwayat Asisten dari Pesan Anggota (rutenya tetap ada).
 export const menuPengurus = [
   { grup: 'Utama', item: [{ to: '/pengurus', label: 'Beranda', ikon: IkonBeranda }] },
   {
@@ -42,7 +41,6 @@ export const menuPengurus = [
       },
       { to: '/pengurus/pembayaran', label: 'Pembayaran & Tebus', ikon: IkonPembayaran },
       { to: '/pengurus/pemantauan', label: 'Pemantauan', ikon: IkonPemantauan },
-      { to: '/pengurus/rekap', label: 'Rekap & Ekspor', ikon: IkonTransaksi },
     ],
   },
   {
@@ -61,14 +59,13 @@ export const menuPengurus = [
         ikon: IkonAsisten,
         hitung: 'eskalasi',
       },
-      { to: '/pengurus/riwayat-asisten', label: 'Riwayat Asisten', ikon: IkonAsisten },
     ],
   },
   {
     grup: 'Pengaturan',
     item: [
       { to: '/pengurus/master-data', label: 'Master Data', ikon: IkonMasterData },
-      { to: '/pengurus/parameter', label: 'Parameter Gadai', ikon: SlidersHorizontal },
+      { to: '/pengurus/parameter', label: 'Parameter Gadai', ikon: Settings },
       { to: '/pengurus/akun', label: 'Akun', ikon: IkonAkun },
     ],
   },
@@ -79,6 +76,7 @@ export const rutePengurus = {
   element: <PengurusLayout menu={menuPengurus} />,
   children: [
     { index: true, element: <PengurusBeranda /> },
+    { path: 'aktivitas', element: <AktivitasPage /> },
     { path: 'rekap', element: <RekapPage /> },
     { path: 'riwayat-asisten', element: <RiwayatAsistenPage /> },
     { path: 'verifikasi', element: <VerifikasiPage /> },
