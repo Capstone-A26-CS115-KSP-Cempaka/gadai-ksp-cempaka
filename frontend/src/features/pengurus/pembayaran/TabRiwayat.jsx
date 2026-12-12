@@ -126,7 +126,7 @@ export function TabRiwayat() {
         {batal && (
           <ModalAlasan
             judul={`Batalkan ${k.nomor}`}
-            keterangan={`${k.anggota.nama} · ${formatRupiah(k.nominal)}. Status jadi Batal (tidak dihapus); ${
+            keterangan={`${k.anggota.nama}, ${formatRupiah(k.nominal)}. Status jadi Batal (tidak dihapus); ${
               k.jenis === 'tebus'
                 ? 'transaksi kembali Gadai Aktif.'
                 : 'bulan yang dibayar dan jatuh tempo dikembalikan.'
@@ -217,7 +217,7 @@ export function TabRiwayat() {
                       {x.nomor ?? x.transaksi}
                     </span>
                     <span className="block truncate text-xs text-[#667085]">
-                      {LABEL[x.jenis][0]} · {x.anggota.nama}
+                      {LABEL[x.jenis][0]}, {x.anggota.nama}
                     </span>
                   </span>
                   <span className="text-sm font-semibold text-[#101828]">

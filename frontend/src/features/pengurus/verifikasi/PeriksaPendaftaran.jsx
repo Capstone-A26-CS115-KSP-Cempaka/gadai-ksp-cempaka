@@ -41,7 +41,7 @@ export function PeriksaPendaftaran({ id, onKembali, onBerubah }) {
   const a = muat.data;
   useJudul(
     'Verifikasi Pendaftaran',
-    a ? `${a.kode_pendaftaran} · ${a.nama_sesuai_ktp}` : 'Memuat data pendaftaran',
+    a ? `${a.kode_pendaftaran}, ${a.nama_sesuai_ktp}` : 'Memuat data pendaftaran',
   );
 
   const [langkah, setLangkah] = useState(1);

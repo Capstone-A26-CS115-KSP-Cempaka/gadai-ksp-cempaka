@@ -223,7 +223,7 @@ function Pemantauan({ data, galat }) {
                 {data.ringkasan[penanda] ?? 0}
               </p>
               <p className={cn('mt-2 text-xs', gelap ? 'text-white/75' : 'text-muted-foreground')}>
-                {sub} · {rupiahRingkas(pokok)} pokok
+                {sub}, {rupiahRingkas(pokok)} pokok
               </p>
             </li>
           );
@@ -253,7 +253,7 @@ function Pemantauan({ data, galat }) {
                 <span>Barang</span>
                 <span>Belum dibayar</span>
                 <span>Pokok</span>
-                <span>Penanda · risiko</span>
+                <span>Penanda, risiko</span>
               </div>
               <ul>
                 {tampil.map((t) => {
@@ -280,7 +280,7 @@ function Pemantauan({ data, galat }) {
                             className={cn('text-xs', p ? p.gaya.split(' ')[1] : 'text-[#6941c6]')}
                           >
                             {p
-                              ? `Prediksi: risiko ${p.label.toLowerCase()} · ${p.persen}`
+                              ? `Prediksi: risiko ${p.label.toLowerCase()}, ${p.persen}`
                               : 'Prediksi belum tersedia'}
                           </span>
                           {p?.alasan.length > 0 && (
@@ -336,8 +336,8 @@ export function TransaksiPage() {
     'Transaksi',
     {
       daftar: 'Daftar dan status semua transaksi gadai',
-      pemantauan: 'Pemantauan risiko transaksi · baca saja',
-      pengajuan: 'Pengajuan gadai online · baca saja',
+      pemantauan: 'Pemantauan risiko transaksi, baca saja',
+      pengajuan: 'Pengajuan gadai online, baca saja',
     }[tab],
   );
 

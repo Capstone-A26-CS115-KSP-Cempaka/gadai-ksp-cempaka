@@ -45,7 +45,7 @@ function BarisTagihan({ t, onPilih }) {
       <div className="min-w-0 flex-1 basis-full sm:basis-auto">
         <p className="truncate text-sm font-semibold text-[#101828]">{t.anggota.nama}</p>
         <p className="truncate text-xs text-[#667085]">
-          {t.kode} · {t.nama_barang}
+          {t.kode}, {t.nama_barang}
         </p>
         {t.ada_bukti_menunggu && (
           <span className="mt-1 inline-block rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-[#3538cd]">
@@ -144,7 +144,7 @@ function DaftarTagihan({ data, jumlah, galat, filter, onFilter, cari, onCari, on
           return (
             <div key={g} className="space-y-2">
               <h3 className={cn('text-xs font-semibold tracking-[0.6px] uppercase', warnaJudul)}>
-                {label.replace('{n}', ambang)} · {isi.length}
+                {label.replace('{n}', ambang)}, {isi.length}
               </h3>
               <ul className="space-y-2">
                 {isi.map((t) => (

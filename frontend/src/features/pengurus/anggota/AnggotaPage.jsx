@@ -124,7 +124,7 @@ export function AnggotaPage() {
                         {a.nama_sesuai_ktp}
                       </span>
                       <span className="block truncate text-xs text-[#667085]">
-                        {a.kode_anggota} · NIK {a.nik_tersamar ?? '–'}
+                        {a.kode_anggota}, NIK {a.nik_tersamar ?? '–'}
                       </span>
                     </span>
                     <span className="hidden text-sm text-[#101828] sm:block">

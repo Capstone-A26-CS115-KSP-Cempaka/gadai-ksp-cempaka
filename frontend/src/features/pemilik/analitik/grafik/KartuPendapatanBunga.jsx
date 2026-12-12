@@ -20,7 +20,7 @@ import { useKurangiGerak } from './useKurangiGerak';
 
 const SERI_TOOLTIP = [{ kunci: 'total', judul: 'Total', format: rupiah }];
 const detailTooltip = (b) =>
-  `Bayar bunga ${rupiah(b.bayar_bunga)} · Bunga saat tebus ${rupiah(b.bunga_tebus)}`;
+  `Bayar bunga ${rupiah(b.bayar_bunga)}, Bunga saat tebus ${rupiah(b.bunga_tebus)}`;
 
 /** Satu bulan: angka total + rincian, karena grafik satu titik tidak berguna. */
 function SatuBulan({ d }) {
@@ -188,10 +188,10 @@ export function KartuPendapatanBunga({ hasil, className }) {
       judul="Pendapatan Bunga per Bulan"
       keterangan={(d) =>
         d.per_bulan.length === 1
-          ? `${namaBulan(d.periode.sampai)} · bayar bunga + bunga saat tebus` +
-            (d.periode.sementara ? ` · s.d. ${waktuBatas(d.periode)}` : '')
-          : 'Juta rupiah · bayar bunga + bunga saat tebus' +
-            (d.periode.sementara ? ` · * ${bulanPendek(d.periode.sampai)} belum lengkap` : '')
+          ? `${namaBulan(d.periode.sampai)}, bayar bunga + bunga saat tebus` +
+            (d.periode.sementara ? `, s.d. ${waktuBatas(d.periode)}` : '')
+          : 'Juta rupiah, bayar bunga + bunga saat tebus' +
+            (d.periode.sementara ? `, * ${bulanPendek(d.periode.sampai)} belum lengkap` : '')
       }
       saran={catatan.pendapatanBunga}
       hasil={hasil}

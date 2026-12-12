@@ -5,7 +5,7 @@ export const jt = (n) => `Rp ${ringkas.format(n)}`;
 
 /** "iPhone 12 · 2021 · 1 unit" */
 export const teksBarang = (p) =>
-  [p.nama_barang, p.tahun_barang, `${p.jumlah} ${p.satuan ?? 'unit'}`].filter(Boolean).join(' · ');
+  [p.nama_barang, p.tahun_barang, `${p.jumlah} ${p.satuan ?? 'unit'}`].filter(Boolean).join(', ');
 
 export const inisial = (nama = '') =>
   nama

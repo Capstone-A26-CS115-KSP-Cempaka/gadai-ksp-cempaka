@@ -37,7 +37,7 @@ export function KartuBinning({ hasil, bulanPertama, className }) {
             />
             <BatangV
               data={data}
-              detail={(b) => `${angka(b.jumlah)} transaksi · ${rupiah(b.rupiah)}`}
+              detail={(b) => `${angka(b.jumlah)} transaksi, ${rupiah(b.rupiah)}`}
               lebarBatang={36}
               warnaNama={WARNA.ink}
               seri={[

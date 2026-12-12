@@ -26,8 +26,8 @@ export function StripBarang({ p, kanan }) {
     <section className="mx-auto w-full max-w-155 rounded-3xl bg-white px-5 py-3.5">
       <KepalaAnggota
         p={p}
-        judul={`${p.jenis} · ${teksBarang(p)}`}
-        sub={`${p.anggota?.nama_sesuai_ktp} · ${p.anggota?.kode_anggota} · diminta Rp ${Number(p.pinjaman_diminta).toLocaleString('id-ID')}`}
+        judul={`${p.jenis}, ${teksBarang(p)}`}
+        sub={`${p.anggota?.nama_sesuai_ktp}, ${p.anggota?.kode_anggota}, diminta Rp ${Number(p.pinjaman_diminta).toLocaleString('id-ID')}`}
         kanan={kanan}
       />
     </section>

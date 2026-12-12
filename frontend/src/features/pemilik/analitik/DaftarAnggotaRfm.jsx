@@ -42,8 +42,8 @@ export function DaftarAnggotaRfm({ bulanAkhir, versi = 0, onTutup }) {
           </h2>
           {data && (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {angka(data.jumlah)} anggota {data.segmen}, per {waktuBatas(data.periode)} · urut
-              total pinjaman terbesar
+              {angka(data.jumlah)} anggota {data.segmen}, per {waktuBatas(data.periode)}, urut total
+              pinjaman terbesar
             </p>
           )}
         </div>
@@ -106,7 +106,7 @@ function Telepon({ nomor }) {
   );
 }
 
-const terakhir = (a) => `${tanggalPendek(a.gadai_terakhir)} · ${angka(a.hari_sejak)} hari lalu`;
+const terakhir = (a) => `${tanggalPendek(a.gadai_terakhir)}, ${angka(a.hari_sejak)} hari lalu`;
 
 /** Laptop: tabel dengan kepala tabel menempel saat digulir. */
 function Tabel({ anggota }) {
@@ -156,7 +156,7 @@ function DaftarHp({ anggota }) {
             <p className="shrink-0 font-semibold tabular-nums">{juta(a.total_pinjaman, 1)}</p>
           </div>
           <p className="text-xs text-muted-foreground">
-            {a.kode_anggota ?? '-'} · {angka(a.jumlah_gadai)} gadai · {angka(a.gadai_aktif)} aktif
+            {a.kode_anggota ?? '-'}, {angka(a.jumlah_gadai)} gadai, {angka(a.gadai_aktif)} aktif
           </p>
           <p className="text-xs text-muted-foreground">Terakhir {terakhir(a)}</p>
           <Telepon nomor={a.nomor_telepon} />

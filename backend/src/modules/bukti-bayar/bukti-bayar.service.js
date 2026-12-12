@@ -265,7 +265,7 @@ export async function daftarBuktiSaya(penggunaId, kodeGadai) {
       tanggal_transfer: iso(b.tanggal_transfer),
       kode_gadai: transaksi.kode,
       nama_barang: transaksi.nama_barang_snap,
-      rekening: `${rekening_tujuan.nama_bank} · ${rekening_tujuan.nomor_rekening}`,
+      rekening: `${rekening_tujuan.nama_bank} ${rekening_tujuan.nomor_rekening}`,
       kode_kuitansi: hasil?.kode_kuitansi ?? null,
       // Bukti diterima tetapi pembayaran/penebusannya kemudian dibatalkan pengurus (FR-16).
       pembayaran_dibatalkan: hasil?.status === 'batal',

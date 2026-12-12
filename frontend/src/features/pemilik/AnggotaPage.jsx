@@ -54,7 +54,7 @@ function PanelProfil({ id }) {
             {p.nama_sesuai_ktp}
           </p>
           <p className="text-xs text-muted-foreground">
-            {p.kode_anggota} · anggota sejak {sejak(p)}
+            {p.kode_anggota}, anggota sejak {sejak(p)}
           </p>
         </div>
       </div>
@@ -104,7 +104,7 @@ function PanelProfil({ id }) {
  * Tanpa NIK, foto KTP, alamat, dan nomor HP (back-end tidak mengirimnya ke pemilik).
  */
 export function AnggotaPemilikPage() {
-  useJudul('Anggota', 'Cari anggota dan transaksinya · tanpa data KTP');
+  useJudul('Anggota', 'Cari anggota dan transaksinya, tanpa data KTP');
   const [param, setParam] = useSearchParams();
   const [daftar, setDaftar] = useState(null);
   const [gadai, setGadai] = useState({});
@@ -137,7 +137,7 @@ export function AnggotaPemilikPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-semibold text-[#101828]">
-          {daftar ? `${daftar.length} anggota aktif · ${punyaGadai} punya gadai aktif` : ' '}
+          {daftar ? `${daftar.length} anggota aktif, ${punyaGadai} punya gadai aktif` : ' '}
         </p>
         <label className="flex min-h-11 w-full items-center gap-2 rounded-full bg-white px-4 sm:w-64">
           <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />

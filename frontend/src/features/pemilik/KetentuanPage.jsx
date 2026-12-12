@@ -18,8 +18,8 @@ function ringkasMerek(merek) {
   const teks = (m) => `${m.nama} ${rupiahRingkas(m.nilai_acuan).replace('Rp ', 'Rp')}`;
   if (urut.length === 0) return 'Belum ada merek';
   return urut.length === 1
-    ? `1 merek · ${teks(urut[0])}`
-    : `${urut.length} merek · ${teks(urut[0])} … ${teks(urut.at(-1))}`;
+    ? `1 merek, ${teks(urut[0])}`
+    : `${urut.length} merek, ${teks(urut[0])} … ${teks(urut.at(-1))}`;
 }
 
 function Kunci({ label, nilai, satuan }) {
@@ -179,7 +179,7 @@ export function KetentuanPage() {
     ['Tebus', 'Pokok + bunga penuh bulan belum dibayar'],
     ['Denda / biaya admin', 'Tidak ada'],
     ['Nilai acuan', 'Per merek, model & tahun'],
-    ['Rekening tujuan', rekAktif ? `${rekAktif.join(' · ') || '-'} (aktif)` : '…'],
+    ['Rekening tujuan', rekAktif ? `${rekAktif.join(', ') || '-'} (aktif)` : '…'],
   ];
 
   return (
@@ -188,9 +188,9 @@ export function KetentuanPage() {
         <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span>
           Katalog, harga acuan per model & tahun, aturan gadai, dan rekening tujuan diatur oleh
-          Pengurus · setiap perubahan tercatat
+          Pengurus, setiap perubahan tercatat
           {terakhir &&
-            ` · terakhir ${formatTanggal(terakhir.diubah_pada)} oleh ${terakhir.diubah_oleh}`}
+            `, terakhir ${formatTanggal(terakhir.diubah_pada)} oleh ${terakhir.diubah_oleh}`}
           .
         </span>
       </p>
@@ -203,7 +203,7 @@ export function KetentuanPage() {
           </h2>
           {katalog && (
             <p className="text-xs text-muted-foreground">
-              {katalog.length} jenis · {katalog.reduce((n, j) => n + j.merek.length, 0)} merek ·
+              {katalog.length} jenis, {katalog.reduce((n, j) => n + j.merek.length, 0)} merek,
               persentase pinjaman per jenis
             </p>
           )}
@@ -217,7 +217,7 @@ export function KetentuanPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-[#101828]">{j.nama}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {j.satuan !== 'unit' && `per ${j.satuan} · `}
+                    {j.satuan !== 'unit' && `per ${j.satuan}, `}
                     {ringkasMerek(j.merek)}
                   </span>
                 </span>

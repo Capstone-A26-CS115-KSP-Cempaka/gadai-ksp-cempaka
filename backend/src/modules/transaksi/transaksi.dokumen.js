@@ -47,7 +47,7 @@ const aman = (nilai) =>
 
 const STATUS = { gadai_aktif: 'GADAI AKTIF', ditebus: 'DITEBUS', dilelang: 'DILELANG' };
 
-const pemilik = (t) => `${t.anggota.nama} · ${t.anggota.kode_anggota ?? '-'}`;
+const pemilik = (t) => `${t.anggota.nama}, ${t.anggota.kode_anggota ?? '-'}`;
 const verifikasi = (t) => ['Kode verifikasi', t.kode_verifikasi ?? '-', true];
 
 function suratGadai(t, { jumlah, satuan }) {

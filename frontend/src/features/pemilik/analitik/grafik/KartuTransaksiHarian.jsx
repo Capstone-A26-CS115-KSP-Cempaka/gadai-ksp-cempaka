@@ -49,7 +49,7 @@ export function KartuTransaksiHarian({ hasil, className }) {
               },
             ]}
             detail={(b) =>
-              `Bayar bunga ${angka(b.bayar_bunga, 2)} · Gadai baru ${angka(b.gadai_baru, 2)} · Tebus ${angka(b.tebus, 2)} · ${b.hari_buka} hari buka`
+              `Bayar bunga ${angka(b.bayar_bunga, 2)}, Gadai baru ${angka(b.gadai_baru, 2)}, Tebus ${angka(b.tebus, 2)}, ${b.hari_buka} hari buka`
             }
           />
         );
