@@ -1,21 +1,113 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Lock, Search } from 'lucide-react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { ChevronRight, Lock, Search } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { Memuat, Tag } from '@/features/pengurus/anggota/bagian';
-import { AKUN, hariIniWib, statusGadai, useProfil } from '@/features/pengurus/anggota/util';
+import {
+  hariIniWib,
+  inisial,
+  sejak,
+  statusGadai,
+  useProfil,
+} from '@/features/pengurus/anggota/util';
+import { Lencana } from '@/features/pengurus/pemantauan/PemantauanPage';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
-import { formatRupiah, formatTanggal } from '@/lib/format';
+import { formatRupiah } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+// Penanda terburuk mewakili anggota (urutan keparahan sama dengan Pemantauan).
+const BOBOT = { mendekati_jatuh_tempo: 1, menunggak: 2, mendekati_lelang: 3, siap_lelang: 4 };
+
+const th = 'text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase';
+const kolom =
+  'grid grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:grid-cols-[96px_minmax(0,1fr)_64px_130px_130px]';
+
+/** Gadai aktif per kode anggota dari /pemantauan → { jumlah, pokok, penanda }. */
+function ringkasPerAnggota(data) {
+  const hasil = {};
+  for (const t of data ?? []) {
+    const k = t.anggota.kode_anggota;
+    const r = (hasil[k] ??= { jumlah: 0, pokok: 0, penanda: 'lancar' });
+    r.jumlah += 1;
+    r.pokok += t.pinjaman;
+    if ((BOBOT[t.penanda] ?? 0) > (BOBOT[r.penanda] ?? 0)) r.penanda = t.penanda;
+  }
+  return hasil;
+}
+
+/** Panel kanan Figma P08: profil singkat + barang gadai, tanpa NIK & foto KTP. */
+function PanelProfil({ id }) {
+  const { p, galat } = useProfil(id);
+  const [hariIni] = useState(hariIniWib);
+  if (galat) return <Alert variant="error">{galat}</Alert>;
+  if (!p) return <Memuat />;
+  return (
+    <div className="flex h-full flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] font-heading font-bold text-[#0b5d2a]">
+          {inisial(p.nama_sesuai_ktp)}
+        </span>
+        <div className="min-w-0">
+          <p className="font-heading font-bold wrap-break-word text-[#101828]">
+            {p.nama_sesuai_ktp}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {p.kode_anggota}, anggota sejak {sejak(p)}
+          </p>
+        </div>
+      </div>
+      <div className="rounded-2xl bg-secondary px-4 py-3.5 text-white">
+        <p className="text-xs text-white/75">Total pokok gadai aktif</p>
+        <p className="font-heading text-2xl font-bold text-[#99ff00]">
+          {formatRupiah(p.statistik.pokok_aktif)}
+        </p>
+      </div>
+      <div>
+        <h3 className="mb-2.5 text-sm font-semibold text-[#101828]">Barang gadai & status</h3>
+        {p.gadai.length === 0 && (
+          <p className="text-sm text-muted-foreground">Belum pernah menggadai.</p>
+        )}
+        <ul className="space-y-2.5">
+          {p.gadai.map((g) => {
+            const [label, warna] = statusGadai(g, hariIni);
+            return (
+              <li key={g.kode}>
+                <Link
+                  to={`/pemilik/transaksi/${g.kode}`}
+                  className="flex items-center gap-3 rounded-2xl border border-border px-3.5 py-2.5 hover:bg-muted"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-[#0b5d2a]">{g.kode}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {g.nama_barang}
+                    </span>
+                  </span>
+                  <Tag warna={warna}>{label}</Tag>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <p className="mt-auto flex items-center gap-2 rounded-xl bg-muted px-3.5 py-3 text-xs text-muted-foreground">
+        <Lock className="size-3.5 shrink-0" aria-hidden /> NIK dan foto KTP tidak ditampilkan untuk
+        Pemilik.
+      </p>
+    </div>
+  );
+}
 
 /**
- * Anggota untuk Pemilik, hanya baca (IA pemilik "Anggota", FR-03): daftar + profil.
+ * Anggota untuk Pemilik, hanya baca (Figma P08 101:3959; FR-03): tabel + panel profil.
  * Tanpa NIK, foto KTP, alamat, dan nomor HP (back-end tidak mengirimnya ke pemilik).
  */
 export function AnggotaPemilikPage() {
-  useJudul('Anggota', 'Daftar anggota aktif dan barang gadainya');
+  useJudul('Anggota', 'Cari anggota dan transaksinya, tanpa data KTP');
+  const [param, setParam] = useSearchParams();
   const [daftar, setDaftar] = useState(null);
+  const [gadai, setGadai] = useState({});
   const [galat, setGalat] = useState('');
   const [cari, setCari] = useState('');
 
@@ -23,6 +115,11 @@ export function AnggotaPemilikPage() {
     api.get('/anggota', { params: { status_akun: 'aktif' } }).then(
       (r) => setDaftar(r.data.data),
       (e) => setGalat(e.message),
+    );
+    // Barang aktif, pokok, dan penanda per anggota; gagal = kolom itu kosong saja.
+    api.get('/pemantauan').then(
+      (r) => setGadai(ringkasPerAnggota(r.data.data)),
+      () => {},
     );
   }, []);
 
@@ -33,126 +130,110 @@ export function AnggotaPemilikPage() {
       a.nama_sesuai_ktp.toLowerCase().includes(kata) ||
       a.kode_anggota?.toLowerCase().includes(kata),
   );
-
-  return (
-    <section className={`${kartu} space-y-3`} aria-label="Daftar anggota">
-      <label className="flex min-h-11 items-center gap-2 rounded-full bg-muted px-3.5 sm:max-w-72">
-        <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
-        <span className="sr-only">Cari anggota</span>
-        <input
-          type="search"
-          value={cari}
-          onChange={(e) => setCari(e.target.value)}
-          placeholder="Cari kode / nama"
-          className="w-full bg-transparent text-base outline-none sm:text-sm"
-        />
-      </label>
-      {galat && <Alert variant="error">{galat}</Alert>}
-      {!daftar && !galat && <Memuat />}
-      {tampil?.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {kata ? 'Tidak ada anggota yang cocok.' : 'Belum ada anggota aktif.'}
-        </p>
-      )}
-      {tampil?.length > 0 && (
-        <ul className="overflow-hidden rounded-2xl border border-border">
-          {tampil.map((a) => (
-            <li key={a.id} className="border-b border-border last:border-0">
-              <Link
-                to={`/pemilik/anggota/${a.id}`}
-                className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-muted"
-              >
-                <span className="w-24 shrink-0 text-sm font-semibold text-[#0b5d2a]">
-                  {a.kode_anggota}
-                </span>
-                <span className="min-w-0 flex-1 text-sm font-medium wrap-break-word text-[#101828]">
-                  {a.nama_sesuai_ktp}
-                </span>
-                <span className="text-xs text-muted-foreground">{a.gadai_aktif} barang aktif</span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-export function ProfilAnggotaPemilikPage() {
-  const { id } = useParams();
-  const { p, galat } = useProfil(id);
-  const [hariIni] = useState(hariIniWib);
-  useJudul('Profil Anggota', p ? `${p.kode_anggota}, ${p.nama_sesuai_ktp}` : 'Anggota');
-
-  if (galat) return <Alert variant="error">{galat}</Alert>;
-  if (!p) return <Memuat />;
-  const [labelAkun, warnaAkun] = AKUN[p.status_akun] ?? [p.status_akun, 'abu'];
+  const pilih = param.get('pilih') ?? (tampil?.[0] && String(tampil[0].id));
+  const punyaGadai = daftar?.filter((a) => a.gadai_aktif > 0).length;
 
   return (
     <div className="space-y-4">
-      <section className={`${kartu} flex flex-wrap items-center gap-3`}>
-        <Link
-          to="/pemilik/anggota"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-3.5 text-xs font-semibold"
-        >
-          <ChevronLeft className="size-4" aria-hidden /> Kembali
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-heading text-lg font-bold wrap-break-word text-[#101828]">
-            {p.nama_sesuai_ktp}
-          </h2>
-          <p className="text-xs text-muted-foreground">{p.kode_anggota}</p>
-        </div>
-        <Tag warna={warnaAkun}>Akun {labelAkun.toLowerCase()}</Tag>
-      </section>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          ['Gadai aktif', p.statistik.gadai_aktif],
-          ['Total gadai', p.statistik.total_gadai],
-          ['Sisa pokok gadai aktif', formatRupiah(p.statistik.pokok_aktif)],
-          ['Ditebus', p.statistik.ditebus],
-        ].map(([label, nilai]) => (
-          <div key={label} className="min-w-0 rounded-3xl bg-white p-4">
-            <p className="text-xs font-medium text-[#667085]">{label}</p>
-            <p className="font-heading text-xl font-bold wrap-break-word text-[#101828]">{nilai}</p>
-          </div>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-[#101828]">
+          {daftar ? `${daftar.length} anggota aktif, ${punyaGadai} punya gadai aktif` : ' '}
+        </p>
+        <label className="flex min-h-11 w-full items-center gap-2 rounded-full bg-white px-4 sm:w-64">
+          <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
+          <span className="sr-only">Cari anggota</span>
+          <input
+            type="search"
+            value={cari}
+            onChange={(e) => setCari(e.target.value)}
+            placeholder="Cari kode / nama"
+            className="w-full bg-transparent text-base outline-none sm:text-sm"
+          />
+        </label>
       </div>
 
-      <section className={`${kartu} space-y-3`} aria-labelledby="judul-gadai">
-        <h2 id="judul-gadai" className="font-heading font-bold text-[#101828]">
-          Barang gadai
-        </h2>
-        {p.gadai.length === 0 && (
-          <p className="text-sm text-muted-foreground">Belum pernah menggadai.</p>
-        )}
-        <ul className="space-y-2">
-          {p.gadai.map((g) => {
-            const [label, warna] = statusGadai(g, hariIni);
-            return (
-              <li
-                key={g.kode}
-                className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted p-3"
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,320px)] lg:items-stretch">
+        <section className={kartu} aria-label="Daftar anggota">
+          {galat && <Alert variant="error">{galat}</Alert>}
+          {!daftar && !galat && <Memuat />}
+          {tampil?.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              {kata ? 'Tidak ada anggota yang cocok.' : 'Belum ada anggota aktif.'}
+            </p>
+          )}
+          {tampil?.length > 0 && (
+            <div className="overflow-hidden rounded-2xl border border-border">
+              <div
+                className={cn(
+                  kolom,
+                  'hidden h-10 border-b border-border bg-muted px-4 md:grid',
+                  th,
+                )}
               >
-                <span className="w-28 shrink-0 text-sm font-semibold text-[#0b5d2a]">{g.kode}</span>
-                <span className="min-w-0 flex-1 text-sm wrap-break-word text-[#101828]">
-                  {g.nama_barang}
-                  <span className="block text-xs text-muted-foreground">
-                    {formatRupiah(g.pinjaman)}, jatuh tempo {formatTanggal(g.jatuh_tempo)}
-                  </span>
-                </span>
-                <Tag warna={warna}>{label}</Tag>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Lock className="size-3.5" aria-hidden /> Data KTP dan kontak anggota hanya untuk
-          Pengurus.
-        </p>
-      </section>
+                <span>Kode</span>
+                <span>Nama</span>
+                <span>Barang</span>
+                <span>Pokok aktif</span>
+                <span>Penanda</span>
+              </div>
+              <ul>
+                {tampil.map((a) => {
+                  const g = gadai[a.kode_anggota];
+                  const dipilih = String(a.id) === pilih;
+                  return (
+                    <li key={a.id} className="border-b border-border last:border-0">
+                      <button
+                        type="button"
+                        aria-pressed={dipilih}
+                        onClick={() => setParam({ pilih: a.id }, { replace: true })}
+                        className={cn(
+                          kolom,
+                          'min-h-12 w-full px-4 py-2.5 text-left text-sm',
+                          dipilih ? 'bg-[#e7f6ec]' : 'hover:bg-muted/60',
+                        )}
+                      >
+                        <span className="font-semibold text-[#0b5d2a]">{a.kode_anggota}</span>
+                        <span className="min-w-0 truncate font-medium text-[#101828]">
+                          {a.nama_sesuai_ktp}
+                        </span>
+                        <span className="text-[#101828] max-md:hidden">{a.gadai_aktif}</span>
+                        <span className="text-[#101828] max-md:hidden">
+                          {g ? formatRupiah(g.pokok) : '—'}
+                        </span>
+                        <span className="flex items-center justify-end gap-2 md:justify-start">
+                          {g ? (
+                            <Lencana penanda={g.penanda} />
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                          <ChevronRight
+                            className="size-4 text-muted-foreground lg:hidden"
+                            aria-hidden
+                          />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <aside className={kartu} aria-label="Profil anggota terpilih">
+          {pilih ? (
+            <PanelProfil id={pilih} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Pilih anggota untuk melihat profilnya.</p>
+          )}
+        </aside>
+      </div>
     </div>
   );
+}
+
+/** Tautan lama /pemilik/anggota/:id → panel profil di halaman Anggota. */
+export function KeAnggotaPemilik() {
+  const { id } = useParams();
+  return <Navigate to={`/pemilik/anggota?pilih=${id}`} replace />;
 }

@@ -19,7 +19,7 @@ export function KartuWilayah({ hasil, className }) {
       keterangan={(d) =>
         `Kecamatan ≥ ${d.minimal_anggota} anggota` +
         (d.rata_menunggak_persen != null
-          ? ` · rata-rata menunggak ${persen(d.rata_menunggak_persen)}`
+          ? `, rata-rata menunggak ${persen(d.rata_menunggak_persen)}`
           : '') +
         (d.rata_dilelang_persen != null ? `, lelang ${persen(d.rata_dilelang_persen)}` : '')
       }
@@ -48,7 +48,7 @@ export function KartuWilayah({ hasil, className }) {
             />
             <BatangH
               data={data}
-              detail={(b) => `${angka(b.anggota)} anggota · ${angka(b.transaksi)} transaksi`}
+              detail={(b) => `${angka(b.anggota)} anggota, ${angka(b.transaksi)} transaksi`}
               lebarNama={100}
               seri={[
                 {

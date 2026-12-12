@@ -223,8 +223,8 @@ export function PemilikBeranda() {
             </h2>
             {bulan.length > 0 && (
               <p className="text-xs text-muted-foreground">
-                {rupiahRingkas(bulan.reduce((n, b) => n + b.bunga_diterima, 0))} ·{' '}
-                {bulan[0].periode} – {bulan.at(-1).periode}
+                {rupiahRingkas(bulan.reduce((n, b) => n + b.bunga_diterima, 0))}, {bulan[0].periode}{' '}
+                – {bulan.at(-1).periode}
               </p>
             )}
           </div>

@@ -63,7 +63,7 @@ function PerPinjaman({ d }) {
         detail={detailLelang}
       />
       <p className="mt-2 text-xs text-muted-foreground">
-        Gadai selesai per kelompok: {data.map((b) => `${b.nama} ${angka(b.selesai)}`).join(' · ')}
+        Gadai selesai per kelompok: {data.map((b) => `${b.nama} ${angka(b.selesai)}`).join(', ')}
       </p>
     </>
   );
@@ -77,7 +77,7 @@ export function KartuPenyelesaian({ hasil, className }) {
       judul="Gadai Selesai Dilelang"
       keterangan={(d) =>
         `${angka(d.selesai)} gadai selesai` +
-        (d.persen_dilelang != null ? ` · rata-rata lelang ${persen(d.persen_dilelang)}` : '')
+        (d.persen_dilelang != null ? `, rata-rata lelang ${persen(d.persen_dilelang)}` : '')
       }
       pilihan={{ nilai: tampilan, opsi: OPSI, onUbah: setTampilan }}
       saran={(d) => catatan.penyelesaian(d, tampilan)}
