@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useJudul } from '@/features/anggota/useJudul';
 import { PilihPeriode } from './PilihPeriode';
 import { TabRingkasan } from './TabRingkasan';
 import { TabSegmen } from './TabSegmen';
@@ -26,6 +27,8 @@ const TAB = [
 ];
 
 export function AnalitikPage() {
+  // Judul di topbar seperti halaman Pemilik lain (Figma P03).
+  useJudul('Analitik Usaha', 'Grafik dan tren usaha, data dari tim DS');
   const infoHasil = useInfoAnalitik();
   const info = infoHasil.data;
   const periode = usePeriode(info);
@@ -41,11 +44,6 @@ export function AnalitikPage() {
 
   return (
     <div className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold">Analitik Usaha</h1>
-        <p className="text-sm text-muted-foreground">Grafik dan tren usaha</p>
-      </header>
-
       <div className="flex flex-wrap items-start gap-3">
         <div role="tablist" className="flex gap-1 rounded-xl bg-[#E9EDEB] p-1">
           {TAB.map(([kunci, label]) => (
