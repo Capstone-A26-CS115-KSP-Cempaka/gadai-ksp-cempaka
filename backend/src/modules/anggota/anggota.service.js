@@ -42,9 +42,14 @@ export async function daftarAnggota({ status_akun }) {
 }
 
 export async function detailAnggota(id) {
-  const anggota = await prisma.anggota.findUnique({ where: { id }, select: kolomDetail });
+  const anggota = await prisma.anggota.findUnique({
+    where: { id },
+    select: { ...kolomDetail, pengguna: { select: { username: true } } },
+  });
   if (!anggota) throw AppError.notFound('Anggota tidak ditemukan.');
-  return anggota;
+  // Nama pengguna ditampilkan di nota "Pendaftaran diterima" (Figma S-06).
+  const { pengguna, ...data } = anggota;
+  return { ...data, username: pengguna?.username ?? null };
 }
 
 const iso = (d) => d?.toISOString() ?? null;
