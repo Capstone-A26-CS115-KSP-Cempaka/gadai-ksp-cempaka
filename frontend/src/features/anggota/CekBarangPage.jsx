@@ -1,28 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleCheck, ChevronRight, Info, Search } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Info, MessageSquareText, Search } from 'lucide-react';
 import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { Stepper, kelasAbu, kelasUtama } from './Alur';
+import { BannerHalaman, IkonGaris, ikonJenis } from './Ilustrasi';
 import { useJudul } from './useJudul';
 
 /**
- * Cek Barang & Estimasi (Figma A16, FR-51): barang apa saja yang diterima koperasi dan kisaran
- * pinjamannya, sebelum anggota mengisi pengajuan.
+ * Cek Barang & Estimasi (Figma SA-12..SA-14, FR-51): barang apa saja yang diterima koperasi dan
+ * kisaran pinjamannya, sebelum anggota mengisi pengajuan. Tiga langkah: jenis, merek & model, perkiraan.
  * Modul: anggota · Penanggung jawab: Hafizh
  *
- * Semua angka dari server: kisaran di daftar dari GET /katalog/jenis-barang, angka di panel kanan
- * dari GET /katalog/estimasi supaya sama dengan formulir pengajuan.
+ * Semua angka dari server: daftar dari GET /katalog/jenis-barang, perkiraan dari GET /katalog/estimasi
+ * supaya sama dengan formulir pengajuan.
  * Barang di luar daftar harga tidak ditampilkan (keputusan tim E.1), jadi tidak ada "Model lain".
  */
 
-const jt = (n) =>
-  `${(n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: n >= 1e7 ? 1 : 2 })} jt`;
-const rp = (n) => (n >= 1e6 ? jt(n) : formatRupiah(n).replace(/^Rp\s?/, ''));
+const LANGKAH = ['Jenis barang', 'Merek & model', 'Perkiraan'];
 
 /** Nama model tanpa mengulang merek, mis. merek Apple + "iPhone 13". */
 const namaLengkap = (merek, model) =>
@@ -48,35 +47,21 @@ function barisBarang(jenis) {
   );
 }
 
-function Chip({ aktif, onClick, children }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={aktif}
-      className={cn(
-        'min-h-9 rounded-full px-3 text-sm font-medium',
-        aktif ? 'bg-secondary text-white' : 'bg-muted hover:bg-muted/70',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
+/** Lencana diterima / belum bisa diterima. */
 function Status({ diterima, batasUmur }) {
   return diterima ? (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-success">
       <span className="size-1.5 rounded-full bg-current" aria-hidden /> Diterima
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
       <span className="size-1.5 rounded-full bg-current" aria-hidden /> Belum bisa diterima
       {batasUmur ? `, umur > ${batasUmur} tahun` : ''}
     </span>
   );
 }
 
+/** Langkah 3: perkiraan pinjaman untuk satu barang. */
 function PanelBarang({ barang, ketentuan }) {
   const { jenis, merek, model } = barang;
   const gram = jenis.satuan === 'gram';
@@ -118,16 +103,20 @@ function PanelBarang({ barang, ketentuan }) {
 
   return (
     <section
-      className="flex flex-col gap-4 rounded-2xl bg-background p-5"
+      className="mx-auto flex max-w-180 flex-col gap-4 rounded-3xl bg-background p-5 sm:p-6"
       aria-labelledby="judul-barang"
     >
-      <div>
-        <h2 id="judul-barang" className="font-heading text-xl font-bold wrap-break-word">
-          {namaLengkap(merek, model)}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {jenis.nama}, pinjaman maks. {formatPersen(jenis.persen_pinjaman_maks)} dari taksiran
-        </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <IkonGaris ikon={ikonJenis(jenis.nama)} />
+        <div className="min-w-0 flex-1 basis-40">
+          <h2 id="judul-barang" className="text-lg font-bold wrap-break-word">
+            {namaLengkap(merek, model)}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {jenis.nama}, pinjaman maks. {formatPersen(jenis.persen_pinjaman_maks)} dari taksiran
+          </p>
+        </div>
+        <Status diterima={barang.diterima} batasUmur={jenis.batas_umur_tahun} />
       </div>
 
       {!barang.diterima ? (
@@ -140,16 +129,21 @@ function PanelBarang({ barang, ketentuan }) {
       ) : (
         <>
           {pakaiTahun && (
-            <fieldset>
-              <legend className="text-sm font-semibold">Tahun pembelian (sesuai nota/dus)</legend>
-              <div className="mt-2 flex flex-wrap gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="tahun">Tahun pembelian (sesuai nota/dus)</Label>
+              <select
+                id="tahun"
+                value={tahun ?? ''}
+                onChange={(e) => setTahun(Number(e.target.value))}
+                className="min-h-12 w-full rounded-xl border border-border bg-background px-4 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
                 {model.tahun_diterima.map((t) => (
-                  <Chip key={t} aktif={t === tahun} onClick={() => setTahun(t)}>
+                  <option key={t} value={t}>
                     {t}
-                  </Chip>
+                  </option>
                 ))}
-              </div>
-            </fieldset>
+              </select>
+            </div>
           )}
           {!pakaiTahun && jenis.batas_umur_tahun && (
             <p className="text-sm text-muted-foreground">
@@ -176,16 +170,17 @@ function PanelBarang({ barang, ketentuan }) {
             </div>
           )}
 
-          <div className="rounded-xl bg-secondary p-4 text-white" aria-live="polite">
-            <p className="text-sm text-white/80">Perkiraan pinjaman yang bisa Anda ajukan</p>
+          <div className="rounded-2xl bg-secondary p-5 text-white" aria-live="polite">
+            <p className="text-xs text-white/80">Perkiraan pinjaman yang bisa Anda ajukan</p>
             {hasil ? (
               <>
-                <p className="mt-1 font-heading text-2xl font-bold wrap-break-word text-primary">
+                <p className="mt-1 font-heading text-2xl font-bold wrap-break-word text-primary sm:text-[28px]">
                   {formatRupiah(hasil.pinjaman_min)} – {formatRupiah(hasil.pinjaman_maks)}
                 </p>
-                <p className="text-sm text-white/80">
-                  Bunga sekitar {formatRupiah(hasil.estimasi_bunga)} / bulan (
-                  {formatPersen(ketentuan.bunga_persen)})
+                <p className="mt-1 text-xs text-white/80">
+                  Bunga sekitar {formatRupiah(hasil.estimasi_bunga)} per bulan (
+                  {formatPersen(ketentuan.bunga_persen)}), masa gadai {ketentuan.masa_gadai_bulan}{' '}
+                  bulan
                 </p>
                 {hasil.sumber_acuan && hasil.sumber_acuan !== 'tepat' && (
                   <p className="mt-2 text-xs text-white/80">
@@ -202,67 +197,59 @@ function PanelBarang({ barang, ketentuan }) {
         </>
       )}
 
-      <div>
-        <p className="text-sm font-semibold">Yang perlu dibawa</p>
+      <div className="rounded-2xl bg-muted p-4">
+        <p className="text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase">
+          Yang perlu dibawa
+        </p>
         <ul className="mt-2 space-y-1.5 text-sm">
           {[`${jenis.nama} yang akan digadaikan`, jenis.dokumen_wajib, 'KTP asli']
             .filter(Boolean)
             .map((x) => (
               <li key={x} className="flex gap-2">
-                <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
                 {x}
               </li>
             ))}
         </ul>
       </div>
 
-      <p className="mt-auto flex gap-2 rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-        <Info className="size-4 shrink-0" aria-hidden />
+      <p className="flex gap-3 rounded-2xl bg-[#e8f0fe] p-4 text-sm">
+        <Info className="mt-0.5 size-4 shrink-0 text-[#2563eb]" aria-hidden />
         Ini perkiraan, bukan janji pinjaman. Nilai akhir ditentukan setelah barang diperiksa di
         kantor.
       </p>
-      <div className="grid gap-2">
+      <div className="flex flex-wrap justify-end gap-3">
+        <Link to="/anggota/asisten" className={kelasAbu}>
+          <MessageSquareText className="size-4" aria-hidden /> Tanya asisten
+        </Link>
         {barang.diterima ? (
-          <Link
-            to={`/anggota/ajukan?${ajukan}`}
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-95"
-          >
-            Ajukan barang ini
+          <Link to={`/anggota/ajukan?${ajukan}`} className={kelasUtama}>
+            Ajukan barang ini <ChevronRight className="size-4" aria-hidden />
           </Link>
         ) : (
-          <Button disabled className="rounded-full">
+          <button type="button" disabled className={kelasUtama}>
             Ajukan barang ini
-          </Button>
+          </button>
         )}
-        <Link
-          to="/anggota/asisten"
-          className="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-4 text-sm font-semibold hover:bg-muted/70"
-        >
-          Tanya asisten
-        </Link>
       </div>
     </section>
   );
 }
 
+const kelasKembali =
+  'inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70';
+
 export function CekBarangPage() {
-  useJudul('Cek Barang & Estimasi', 'Lihat barang yang diterima dan kisaran pinjamannya');
   const [katalog, setKatalog] = useState(null);
   const [galat, setGalat] = useState(null);
+  const [langkah, setLangkah] = useState(1);
   const [cari, setCari] = useState('');
   const [jenisId, setJenisId] = useState(null);
   const [merekId, setMerekId] = useState(null);
   const [pilihId, setPilihId] = useState(null);
-  const panel = useRef(null);
 
   useEffect(() => {
-    ambilJenisBarang().then(
-      (d) => {
-        setKatalog(d);
-        setJenisId(d.jenis_barang[0]?.id ?? null);
-      },
-      (err) => setGalat(err.message),
-    );
+    ambilJenisBarang().then(setKatalog, (err) => setGalat(err.message));
   }, []);
 
   const semua = useMemo(
@@ -270,34 +257,103 @@ export function CekBarangPage() {
     [katalog],
   );
   const jenis = katalog?.jenis_barang.find((j) => j.id === jenisId);
+  const merek = jenis?.merek.find((m) => m.id === merekId) ?? jenis?.merek[0];
+  const pilih = semua.find((b) => b.id === pilihId);
   const kata = cari.trim().toLowerCase();
-  // Saat mencari, semua jenis ikut dicari; tanpa kata kunci, daftar mengikuti chip jenis & merek.
+  // Saat mencari, semua jenis ikut dicari; tanpa kata kunci, daftar mengikuti merek terpilih.
   const daftar = kata
     ? semua.filter((b) => namaLengkap(b.merek, b.model).toLowerCase().includes(kata))
-    : semua.filter((b) => b.jenis.id === jenisId && (!merekId || b.merek.id === merekId));
-  const pilih = daftar.find((b) => b.id === pilihId) ?? daftar[0];
+    : semua.filter((b) => b.jenis.id === jenisId && b.merek.id === merek?.id);
+  const tanpaModel = jenis && jenis.merek.every((m) => !m.model.length);
 
-  const pilihBarang = (id) => {
-    setPilihId(id);
-    // Di ponsel panel ada di bawah daftar, jadi digulir ke sana, tepat di bawah topbar yang menempel
-    // (tinggi topbar berubah bila judulnya turun ke baris kedua).
-    if (window.matchMedia('(max-width: 1023px)').matches)
-      requestAnimationFrame(() => {
-        const atas = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-        const y = panel.current.getBoundingClientRect().top + window.scrollY - atas - 8;
-        window.scrollTo({ top: y, behavior: 'smooth' });
-      });
+  useJudul(
+    'Cek Barang & Estimasi',
+    langkah === 1
+      ? 'Lihat barang yang diterima dan kisaran pinjamannya'
+      : langkah === 2
+        ? jenis?.nama
+        : pilih && `${pilih.jenis.nama}, ${namaLengkap(pilih.merek, pilih.model)}`,
+  );
+
+  const ke = (n) => {
+    setLangkah(n);
+    window.scrollTo({ top: 0 });
   };
 
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!katalog) return <p className="text-sm text-muted-foreground">Memuat daftar barang…</p>;
 
-  return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-      <section
-        className="@container min-w-0 rounded-2xl bg-background p-5"
-        aria-label="Daftar barang"
-      >
+  const kepala = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      {langkah > 1 ? (
+        <button type="button" onClick={() => ke(langkah - 1)} className={kelasKembali}>
+          <ChevronLeft className="size-4" aria-hidden /> Kembali
+        </button>
+      ) : (
+        <span />
+      )}
+      <Stepper langkah={LANGKAH} aktif={langkah} />
+    </div>
+  );
+
+  if (langkah === 1) {
+    return (
+      <div className="space-y-5">
+        {kepala}
+        <BannerHalaman
+          label="Cek barang"
+          judul="Tahu kisaran pinjaman sebelum ke kantor"
+          deskripsi="Pilih jenis barang, sistem menghitung perkiraan dari harga pasar."
+          diorama="banner-cek-barang"
+          tombol={{ label: 'Lihat syarat barang', to: '/anggota/profil?panduan=0' }}
+        />
+        <ul
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"
+          aria-label="Jenis barang"
+        >
+          {katalog.jenis_barang.map((j) => (
+            <li key={j.id}>
+              <button
+                type="button"
+                aria-pressed={j.id === jenisId}
+                onClick={() => {
+                  setJenisId(j.id);
+                  setMerekId(null);
+                  setPilihId(null);
+                }}
+                className={cn(
+                  'flex h-full min-h-31 w-full flex-col items-start justify-between gap-4 rounded-3xl border-2 p-5 text-left font-semibold',
+                  j.id === jenisId
+                    ? 'border-success bg-[#e7f6ec]'
+                    : 'border-transparent bg-background hover:bg-background/70',
+                )}
+              >
+                <IkonGaris ikon={ikonJenis(j.nama)} />
+                {j.nama}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            Barang lain?{' '}
+            <Link to="/anggota/asisten" className="font-semibold text-[#0b5d2a] underline">
+              Tanya asisten
+            </Link>
+            .
+          </p>
+          <button type="button" disabled={!jenis} onClick={() => ke(2)} className={kelasUtama}>
+            Lanjut <ChevronRight className="size-4" aria-hidden />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (langkah === 2) {
+    return (
+      <div className="space-y-5">
+        {kepala}
         <Input
           type="search"
           ikon={Search}
@@ -305,105 +361,100 @@ export function CekBarangPage() {
           onChange={(e) => setCari(e.target.value)}
           placeholder='Cari merek atau model, mis. "Asus VivoBook"'
           aria-label="Cari merek atau model"
-          className="rounded-full bg-muted"
+          className="max-w-105 rounded-full border-transparent"
         />
-        {!kata && (
-          <>
-            <p className="mt-4 text-sm font-semibold">Jenis barang</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {katalog.jenis_barang.map((j) => (
-                <Chip
-                  key={j.id}
-                  aktif={j.id === jenisId}
-                  onClick={() => {
-                    setJenisId(j.id);
-                    setMerekId(null);
-                    setPilihId(null);
-                  }}
-                >
-                  {j.nama}
-                </Chip>
-              ))}
-            </div>
-            {jenis?.merek.length > 0 && (
-              <>
-                <p className="mt-4 text-sm font-semibold">Merek</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Chip aktif={!merekId} onClick={() => setMerekId(null)}>
-                    Semua
-                  </Chip>
-                  {jenis.merek.map((m) => (
-                    <Chip
-                      key={m.id}
-                      aktif={m.id === merekId}
-                      onClick={() => {
-                        setMerekId(m.id);
-                        setPilihId(null);
-                      }}
-                    >
-                      {m.nama}
-                    </Chip>
-                  ))}
-                </div>
-              </>
-            )}
-          </>
-        )}
-
-        <ul className="mt-4 space-y-2">
-          {daftar.map((b) => (
-            <li key={b.id}>
-              <button
-                type="button"
-                onClick={() => pilihBarang(b.id)}
-                aria-current={b.id === pilih?.id || undefined}
-                className={cn(
-                  'flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left',
-                  b.id === pilih?.id
-                    ? 'border-success bg-success/10'
-                    : 'border-border hover:bg-muted',
-                  !b.diterima && 'text-muted-foreground',
-                )}
-              >
-                {/* Daftar sempit (ponsel, atau laptop kecil dengan panel di samping): kisaran turun ke bawah nama. */}
-                <span className="flex min-w-0 flex-1 flex-col gap-2 @md:flex-row @md:items-center">
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold wrap-break-word">
-                      {b.model ? namaLengkap(b.merek, b.model) : b.merek.nama}
-                      {kata && (
-                        <span className="font-normal text-muted-foreground">, {b.jenis.nama}</span>
+        <div
+          className={cn(
+            'grid items-start gap-4',
+            !kata && !tanpaModel && 'lg:grid-cols-[16rem_minmax(0,1fr)]',
+          )}
+        >
+          {!kata && !tanpaModel && (
+            <ul className="space-y-1 rounded-3xl bg-background p-3" aria-label="Merek">
+              {jenis.merek.map((m) => (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    aria-pressed={m.id === merek?.id}
+                    onClick={() => {
+                      setMerekId(m.id);
+                      setPilihId(null);
+                    }}
+                    className={cn(
+                      'flex min-h-11 w-full items-center justify-between rounded-2xl px-3.5 text-sm font-semibold',
+                      m.id === merek?.id ? 'bg-secondary text-white' : 'hover:bg-muted',
+                    )}
+                  >
+                    {m.nama}
+                    <ChevronRight
+                      className={cn(
+                        'size-4',
+                        m.id === merek?.id ? 'text-primary' : 'text-muted-foreground',
                       )}
-                    </span>
-                    <span className="mt-1 block">
+                      aria-hidden
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <section className="rounded-3xl bg-background p-5" aria-labelledby="judul-model">
+            <h2 id="judul-model" className="font-sans text-base font-semibold">
+              {kata
+                ? 'Hasil pencarian'
+                : tanpaModel
+                  ? `Merek ${jenis.nama}`
+                  : `Model ${merek?.nama}`}
+            </h2>
+            <ul className="mt-3 space-y-2">
+              {(kata || !tanpaModel ? daftar : semua.filter((b) => b.jenis.id === jenisId)).map(
+                (b) => (
+                  <li key={b.id}>
+                    <button
+                      type="button"
+                      aria-pressed={b.id === pilihId}
+                      onClick={() => setPilihId(b.id)}
+                      className={cn(
+                        'flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border px-3.5 py-2 text-left text-sm font-semibold',
+                        b.id === pilihId
+                          ? 'border-success bg-[#e7f6ec]'
+                          : 'border-transparent bg-muted hover:bg-border/60',
+                      )}
+                    >
+                      <span className="min-w-0 wrap-break-word">
+                        {b.model ? namaLengkap(b.merek, b.model) : b.merek.nama}
+                        {kata && (
+                          <span className="font-normal text-muted-foreground">
+                            , {b.jenis.nama}
+                          </span>
+                        )}
+                      </span>
                       <Status diterima={b.diterima} batasUmur={b.jenis.batas_umur_tahun} />
-                    </span>
-                  </span>
-                  {b.kisaran && (
-                    <span className="shrink-0 @md:text-right">
-                      <span className="block text-xs text-muted-foreground">
-                        Kisaran pinjaman{b.jenis.satuan === 'gram' ? ' /gram' : ''}
-                      </span>
-                      <span className="block text-sm font-bold whitespace-nowrap text-foreground">
-                        Rp{rp(b.kisaran.pinjaman_min)} – {rp(b.kisaran.pinjaman_maks)}
-                      </span>
-                    </span>
-                  )}
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-        {!daftar.length && (
-          <p className="mt-4 text-sm text-muted-foreground">
-            Barang tidak ditemukan. Hanya barang di daftar harga koperasi yang bisa diajukan.
-          </p>
-        )}
-      </section>
-
-      <div ref={panel} className="lg:sticky lg:top-4">
-        {pilih && <PanelBarang key={pilih.id} barang={pilih} ketentuan={katalog.ketentuan} />}
+                    </button>
+                  </li>
+                ),
+              )}
+            </ul>
+            {kata && !daftar.length && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Barang tidak ditemukan. Hanya barang di daftar harga koperasi yang bisa diajukan.
+              </p>
+            )}
+          </section>
+        </div>
+        <div className="flex justify-end">
+          <button type="button" disabled={!pilih} onClick={() => ke(3)} className={kelasUtama}>
+            Lanjut <ChevronRight className="size-4" aria-hidden />
+          </button>
+        </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {kepala}
+      {pilih && <PanelBarang key={pilih.id} barang={pilih} ketentuan={katalog.ketentuan} />}
     </div>
   );
 }

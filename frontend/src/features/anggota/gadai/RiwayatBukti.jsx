@@ -32,7 +32,7 @@ export function RiwayatBukti({ bukti }) {
   return (
     <ul className="mt-3 space-y-2">
       {bukti.map((b) => (
-        <li key={b.id} className="space-y-1 rounded-xl bg-muted p-3 text-sm">
+        <li key={b.id} className="space-y-1 rounded-xl bg-background p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-success">{b.kode}</span>
             <span

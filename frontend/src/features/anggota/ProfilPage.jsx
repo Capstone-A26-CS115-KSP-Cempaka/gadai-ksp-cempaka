@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronRight,
@@ -20,7 +20,7 @@ import { useJudul } from './useJudul';
 
 /**
  * Halaman Profil anggota (Figma A14): data diri, ubah kata sandi, dan FAQ. Keluar lewat sidebar/laci.
- * Modul: anggota · Penanggung jawab: Hafizh
+ * Modul: anggota, penanggung jawab: Hafizh.
  * Data diri hanya dibaca; perubahan dilakukan di kantor dengan KTP asli.
  */
 
@@ -38,7 +38,7 @@ const FAQ = [
         Buka menu <B>Ajukan Gadai</B>. Kalau mau tahu dulu kira-kira dapat pinjaman berapa, pakai{' '}
         <B>Cek barang & estimasi</B>.
       </>,
-      'Pilih jenis, merek, model, dan tahun barang, lalu tulis kondisi barangnya.',
+      'Pilih jenis, merek, model, tahun beli, dan kondisi barang. Kisaran pinjaman langsung tampil.',
       'Unggah 3 foto barang dan minimal 1 dokumen, misalnya nota atau kartu garansi. Format JPG, PNG, atau PDF, maksimal 2 MB per berkas.',
       <>
         Isi jumlah pinjaman sesuai rentang yang tampil, centang persetujuan, lalu tekan <B>Kirim</B>
@@ -93,8 +93,8 @@ const FAQ = [
         Tekan <B>Surat gadai</B>. Surat terbuka di tab baru.
       </>,
       <>
-        Untuk kuitansi pembayaran, tekan ikon printer di baris pembayaran pada{' '}
-        <B>Riwayat pembayaran</B>.
+        Untuk kuitansi pembayaran, buka tab <B>Riwayat pembayaran</B>, pilih pembayarannya, lalu
+        tekan <B>Cetak / Unduh kuitansi</B>.
       </>,
       <>
         Simpan sebagai PDF atau cetak lewat menu <B>Cetak</B> di browser (Ctrl+P di laptop).
@@ -111,7 +111,7 @@ const FAQ = [
       <>
         Buka menu <B>Asisten</B>.
       </>,
-      'Tekan salah satu tombol pertanyaan cepat, atau ketik pertanyaan sendiri.',
+      'Pilih salah satu topik, atau ketik pertanyaan sendiri.',
       'Asisten bisa menjawab soal bunga, masa gadai, barang yang diterima, cara tebus, lelang, dan status gadai Anda sendiri.',
       <>
         Kalau ada keluhan, tekan <B>Teruskan ke Pengurus</B> supaya ditindaklanjuti langsung.
@@ -124,17 +124,17 @@ const FAQ = [
 function Faq({ item: { ikon: Ikon, judul, sub, ke, langkah }, no, buka, onTekan }) {
   const isi = `faq-${no}`;
   return (
-    <li className="rounded-xl bg-muted">
+    <li className="rounded-2xl bg-muted">
       <h3>
         <button
           type="button"
           aria-expanded={buka}
           aria-controls={isi}
           onClick={onTekan}
-          className="flex min-h-14 w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="flex min-h-14 w-full items-center gap-3 rounded-2xl p-3 text-left hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-background">
-            <Ikon className="size-4 text-success" aria-hidden />
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-background">
+            <Ikon className="size-5 text-[#0b5d2a]" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">{judul}</span>
@@ -277,11 +277,18 @@ export function ProfilPage() {
   useJudul('Profil', 'Akun dan keamanan');
   const [profil, setProfil] = useState(null);
   const [galat, setGalat] = useState(null);
-  const [faqBuka, setFaqBuka] = useState(null);
+  // ?panduan=N dari tombol banner: buka FAQ ke-N lalu gulir ke sana.
+  const [cari] = useSearchParams();
+  const panduan = cari.get('panduan');
+  const [faqBuka, setFaqBuka] = useState(panduan === null ? null : Number(panduan));
 
   useEffect(() => {
     ambilProfil().then(setProfil, (err) => setGalat(err.message));
   }, []);
+
+  useEffect(() => {
+    if (panduan !== null) document.getElementById('judul-faq')?.scrollIntoView({ block: 'start' });
+  }, [panduan]);
 
   const a = profil?.anggota;
   const nama = a?.nama_sesuai_ktp ?? profil?.username ?? '';
@@ -295,7 +302,7 @@ export function ProfilPage() {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
-        <section className="rounded-2xl bg-background p-5" aria-labelledby="judul-data-diri">
+        <section className="rounded-3xl bg-background p-5 sm:p-6" aria-labelledby="judul-data-diri">
           <h2 id="judul-data-diri" className="sr-only">
             Data diri
           </h2>
@@ -304,7 +311,7 @@ export function ProfilPage() {
           {profil && (
             <>
               <div className="flex items-center gap-3">
-                <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-success/10 font-heading text-lg font-bold text-success">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] font-heading text-lg font-bold text-[#0b5d2a]">
                   {inisial}
                 </span>
                 <div className="min-w-0">
@@ -330,8 +337,8 @@ export function ProfilPage() {
                 />
                 <Baris label="Nama pengguna" nilai={profil.username} />
               </dl>
-              <p className="mt-3 flex gap-2 rounded-xl bg-blue-50 p-3 text-xs text-foreground">
-                <Info className="size-4 shrink-0 text-blue-600" aria-hidden />
+              <p className="mt-3 flex gap-2 rounded-2xl bg-[#e8f0fe] p-3 text-xs text-foreground">
+                <Info className="size-4 shrink-0 text-[#2563eb]" aria-hidden />
                 Perubahan data diri dilakukan di kantor koperasi dengan membawa KTP asli.
               </p>
             </>
@@ -339,7 +346,7 @@ export function ProfilPage() {
         </section>
 
         <section
-          className="flex flex-1 flex-col rounded-2xl bg-background p-5"
+          className="flex flex-1 flex-col rounded-3xl bg-background p-5 sm:p-6"
           aria-labelledby="judul-sandi"
         >
           <h2 id="judul-sandi" className="mb-4 font-heading font-bold">
@@ -350,9 +357,12 @@ export function ProfilPage() {
       </div>
 
       <div className="flex flex-col gap-4">
-        <section className="flex-1 rounded-2xl bg-background p-5" aria-labelledby="judul-faq">
+        <section
+          className="flex-1 rounded-3xl bg-background p-5 sm:p-6"
+          aria-labelledby="judul-faq"
+        >
           <h2 id="judul-faq" className="mb-4 font-heading font-bold">
-            Pertanyaan umum (FAQ)
+            Panduan penggunaan
           </h2>
           <ul className="space-y-2">
             {FAQ.map((item, i) => (

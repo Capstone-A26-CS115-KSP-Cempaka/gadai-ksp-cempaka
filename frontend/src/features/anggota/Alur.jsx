@@ -1,0 +1,207 @@
+import { forwardRef } from 'react';
+import { Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Hero, Spot } from './Ilustrasi';
+
+/**
+ * Potongan alur bertahap anggota (Figma SA-01..05, SA-20..24, SA-40..44, SA-52..53):
+ * stepper, kartu konfirmasi, dan nota terkirim.
+ * Modul: anggota · Penanggung jawab: Hafizh
+ */
+
+/**
+ * Stepper pil: langkah selesai bercentang hijau, langkah aktif pil gelap. Di HP hanya label aktif yang tampil.
+ * @param {{ langkah: string[], aktif: number }} props aktif dimulai dari 1
+ */
+export function Stepper({ langkah, aktif }) {
+  return (
+    <ol
+      aria-label={`Langkah ${aktif} dari ${langkah.length}`}
+      className="flex w-fit max-w-full items-center gap-1.5 rounded-full border border-border bg-background p-1 sm:gap-2"
+    >
+      {langkah.map((label, i) => {
+        const n = i + 1;
+        const selesai = n < aktif;
+        const kini = n === aktif;
+        return (
+          <li key={label} className="flex items-center gap-1.5 sm:gap-2">
+            {i > 0 && (
+              <span
+                aria-hidden
+                className={cn('h-0.5 w-3 sm:w-6', n <= aktif ? 'bg-success' : 'bg-border')}
+              />
+            )}
+            <span
+              aria-current={kini ? 'step' : undefined}
+              className={cn(
+                'flex items-center gap-2 rounded-full py-1 text-sm',
+                kini ? 'bg-secondary pr-4 pl-1 font-semibold text-white' : 'px-1',
+              )}
+            >
+              <span
+                className={cn(
+                  'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                  selesai && 'bg-success text-white',
+                  kini && 'bg-primary text-secondary',
+                  !selesai && !kini && 'border border-border text-muted-foreground',
+                )}
+              >
+                {selesai ? <Check className="size-4" strokeWidth={3} aria-hidden /> : n}
+              </span>
+              <span
+                className={cn(
+                  !kini && 'hidden lg:inline',
+                  !selesai && !kini && 'text-muted-foreground',
+                )}
+              >
+                {label}
+                {selesai && <span className="sr-only"> (selesai)</span>}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * Kepala kartu konfirmasi: Spot 56 px, pertanyaan, dan satu kalimat.
+ * @param {{ spot: string, judul: string, sub: string }} props
+ */
+export function KepalaKonfirmasi({ spot, judul, sub }) {
+  return (
+    <div className="flex items-center gap-4">
+      <Spot nama={spot} besar />
+      <div className="min-w-0">
+        <h2 className="text-xl leading-7 font-bold wrap-break-word">{judul}</h2>
+        <p className="text-xs text-muted-foreground">{sub}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Ringkasan isian sebelum dikirim: label kiri, nilai kanan.
+ * @param {{ baris: [string, any, string?][] }} props [label, nilai, kelas nilai]
+ */
+export function Ringkasan({ baris }) {
+  return (
+    <dl className="space-y-2 rounded-2xl bg-muted p-4 text-sm">
+      {baris.map(([k, v, kelas]) => (
+        <div key={k} className="flex justify-between gap-4">
+          <dt className="shrink-0 text-muted-foreground">{k}</dt>
+          <dd className={cn('min-w-0 text-right wrap-break-word', kelas)}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * Kotak centang persetujuan bergaris hijau.
+ * @param {{ galat?: string, children: any } & object} props sisanya diteruskan ke <input> (mis. register())
+ */
+export const KotakSetuju = forwardRef(function KotakSetuju({ galat, children, ...input }, ref) {
+  return (
+    <div className="space-y-1.5">
+      <label
+        className={cn(
+          'flex cursor-pointer items-start gap-3 rounded-2xl border bg-[#e7f6ec] p-4 text-sm',
+          galat ? 'border-destructive' : 'border-success',
+        )}
+      >
+        <input
+          type="checkbox"
+          className="mt-0.5 size-5 shrink-0 accent-success"
+          aria-invalid={!!galat || undefined}
+          ref={ref}
+          {...input}
+        />
+        <span>{children}</span>
+      </label>
+      {galat && <p className="text-sm text-destructive">{galat}</p>}
+    </div>
+  );
+});
+
+/**
+ * Kotak "Setelah ini": apa yang terjadi sesudah anggota mengirim.
+ * @param {{ butir: string[] }} props
+ */
+export function SetelahIni({ butir }) {
+  return (
+    <div className="rounded-2xl bg-[#e7f6ec] p-4">
+      <p className="text-xs font-semibold tracking-[0.6px] text-[#0b5d2a] uppercase">Setelah ini</p>
+      <ul className="mt-2 space-y-1.5 text-sm">
+        {butir.map((b) => (
+          <li key={b} className="flex gap-2">
+            <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+            {b}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// Tepi bawah bergerigi seperti struk: deretan segitiga putih mengarah ke bawah.
+function Gerigi() {
+  return (
+    <svg aria-hidden className="block h-2 w-full" preserveAspectRatio="none">
+      <defs>
+        <pattern id="gerigi-nota" width="16" height="8" patternUnits="userSpaceOnUse">
+          <path d="M0 0H16L8 8Z" fill="white" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="8" fill="url(#gerigi-nota)" />
+    </svg>
+  );
+}
+
+/**
+ * Nota pop-up setelah berhasil mengirim (pendaftaran, pengajuan, bukti bayar, pesan ke pengurus).
+ * Hero M di atas, rincian di antara garis putus-putus, tepi bawah bergerigi, tombol di luar nota.
+ * @param {{ hero: string, judul: string, sub: string, baris: [string, any, string?][],
+ *   catatan?: string, aksi: any, children?: any }} props aksi: tombol utama (sudah jadi);
+ *   children: isi tambahan di bawah rincian (mis. linimasa, alasan tolak)
+ */
+export function Nota({ hero, judul, sub, baris, catatan, aksi, children }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="judul-nota"
+        className="w-full max-w-115"
+      >
+        <div className="rounded-t-3xl bg-background px-7 pt-8 pb-5 text-center">
+          <Hero nama={hero} ukuran="M" />
+          <h2 id="judul-nota" className="mt-1 text-xl font-bold">
+            {judul}
+          </h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">{sub}</p>
+          <dl className="mt-5 space-y-2.5 border-y-2 border-dashed border-border py-5 text-left text-sm">
+            {baris.map(([k, v, kelas]) => (
+              <div key={k} className="flex justify-between gap-4">
+                <dt className="shrink-0 text-muted-foreground">{k}</dt>
+                <dd className={cn('min-w-0 text-right wrap-break-word', kelas)}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {children}
+          {catatan && <p className="mt-4 text-xs text-muted-foreground">{catatan}</p>}
+        </div>
+        <Gerigi />
+        <div className="mt-3">{aksi}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Kelas tombol lime besar (aksi utama alur). */
+export const kelasUtama =
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:brightness-95 disabled:pointer-events-none disabled:opacity-60';
+/** Kelas tombol abu (Kembali, Kembali periksa). */
+export const kelasAbu =
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-muted px-6 text-sm font-semibold hover:bg-border';

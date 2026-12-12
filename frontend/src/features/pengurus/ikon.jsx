@@ -18,7 +18,9 @@ import dompet from '@/assets/ikon-pengurus/dompet.svg';
 import file from '@/assets/ikon-pengurus/file.svg';
 import kotakMasuk from '@/assets/ikon-pengurus/kotak-masuk.svg';
 import kuitansi from '@/assets/ikon-pengurus/kuitansi.svg';
+import lonceng from '@/assets/ikon-pengurus/lonceng.svg';
 import panahKanan from '@/assets/ikon-pengurus/panah-kanan.svg';
+import tambah from '@/assets/ikon-pengurus/tambah.svg';
 import tambahOrang from '@/assets/ikon-pengurus/tambah-orang.svg';
 import { cn } from '@/lib/utils';
 
@@ -58,3 +60,5 @@ export const IkonCentang = buat(centang);
 export const IkonTambahOrang = buat(tambahOrang);
 export const IkonKotakMasuk = buat(kotakMasuk);
 export const IkonPanahKanan = buat(panahKanan);
+export const IkonLonceng = buat(lonceng);
+export const IkonTambah = buat(tambah);

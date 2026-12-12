@@ -7,11 +7,11 @@ import { formatTanggal, formatTanggalJam } from '@/lib/format';
  */
 export const STATUS = {
   diajukan: { label: 'Diajukan', kelas: 'bg-blue-50 text-blue-600', isi: 1 },
-  diterima: { label: 'Diterima', kelas: 'bg-violet-50 text-violet-600', isi: 2 },
+  diterima: { label: 'Diterima', kelas: 'bg-success/10 text-success', isi: 2 },
   selesai: { label: 'Selesai', kelas: 'bg-success/10 text-success', isi: 4 },
   ditolak: { label: 'Ditolak', kelas: 'bg-destructive/10 text-destructive', isi: 0 },
   dibatalkan: { label: 'Dibatalkan', kelas: 'bg-muted text-muted-foreground', isi: 0 },
-  kedaluwarsa: { label: 'Kedaluwarsa', kelas: 'bg-muted text-muted-foreground', isi: 0 },
+  kedaluwarsa: { label: 'Kedaluwarsa', kelas: 'text-muted-foreground', isi: 0 },
 };
 
 /** Tab A08: [kunci, label, status yang termasuk]. */
