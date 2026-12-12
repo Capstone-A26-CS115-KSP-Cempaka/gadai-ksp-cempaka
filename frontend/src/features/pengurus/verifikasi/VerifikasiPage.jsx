@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDownUp, ArrowLeft, ChevronRight, Loader2, Lock, Search } from 'lucide-react';
+import { ArrowDownUp, IdCard, Loader2, Lock, Search, UserRound } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { getAnggota, getPendaftaran, verifikasiAnggota } from './api';
-import { kartu } from './gaya';
-import { PanelVerifikasi } from './PanelVerifikasi';
-import { ModalTolak } from './ModalTolak';
-import { ModalDiterima } from './ModalDiterima';
+import { getPendaftaran } from './api';
+import { kartu, pill, warna } from './gaya';
+import { PeriksaPendaftaran } from './PeriksaPendaftaran';
 
 const TAB = [
   ['menunggu', 'Menunggu verifikasi'],
@@ -17,61 +15,23 @@ const TAB = [
   ['ditolak', 'Ditolak'],
 ];
 
+const KOSONG = {
+  menunggu: [
+    'Belum ada pendaftaran baru',
+    'Pendaftaran anggota baru dari portal akan muncul di sini untuk diperiksa.',
+  ],
+  aktif: ['Belum ada anggota aktif', 'Pendaftaran yang diterima akan muncul di sini.'],
+  ditolak: ['Belum ada pendaftaran ditolak', 'Pendaftaran yang ditolak akan muncul di sini.'],
+};
+
 /**
- * FR-42 · Figma "03 Pendaftaran" (61:260).
- * Desktop (lg): daftar + panel berdampingan. Ponsel: daftar dan panel jadi dua layar
- * (/pengurus/verifikasi dan /pengurus/verifikasi/:id).
+ * FR-42 · Figma S-02 (daftar), S-02 Kosong, lalu alur periksa 3 langkah di /pengurus/verifikasi/:id.
  */
 export function VerifikasiPage() {
-  useJudul('Pendaftaran Anggota', 'Verifikasi calon anggota dengan unggah KTP');
   const { id } = useParams();
   const navigate = useNavigate();
-  const { state } = useLocation();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const status = params.get('status') ?? 'menunggu';
-  const [cari, setCari] = useState('');
-  const [terbaru, setTerbaru] = useState(false); // backend mengirim terlama dulu
-
-  // Hasil muat ditandai kuncinya (status/id) agar data lama tidak tampil saat kunci berganti,
-  // tanpa perlu mengosongkan state di dalam effect.
-  const [hasilDaftar, setHasilDaftar] = useState({ status: null, data: null, galat: '' });
-  const daftar = hasilDaftar.status === status ? hasilDaftar.data : null;
-  const galatDaftar = hasilDaftar.status === status ? hasilDaftar.galat : '';
-  const [jumlahMenunggu, setJumlahMenunggu] = useState(null);
-
-  const [hasilAnggota, setHasilAnggota] = useState({ id: null, data: null, galat: '' });
-  const anggota = id && hasilAnggota.id === id ? hasilAnggota.data : null;
-  const galatMuat = id && hasilAnggota.id === id ? hasilAnggota.galat : '';
-  const [proses, setProses] = useState(false);
-  const [galatAksi, setGalatAksi] = useState({ id: null, pesan: '' });
-  const galat = galatAksi.id === id ? galatAksi.pesan : '';
-  const setGalat = (pesan) => setGalatAksi({ id, pesan });
-  const [modal, setModal] = useState(null); // 'tolak' | {diterima}
-
-  const muatDaftar = useCallback(() => {
-    getPendaftaran(status).then(
-      (d) => {
-        setHasilDaftar({ status, data: d, galat: '' });
-        if (status === 'menunggu') setJumlahMenunggu(d.length);
-      },
-      (e) => setHasilDaftar({ status, data: null, galat: e.message }),
-    );
-    if (status !== 'menunggu')
-      getPendaftaran('menunggu').then(
-        (d) => setJumlahMenunggu(d.length),
-        () => {},
-      );
-  }, [status]);
-
-  useEffect(muatDaftar, [muatDaftar]);
-
-  useEffect(() => {
-    if (id)
-      getAnggota(id).then(
-        (data) => setHasilAnggota({ id, data, galat: '' }),
-        (e) => setHasilAnggota({ id, data: null, galat: e.message }),
-      );
-  }, [id]);
 
   const keDaftar = (pesan) =>
     navigate(
@@ -79,23 +39,48 @@ export function VerifikasiPage() {
       { state: pesan && { pesan } },
     );
 
-  async function kirim(body) {
-    setProses(true);
-    setGalat('');
-    try {
-      const hasil = await verifikasiAnggota(id, body);
-      muatDaftar();
-      if (body.aksi === 'terima') setModal({ diterima: hasil });
-      else {
-        setModal(null);
-        keDaftar(`Pendaftaran ${hasil.nama_sesuai_ktp} ditolak.`);
-      }
-    } catch (e) {
-      setGalat(e.details?.[0]?.message ?? e.message);
-    } finally {
-      setProses(false);
-    }
-  }
+  // Daftar dimuat ulang saat kembali dari halaman periksa (key berubah).
+  const [versi, setVersi] = useState(0);
+  if (id)
+    return (
+      <PeriksaPendaftaran
+        key={id}
+        id={id}
+        onKembali={keDaftar}
+        onBerubah={() => setVersi((v) => v + 1)}
+      />
+    );
+  return <DaftarPendaftaran key={versi} status={status} />;
+}
+
+function DaftarPendaftaran({ status }) {
+  useJudul('Pendaftaran Anggota', 'Verifikasi calon anggota dengan unggah KTP');
+  const { state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const [cari, setCari] = useState('');
+  const [terbaru, setTerbaru] = useState(true);
+
+  // Hasil muat ditandai kuncinya (status) agar data lama tidak tampil saat tab berganti.
+  const [hasil, setHasil] = useState({ status: null, data: null, galat: '' });
+  const daftar = hasil.status === status ? hasil.data : null;
+  const galat = hasil.status === status ? hasil.galat : '';
+  const [jumlahMenunggu, setJumlahMenunggu] = useState(null);
+
+  const muat = useCallback(() => {
+    getPendaftaran(status).then(
+      (d) => {
+        setHasil({ status, data: d, galat: '' });
+        if (status === 'menunggu') setJumlahMenunggu(d.length);
+      },
+      (e) => setHasil({ status, data: null, galat: e.message }),
+    );
+    if (status !== 'menunggu')
+      getPendaftaran('menunggu').then(
+        (d) => setJumlahMenunggu(d.length),
+        () => {},
+      );
+  }, [status]);
+  useEffect(muat, [muat]);
 
   const kata = cari.trim().toLowerCase();
   const cocok = daftar?.filter(
@@ -104,185 +89,128 @@ export function VerifikasiPage() {
       a.nama_sesuai_ktp.toLowerCase().includes(kata) ||
       a.kode_pendaftaran?.toLowerCase().includes(kata),
   );
+  // Backend mengirim terlama dulu.
   const tersaring = terbaru ? cocok?.toReversed() : cocok;
+  const [judulKosong, subKosong] = KOSONG[status];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {state?.pesan && <Alert variant="success">{state.pesan}</Alert>}
 
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
-        {/* Daftar */}
-        <div className={cn('min-w-0 flex-1 space-y-4', id && 'hidden xl:block')}>
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full bg-white p-1">
-              {TAB.map(([nilai, label]) => (
-                <button
-                  key={nilai}
-                  role="tab"
-                  aria-selected={status === nilai}
-                  onClick={() => setParams(nilai === 'menunggu' ? {} : { status: nilai })}
-                  className={cn(
-                    'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold',
-                    status === nilai ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
-                  )}
-                >
-                  {label}
-                  {nilai === 'menunggu' && jumlahMenunggu > 0 && (
-                    <span className="rounded-full bg-[#99ff00] px-1.5 text-[#0e2a1a]">
-                      {jumlahMenunggu}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-            <label className="flex min-h-11 flex-1 items-center gap-2 rounded-full bg-white px-3.5 sm:ml-auto sm:max-w-60">
-              <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
-              <span className="sr-only">Cari pendaftaran</span>
-              <input
-                type="search"
-                value={cari}
-                onChange={(e) => setCari(e.target.value)}
-                placeholder="Cari nomor DF / nama"
-                className="w-full bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => setTerbaru((t) => !t)}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#e4e7ec] bg-white px-3.5 text-xs font-semibold text-[#101828]"
-            >
-              <ArrowDownUp className="size-4" aria-hidden />
-              {terbaru ? 'Urut terbaru' : 'Urut terlama'}
-            </button>
-          </div>
-
-          <section className={cn(kartu, 'space-y-3.5')}>
-            <h2 className="font-heading text-base font-bold text-[#101828]">
-              {TAB.find(([n]) => n === status)[1]}
-            </h2>
-
-            {galatDaftar && <Alert variant="error">{galatDaftar}</Alert>}
-            {!daftar && !galatDaftar && (
-              <p className="flex items-center gap-2 text-sm text-[#667085]">
-                <Loader2 className="size-4 animate-spin" aria-hidden /> Memuat data…
-              </p>
-            )}
-            {tersaring?.length === 0 && (
-              <p className="rounded-2xl bg-[#f5f7f6] p-4 text-sm text-[#667085]">
-                {kata ? 'Tidak ada pendaftaran yang cocok.' : 'Belum ada pendaftaran di sini.'}
-              </p>
-            )}
-
-            {tersaring?.length > 0 && (
-              <div className="overflow-hidden rounded-2xl border border-[#e4e7ec]">
-                <div className="hidden h-10 items-center gap-3 border-b border-[#e4e7ec] bg-[#f5f7f6] px-4 text-xs font-semibold tracking-wide text-[#667085] md:flex">
-                  <span className="w-30">NO. DF</span>
-                  <span className="flex-1">NAMA SESUAI KTP</span>
-                  <span className="w-36">NIK</span>
-                  <span className="w-40">DIAJUKAN</span>
-                </div>
-                <ul className="divide-y divide-[#e4e7ec]">
-                  {tersaring.map((a) => {
-                    const aktif = String(a.id) === id;
-                    return (
-                      <li key={a.id}>
-                        <Link
-                          to={{
-                            pathname: `/pengurus/verifikasi/${a.id}`,
-                            search: params.toString(),
-                          }}
-                          aria-current={aktif ? 'true' : undefined}
-                          className={cn(
-                            'flex min-h-13 items-center gap-3 px-4 py-3 text-sm hover:bg-[#f5f7f6]',
-                            aktif && 'bg-[#e7f6ec] hover:bg-[#e7f6ec]',
-                          )}
-                        >
-                          <span className="hidden w-30 font-semibold text-[#0b5d2a] md:block">
-                            {a.kode_pendaftaran}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-[#101828]">
-                              {a.nama_sesuai_ktp}
-                            </span>
-                            <span className="block text-xs text-[#667085] md:hidden">
-                              {a.kode_pendaftaran} · {a.nik_tersamar}
-                            </span>
-                          </span>
-                          <span className="hidden w-36 font-medium text-[#101828] md:block">
-                            {a.nik_tersamar}
-                          </span>
-                          <span className="hidden w-40 whitespace-nowrap text-[#667085] md:block">
-                            {formatTanggalJam(a.dibuat_pada)}
-                          </span>
-                          <ChevronRight
-                            className="size-4 shrink-0 text-[#667085] md:hidden"
-                            aria-hidden
-                          />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-            <p className="flex items-center gap-2.5 rounded-xl bg-[#f5f7f6] px-3.5 py-3 text-xs font-medium text-[#101828]">
-              <Lock className="size-4 shrink-0" aria-hidden />
-              NIK hanya ditampilkan tersamar. Foto KTP hanya terbuka di panel verifikasi.
-            </p>
-          </section>
-        </div>
-
-        {/* Panel */}
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
         <div
-          className={cn('w-full xl:sticky xl:top-20 xl:w-95 xl:shrink-0', !id && 'hidden xl:block')}
+          role="tablist"
+          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1"
         >
-          {id ? (
-            <>
-              <button
-                onClick={() => keDaftar()}
-                className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0b5d2a] xl:hidden"
-              >
-                <ArrowLeft className="size-4" aria-hidden /> Kembali ke daftar
-              </button>
-              <PanelVerifikasi
-                anggota={anggota}
-                galatMuat={galatMuat}
-                proses={proses && !modal}
-                galat={modal ? '' : galat}
-                onTerima={() => kirim({ aksi: 'terima' })}
-                onTolak={() => {
-                  setGalat('');
-                  setModal('tolak');
-                }}
-              />
-            </>
-          ) : (
-            <section className={cn(kartu, 'text-sm text-[#667085]')}>
-              Pilih pendaftaran di daftar untuk memverifikasi.
-            </section>
-          )}
+          {TAB.map(([nilai, label]) => (
+            <button
+              key={nilai}
+              role="tab"
+              aria-selected={status === nilai}
+              onClick={() => setParams(nilai === 'menunggu' ? {} : { status: nilai })}
+              className={cn(
+                'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold',
+                status === nilai ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
+              )}
+            >
+              {label}
+              {nilai === 'menunggu' && jumlahMenunggu !== null && (
+                <span className="rounded-full bg-[#b6f24a] px-1.5 text-xs text-[#0e2a1a]">
+                  {jumlahMenunggu}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2.5 md:ml-auto">
+          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-full bg-white px-4 md:w-56 md:flex-none">
+            <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
+            <span className="sr-only">Cari pendaftaran</span>
+            <input
+              type="search"
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              placeholder="Cari nomor DF / nama"
+              className="w-full bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setTerbaru((t) => !t)}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#101828]"
+          >
+            <ArrowDownUp className="size-4" aria-hidden />
+            {terbaru ? 'Urut terbaru' : 'Urut terlama'}
+          </button>
         </div>
       </div>
 
-      {modal === 'tolak' && anggota && (
-        <ModalTolak
-          anggota={anggota}
-          proses={proses}
-          galat={galat}
-          onBatal={() => setModal(null)}
-          onKirim={(alasan) => kirim({ aksi: 'tolak', alasan })}
-        />
-      )}
-      {modal?.diterima && (
-        <ModalDiterima
-          anggota={modal.diterima}
-          onSelesai={() => {
-            setModal(null);
-            keDaftar();
-          }}
-        />
-      )}
+      <section className={cn(kartu, 'py-2')} aria-label={TAB.find(([n]) => n === status)[1]}>
+        {galat && (
+          <div className="py-3">
+            <Alert variant="error">{galat}</Alert>
+          </div>
+        )}
+        {!daftar && !galat && (
+          <p className="flex items-center gap-2 py-3 text-sm text-[#667085]">
+            <Loader2 className="size-4 animate-spin" aria-hidden /> Memuat data…
+          </p>
+        )}
+        {tersaring?.length === 0 && (
+          <div className="flex flex-col items-center px-4 py-16 text-center">
+            <span className="flex size-14 items-center justify-center rounded-full border border-[#e4e7ec] text-[#0b5d2a]">
+              <UserRound className="size-6" aria-hidden />
+            </span>
+            <p className="mt-4 font-heading font-bold text-[#101828]">
+              {kata ? 'Tidak ada pendaftaran yang cocok' : judulKosong}
+            </p>
+            <p className="mt-1 max-w-sm text-sm text-[#667085]">
+              {kata ? 'Coba kata kunci lain.' : subKosong}
+            </p>
+          </div>
+        )}
+        {tersaring?.length > 0 && (
+          <ul className="divide-y divide-[#e4e7ec]">
+            {tersaring.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 py-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e8f0fe] text-[#2563eb]">
+                  <IdCard className="size-4" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-[#101828]">{a.nama_sesuai_ktp}</p>
+                  <p className="truncate text-xs text-[#667085]">
+                    {a.kode_pendaftaran} · NIK {a.nik_tersamar}
+                  </p>
+                  <p className="text-xs text-[#667085] sm:hidden">
+                    {formatTanggalJam(a.dibuat_pada)}
+                  </p>
+                </div>
+                <div className="hidden w-40 sm:block">
+                  <p className="text-xs text-[#667085]">Diajukan</p>
+                  <p className="text-sm font-medium whitespace-nowrap text-[#101828]">
+                    {formatTanggalJam(a.dibuat_pada)}
+                  </p>
+                </div>
+                <Link
+                  to={{ pathname: `/pengurus/verifikasi/${a.id}`, search: params.toString() }}
+                  className={cn(
+                    pill,
+                    status === 'menunggu' ? warna.lime : warna.soft,
+                    'h-10 shrink-0 px-4',
+                  )}
+                >
+                  {status === 'menunggu' ? 'Periksa' : 'Lihat'}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <p className="flex items-center gap-2.5 px-3 text-xs text-[#101828]">
+        <Lock className="size-4 shrink-0 text-[#667085]" aria-hidden />
+        NIK hanya ditampilkan tersamar. Foto KTP hanya terbuka saat memeriksa pendaftaran.
+      </p>
     </div>
   );
 }
