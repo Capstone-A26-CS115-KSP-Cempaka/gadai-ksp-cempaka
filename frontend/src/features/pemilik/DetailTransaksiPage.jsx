@@ -190,7 +190,7 @@ export function DetailTransaksiPage() {
   const [d, setD] = useState(null);
   const [param, setParam] = useState(null);
   const [galat, setGalat] = useState('');
-  useJudul('Detail Transaksi', `Transaksi › ${kode} · baca saja`);
+  useJudul('Detail Transaksi', `Transaksi › ${kode}, baca saja`);
 
   useEffect(() => {
     let usang = false;
@@ -247,7 +247,7 @@ export function DetailTransaksiPage() {
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            {d.anggota.nama} · {d.anggota.kode_anggota} · tanggal gadai{' '}
+            {d.anggota.nama}, {d.anggota.kode_anggota}, tanggal gadai{' '}
             {tanggalSingkat(d.tanggal_gadai)}
             {d.dibuat_oleh && ` oleh ${d.dibuat_oleh}`}
           </p>
@@ -264,7 +264,7 @@ export function DetailTransaksiPage() {
         <Kpi
           label="Bunga per bulan"
           nilai={formatRupiah(d.bunga_per_bulan)}
-          sub={`${d.bunga_persen}% per bulan · ${masa} bulan`}
+          sub={`${d.bunga_persen}% per bulan, ${masa} bulan`}
         />
         <Kpi
           label="Tunggakan"
@@ -285,7 +285,7 @@ export function DetailTransaksiPage() {
                 {d.nama_barang}
               </h2>
               <p className="line-clamp-2 text-xs text-muted-foreground">
-                {d.jenis_barang} ({d.persen_pinjaman}%) · {d.deskripsi}
+                {d.jenis_barang} ({d.persen_pinjaman}%), {d.deskripsi}
               </p>
             </div>
             {d.lokasi_barang && (

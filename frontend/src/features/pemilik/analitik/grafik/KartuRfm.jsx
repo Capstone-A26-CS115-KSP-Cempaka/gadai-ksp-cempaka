@@ -56,7 +56,7 @@ export function KartuRfm({ hasil, onLihatDaftar, className }) {
               data={data}
               detail={(b) =>
                 b.jumlah
-                  ? `${angka(b.jumlah)} anggota · rata-rata ${angka(b.recency, 2)} hari sejak gadai terakhir`
+                  ? `${angka(b.jumlah)} anggota, rata-rata ${angka(b.recency, 2)} hari sejak gadai terakhir`
                   : 'Belum ada anggota'
               }
               lencana={(b) => b.fokus && 'Fokus'}

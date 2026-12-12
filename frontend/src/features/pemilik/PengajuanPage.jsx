@@ -83,7 +83,7 @@ export function PengajuanTab({ daftar, galat, bulan }) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <section className={kartu} aria-labelledby="judul-terima-tolak">
           <h2 id="judul-terima-tolak" className="font-heading font-bold text-[#101828]">
-            Diterima vs ditolak · {labelBulan(bulan)}
+            Diterima vs ditolak, {labelBulan(bulan)}
           </h2>
           <dl className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {[
@@ -118,7 +118,7 @@ export function PengajuanTab({ daftar, galat, bulan }) {
             {masuk === 0
               ? 'Belum ada pengajuan masuk bulan ini.'
               : `${Math.round(persen(diterima))}% pengajuan diterima${
-                  rata ? ` · rata-rata ditinjau ${rata} setelah masuk` : ''
+                  rata ? `, rata-rata ditinjau ${rata} setelah masuk` : ''
                 }`}
           </p>
         </section>
