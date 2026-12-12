@@ -34,7 +34,7 @@ export function AnalitikPage() {
   const { versi, segarkan } = useSegarkan(segarkanAktif);
 
   const hariIni = tanggalPendek(hariIniWib());
-  const sejak = info?.bulan_pertama ? ` · semua gadai sejak ${namaBulan(info.bulan_pertama)}` : '';
+  const sejak = info?.bulan_pertama ? `, semua gadai sejak ${namaBulan(info.bulan_pertama)}` : '';
 
   // Data yang disimpan selama halaman terbuka dibuang saat halaman ditutup.
   useEffect(() => kosongkanSimpanan, []);
@@ -83,7 +83,7 @@ export function AnalitikPage() {
             <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden />
             {tab === 'segmen'
               ? `Kondisi per ${hariIni}${sejak}`
-              : `Data sampai ${hariIni} · diperbarui otomatis tiap 60 detik`}
+              : `Data sampai ${hariIni}, diperbarui otomatis tiap 60 detik`}
           </span>
           {tab === 'ringkasan' && (
             <button

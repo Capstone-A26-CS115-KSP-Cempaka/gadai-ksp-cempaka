@@ -94,7 +94,7 @@ function Kotak({ judul, nilai, keterangan, spark, formatSpark, warnaSpark, gagal
   );
 }
 
-const dengan = (judul, waktu) => (waktu ? `${judul} · ${waktu}` : judul);
+const dengan = (judul, waktu) => (waktu ? `${judul}, ${waktu}` : judul);
 
 /** Selisih bunga bulan terpilih dengan bulan sebelumnya, mis. "Naik Rp4,2 jt dari Okt". */
 function selisihBunga(baris) {
