@@ -93,7 +93,7 @@ export function PengajuanSayaPage() {
         judul="Pantau pengajuan sampai barang diterima"
         deskripsi="Setelah pengajuan diterima, bawa barang ke kantor sebelum batas kedatangan."
         diorama="banner-pengajuan"
-        tombol={{ label: 'Cara mengajukan', to: '/#cara-kerja' }}
+        tombol={{ label: 'Cara mengajukan', to: '/anggota/profil?panduan=0' }}
       />
       <div className="flex flex-wrap items-center gap-3">
         <div

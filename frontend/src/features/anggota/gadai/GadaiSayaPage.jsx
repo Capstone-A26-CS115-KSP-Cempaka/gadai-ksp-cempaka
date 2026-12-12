@@ -162,7 +162,7 @@ export function GadaiSayaPage() {
           judul="Barang Anda tersimpan aman di brankas koperasi"
           deskripsi="Bayar bunga tiap bulan atau tebus kapan saja sebelum jatuh tempo."
           diorama="banner-gadai"
-          tombol={{ label: 'Lihat ketentuan', to: '/#cara-kerja' }}
+          tombol={{ label: 'Lihat ketentuan', to: '/anggota/profil?panduan=1' }}
         />
       )}
       <div

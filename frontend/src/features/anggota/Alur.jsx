@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Hero, Spot } from './Ilustrasi';
@@ -101,7 +102,7 @@ export function Ringkasan({ baris }) {
  * Kotak centang persetujuan bergaris hijau.
  * @param {{ galat?: string, children: any } & object} props sisanya diteruskan ke <input> (mis. register())
  */
-export function KotakSetuju({ galat, children, ...input }) {
+export const KotakSetuju = forwardRef(function KotakSetuju({ galat, children, ...input }, ref) {
   return (
     <div className="space-y-1.5">
       <label
@@ -114,6 +115,7 @@ export function KotakSetuju({ galat, children, ...input }) {
           type="checkbox"
           className="mt-0.5 size-5 shrink-0 accent-success"
           aria-invalid={!!galat || undefined}
+          ref={ref}
           {...input}
         />
         <span>{children}</span>
@@ -121,7 +123,7 @@ export function KotakSetuju({ galat, children, ...input }) {
       {galat && <p className="text-sm text-destructive">{galat}</p>}
     </div>
   );
-}
+});
 
 /**
  * Kotak "Setelah ini": apa yang terjadi sesudah anggota mengirim.
