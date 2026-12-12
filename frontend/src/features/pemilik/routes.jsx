@@ -29,7 +29,6 @@ export const menuPemilik = [
         to: '/pemilik/analitik',
         label: 'Analitik Usaha',
         ikon: IkonAnalitik,
-        judulSendiri: true, // AnalitikPage (DS) punya judul sendiri
       },
     ],
   },

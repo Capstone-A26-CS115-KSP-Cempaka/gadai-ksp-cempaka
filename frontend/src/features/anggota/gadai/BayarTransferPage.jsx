@@ -33,6 +33,7 @@ import {
   kelasAbu,
   kelasUtama,
 } from '../Alur';
+import { GambarBerkas } from '../Gambar';
 import { Spot } from '../Ilustrasi';
 import { useJudul } from '../useJudul';
 import { lencanaGadai, rincianTebus, teksBulan } from './status';
@@ -279,14 +280,15 @@ function LangkahTransfer({ g, t, rekening, rekId, onRekening, onKembali, onLanju
   );
 }
 
-function ChipTanggal({ aktif, onClick, children }) {
+function ChipTanggal({ aktif, onClick, disabled, children }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-pressed={aktif}
       className={cn(
-        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium',
+        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50',
         aktif
           ? 'border-success bg-[#e7f6ec] font-semibold text-[#0b5d2a]'
           : 'border-border bg-background hover:bg-muted',
@@ -303,6 +305,7 @@ function LangkahUnggah({
   isian,
   setIsian,
   tanggal,
+  mulai,
   onTanggal,
   galatTagihan,
   onKembali,
@@ -312,6 +315,8 @@ function LangkahUnggah({
   const [catatanBuka, setCatatanBuka] = useState(!!(isian.no_referensi || isian.catatan));
   const hariIni = hariIniWib();
   const kemarin = geserHari(hariIni, -1);
+  // Transfer tidak bisa sebelum tanggal gadai (back-end menolak): pilihannya tetap tampil tapi nonaktif.
+  const bisaKemarin = kemarin >= mulai;
   const lainnya = tanggal !== hariIni && tanggal !== kemarin;
   const [pilihLain, setPilihLain] = useState(lainnya);
   const ubah = (k, v) => setIsian((s) => ({ ...s, [k]: v }));
@@ -345,9 +350,17 @@ function LangkahUnggah({
           isian.gambar ? 'bg-muted' : 'border-2 border-dashed border-success/60 bg-[#e7f6ec]',
         )}
       >
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#e8f0fe]">
-          <IkonGambar className="size-5 text-[#2563eb]" aria-hidden />
-        </span>
+        {isian.gambar ? (
+          <GambarBerkas
+            berkas={isian.gambar}
+            alt="Foto bukti transfer"
+            className="size-12 shrink-0"
+          />
+        ) : (
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#e8f0fe]">
+            <IkonGambar className="size-5 text-[#2563eb]" aria-hidden />
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">
             {isian.gambar?.name ?? 'Pilih foto bukti'}
@@ -396,6 +409,7 @@ function LangkahUnggah({
               </ChipTanggal>
               <ChipTanggal
                 aktif={tanggal === kemarin && !pilihLain}
+                disabled={!bisaKemarin}
                 onClick={() => {
                   setPilihLain(false);
                   onTanggal(kemarin);
@@ -407,6 +421,7 @@ function LangkahUnggah({
                 <Input
                   type="date"
                   aria-label="Tanggal transfer lainnya"
+                  min={mulai}
                   max={hariIni}
                   value={tanggal}
                   onChange={(e) => e.target.value && onTanggal(e.target.value)}
@@ -420,6 +435,11 @@ function LangkahUnggah({
             </div>
           </div>
         </div>
+        {!bisaKemarin && (
+          <p className="text-xs text-muted-foreground">
+            Gadai dimulai {formatTanggal(mulai)}, tanggal transfer tidak bisa sebelum itu.
+          </p>
+        )}
         {galatTagihan && <Alert variant="error">{galatTagihan}</Alert>}
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Landmark className="size-4 text-[#0b5d2a]" aria-hidden /> Ke rekening koperasi{' '}
@@ -707,7 +727,7 @@ export function BayarTransferPage() {
         setTagihan({ bunga, tebus });
         setGalatTagihan(null);
       },
-      (err) => !batal && setGalatTagihan(err.message),
+      (err) => !batal && setGalatTagihan(err.details?.[0]?.message ?? err.message),
     );
     return () => {
       batal = true;
@@ -784,6 +804,7 @@ export function BayarTransferPage() {
           isian={isian}
           setIsian={setIsian}
           tanggal={tanggal}
+          mulai={g.tanggal_gadai}
           onTanggal={setTanggal}
           galatTagihan={galatTagihan}
           onKembali={() => ke('transfer')}

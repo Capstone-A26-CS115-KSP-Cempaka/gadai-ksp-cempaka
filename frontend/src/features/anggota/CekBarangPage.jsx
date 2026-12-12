@@ -305,7 +305,7 @@ export function CekBarangPage() {
           judul="Tahu kisaran pinjaman sebelum ke kantor"
           deskripsi="Pilih jenis barang, sistem menghitung perkiraan dari harga pasar."
           diorama="banner-cek-barang"
-          tombol={{ label: 'Lihat syarat barang', to: '/#barang' }}
+          tombol={{ label: 'Lihat syarat barang', to: '/anggota/profil?panduan=0' }}
         />
         <ul
           className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"

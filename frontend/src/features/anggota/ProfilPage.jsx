@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronRight,
@@ -277,11 +277,18 @@ export function ProfilPage() {
   useJudul('Profil', 'Akun dan keamanan');
   const [profil, setProfil] = useState(null);
   const [galat, setGalat] = useState(null);
-  const [faqBuka, setFaqBuka] = useState(null);
+  // ?panduan=N dari tombol banner: buka FAQ ke-N lalu gulir ke sana.
+  const [cari] = useSearchParams();
+  const panduan = cari.get('panduan');
+  const [faqBuka, setFaqBuka] = useState(panduan === null ? null : Number(panduan));
 
   useEffect(() => {
     ambilProfil().then(setProfil, (err) => setGalat(err.message));
   }, []);
+
+  useEffect(() => {
+    if (panduan !== null) document.getElementById('judul-faq')?.scrollIntoView({ block: 'start' });
+  }, [panduan]);
 
   const a = profil?.anggota;
   const nama = a?.nama_sesuai_ktp ?? profil?.username ?? '';
