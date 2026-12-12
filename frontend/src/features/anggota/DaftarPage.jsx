@@ -191,7 +191,7 @@ function PanduanKtp({ onTutup }) {
             <p className="mt-3 text-sm text-muted-foreground">
               Agar Pengurus bisa memverifikasi data Anda, foto KTP dengan jelas.
             </p>
-            <img src={srcIlustrasi('panduan-ktp')} alt="" className="mx-auto mt-6 size-44" />
+            <img src={srcIlustrasi('panduan-ktp')} alt="" className="mx-auto mt-6 size-55" />
             <ul className="mt-6 space-y-2.5 rounded-2xl border border-success p-4 text-left text-sm">
               {[
                 [Sun, 'Foto di tempat yang terang'],
@@ -303,6 +303,7 @@ export function DaftarPage() {
 
   const ktp = watch('ktp')?.[0];
   const nik = hanyaAngka(watch('nik'));
+  const daftarNik = register('nik', ATURAN.nik);
 
   const ke = (n) => {
     setLangkah(n);
@@ -405,9 +406,16 @@ export function DaftarPage() {
               <Input
                 id="nik"
                 inputMode="numeric"
-                placeholder="3201 0412 8803 0007"
+                autoComplete="off"
+                maxLength={16}
+                placeholder="3201041288030007"
                 invalid={!!errors.nik}
-                {...register('nik', ATURAN.nik)}
+                {...daftarNik}
+                // Hanya angka, berhenti di 16 digit.
+                onChange={(e) => {
+                  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16);
+                  daftarNik.onChange(e);
+                }}
               />
             </Kolom>
             <Kolom id="alamat" label="Alamat" galat={errors.alamat}>
@@ -447,7 +455,8 @@ export function DaftarPage() {
                   errors.ktp && 'ring-2 ring-destructive',
                 )}
               >
-                {ktp && !errors.ktp ? (
+                {/* Foto tetap ditampilkan walau ditolak, supaya anggota tahu foto mana yang salah. */}
+                {ktp?.type.startsWith('image/') ? (
                   <GambarBerkas berkas={ktp} alt="Foto KTP" className="h-19 w-30 shrink-0" />
                 ) : (
                   <span className="flex h-19 w-30 shrink-0 items-center justify-center rounded-xl bg-[#e8f0fe] text-[#2563eb]">
