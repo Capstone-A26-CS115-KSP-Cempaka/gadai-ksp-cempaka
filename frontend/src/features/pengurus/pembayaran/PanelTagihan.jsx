@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, ChevronRight, FileText, Gem, Minus, Plus } from 'lucide-react';
+import { Banknote, Camera, ChevronDown, Gem, Info, Minus, Plus, Save } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { formatRupiah, formatTanggal, hariIniWib } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -29,41 +29,50 @@ import {
 import { CekBukti } from './CekBukti';
 import { ModalKoreksi, RiwayatSingkat } from './KoreksiTransaksi';
 import { PilihTanggal } from '../PilihTanggal';
+import { pill, warna } from '../verifikasi/gaya';
 import { selisihHari, teksBulan } from './hitung';
 
 /**
- * Panel samping satu tagihan (Figma P2–P8, P3t, P4t): pilih aksi → bayar bunga / tebus → cek →
- * simpan → berhasil. Semua nominal dihitung ulang dan divalidasi server; panel mengirim nominal
+ * Alur satu tagihan (Figma S-17..S-25): pilih → bayar bunga (jumlah bulan, cara bayar, cek) /
+ * tebus (rincian, cara bayar, serah terima, konfirmasi) → nota. Semua nominal dihitung ulang dan divalidasi server; panel mengirim nominal
  * yang dilihat pengurus agar tagihan yang berubah ditolak (409). Penanggung jawab: Daniel.
  */
 
 const MAKS_BULAN = 12;
 const MAKS_FOTO = 2 * 1024 * 1024;
+const TAHAP_BUNGA = ['Jumlah bulan', 'Pembayaran', 'Cek & simpan'];
+const TAHAP_BUNGA_TRANSFER = ['Jumlah bulan', 'Pembayaran', 'Cek bukti', 'Konfirmasi'];
+const TAHAP_TEBUS = ['Rincian', 'Pembayaran', 'Serah terima', 'Konfirmasi'];
+const TAHAP_TEBUS_TRANSFER = ['Rincian', 'Pembayaran', 'Cek bukti', 'Serah terima', 'Konfirmasi'];
 const SERAH = [
   ['identitas', 'Identitas anggota dicocokkan'],
   ['barang', 'Barang diambil dari gudang'],
   ['kondisi', 'Anggota memeriksa kondisi barang'],
 ];
 
-/** Kartu pilihan P2 (Bayar bunga / Tebus barang). */
+/** Kartu pilihan S-17 (Bayar bunga / Tebus barang). */
 function KartuPilihan({ ikon: Ikon, judul, sub, nominal, onPilih, nonaktif }) {
   return (
-    <button
-      type="button"
-      onClick={onPilih}
-      disabled={nonaktif}
-      className="flex min-h-20 w-full items-center gap-3 rounded-2xl border-[1.5px] border-[#e4e7ec] bg-[#f5f7f6] px-4 py-3 text-left hover:border-[#059638] disabled:opacity-60"
-    >
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#0e2a1a]">
+    <div className="flex flex-col gap-3 rounded-2xl border border-[#e4e7ec] p-4">
+      <span className="flex size-10 items-center justify-center rounded-full bg-[#e7f6ec] text-[#0b5d2a]">
         <Ikon className="size-4.5" aria-hidden />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-heading text-base font-bold text-[#101828]">{judul}</span>
-        <span className="block text-xs text-[#667085]">{sub}</span>
-      </span>
-      <span className="text-sm font-semibold text-[#101828]">{formatRupiah(nominal)}</span>
-      <ChevronRight className="size-4 shrink-0 text-[#667085]" aria-hidden />
-    </button>
+      <div>
+        <p className="font-heading font-bold text-[#101828]">{judul}</p>
+        <p className="mt-1 font-heading text-xl font-bold text-[#101828]">
+          {formatRupiah(nominal)}
+        </p>
+        <p className="mt-1 text-xs text-[#667085]">{sub}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onPilih}
+        disabled={nonaktif}
+        className={cn(pill, warna.lime, 'w-full')}
+      >
+        Pilih
+      </button>
+    </div>
   );
 }
 
@@ -96,7 +105,7 @@ function IsianTransfer({ isi, ubah, rekening, tagihan }) {
           {rekening?.length === 0 && <option value="">Belum ada rekening aktif</option>}
           {rekening?.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.nama_bank} {r.nomor_rekening} · {r.atas_nama}
+              {r.nama_bank} {r.nomor_rekening}, {r.atas_nama}
             </option>
           ))}
         </select>
@@ -196,9 +205,9 @@ const siapTransfer = (isi) =>
 
 /**
  * @param {{ kode: string, onTutup: () => void, onTersimpan: (ringkas: { kode: string, teks: string }) => void,
- *   onBerikutnya: () => void, adaBerikutnya: boolean }} props
+ *   onBerikutnya: () => void, adaBerikutnya: boolean, onJudul?: (sub: string) => void }} props
  */
-export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBerikutnya }) {
+export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBerikutnya, onJudul }) {
   const [d, setD] = useState(null);
   const [rincianTebus, setRincianTebus] = useState(null);
   const [galatMuat, setGalatMuat] = useState('');
@@ -232,6 +241,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
       (t) => {
         if (batal) return;
         setD(t);
+        onJudul?.(`${t.kode}, ${t.anggota.nama}, ${t.nama_barang}`);
         setBulan(Math.max(1, t.ringkasan.bulan_tertunggak));
       },
       (e) => !batal && setGalatMuat(e.message),
@@ -239,7 +249,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     return () => {
       batal = true;
     };
-  }, [kode, versi]);
+  }, [kode, versi, onJudul]);
 
   // Nominal bunga, jatuh tempo baru, dan total tebus dihitung server; dimuat ulang tiap bulan berubah.
   const aktif = d?.status === 'gadai_aktif';
@@ -275,7 +285,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
   const tagihanBunga = pratinjau?.nominal ?? 0;
   const totalTebus = rincianTebus?.biaya_tebus ?? 0;
   const jenis =
-    ['tebus', 'serah'].includes(langkah) || (langkah === 'cekBukti' && isi.jenis === 'tebus')
+    ['rincian', 'tebus', 'serah', 'cekTebus'].includes(langkah) ||
+    (langkah === 'cekBukti' && isi.jenis === 'tebus')
       ? 'tebus'
       : 'bunga';
   const tagihan = jenis === 'tebus' ? totalTebus : tagihanBunga;
@@ -297,7 +308,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     setSerah({});
     // Isian bukti sengaja kosong: diketik dari foto agar bisa dibandingkan dengan sistem.
     ubahIsi({ jenis: j, nominal: 0, pengirim: '', noRef: '' });
-    ke(j === 'tebus' ? 'tebus' : 'bunga');
+    ke(j === 'tebus' ? 'rincian' : 'bulan');
   };
 
   const simpan = async (aksi, ringkasJenis) => {
@@ -311,8 +322,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
         kode,
         teks:
           ringkasJenis === 'tebus'
-            ? `${d.anggota.nama} · ${d.nama_barang} ditebus`
-            : `${d.anggota.nama} · bunga bulan ${teksBulan(h.bulan_dari, h.bulan_sampai)} dibayar`,
+            ? `${d.anggota.nama}, ${d.nama_barang} ditebus`
+            : `${d.anggota.nama}, bunga bulan ${teksBulan(h.bulan_dari, h.bulan_sampai)} dibayar`,
       });
       ke('berhasil');
     } catch (err) {
@@ -341,8 +352,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
 
   const kepala = d
     ? {
-        judul: `${d.kode} · ${d.anggota.nama}`,
-        sub: `${d.nama_barang} · pokok ${formatRupiah(d.pinjaman)}`,
+        judul: `${d.anggota.nama}, ${d.kode}`,
+        sub: `${d.nama_barang}, pokok ${formatRupiah(d.pinjaman)}`,
       }
     : { judul: kode, sub: '' };
   const panel = (props) => <Panel {...kepala} onTutup={onTutup} {...props} />;
@@ -366,13 +377,18 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     });
   }
 
-  // P2 — pilih aksi
+  // S-17 — pilih yang dibayar
   if (langkah === 'pilih') {
     const lewat = selisihHari(hariIniWib(), d.jatuh_tempo);
     return panel({
+      chip:
+        lewat > 0
+          ? `Terlambat ${lewat} hari, tanpa denda`
+          : `Jatuh tempo ${formatTanggal(d.jatuh_tempo)}`,
+      chipMerah: lewat > 0,
       children: (
         <>
-          <p className="text-xs font-semibold text-[#101828]">Pilih yang dibayar</p>
+          {judulLangkah('Pilih yang dibayar')}
           {d.bukti_menunggu && (
             <Alert variant="info">
               Ada bukti transfer {d.bukti_menunggu.kode} menunggu verifikasi.{' '}
@@ -382,41 +398,40 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
               sebelum mencatat pembayaran lain.
             </Alert>
           )}
-          <KartuPilihan
-            ikon={FileText}
-            judul="Bayar bunga"
-            sub={tempoBaru ? `Jatuh tempo maju ke ${formatTanggal(tempoBaru)}` : 'Menghitung…'}
-            nominal={tagihanBunga}
-            nonaktif={!!d.bukti_menunggu}
-            onPilih={() => mulai('bunga')}
-          />
-          <KartuPilihan
-            ikon={Gem}
-            judul="Tebus barang"
-            sub="Transaksi selesai, barang kembali"
-            nominal={totalTebus}
-            nonaktif={!!d.bukti_menunggu || !rincianTebus}
-            onPilih={() => mulai('tebus')}
-          />
-          <p
-            className={cn(
-              'rounded-xl px-3 py-2.5 text-xs',
-              lewat > 0 ? 'bg-[#fdecec] text-[#dc2626]' : 'bg-[#f5f7f6] text-[#667085]',
-            )}
-          >
-            {lewat > 0
-              ? `Terlambat ${lewat} hari, tanpa denda`
-              : `Jatuh tempo ${formatTanggal(d.jatuh_tempo)}, ${-lewat} hari lagi`}
-          </p>
-          <p className="text-xs font-semibold text-[#101828]">Riwayat pembayaran</p>
-          <RiwayatSingkat d={d} />
-          <button
-            type="button"
-            onClick={() => setKoreksi(true)}
-            className="min-h-11 rounded-full border border-[#e4e7ec] px-4 text-xs font-semibold text-[#101828] hover:bg-[#f5f7f6]"
-          >
-            Koreksi data transaksi
-          </button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <KartuPilihan
+              ikon={Banknote}
+              judul="Bayar bunga"
+              sub={tempoBaru ? `Jatuh tempo maju ke ${formatTanggal(tempoBaru)}` : 'Menghitung…'}
+              nominal={tagihanBunga}
+              nonaktif={!!d.bukti_menunggu}
+              onPilih={() => mulai('bunga')}
+            />
+            <KartuPilihan
+              ikon={Gem}
+              judul="Tebus barang"
+              sub="Transaksi selesai, barang kembali"
+              nominal={totalTebus}
+              nonaktif={!!d.bukti_menunggu || !rincianTebus}
+              onPilih={() => mulai('tebus')}
+            />
+          </div>
+          <details className="group rounded-2xl bg-[#f5f7f6] px-4 py-3">
+            <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between text-sm font-semibold text-[#101828]">
+              Riwayat pembayaran
+              <ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="mt-3 space-y-3">
+              <RiwayatSingkat d={d} />
+              <button
+                type="button"
+                onClick={() => setKoreksi(true)}
+                className="min-h-11 rounded-full border border-[#e4e7ec] bg-white px-4 text-xs font-semibold text-[#101828] hover:bg-[#eef1ef]"
+              >
+                Koreksi data transaksi
+              </button>
+            </div>
+          </details>
           {koreksi && (
             <ModalKoreksi
               d={d}
@@ -432,56 +447,92 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     });
   }
 
-  // P3 / P3t — bayar bunga
-  if (langkah === 'bunga') {
+  const tahapBunga = metode === 'tunai' ? TAHAP_BUNGA : TAHAP_BUNGA_TRANSFER;
+  const tahapTebus = metode === 'tunai' ? TAHAP_TEBUS : TAHAP_TEBUS_TRANSFER;
+
+  // S-18 — jumlah bulan
+  if (langkah === 'bulan') {
     const dari = terbayar + 1;
-    const siap = !!pratinjau && (metode === 'tunai' ? uang >= tagihanBunga : siapTransfer(isi));
     return panel({
       kembali: 'Ganti pilihan',
       onKembali: () => ke('pilih'),
+      langkah: tahapBunga,
+      aktif: 1,
+      chip: 'Bayar bunga',
       children: (
         <>
-          {judulLangkah('Bayar bunga')}
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-[#101828]">Berapa bulan dibayar?</p>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                aria-label="Kurangi bulan"
-                disabled={bulan <= 1}
-                onClick={() => setBulan((b) => b - 1)}
-                className="inline-flex size-12 items-center justify-center rounded-xl border-[1.5px] border-[#e4e7ec] disabled:opacity-40"
-              >
-                <Minus className="size-4" />
-              </button>
-              <div className="flex-1 text-center">
-                <p className="font-heading text-2xl font-bold text-[#101828]" aria-live="polite">
-                  {bulan} bulan
-                </p>
-                <p className="text-xs text-[#667085]">
-                  Bulan {teksBulan(dari, dari + bulan - 1)}, jatuh tempo baru{' '}
-                  {tempoBaru ? formatTanggal(tempoBaru) : '…'}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Tambah bulan"
-                disabled={bulan >= MAKS_BULAN}
-                onClick={() => setBulan((b) => b + 1)}
-                className="inline-flex size-12 items-center justify-center rounded-xl border-[1.5px] border-[#e4e7ec] disabled:opacity-40"
-              >
-                <Plus className="size-4" />
-              </button>
+          {judulLangkah('Berapa bulan dibayar?')}
+          <div className="flex items-center gap-3 rounded-2xl bg-[#f5f7f6] p-3">
+            <button
+              type="button"
+              aria-label="Kurangi bulan"
+              disabled={bulan <= 1}
+              onClick={() => setBulan((b) => b - 1)}
+              className="inline-flex size-11 items-center justify-center rounded-full bg-white disabled:opacity-40"
+            >
+              <Minus className="size-4" />
+            </button>
+            <div className="flex-1 text-center">
+              <p className="font-heading text-xl font-bold text-[#101828]" aria-live="polite">
+                {bulan} bulan
+              </p>
+              <p className="text-xs text-[#667085]">
+                Bulan {teksBulan(dari, dari + bulan - 1)}, jatuh tempo{' '}
+                {formatTanggal(d.jatuh_tempo)}
+              </p>
             </div>
-            <p className="mt-1.5 text-xs text-[#667085]">
-              Bulan tertua dibayar lebih dulu. Tambah bulan jika anggota bayar di muka.
-            </p>
+            <button
+              type="button"
+              aria-label="Tambah bulan"
+              disabled={bulan >= MAKS_BULAN}
+              onClick={() => setBulan((b) => b + 1)}
+              className="inline-flex size-11 items-center justify-center rounded-full bg-white disabled:opacity-40"
+            >
+              <Plus className="size-4" />
+            </button>
           </div>
+          <div className="space-y-2.5">
+            <BarisNilai label="Tagihan" nilai={pratinjau ? formatRupiah(tagihanBunga) : '…'} />
+            <BarisNilai
+              label="Jatuh tempo baru"
+              nilai={tempoBaru ? formatTanggal(tempoBaru) : '…'}
+            />
+          </div>
+          <p className="flex items-center gap-2.5 rounded-xl bg-[#f5f7f6] px-3.5 py-3 text-sm text-[#101828]">
+            <Info className="size-4 shrink-0 text-[#667085]" aria-hidden />
+            Bulan tertua dibayar lebih dulu.
+          </p>
+          {galat && <Alert variant="error">{galat}</Alert>}
+        </>
+      ),
+      aksi: (
+        <TombolAksi
+          kiri="Batal"
+          onKiri={() => ke('pilih')}
+          utama="Lanjut"
+          nonaktif={!pratinjau}
+          onUtama={() => ke('bunga')}
+        />
+      ),
+    });
+  }
+
+  // S-19 / S-19t — cara bayar bunga
+  if (langkah === 'bunga') {
+    const siap = !!pratinjau && (metode === 'tunai' ? uang >= tagihanBunga : siapTransfer(isi));
+    return panel({
+      kembali: 'Kembali',
+      onKembali: () => ke('bulan'),
+      langkah: tahapBunga,
+      aktif: 2,
+      chip: `Tagihan ${formatRupiah(tagihanBunga)}`,
+      children: (
+        <>
           <PilihMetode nilai={metode} onUbah={setMetode} />
           {metode === 'tunai' ? (
             <>
               <InputRupiah id="uang-bunga" label="Uang diterima" nilai={uang} onUbah={setUang} />
-              <Kembalian tagihan={tagihanBunga} uang={uang} />
+              <Kembalian tagihan={tagihanBunga} uang={uang} tampilTagihan={false} />
             </>
           ) : (
             <IsianTransfer isi={isi} ubah={ubahIsi} rekening={rekening} tagihan={tagihanBunga} />
@@ -491,8 +542,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
       ),
       aksi: (
         <TombolAksi
-          kiri="Batal"
-          onKiri={() => ke('pilih')}
+          kiri="Kembali"
+          onKiri={() => ke('bulan')}
           utama={metode === 'tunai' ? 'Lanjut' : 'Lanjut cek bukti'}
           nonaktif={!siap}
           onUtama={() => {
@@ -504,19 +555,28 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     });
   }
 
-  // P4 — konfirmasi tunai
+  // S-20 — cek & simpan tunai
   if (langkah === 'cekBunga') {
     return panel({
       kembali: 'Ubah isian',
       onKembali: () => ke('bunga'),
+      langkah: tahapBunga,
+      aktif: 3,
+      tanpaStrip: true,
       children: (
         <>
-          {judulLangkah('Cek sebelum simpan')}
+          {judulLangkah(`Simpan pembayaran bunga ${formatRupiah(tagihanBunga)}?`)}
           <KotakGelap label="Yang akan dicatat" nominal={tagihanBunga}>
-            Bunga bulan {teksBulan(terbayar + 1, terbayar + bulan)}, tunai, {d.anggota.nama}
+            {d.anggota.nama}, bunga bulan {teksBulan(terbayar + 1, terbayar + bulan)}, Tunai
           </KotakGelap>
-          <BarisNilai label="Kembalian" nilai={formatRupiah(uang - tagihanBunga)} />
-          <BarisNilai label="Jatuh tempo baru" nilai={formatTanggal(tempoBaru)} />
+          <div className="space-y-2.5">
+            <BarisNilai label="Uang diterima" nilai={formatRupiah(uang)} />
+            <BarisNilai label="Kembalian" nilai={formatRupiah(uang - tagihanBunga)} />
+            <BarisNilai
+              label="Jatuh tempo baru"
+              nilai={<span className="text-[#0b5d2a]">{formatTanggal(tempoBaru)}</span>}
+            />
+          </div>
           {galat && <Alert variant="error">{galat}</Alert>}
         </>
       ),
@@ -525,6 +585,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
           kiri="Kembali"
           onKiri={() => ke('bunga')}
           utama="Simpan pembayaran"
+          ikonUtama={!proses && <Save className="order-first size-4" aria-hidden />}
           proses={proses}
           onUtama={() =>
             simpan(
@@ -542,12 +603,15 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     });
   }
 
-  // P4t — cek bukti transfer di tempat
+  // S-20t — cek bukti transfer di tempat
   if (langkah === 'cekBukti') {
     const kembaliKe = jenis === 'tebus' ? 'tebus' : 'bunga';
     return panel({
       kembali: 'Ubah isian',
       onKembali: () => ke(kembaliKe),
+      langkah: jenis === 'tebus' ? tahapTebus : tahapBunga,
+      aktif: 3,
+      lebar: true,
       children: (
         <CekBukti
           foto={{ url: isi.url }}
@@ -585,35 +649,55 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     });
   }
 
-  // P6 — tebus, isi
-  if (langkah === 'tebus') {
+  // S-22 — rincian tebus
+  if (langkah === 'rincian') {
     const r = rincianTebus;
-    const siap = metode === 'tunai' ? uang >= totalTebus : siapTransfer(isi);
     return panel({
       kembali: 'Ganti pilihan',
       onKembali: () => ke('pilih'),
+      langkah: tahapTebus,
+      aktif: 1,
+      chip: 'Tebus barang',
       children: (
         <>
-          {judulLangkah('Tebus barang')}
-          <KotakGelap label="Total tebus, dihitung otomatis" nominal={r.biaya_tebus}>
-            <dl className="space-y-1 text-xs">
-              {[
-                ['Pokok pinjaman', r.pokok],
-                [
-                  r.bulan_belum_dibayar
-                    ? `Bunga bulan ${teksBulan(r.bulan_terbayar + 1, r.bulan_terbayar + r.bulan_belum_dibayar)} (penuh)`
-                    : 'Bunga (sudah lunas)',
-                  r.bunga,
-                ],
-                ['Denda / biaya admin', 0],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3">
-                  <dt>{k}</dt>
-                  <dd className="font-semibold">{formatRupiah(v)}</dd>
-                </div>
-              ))}
-            </dl>
-          </KotakGelap>
+          {judulLangkah('Total tebus, dihitung otomatis')}
+          <KotakGelap label="Total tebus" nominal={r.biaya_tebus} />
+          <div className="space-y-2.5">
+            <BarisNilai label="Pokok pinjaman" nilai={formatRupiah(r.pokok)} />
+            <BarisNilai
+              label={
+                r.bulan_belum_dibayar
+                  ? `Bunga bulan ${teksBulan(r.bulan_terbayar + 1, r.bulan_terbayar + r.bulan_belum_dibayar)} (penuh)`
+                  : 'Bunga (sudah lunas)'
+              }
+              nilai={formatRupiah(r.bunga)}
+            />
+            <BarisNilai label="Denda / biaya admin" nilai={formatRupiah(0)} />
+          </div>
+        </>
+      ),
+      aksi: (
+        <TombolAksi
+          kiri="Batal"
+          onKiri={() => ke('pilih')}
+          utama="Lanjut"
+          onUtama={() => ke('tebus')}
+        />
+      ),
+    });
+  }
+
+  // S-23 / S-23t — cara bayar tebus
+  if (langkah === 'tebus') {
+    const siap = metode === 'tunai' ? uang >= totalTebus : siapTransfer(isi);
+    return panel({
+      kembali: 'Kembali',
+      onKembali: () => ke('rincian'),
+      langkah: tahapTebus,
+      aktif: 2,
+      chip: `Total ${formatRupiah(totalTebus)}`,
+      children: (
+        <>
           <PilihMetode nilai={metode} onUbah={setMetode} />
           {metode === 'tunai' ? (
             <>
@@ -628,8 +712,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
       ),
       aksi: (
         <TombolAksi
-          kiri="Batal"
-          onKiri={() => ke('pilih')}
+          kiri="Kembali"
+          onKiri={() => ke('rincian')}
           utama={metode === 'tunai' ? 'Lanjut ke serah terima' : 'Lanjut cek bukti'}
           nonaktif={!siap}
           onUtama={() => {
@@ -642,20 +726,30 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     });
   }
 
-  // P7 — serah terima & konfirmasi
+  // S-24 — serah terima
   if (langkah === 'serah') {
     const lengkap = SERAH.every(([k]) => serah[k]);
+    const balik = metode === 'tunai' ? 'tebus' : 'cekBukti';
     return panel({
       kembali: 'Ubah isian',
-      onKembali: () => ke(metode === 'tunai' ? 'tebus' : 'cekBukti'),
+      onKembali: () => ke(balik),
+      langkah: tahapTebus,
+      aktif: tahapTebus.length - 1,
+      tanpaStrip: true,
       children: (
         <>
-          {judulLangkah('Serah terima barang')}
-          <div className="space-y-2">
+          <div>
+            {judulLangkah('Serah terima barang')}
+            <p className="mt-1 text-sm text-[#667085]">Centang ketiganya sebelum menyimpan.</p>
+          </div>
+          <div className="space-y-2.5">
             {SERAH.map(([k, label]) => (
               <label
                 key={k}
-                className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-[#f5f7f6] px-3 text-sm font-medium text-[#101828]"
+                className={cn(
+                  'flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3.5 text-sm font-medium text-[#101828]',
+                  serah[k] ? 'border-[#059638] bg-[#e7f6ec]' : 'border-[#e4e7ec] bg-white',
+                )}
               >
                 <input
                   type="checkbox"
@@ -667,21 +761,67 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
               </label>
             ))}
           </div>
+          <div className="flex items-center gap-3 rounded-2xl bg-[#f5f7f6] px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-[#667085]">Yang akan dicatat</p>
+              <p className="text-sm text-[#101828]">
+                {d.nama_barang} kembali ke {d.anggota.nama}
+              </p>
+            </div>
+            <p className="font-heading text-lg font-bold text-[#101828]">
+              {formatRupiah(totalTebus)}
+            </p>
+          </div>
+        </>
+      ),
+      aksi: (
+        <TombolAksi
+          kiri="Kembali"
+          onKiri={() => ke(balik)}
+          utama="Lanjut"
+          nonaktif={!lengkap}
+          onUtama={() => ke('cekTebus')}
+        />
+      ),
+    });
+  }
+
+  // S-24c — konfirmasi tebus
+  if (langkah === 'cekTebus') {
+    return panel({
+      kembali: 'Kembali',
+      onKembali: () => ke('serah'),
+      langkah: tahapTebus,
+      aktif: tahapTebus.length,
+      tanpaStrip: true,
+      children: (
+        <>
+          {judulLangkah(`Simpan penebusan ${formatRupiah(totalTebus)}?`)}
           <KotakGelap label="Yang akan dicatat" nominal={totalTebus}>
-            {d.nama_barang} kembali ke {d.anggota.nama}. Transaksi ditutup.
+            {d.anggota.nama}, {d.nama_barang}, {metode === 'tunai' ? 'Tunai' : 'Transfer'}
           </KotakGelap>
-          {!lengkap && (
-            <p className="text-xs text-[#667085]">Centang ketiganya sebelum menyimpan.</p>
-          )}
+          <div className="space-y-2.5">
+            {metode === 'tunai' && (
+              <>
+                <BarisNilai label="Uang diterima" nilai={formatRupiah(uang)} />
+                <BarisNilai label="Kembalian" nilai={formatRupiah(uang - totalTebus)} />
+              </>
+            )}
+            <BarisNilai label="Serah terima" nilai="Lengkap" />
+            <BarisNilai
+              label="Status setelah disimpan"
+              nilai={<span className="text-[#0b5d2a]">Ditebus, transaksi ditutup</span>}
+            />
+          </div>
           {galat && <Alert variant="error">{galat}</Alert>}
         </>
       ),
       aksi: (
         <TombolAksi
           kiri="Kembali"
-          onKiri={() => ke(metode === 'tunai' ? 'tebus' : 'cekBukti')}
+          onKiri={() => ke('serah')}
           utama="Simpan & tutup transaksi"
-          nonaktif={!lengkap}
+          ikonUtama={!proses && <Save className="order-first size-4" aria-hidden />}
           proses={proses}
           onUtama={() =>
             simpan(

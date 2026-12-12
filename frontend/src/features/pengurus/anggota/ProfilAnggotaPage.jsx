@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronLeft, Lock, UserCog } from 'lucide-react';
+import { ChevronRight, Lock, UserCog } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
@@ -8,6 +8,7 @@ import { useJudul } from '@/features/anggota/useJudul';
 import { STATUS as STATUS_PENGAJUAN } from '@/features/anggota/pengajuan/status';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { KepalaAlur } from '../alur';
 import { ubahStatusAnggota } from '../verifikasi/api';
 import { FotoKtp } from '../verifikasi/FotoKtp';
 import { kartu, pill, ukuranAngka, warna } from '../verifikasi/gaya';
@@ -28,6 +29,12 @@ const tanggalPendek = new Intl.DateTimeFormat('id-ID', {
 });
 const periode = (g) =>
   `${bulan.format(new Date(g.tanggal_gadai))} – ${g.tanggal_selesai ? bulan.format(new Date(g.tanggal_selesai)) : 'kini'}`;
+
+const HALAMAN = [
+  ['ringkasan', 'Ringkasan'],
+  ['riwayat', 'Riwayat'],
+  ['data', 'Data diri'],
+];
 
 const TAB = [
   ['gadai', 'Gadai'],
@@ -84,7 +91,7 @@ function Tabel({ kolom, baris, kosong }) {
 }
 
 /**
- * Figma "23 Profil Anggota": ringkasan, riwayat gadai/pengajuan/pembayaran, data pribadi minimal.
+ * Figma S-34 (Ringkasan), S-35 (Riwayat gadai/pengajuan/pembayaran), S-35b (Data diri).
  * Tombol Nonaktifkan / Aktifkan kembali (BR-14) memakai PATCH /anggota/:id/status, alasan wajib.
  * Reset sandi belum ditampilkan: fiturnya belum ada di back-end.
  */
@@ -152,10 +159,11 @@ export function ProfilAnggotaPage() {
   const [versi, setVersi] = useState(0);
   const { p, galat } = useProfil(id, versi);
   const [ubahStatus, setUbahStatus] = useState(false);
+  const [halaman, setHalaman] = useState('ringkasan');
   const [tab, setTab] = useState('gadai');
   const [ktp, setKtp] = useState(false);
   const [hariIni] = useState(hariIniWib);
-  useJudul('Profil Anggota', p ? `Anggota › ${p.kode_anggota} · ${p.nama_sesuai_ktp}` : 'Anggota');
+  useJudul('Profil Anggota', p ? `${p.kode_anggota}, ${p.nama_sesuai_ktp}` : 'Anggota');
 
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!p) return <Memuat />;
@@ -249,7 +257,7 @@ export function ProfilAnggotaPage() {
         kosong="Belum ada pembayaran bunga."
         kolom={[
           ['KUITANSI', 'md:w-32'],
-          ['GADAI · BULAN'],
+          ['GADAI, BULAN'],
           ['NOMINAL', 'md:w-24'],
           ['TANGGAL', 'md:w-24'],
           ['STATUS', 'md:w-20'],
@@ -262,7 +270,7 @@ export function ProfilAnggotaPage() {
               {b.kode_kuitansi}
             </span>,
             <span key="g" className="font-medium text-[#101828]">
-              {b.kode_gadai} · bulan{' '}
+              {b.kode_gadai}, bulan{' '}
               {b.bulan_dari === b.bulan_sampai ? b.bulan_dari : `${b.bulan_dari}–${b.bulan_sampai}`}
             </span>,
             <span key="n" className="font-medium text-[#101828]">
@@ -280,16 +288,33 @@ export function ProfilAnggotaPage() {
     ),
   };
 
+  const aktif = p.gadai.filter((g) => g.status === 'gadai_aktif');
+  const tabs = (
+    <div role="tablist" className="flex gap-1 rounded-full bg-white p-1">
+      {HALAMAN.map(([k, label]) => (
+        <button
+          key={k}
+          type="button"
+          role="tab"
+          aria-selected={halaman === k}
+          onClick={() => setHalaman(k)}
+          className={cn(
+            'min-h-10 rounded-full px-4 text-sm font-semibold',
+            halaman === k ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <section className={cn(kartu, 'flex flex-wrap items-center gap-3.5 p-4')}>
-        <Link
-          to="/pengurus/anggota"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#f5f7f6] px-3.5 text-xs font-semibold text-[#101828]"
-        >
-          <ChevronLeft className="size-4" aria-hidden /> Kembali
-        </Link>
-        <span className="flex size-13 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] font-heading text-base font-bold text-[#0b5d2a]">
+      <KepalaAlur label="Anggota" ke="/pengurus/anggota" kanan={tabs} />
+
+      <section className={cn(kartu, 'flex flex-wrap items-center gap-3.5 p-4 sm:p-5')}>
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] font-heading text-lg font-bold text-[#0b5d2a]">
           {inisial(p.nama_sesuai_ktp)}
         </span>
         <div className="min-w-0 flex-1">
@@ -297,22 +322,22 @@ export function ProfilAnggotaPage() {
             <h2 className="font-heading text-lg font-bold tracking-[-0.2px] wrap-break-word text-[#101828] sm:text-xl">
               {p.nama_sesuai_ktp}
             </h2>
-            <Tag warna={warnaAkun}>Akun {labelAkun.toLowerCase()}</Tag>
+            <Tag warna={warnaAkun}>{labelAkun}</Tag>
           </div>
-          <p className="text-xs font-medium text-[#667085]">
-            {p.kode_anggota} · anggota sejak {sejak(p)}
-            {p.diverifikasi_oleh_nama && ` · diterima oleh ${p.diverifikasi_oleh_nama}`}
+          <p className="text-sm text-[#667085]">
+            {p.kode_anggota}, anggota sejak {sejak(p)}
+            {p.diverifikasi_oleh_nama && `, diterima oleh ${p.diverifikasi_oleh_nama}`}
           </p>
         </div>
         {['aktif', 'nonaktif'].includes(p.status_akun) && (
-          <Button
-            variant="outline"
+          <button
+            type="button"
             onClick={() => setUbahStatus(true)}
-            className="rounded-full max-sm:w-full"
+            className={cn(pill, warna.soft, 'max-sm:w-full')}
           >
             <UserCog className="size-4" aria-hidden />
             {p.status_akun === 'aktif' ? 'Nonaktifkan' : 'Aktifkan kembali'}
-          </Button>
+          </button>
         )}
       </section>
       {ubahStatus && (
@@ -326,25 +351,63 @@ export function ProfilAnggotaPage() {
         />
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {statistik.map(([label, nilai, kelas]) => (
-          <div key={label} className="min-w-0 rounded-3xl bg-white p-4">
-            <p className="truncate text-xs font-medium text-[#667085]">{label}</p>
-            <p
-              className={cn(
-                'font-heading leading-7 font-bold tracking-[-0.2px] wrap-break-word text-[#101828]',
-                ukuranAngka(nilai),
-                kelas,
-              )}
-            >
-              {nilai}
-            </p>
+      {halaman === 'ringkasan' && (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {statistik.map(([label, nilai, kelas]) => (
+              <div key={label} className="min-w-0 rounded-3xl bg-white p-4 sm:p-5">
+                <p className="truncate text-sm text-[#667085]">{label}</p>
+                <p
+                  className={cn(
+                    'mt-1 font-heading leading-7 font-bold tracking-[-0.2px] wrap-break-word text-[#101828]',
+                    ukuranAngka(nilai),
+                    kelas,
+                  )}
+                >
+                  {nilai}
+                </p>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+          <section className={cn(kartu, 'space-y-3 p-4 sm:p-5')} aria-label="Barang gadai aktif">
+            <h2 className="font-heading text-base font-bold text-[#101828]">Barang gadai aktif</h2>
+            {aktif.length === 0 ? (
+              <p className="py-6 text-center text-sm text-[#667085]">Tidak ada gadai aktif.</p>
+            ) : (
+              <ul className="space-y-2">
+                {aktif.map((g) => {
+                  const [label, w] = statusGadai(g, hariIni);
+                  return (
+                    <li key={g.kode}>
+                      <Link
+                        to={`/pengurus/pembayaran/${g.kode}`}
+                        className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#f5f7f6] px-3.5 py-2.5 hover:bg-[#eef1ef]"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-[#101828]">
+                            {g.nama_barang}
+                          </span>
+                          <span className="block truncate text-xs text-[#667085]">
+                            {g.kode}, jatuh tempo {formatTanggal(g.jatuh_tempo)}
+                          </span>
+                        </span>
+                        <span className="hidden text-sm font-semibold text-[#101828] sm:block">
+                          {formatRupiah(g.pinjaman)}
+                        </span>
+                        <Tag warna={w}>{label}</Tag>
+                        <ChevronRight className="size-4 shrink-0 text-[#667085]" aria-hidden />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
 
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-stretch">
-        <section className={cn(kartu, 'min-w-0 flex-1 space-y-3')} aria-label="Riwayat">
+      {halaman === 'riwayat' && (
+        <section className={cn(kartu, 'min-w-0 space-y-3 p-4 sm:p-5')} aria-label="Riwayat">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="flex-1 font-heading text-base font-bold text-[#101828]">
               Riwayat {TAB.find(([k]) => k === tab)[1].toLowerCase()}
@@ -358,7 +421,7 @@ export function ProfilAnggotaPage() {
                   aria-selected={tab === k}
                   onClick={() => setTab(k)}
                   className={cn(
-                    'min-h-11 rounded-full px-3.5 text-xs font-semibold',
+                    'min-h-10 rounded-full px-3.5 text-xs font-semibold',
                     tab === k ? warna.gelap : 'text-[#667085]',
                   )}
                 >
@@ -369,45 +432,50 @@ export function ProfilAnggotaPage() {
           </div>
           {riwayat[tab]}
         </section>
+      )}
 
-        <aside className={cn(kartu, 'space-y-2.5 xl:w-75 xl:shrink-0')} aria-label="Data anggota">
-          <h2 className="font-heading text-base font-bold text-[#101828]">Data pribadi minimal</h2>
-          <dl className="space-y-2.5">
-            <Baris label="Nama sesuai KTP">{p.nama_sesuai_ktp}</Baris>
-            <Baris label="NIK">{p.nik_tersamar ?? '–'}</Baris>
-            <Baris label="Alamat">{p.alamat}</Baris>
-            <Baris label="Nomor HP">{p.nomor_telepon}</Baris>
-          </dl>
-          {p.ktp_berkas_id && (
-            <>
-              <div className="flex items-center gap-2">
-                <p className="flex-1 text-sm text-[#667085]">Foto KTP</p>
-                <button
-                  type="button"
-                  onClick={() => setKtp(!ktp)}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#e4e7ec] bg-white px-3.5 text-xs font-semibold text-[#101828]"
-                >
-                  <Lock className="size-4" aria-hidden /> {ktp ? 'Tutup' : 'Lihat'} foto KTP
-                </button>
-              </div>
-              {ktp && <FotoKtp berkasId={p.ktp_berkas_id} />}
-            </>
-          )}
-          <p className="flex items-start gap-2.5 rounded-xl bg-[#f5f7f6] px-3 py-2.5 text-xs font-medium text-[#101828]">
-            <Lock className="mt-px size-4 shrink-0" aria-hidden />
-            NIK hanya tersimpan tersamar. Foto KTP berkas privat, hanya dibuka bila perlu.
-          </p>
-          <hr className="border-[#e4e7ec]" />
-          <h2 className="font-heading text-base font-bold text-[#101828]">Akun login</h2>
-          <dl className="space-y-2.5">
-            <Baris label="Nama pengguna">{p.username ?? '-'}</Baris>
-            <Baris label="Terdaftar">{formatTanggal(p.dibuat_pada)}</Baris>
-          </dl>
-          <Link to="/pengurus/anggota" className={cn(pill, warna.soft, 'w-full xl:hidden')}>
-            Kembali ke daftar
-          </Link>
-        </aside>
-      </div>
+      {halaman === 'data' && (
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <section className={cn(kartu, 'space-y-3 p-4 sm:p-5')} aria-label="Data pribadi">
+            <h2 className="font-heading text-base font-bold text-[#101828]">
+              Data pribadi minimal
+            </h2>
+            <dl className="space-y-2.5">
+              <Baris label="Nama sesuai KTP">{p.nama_sesuai_ktp}</Baris>
+              <Baris label="NIK">{p.nik_tersamar ?? '–'}</Baris>
+              <Baris label="Alamat">{p.alamat}</Baris>
+              <Baris label="Nomor HP">{p.nomor_telepon}</Baris>
+            </dl>
+            {p.ktp_berkas_id && (
+              <>
+                <div className="flex items-center gap-2">
+                  <p className="flex-1 text-sm text-[#667085]">Foto KTP</p>
+                  <button
+                    type="button"
+                    onClick={() => setKtp(!ktp)}
+                    className={cn(pill, warna.soft, 'min-h-10 px-4 text-xs')}
+                  >
+                    <Lock className="size-4" aria-hidden /> {ktp ? 'Tutup' : 'Lihat'}
+                  </button>
+                </div>
+                {ktp && <FotoKtp berkasId={p.ktp_berkas_id} />}
+              </>
+            )}
+            <p className="flex items-start gap-2.5 rounded-xl bg-[#f5f7f6] px-3 py-2.5 text-xs font-medium text-[#101828]">
+              <Lock className="mt-px size-4 shrink-0" aria-hidden />
+              NIK hanya tersimpan tersamar. Foto KTP berkas privat, hanya dibuka bila perlu.
+            </p>
+          </section>
+          <section className={cn(kartu, 'space-y-3 p-4 sm:p-5')} aria-label="Akun login">
+            <h2 className="font-heading text-base font-bold text-[#101828]">Akun login</h2>
+            <dl className="space-y-2.5">
+              <Baris label="Nama pengguna">{p.username ?? '-'}</Baris>
+              <Baris label="Status akun">{labelAkun}</Baris>
+              <Baris label="Terdaftar">{formatTanggal(p.dibuat_pada)}</Baris>
+            </dl>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

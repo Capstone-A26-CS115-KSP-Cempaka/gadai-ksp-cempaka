@@ -146,7 +146,7 @@ export function SetelahIni({ butir }) {
 }
 
 // Tepi bawah bergerigi seperti struk: deretan segitiga putih mengarah ke bawah.
-function Gerigi() {
+export function Gerigi() {
   return (
     <svg aria-hidden className="block h-2 w-full" preserveAspectRatio="none">
       <defs>

@@ -94,6 +94,7 @@ export async function detailPengajuanDenganBerkas(kode) {
       anggota_id: true,
       estimasi_taksiran: true,
       anggota: { select: { kode_anggota: true, nama_sesuai_ktp: true, status_akun: true } },
+      jenis_barang: { select: { nama: true, satuan: true, dokumen_wajib: true } },
     },
   });
   if (!p) throw AppError.notFound('Pengajuan tidak ditemukan.');
@@ -122,6 +123,8 @@ export async function detailPengajuanDenganBerkas(kode) {
   return {
     ...keJsonPengurus(p),
     estimasi_taksiran: Number(p.estimasi_taksiran),
+    // Daftar dokumen wajib dari Master Data, dicek saat cek fisik (Figma S-11).
+    dokumen_wajib: p.jenis_barang.dokumen_wajib,
     berkas: { foto: pilih('foto_barang'), dokumen: pilih('dokumen_pendukung') },
     saran,
     pemeriksaan: {
