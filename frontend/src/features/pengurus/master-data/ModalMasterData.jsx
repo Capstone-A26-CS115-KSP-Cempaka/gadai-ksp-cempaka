@@ -208,7 +208,7 @@ export function ModalForm({ entitas, data, induk, sub, onTutup, onSelesai }) {
               placeholder="Contoh: harga pasar turun setelah model baru rilis"
             />
             <span className="block text-xs text-[#667085]">
-              {formatRupiah(data.nilai_acuan)} → {formatRupiah(isi.nilai_acuan)} · tercatat di
+              {formatRupiah(data.nilai_acuan)} → {formatRupiah(isi.nilai_acuan)}, tercatat di
               riwayat
             </span>
           </Isian>
@@ -302,12 +302,12 @@ export function ModalRiwayat({ judul, sumber, onTutup }) {
           {baris.map((r) => (
             <li key={`${r.label}-${r.id}`} className="space-y-0.5 px-4 py-3 text-sm">
               <p className="font-semibold text-[#101828]">
-                {r.label && <span className="text-[#667085]">{r.label} · </span>}
+                {r.label && <span className="text-[#667085]">{r.label}, </span>}
                 {formatRupiah(r.nilai_lama)} → {formatRupiah(r.nilai_baru)}
               </p>
               <p className="text-[#101828]">{r.alasan}</p>
               <p className="text-xs text-[#667085]">
-                {formatTanggalJam(r.diubah_pada)} · {r.diubah_oleh}
+                {formatTanggalJam(r.diubah_pada)}, {r.diubah_oleh}
               </p>
             </li>
           ))}

@@ -155,7 +155,7 @@ export function PeninjauanBarang({ p, kembali, onSelesai }) {
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#101828]">
                   Dokumen wajib
                   <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-[#667085]">
-                    Master Data · {p.jenis}
+                    Master Data, {p.jenis}
                   </span>
                 </p>
                 <div className="flex flex-col gap-2.5 rounded-xl bg-white p-3 sm:flex-row sm:items-center">
@@ -317,7 +317,7 @@ export function PeninjauanBarang({ p, kembali, onSelesai }) {
             <div className="grid gap-2.5 sm:grid-cols-3">
               {[
                 ['Diminta anggota', p.pinjaman_diminta],
-                saran && [`Saran sistem · grade ${grade}`, saran.pinjaman, true],
+                saran && [`Saran sistem, grade ${grade}`, saran.pinjaman, true],
                 ['Batas maks.', maks],
               ]
                 .filter(Boolean)
@@ -408,7 +408,7 @@ export function PeninjauanBarang({ p, kembali, onSelesai }) {
               maxLength={30}
               value={lokasi}
               onChange={(e) => setLokasi(e.target.value)}
-              placeholder="Contoh: Brankas 1 · laci 3"
+              placeholder="Contoh: Brankas 1, laci 3"
               className={masukan}
             />
           </div>
@@ -431,10 +431,10 @@ export function PeninjauanBarang({ p, kembali, onSelesai }) {
         </h2>
         <Ringkasan
           baris={[
-            ['Barang', `${p.nama_barang} · ${p.jumlah} ${p.satuan ?? 'unit'}`],
+            ['Barang', `${p.nama_barang}, ${p.jumlah} ${p.satuan ?? 'unit'}`],
             ['Cek fisik', 'Sesuai'],
-            ['Grade kondisi', `${grade} · ${saran ? persenFaktor(saran.faktor) : '-'}`],
-            ...(p.dokumen_wajib ? [['Dokumen wajib', `${p.dokumen_wajib} · asli`]] : []),
+            ['Grade kondisi', `${grade}, ${saran ? persenFaktor(saran.faktor) : '-'}`],
+            ...(p.dokumen_wajib ? [['Dokumen wajib', `${p.dokumen_wajib}, asli`]] : []),
             ['Lokasi barang', lokasi.trim()],
             ['Pinjaman disetujui', formatRupiah(nominal), 'font-semibold text-[#0b5d2a]'],
             ['Bunga', bunga],
@@ -496,12 +496,12 @@ export function PeninjauanBarang({ p, kembali, onSelesai }) {
           baris={[
             ['Kode transaksi', hasil.kode, 'font-semibold'],
             ...(hasil.anggota
-              ? [['Anggota', `${hasil.anggota.nama} · ${hasil.anggota.kode_anggota}`]]
+              ? [['Anggota', `${hasil.anggota.nama}, ${hasil.anggota.kode_anggota}`]]
               : []),
             ['Kode verifikasi', hasil.kode_verifikasi],
             ['Barang', hasil.nama_barang],
             ['Grade kondisi', hasil.grade_kondisi],
-            ...(p.dokumen_wajib ? [['Dokumen wajib', `${p.dokumen_wajib} · asli`]] : []),
+            ...(p.dokumen_wajib ? [['Dokumen wajib', `${p.dokumen_wajib}, asli`]] : []),
             ['Lokasi barang', hasil.lokasi_barang],
             ['Pinjaman disetujui', formatRupiah(hasil.pinjaman_disetujui), 'font-semibold'],
             ['Bunga', `${formatPersen(hasil.bunga_persen)} / bulan`],

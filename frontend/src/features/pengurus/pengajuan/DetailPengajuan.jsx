@@ -39,14 +39,14 @@ function DataBarang({ p }) {
       <KepalaAnggota
         p={p}
         judul={p.anggota?.nama_sesuai_ktp}
-        sub={`${p.anggota?.kode_anggota} · akun ${p.anggota?.status_akun ?? '-'}`}
+        sub={`${p.anggota?.kode_anggota}, akun ${p.anggota?.status_akun ?? '-'}`}
         kanan={<Lencana status={p.status} />}
       />
       <BerkasBaris p={p} />
       <dl className="space-y-2.5 rounded-2xl bg-[#f5f7f6] p-4 text-sm">
         {[
           ['Jenis barang', `${p.jenis} (${p.persen}%)`],
-          ['Merek · barang', teksBarang(p)],
+          ['Merek, barang', teksBarang(p)],
           ['Deskripsi', p.deskripsi],
         ].map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4">
@@ -114,7 +114,7 @@ function PemeriksaanOtomatis({ p }) {
     [
       aktifAkun,
       `Akun anggota berstatus ${aktifAkun ? 'Aktif' : (p.anggota?.status_akun ?? '-')}`,
-      `${p.anggota?.kode_anggota} · akun ${p.anggota?.status_akun ?? '-'}`,
+      `${p.anggota?.kode_anggota}, akun ${p.anggota?.status_akun ?? '-'}`,
     ],
     c && [
       berjalan <= c.maks_pengajuan_aktif,
@@ -124,7 +124,7 @@ function PemeriksaanOtomatis({ p }) {
     [
       dalamRentang,
       dalamRentang ? 'Nominal sesuai rentang pinjaman' : 'Nominal di luar rentang pinjaman',
-      `${jt(p.pinjaman_min)} – ${jt(p.pinjaman_maks)} · diminta ${jt(p.pinjaman_diminta)}`,
+      `${jt(p.pinjaman_min)} – ${jt(p.pinjaman_maks)}, diminta ${jt(p.pinjaman_diminta)}`,
     ],
     [null, 'Pinjaman final saat peninjauan', 'Estimasi hanya perkiraan, bukan janji pinjaman'],
   ].filter(Boolean);
@@ -290,7 +290,7 @@ function ReviewPengajuan({ p, kembali, onReview }) {
       </div>
     );
 
-  const anggota = `${p.anggota?.nama_sesuai_ktp} · ${p.anggota?.kode_anggota}`;
+  const anggota = `${p.anggota?.nama_sesuai_ktp}, ${p.anggota?.kode_anggota}`;
   const baris = tolak
     ? [
         ['Nomor pengajuan', p.kode],
@@ -301,7 +301,7 @@ function ReviewPengajuan({ p, kembali, onReview }) {
     : [
         ['Nomor pengajuan', p.kode],
         ['Anggota', anggota],
-        ['Barang', `${p.jenis} · ${teksBarang(p)}`],
+        ['Barang', `${p.jenis}, ${teksBarang(p)}`],
         ['Pinjaman diminta', formatRupiah(p.pinjaman_diminta), 'font-semibold'],
         ['Rentang pinjaman', `${jt(p.pinjaman_min)} – ${jt(p.pinjaman_maks)}`],
         ['Keputusan', 'Terima', 'font-semibold text-[#059638]'],

@@ -92,7 +92,7 @@ describe('GET /transaksi/:kode/dokumen/:jenis', () => {
       KODE,
       'K7P2QA',
       '10 November 2026',
-      'Budi Contoh · AG-0001',
+      'Budi Contoh, AG-0001',
       'Laptop Asus VivoBook 14 (Laptop)',
       '2,5 unit',
       'Rp 3.500.000',

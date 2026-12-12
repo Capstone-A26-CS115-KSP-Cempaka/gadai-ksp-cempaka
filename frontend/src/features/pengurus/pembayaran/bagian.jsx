@@ -330,8 +330,8 @@ export function PanelBerhasil({ kode, anggota, hasil, tebus, kembalian, lanjut, 
       judul={tebus ? 'Penebusan tersimpan' : 'Pembayaran tersimpan'}
       sub={
         tebus
-          ? `${anggota} · barang ditebus, transaksi ditutup`
-          : `${anggota} · bunga bulan ${teksBulan(hasil.bulan_dari, hasil.bulan_sampai)} dibayar`
+          ? `${anggota}, barang ditebus, transaksi ditutup`
+          : `${anggota}, bunga bulan ${teksBulan(hasil.bulan_dari, hasil.bulan_sampai)} dibayar`
       }
       baris={[
         ['No. kuitansi', hasil.kuitansi, 'font-semibold'],

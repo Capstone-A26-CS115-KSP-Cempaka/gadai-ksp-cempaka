@@ -59,7 +59,7 @@ export function isiKuitansi(k) {
       ['Kode verifikasi', k.kode_verifikasi ?? '-'],
       ['Tanggal', formatTanggalJam(k.waktu)],
       ['Transaksi', k.transaksi],
-      ['Anggota', `${k.anggota.nama} · ${k.anggota.kode ?? '-'}`],
+      ['Anggota', `${k.anggota.nama}, ${k.anggota.kode ?? '-'}`],
       [k.jenis === 'tebus' ? 'Barang diserahkan' : 'Barang', k.nama_barang],
     ],
     bawah: batal ? [...bawah, ['Alasan batal', k.alasan_batal ?? '-']] : bawah,

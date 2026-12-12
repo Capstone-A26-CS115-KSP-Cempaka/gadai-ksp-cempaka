@@ -179,7 +179,7 @@ function DaftarPendaftaran({ status }) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-[#101828]">{a.nama_sesuai_ktp}</p>
                   <p className="truncate text-xs text-[#667085]">
-                    {a.kode_pendaftaran} · NIK {a.nik_tersamar}
+                    {a.kode_pendaftaran}, NIK {a.nik_tersamar}
                   </p>
                   <p className="text-xs text-[#667085] sm:hidden">
                     {formatTanggalJam(a.dibuat_pada)}

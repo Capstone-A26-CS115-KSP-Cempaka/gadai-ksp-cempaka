@@ -159,8 +159,8 @@ function Katalog() {
               >
                 {jenis?.map((j) => (
                   <option key={j.id} value={j.id}>
-                    {j.nama} · {formatPersen(j.persen_pinjaman_maks)}
-                    {!j.aktif && ' · nonaktif'}
+                    {j.nama}, {formatPersen(j.persen_pinjaman_maks)}
+                    {!j.aktif && ', nonaktif'}
                   </option>
                 ))}
               </select>
@@ -245,7 +245,7 @@ function Katalog() {
                   {merekDipilih.nama}
                 </h2>
                 <p className="text-xs font-medium text-[#667085]">
-                  {jenisDipilih?.nama} · {model?.length ?? '…'} model · nilai merek (cadangan){' '}
+                  {jenisDipilih?.nama}, {model?.length ?? '…'} model, nilai merek (cadangan){' '}
                   {formatRupiah(merekDipilih.nilai_acuan)}
                 </p>
               </div>
@@ -317,7 +317,7 @@ function Katalog() {
                       {m.nilai_acuan.map((t) => (
                         <button
                           key={t.id}
-                          onClick={() => bukaForm('nilai-acuan', t, null, `${sub} · ${t.tahun}`)}
+                          onClick={() => bukaForm('nilai-acuan', t, null, `${sub}, ${t.tahun}`)}
                           className={cn(
                             'min-h-11 rounded-xl border border-[#e4e7ec] bg-white px-2.5 py-1.5 text-left text-xs leading-4',
                             !t.aktif && 'opacity-60',
@@ -406,8 +406,8 @@ function Katalog() {
 
             <div className="flex flex-wrap justify-between gap-2 pt-2 text-xs font-medium text-[#667085]">
               <p className="flex items-center gap-1.5">
-                <Plus className="size-3" aria-hidden /> Harga diisi manual · tahun kosong pakai
-                tahun terdekat
+                <Plus className="size-3" aria-hidden /> Harga diisi manual, tahun kosong pakai tahun
+                terdekat
               </p>
               <p className="flex items-center gap-1.5">
                 <Lock className="size-3" aria-hidden /> Berlaku untuk pengajuan baru

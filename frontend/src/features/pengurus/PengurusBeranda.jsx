@@ -230,7 +230,7 @@ function BarisAktivitas({ b, jenis, penanda }) {
           <span className="text-xs font-normal text-[#667085]">{b.anggota.kode_anggota}</span>
         </span>
         <span className="block truncate text-xs text-[#667085]">
-          {b.kode} · {b.nama_barang}
+          {b.kode}, {b.nama_barang}
         </span>
       </span>
       <span className="text-right md:text-left">
@@ -319,7 +319,7 @@ export function PengurusBeranda() {
   const [nama, setNama] = useState('');
   const [bukti, setBukti] = useState(null);
   const { peringatan, pantauan, pengurus, galat, setGalat } = useDataBeranda();
-  useJudul(nama ? `Halo, ${nama}` : 'Beranda', `${tanggal} · ringkasan operasional hari ini`);
+  useJudul(nama ? `Halo, ${nama}` : 'Beranda', `${tanggal}, ringkasan operasional hari ini`);
 
   useEffect(() => {
     ambilProfil().then(
@@ -434,10 +434,10 @@ export function PengurusBeranda() {
             <li key={b.kode} className="min-w-0">
               <Link to={`/pengurus/pembayaran/${b.kode}`} className="block hover:underline">
                 <span className="block truncate text-sm font-semibold text-[#101828]">
-                  {b.kode} · {b.anggota.nama}
+                  {b.kode}, {b.anggota.nama}
                 </span>
                 <span className="block text-xs text-[#667085]">
-                  {formatRupiah(b.pinjaman)} · {waktuAktivitas(b.waktu)}
+                  {formatRupiah(b.pinjaman)}, {waktuAktivitas(b.waktu)}
                 </span>
               </Link>
             </li>

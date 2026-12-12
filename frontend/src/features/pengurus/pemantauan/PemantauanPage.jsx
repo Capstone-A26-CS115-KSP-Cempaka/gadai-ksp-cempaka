@@ -94,7 +94,7 @@ function TeksPrediksi({ prediksi }) {
   const detail = [...r.alasan, r.saran && `Saran: ${r.saran}`].filter(Boolean).join('. ');
   return (
     <p className="text-xs text-[#667085]" title={detail || undefined}>
-      Prediksi {r.label.toLowerCase()} · {r.persen} peluang telat bayar
+      Prediksi {r.label.toLowerCase()}, {r.persen} peluang telat bayar
       {detail && <span className="sr-only">. {detail}</span>}
     </p>
   );
@@ -145,7 +145,7 @@ export function PemantauanPage() {
   useJudul(
     lelang ? 'Tandai Dilelang' : 'Pemantauan',
     lelang
-      ? `${lelang.kode} · ${lelang.anggota.nama} · ${lelang.nama_barang}`
+      ? `${lelang.kode}, ${lelang.anggota.nama}, ${lelang.nama_barang}`
       : 'Gadai aktif yang perlu ditindaklanjuti, paling mendesak di atas',
   );
 
@@ -195,7 +195,7 @@ export function PemantauanPage() {
     cari && `"${cari}"`,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   if (lelang)
     return (
@@ -400,8 +400,8 @@ export function PemantauanPage() {
                       className="font-medium text-[#0b5d2a] hover:underline"
                     >
                       {t.kode}
-                    </Link>{' '}
-                    · {t.nama_barang}
+                    </Link>
+                    , {t.nama_barang}
                   </p>
                   {t.ada_bukti_menunggu && (
                     <span className="mt-1 inline-block rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-[#3538cd]">

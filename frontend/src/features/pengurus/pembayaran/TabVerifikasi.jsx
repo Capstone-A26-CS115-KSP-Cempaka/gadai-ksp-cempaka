@@ -37,7 +37,7 @@ function BarisBukti({ b, onPilih, selesai }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-[#101828]">{b.transaksi.anggota}</p>
         <p className="truncate text-xs text-[#667085]">
-          {b.kode} · {b.transaksi.kode} ·{' '}
+          {b.kode}, {b.transaksi.kode},{' '}
           {selesai && b.status === 'ditolak' ? b.alasan_tolak : keterangan(b)}
         </p>
       </div>
@@ -126,8 +126,8 @@ function PanelBukti({ b, onTutup, onSelesai }) {
   }
   return (
     <Panel
-      judul={`${b.kode} · ${b.transaksi.anggota}`}
-      sub={`${b.transaksi.kode} · ${b.transaksi.nama_barang} · ${keterangan(b)}`}
+      judul={`${b.kode}, ${b.transaksi.anggota}`}
+      sub={`${b.transaksi.kode}, ${b.transaksi.nama_barang}, ${keterangan(b)}`}
       onTutup={onTutup}
       kembali="Daftar bukti"
       onKembali={onTutup}
@@ -165,7 +165,7 @@ function PanelBukti({ b, onTutup, onSelesai }) {
       {modal && (
         <ModalAlasan
           judul={modal === 'tolak' ? 'Tolak bukti transfer' : 'Minta bukti ulang'}
-          keterangan={`${b.kode} · ${b.transaksi.anggota}. Anggota menerima notifikasi berisi alasan ini.`}
+          keterangan={`${b.kode}, ${b.transaksi.anggota}. Anggota menerima notifikasi berisi alasan ini.`}
           pilihan={modal === 'tolak' ? ALASAN_TOLAK : ALASAN_ULANG}
           tombol={modal === 'tolak' ? 'Tolak bukti' : 'Kirim permintaan'}
           onBatal={() => setModal(null)}
@@ -227,7 +227,7 @@ export function TabVerifikasi({ onBerubah }) {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-heading text-lg font-bold text-[#101828]">Bukti menunggu verifikasi</h2>
-        <p className="text-xs text-[#667085]">Dari aplikasi anggota · urut terlama</p>
+        <p className="text-xs text-[#667085]">Dari aplikasi anggota, urut terlama</p>
       </div>
       {galat && <Alert variant="error">{galat}</Alert>}
       {!menunggu && !galat && <div className="py-6">{muat}</div>}

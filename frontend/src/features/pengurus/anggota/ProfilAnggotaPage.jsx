@@ -163,7 +163,7 @@ export function ProfilAnggotaPage() {
   const [tab, setTab] = useState('gadai');
   const [ktp, setKtp] = useState(false);
   const [hariIni] = useState(hariIniWib);
-  useJudul('Profil Anggota', p ? `${p.kode_anggota} · ${p.nama_sesuai_ktp}` : 'Anggota');
+  useJudul('Profil Anggota', p ? `${p.kode_anggota}, ${p.nama_sesuai_ktp}` : 'Anggota');
 
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!p) return <Memuat />;
@@ -257,7 +257,7 @@ export function ProfilAnggotaPage() {
         kosong="Belum ada pembayaran bunga."
         kolom={[
           ['KUITANSI', 'md:w-32'],
-          ['GADAI · BULAN'],
+          ['GADAI, BULAN'],
           ['NOMINAL', 'md:w-24'],
           ['TANGGAL', 'md:w-24'],
           ['STATUS', 'md:w-20'],
@@ -270,7 +270,7 @@ export function ProfilAnggotaPage() {
               {b.kode_kuitansi}
             </span>,
             <span key="g" className="font-medium text-[#101828]">
-              {b.kode_gadai} · bulan{' '}
+              {b.kode_gadai}, bulan{' '}
               {b.bulan_dari === b.bulan_sampai ? b.bulan_dari : `${b.bulan_dari}–${b.bulan_sampai}`}
             </span>,
             <span key="n" className="font-medium text-[#101828]">
@@ -325,8 +325,8 @@ export function ProfilAnggotaPage() {
             <Tag warna={warnaAkun}>{labelAkun}</Tag>
           </div>
           <p className="text-sm text-[#667085]">
-            {p.kode_anggota} · anggota sejak {sejak(p)}
-            {p.diverifikasi_oleh_nama && ` · diterima oleh ${p.diverifikasi_oleh_nama}`}
+            {p.kode_anggota}, anggota sejak {sejak(p)}
+            {p.diverifikasi_oleh_nama && `, diterima oleh ${p.diverifikasi_oleh_nama}`}
           </p>
         </div>
         {['aktif', 'nonaktif'].includes(p.status_akun) && (
@@ -388,7 +388,7 @@ export function ProfilAnggotaPage() {
                             {g.nama_barang}
                           </span>
                           <span className="block truncate text-xs text-[#667085]">
-                            {g.kode} · jatuh tempo {formatTanggal(g.jatuh_tempo)}
+                            {g.kode}, jatuh tempo {formatTanggal(g.jatuh_tempo)}
                           </span>
                         </span>
                         <span className="hidden text-sm font-semibold text-[#101828] sm:block">

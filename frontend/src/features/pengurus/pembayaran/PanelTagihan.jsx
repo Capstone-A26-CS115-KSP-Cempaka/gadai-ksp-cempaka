@@ -105,7 +105,7 @@ function IsianTransfer({ isi, ubah, rekening, tagihan }) {
           {rekening?.length === 0 && <option value="">Belum ada rekening aktif</option>}
           {rekening?.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.nama_bank} {r.nomor_rekening} · {r.atas_nama}
+              {r.nama_bank} {r.nomor_rekening}, {r.atas_nama}
             </option>
           ))}
         </select>
@@ -241,7 +241,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
       (t) => {
         if (batal) return;
         setD(t);
-        onJudul?.(`${t.kode} · ${t.anggota.nama} · ${t.nama_barang}`);
+        onJudul?.(`${t.kode}, ${t.anggota.nama}, ${t.nama_barang}`);
         setBulan(Math.max(1, t.ringkasan.bulan_tertunggak));
       },
       (e) => !batal && setGalatMuat(e.message),
@@ -322,8 +322,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
         kode,
         teks:
           ringkasJenis === 'tebus'
-            ? `${d.anggota.nama} · ${d.nama_barang} ditebus`
-            : `${d.anggota.nama} · bunga bulan ${teksBulan(h.bulan_dari, h.bulan_sampai)} dibayar`,
+            ? `${d.anggota.nama}, ${d.nama_barang} ditebus`
+            : `${d.anggota.nama}, bunga bulan ${teksBulan(h.bulan_dari, h.bulan_sampai)} dibayar`,
       });
       ke('berhasil');
     } catch (err) {
@@ -352,8 +352,8 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
 
   const kepala = d
     ? {
-        judul: `${d.anggota.nama} · ${d.kode}`,
-        sub: `${d.nama_barang} · pokok ${formatRupiah(d.pinjaman)}`,
+        judul: `${d.anggota.nama}, ${d.kode}`,
+        sub: `${d.nama_barang}, pokok ${formatRupiah(d.pinjaman)}`,
       }
     : { judul: kode, sub: '' };
   const panel = (props) => <Panel {...kepala} onTutup={onTutup} {...props} />;
@@ -477,7 +477,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
                 {bulan} bulan
               </p>
               <p className="text-xs text-[#667085]">
-                Bulan {teksBulan(dari, dari + bulan - 1)} · jatuh tempo{' '}
+                Bulan {teksBulan(dari, dari + bulan - 1)}, jatuh tempo{' '}
                 {formatTanggal(d.jatuh_tempo)}
               </p>
             </div>
@@ -567,7 +567,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
         <>
           {judulLangkah(`Simpan pembayaran bunga ${formatRupiah(tagihanBunga)}?`)}
           <KotakGelap label="Yang akan dicatat" nominal={tagihanBunga}>
-            {d.anggota.nama} · bunga bulan {teksBulan(terbayar + 1, terbayar + bulan)} · Tunai
+            {d.anggota.nama}, bunga bulan {teksBulan(terbayar + 1, terbayar + bulan)}, Tunai
           </KotakGelap>
           <div className="space-y-2.5">
             <BarisNilai label="Uang diterima" nilai={formatRupiah(uang)} />
@@ -798,7 +798,7 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
         <>
           {judulLangkah(`Simpan penebusan ${formatRupiah(totalTebus)}?`)}
           <KotakGelap label="Yang akan dicatat" nominal={totalTebus}>
-            {d.anggota.nama} · {d.nama_barang} · {metode === 'tunai' ? 'Tunai' : 'Transfer'}
+            {d.anggota.nama}, {d.nama_barang}, {metode === 'tunai' ? 'Tunai' : 'Transfer'}
           </KotakGelap>
           <div className="space-y-2.5">
             {metode === 'tunai' && (

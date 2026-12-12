@@ -255,7 +255,7 @@ function Obrolan({ id }) {
               {sesi.anggota.nama} <Status status={sesi.status} />
             </p>
             <p className="text-xs text-[#667085]">
-              {sesi.anggota.kode_anggota ?? '-'} · Dibuka {formatTanggalJam(sesi.dibuka_pada)}
+              {sesi.anggota.kode_anggota ?? '-'}, Dibuka {formatTanggalJam(sesi.dibuka_pada)}
               {bisa
                 ? `, sisa ${sisaWaktu(sesi.berakhir_pada)}`
                 : sesi.ditangani_oleh && `, ditangani ${sesi.ditangani_oleh}`}

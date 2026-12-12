@@ -49,8 +49,8 @@ function judulHalaman(kode, d) {
   if (!d || d.kode !== kode) return ['Pengajuan', kode];
   const siapa = `${d.anggota?.nama_sesuai_ktp} (${d.anggota?.kode_anggota})`;
   return d.status === 'diterima'
-    ? ['Peninjauan Barang', `${kode} · ${siapa}`]
-    : ['Review Pengajuan', `${kode} · ${siapa} · diajukan ${formatTanggal(d.diajukan_pada)}`];
+    ? ['Peninjauan Barang', `${kode}, ${siapa}`]
+    : ['Review Pengajuan', `${kode}, ${siapa}, diajukan ${formatTanggal(d.diajukan_pada)}`];
 }
 
 /**
@@ -239,10 +239,10 @@ export function PengajuanPage() {
                   >
                     <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                       <p className="truncate font-semibold text-[#101828]">
-                        {p.anggota?.nama_sesuai_ktp} · {p.kode}
+                        {p.anggota?.nama_sesuai_ktp}, {p.kode}
                       </p>
                       <p className="truncate text-xs text-[#667085]">
-                        {p.jenis} · {teksBarang(p)}
+                        {p.jenis}, {teksBarang(p)}
                       </p>
                     </div>
                     <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
