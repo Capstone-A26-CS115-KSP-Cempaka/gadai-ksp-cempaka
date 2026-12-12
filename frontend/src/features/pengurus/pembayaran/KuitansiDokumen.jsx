@@ -1,10 +1,6 @@
-import { forwardRef, useRef, useState } from 'react';
-import { Printer } from 'lucide-react';
-import { Alert } from '@/components/ui/alert';
+import { forwardRef } from 'react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { cn } from '@/lib/utils';
-import { pill, warna } from '../verifikasi/gaya';
-import { cetakElemen } from './kuitansi';
 
 /**
  * Dokumen kuitansi (Figma "22 Kuitansi" → Dokumen): bayar bunga atau penebusan.
@@ -47,29 +43,3 @@ export const KuitansiDokumen = forwardRef(function KuitansiDokumen({ isi }, ref)
     </article>
   );
 });
-
-/** Kuitansi + tombol Cetak. */
-export function PratinjauKuitansi({ isi }) {
-  const ref = useRef(null);
-  const [galat, setGalat] = useState('');
-  return (
-    <section
-      aria-label="Pratinjau kuitansi"
-      className="flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-[#e9edeb] px-3 py-4 sm:px-6"
-    >
-      <KuitansiDokumen ref={ref} isi={isi} />
-      {galat && <Alert variant="error">{galat}</Alert>}
-      <button
-        type="button"
-        onClick={() =>
-          setGalat(
-            cetakElemen(ref.current, isi.judul) ? '' : 'Izinkan pop-up untuk mencetak kuitansi.',
-          )
-        }
-        className={cn(pill, warna.lime)}
-      >
-        <Printer className="size-4" aria-hidden /> Cetak
-      </button>
-    </section>
-  );
-}
