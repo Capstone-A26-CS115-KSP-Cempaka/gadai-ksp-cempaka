@@ -45,8 +45,8 @@ def gadai(kode, tanggal, tebus=None, lelang=None, jenis="Motor", diminta=5_000_0
             "pinjaman_maks_acuan": maks}
 
 
-def permintaan(gadai_list, pembayaran=(), waktu=None, target=None, kecamatan="Wungu"):
-    isi = {"anggota": {"kode": "AG-9001", "tanggal_daftar": "2025-06-01T09:00:00+07:00", "kecamatan": kecamatan},
+def permintaan(gadai_list, pembayaran=(), waktu=None, target=None):
+    isi = {"anggota": {"kode": "AG-9001", "tanggal_daftar": "2025-06-01T09:00:00+07:00"},
            "gadai": list(gadai_list), "pembayaran": list(pembayaran)}
     if waktu:
         isi["waktu_prediksi"] = waktu
@@ -92,7 +92,7 @@ def test_jatuh_tempo_lewat_tanpa_bayar_dan_akhir_bulan(klien):
     # 1 Mar: jatuh tempo ke-1 lewat tanpa bayar → ke-2 (31 Mar), 1 bulan tertunggak disebut di alasan
     (h,) = kirim(klien, permintaan(g, waktu="2026-03-01T00:00:00+07:00"))["prediksi"]
     assert (h["bulan_ke"], h["periode"], h["jatuh_tempo_target"]) == (2, "2026-03-01", "2026-03-31")
-    assert "1 bulan bunga belum dibayar" in h["alasan"]
+    assert h["alasan"].startswith("Tunggakan 1 bulan")
     assert h["label_risiko"] == "tinggi"
 
 
@@ -122,14 +122,18 @@ def test_zona_waktu_setara(klien):
     assert a["waktu_prediksi"].endswith("+07:00")
 
 
-def test_kecamatan_dan_jenis_barang_asing_tetap_diprediksi(klien):
+def test_jenis_barang_asing_tetap_diprediksi(klien):
     j = kirim(klien, permintaan([gadai("GD-1", "2026-01-10T09:00:00+07:00", jenis="Kamera")],
-                                waktu="2026-01-12T09:00:00+07:00", kecamatan="Kecamatan Baru"))
+                                waktu="2026-01-12T09:00:00+07:00"))
     (h,) = j["prediksi"]
-    assert "Kecamatan Baru" not in h["alasan"] and "Kamera" not in h["alasan"]
-    j = kirim(klien, permintaan([gadai("GD-1", "2026-01-10T09:00:00+07:00")],
-                                waktu="2026-01-12T09:00:00+07:00", kecamatan=None))
-    assert len(j["prediksi"]) == 1
+    assert "Kamera" not in h["alasan"]
+
+
+def test_kecamatan_dari_backend_lama_diabaikan(klien):
+    # sejak v2 model tidak memakai kecamatan; backend lama yang masih mengirimnya tidak boleh gagal atau berbeda
+    isi = permintaan([gadai("GD-1", "2026-01-10T09:00:00+07:00")], waktu="2026-01-12T09:00:00+07:00")
+    lama = {**isi, "anggota": {**isi["anggota"], "kecamatan": "Kecamatan Baru"}}
+    assert kirim(klien, lama) == kirim(klien, isi)
 
 
 @pytest.mark.parametrize("isi, pesan", [
@@ -207,8 +211,7 @@ def permintaan_anggota(d, kode_anggota, waktu, target):
     a = d["anggota"][d["anggota"].kode_anggota == kode_anggota].iloc[0]
     return {
         "waktu_prediksi": _iso_utc(waktu),
-        "anggota": {"kode": kode_anggota, "tanggal_daftar": _iso_utc(a.tanggal_daftar),
-                    "kecamatan": None if pd.isna(a.kecamatan) else a.kecamatan},
+        "anggota": {"kode": kode_anggota, "tanggal_daftar": _iso_utc(a.tanggal_daftar)},
         "gadai": [{"kode": r.kode, "tanggal_gadai": _iso_utc(r.tanggal_gadai), "tanggal_tebus": _iso_utc(r.tanggal_tebus),
                    "tanggal_lelang": _iso_utc(r.tanggal_lelang), "jenis_barang": r.jenis_barang,
                    "pinjaman_diminta": int(r.pinjaman_diminta), "pinjaman_disetujui": int(r.pinjaman_disetujui),
@@ -225,7 +228,7 @@ def test_sama_dengan_jalur_latih(klien, penuh):
     calon = tabel[~unit.sudah_lunas_saat_prediksi.astype(bool)]
     acak = np.random.default_rng(11)
     kelompok = [calon[calon.bulan_ke == 1], calon[calon.tertunggak_saat_prediksi > 0],
-                calon[calon.gadai_lain_tertunggak > 0], calon[calon.kecamatan == M.GABUNGAN],
+                calon[calon.gadai_lain_tertunggak > 0], calon[calon.rasio_telat_anggota.isna()],
                 calon[calon.jatuh_tempo >= config.AWAL_UJI], calon]
     indeks = sorted({i for k in kelompok for i in acak.choice(k.index, size=min(12, len(k)), replace=False)})
     harap_p = M.prediksi(bundel, tabel.loc[indeks])

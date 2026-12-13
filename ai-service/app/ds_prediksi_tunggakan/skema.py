@@ -1,7 +1,7 @@
 """Bentuk permintaan dan jawaban API prediksi tunggakan (tim DS).
 
 Backend mengirim data mentah SATU anggota: semua gadainya (termasuk yang sudah selesai), pembayaran
-bunga yang valid, dan wilayah anggota. ai-service menghitung fitur sendiri (fitur.hitung_fitur), jadi
+bunga yang valid, dan tanggal daftar anggota. ai-service menghitung fitur sendiri (fitur.hitung_fitur), jadi
 backend tidak perlu tahu rumus fitur. Waktu boleh dengan zona apa pun; tanpa zona dianggap WIB.
 """
 
@@ -21,7 +21,6 @@ class _Dasar(BaseModel):
 class AnggotaMasuk(_Dasar):
     kode: Kode
     tanggal_daftar: datetime
-    kecamatan: str | None = Field(default=None, max_length=60)
 
 
 class GadaiMasuk(_Dasar):

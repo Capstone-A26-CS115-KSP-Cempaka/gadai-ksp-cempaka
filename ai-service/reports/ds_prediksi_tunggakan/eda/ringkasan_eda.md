@@ -1,6 +1,6 @@
 # Ringkasan EDA Prediksi Tunggakan
 
-Sumber: `notebooks/ds_prediksi_tunggakan/01_eda.ipynb`. Data sintetis dari `dashboard/data/processed/`, tercatat sampai 31 Oktober 2026 (WIB).
+Sumber: `notebooks/ds_prediksi_tunggakan/01_eda.ipynb`. Data historis koperasi (data asli yang telah disesuaikan untuk menjaga kerahasiaan) dari `dashboard/data/processed/`, tercatat sampai 31 Oktober 2026 (WIB).
 
 ## Unit data dan label
 
@@ -26,7 +26,7 @@ Sumber: `notebooks/ds_prediksi_tunggakan/01_eda.ipynb`. Data sintetis dari `dash
 ## Keputusan untuk tahap berikutnya
 
 - Satu model, dengan fitur `jatuh_tempo_pertama` dan `bulan_ke`. Jatuh tempo pertama dievaluasi terpisah.
-- Bobot kelas sekitar 3,8 : 1. Metrik: PR-AUC, recall, F1. Akurasi tidak dipakai.
+- Bobot kelas sekitar 3,8 : 1 diuji di tahap model (akhirnya tidak dipakai, MD-03). Metrik: PR-AUC, recall, F1. Akurasi tidak dipakai.
 - Pembagian menurut tanggal jatuh tempo: latih s.d. 2024, validasi 2025, uji Jan–Okt 2026.
 - Patokan yang harus dikalahkan: "menunggak bila bulan lalu menunggak" dan tebakan acak (presisi 20,9%).
 - Kandidat fitur: `kandidat_fitur.csv` (16 fitur; utama: bulan tertunggak saat prediksi, label bulan lalu, rasio telat anggota, riwayat lelang, jenis barang, dan rasio pinjaman).

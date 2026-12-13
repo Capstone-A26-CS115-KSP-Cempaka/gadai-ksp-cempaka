@@ -28,7 +28,7 @@ from .skema import HasilPrediksi, JawabanPrediksi, PermintaanPrediksi
 WIB = ZoneInfo(config.ZONA)
 # Kosong di .env (DS_MODEL_PREDIKSI=) dianggap tidak diisi; jalur relatif dihitung dari folder ai-service.
 _berkas = Path(os.getenv("DS_MODEL_PREDIKSI", "").strip()
-               or config.AI_SERVICE / "models" / "ds_prediksi_tunggakan_v1_produksi.joblib")
+               or config.AI_SERVICE / "models" / "ds_prediksi_tunggakan_v2_produksi.joblib")
 BERKAS_MODEL = _berkas if _berkas.is_absolute() else config.AI_SERVICE / _berkas
 
 
@@ -85,7 +85,6 @@ def _tabel(p: PermintaanPrediksi):
     anggota = pd.DataFrame({
         "kode_anggota": [kode_anggota],
         "tanggal_daftar": pd.to_datetime([ke_wib(p.anggota.tanggal_daftar)]),
-        "kecamatan": [p.anggota.kecamatan or None],
     })
     return transaksi, pembayaran, anggota
 
@@ -135,8 +134,7 @@ def prediksi(p: PermintaanPrediksi, berkas=None, sekarang: datetime | None = Non
         return JawabanPrediksi(**keluaran, prediksi=[])
 
     unit = _unit(transaksi, pembayaran, kode_target, waktu)
-    fitur = hitung_fitur(unit, transaksi, pembayaran, anggota,
-                         kecamatan_dipakai=bundel["kategori"]["kecamatan"])
+    fitur = hitung_fitur(unit, transaksi, pembayaran, anggota)
     hasil = model.prediksi(bundel, fitur)
     alasan = model.alasan(bundel, fitur)
     return JawabanPrediksi(**keluaran, prediksi=[

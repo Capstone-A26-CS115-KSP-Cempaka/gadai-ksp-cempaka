@@ -5,7 +5,7 @@ rasio_telat_anggota,riwayat anggota,angka,dipakai,"pembeda terkuat tingkat anggo
 rasio_telat_terakhir,riwayat anggota,angka,dipakai,menambah informasi pola terbaru di luar rasio keseluruhan (FT-04),0.779
 pernah_dilelang,riwayat anggota,angka,dipakai,"membedakan sejak jatuh tempo pertama; porsinya naik dari waktu ke waktu, dipantau di tahap model",0.622
 gadai_lain_tertunggak,riwayat anggota,angka,dipakai,melipatgandakan risiko gadai yang sedang lancar (FT-04),0.579
-kecamatan,anggota,kategori,dipakai,berbeda antarwilayah; kecamatan kecil digabung,0.56
+kecamatan,anggota,kategori,dipakai,"berbeda antarwilayah, kecamatan kecil digabung; dari teks alamat, diuji ulang di tahap model",0.56
 jenis_barang,barang & pinjaman,kategori,dipakai,"emas paling aman, barang rumah tangga kecil paling berisiko",0.587
 rasio_disetujui,barang & pinjaman,angka,dipakai,penilaian pengurus saat menyetujui pinjaman,0.618
 log_pinjaman,barang & pinjaman,angka,dipakai,pola U: pinjaman sangat kecil dan sangat besar lebih berisiko,0.542
