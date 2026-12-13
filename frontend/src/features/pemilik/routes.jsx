@@ -9,7 +9,7 @@ import {
   IkonTransaksi,
 } from '@/features/pengurus/ikon';
 import { AkunPage } from './AkunPage';
-import { AnggotaPemilikPage, KeAnggotaPemilik } from './AnggotaPage';
+import { AnggotaPemilikPage, ProfilAnggotaPemilikPage } from './AnggotaPage';
 import { DetailTransaksiPage } from './DetailTransaksiPage';
 import { AnalitikPage } from './analitik/AnalitikPage';
 import { KetentuanPage } from './KetentuanPage';
@@ -68,7 +68,7 @@ export const rutePemilik = {
     { path: 'pengajuan', element: <Navigate to="/pemilik/transaksi?tab=pengajuan" replace /> },
     { path: 'rekap', element: <RekapPage /> },
     { path: 'anggota', element: <AnggotaPemilikPage /> },
-    { path: 'anggota/:id', element: <KeAnggotaPemilik /> },
+    { path: 'anggota/:id', element: <ProfilAnggotaPemilikPage /> },
     { path: 'analitik', element: <AnalitikPage /> },
     { path: 'ketentuan', element: <KetentuanPage /> },
     { path: 'akun', element: <AkunPage /> },
