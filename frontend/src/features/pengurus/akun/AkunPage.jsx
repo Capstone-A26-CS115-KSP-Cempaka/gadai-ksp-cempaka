@@ -7,9 +7,11 @@ import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { kartu } from '../verifikasi/gaya';
 import { JejakAudit } from './JejakAudit';
+import { PanduanPengurus } from './PanduanPengurus';
 
 /**
- * Akun pengurus (Figma "15 Akun" 67:1836): profil + login terakhir, ubah kata sandi, jejak audit
+ * Akun pengurus (Figma "15 Akun" 67:1836): profil + login terakhir, ubah kata sandi, panduan
+ * penggunaan (dropdown, sama dengan Anggota & Pemilik), jejak audit
  * (GET /auth/saya, PATCH /auth/kata-sandi, GET /jejak-audit).
  * Belum dipasang: nama lengkap (tidak ada kolomnya di Pengguna) dan reset data demo.
  */
@@ -36,7 +38,7 @@ export function AkunPage() {
     .toUpperCase();
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
         <section className={`${kartu} space-y-3`} aria-label="Profil">
           {galat && <Alert variant="error">{galat}</Alert>}
@@ -71,7 +73,7 @@ export function AkunPage() {
           )}
         </section>
 
-        <section className={`${kartu} flex flex-col gap-2.5`} aria-labelledby="judul-sandi">
+        <section className={`${kartu} flex flex-1 flex-col gap-2.5`} aria-labelledby="judul-sandi">
           <h2 id="judul-sandi" className="font-heading font-bold text-[#101828]">
             Ubah kata sandi
           </h2>
@@ -79,7 +81,18 @@ export function AkunPage() {
         </section>
       </div>
 
-      <JejakAudit />
+      <div className="flex flex-col gap-4">
+        {/* Memanjang setinggi kolom kiri (flex-1), tanpa ruang kosong. */}
+        <section className={`${kartu} flex-1`} aria-labelledby="judul-panduan">
+          <h2 id="judul-panduan" className="mb-4 font-heading font-bold text-[#101828]">
+            Panduan penggunaan
+          </h2>
+          <PanduanPengurus />
+        </section>
+      </div>
+      <div className="lg:col-span-2">
+        <JejakAudit />
+      </div>
     </div>
   );
 }
