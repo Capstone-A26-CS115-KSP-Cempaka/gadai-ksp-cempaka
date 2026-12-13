@@ -38,7 +38,8 @@ export function StripBarang({ p, kanan }) {
 export function BerkasBaris({ p, tanpaDokumen }) {
   if (!p.berkas) return null;
   return (
-    <div className="[&>div:first-child]:mt-0 [&>div:first-child]:grid [&>div:first-child]:auto-cols-fr [&>div:first-child]:grid-flow-col [&>div:first-child>*]:h-20! [&>div:first-child>*]:w-full!">
+    // Ukuran paksa hanya untuk kotak foto, bukan <dialog> foto besar yang ikut jadi anak baris.
+    <div className="[&>div:first-child]:mt-0 [&>div:first-child]:grid [&>div:first-child]:auto-cols-fr [&>div:first-child]:grid-flow-col [&>div:first-child>*:not(dialog)]:h-20! [&>div:first-child>*:not(dialog)]:w-full!">
       <BerkasBarang
         kode={p.kode}
         foto={p.berkas.foto}
