@@ -1,59 +1,117 @@
-import { KartuAnalitik } from '../KartuAnalitik';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { KartuAnalitik, Legenda } from '../KartuAnalitik';
 import { catatan } from '../catatan';
 import { angka } from '../format';
-import { BatangV } from './Batang';
+import { Angka } from './dasar';
+import { cari, GRID, SUMBU, tooltip, UJUNG_ATAS, useAnimasi, useLebar } from './bersama.js';
 import { WARNA } from './gaya';
+import { keterangan, skalaLabel } from './notebook.js';
 
-/** BQ-02: rata-rata transaksi per hari, hanya dihitung dari hari loket buka. */
+const SERI = [
+  { kunci: 'bayar_bunga', judul: 'Bayar bunga', warna: WARNA.gelap },
+  { kunci: 'gadai_baru', judul: 'Gadai baru', warna: WARNA.baik },
+  { kunci: 'tebus', judul: 'Tebus', warna: WARNA.lime },
+];
+const SERI_TOOLTIP = [
+  ...SERI.map((s) => ({ ...s, format: (v) => `${angka(v, 2)}/hari` })),
+  { kunci: 'total', judul: 'Total', format: (v) => `${angka(v, 2)}/hari` },
+];
+// Celah putih tipis antar-bagian batang bertumpuk.
+const CELAH = { stroke: '#fff', strokeWidth: 1 };
+
+function Grafik({ d }) {
+  const animasi = useAnimasi(d.per_hari.length);
+  const [lebar, ukur] = useLebar();
+  // Jatah per hari sempit: nama hari disingkat (Sen, Sel, ...).
+  const singkat = lebar > 0 && lebar / Math.max(d.per_hari.length, 1) < 64;
+  const sorot = d.tersibuk !== d.tersepi;
+  const data = d.per_hari.map((h) => ({
+    nama: h.hari,
+    bayar_bunga: h.bayar_bunga,
+    gadai_baru: h.gadai_baru,
+    tebus: h.tebus,
+    total: h.total,
+    hari_buka: h.hari_buka,
+    sorot: sorot && (h.hari === d.tersibuk || h.hari === d.tersepi),
+  }));
+  const { atas, ticks } = skalaLabel(Math.max(...data.map((b) => b.total ?? 0)), 4, 0.12);
+
+  return (
+    <>
+      <Legenda className="mb-3" butir={SERI.map((s) => ({ label: s.judul, warna: s.warna }))} />
+      <ResponsiveContainer width="100%" height={264} onResize={ukur}>
+        <BarChart
+          data={data}
+          margin={{ top: 16, right: 0, bottom: 0, left: 0 }}
+          barCategoryGap="28%"
+        >
+          <CartesianGrid vertical={false} {...GRID} />
+          <XAxis
+            dataKey="nama"
+            interval={0}
+            {...SUMBU}
+            axisLine={{ stroke: WARNA.garis }}
+            tickFormatter={(v) => (singkat ? v.slice(0, 3) : v)}
+          />
+          <YAxis domain={[0, atas]} ticks={ticks} width={32} {...SUMBU} />
+          {tooltip(SERI_TOOLTIP, (b) => `Rata-rata dari ${b.hari_buka} hari buka`)}
+          {SERI.map((s, i) => {
+            const terakhir = i === SERI.length - 1;
+            return (
+              <Bar
+                key={s.kunci}
+                dataKey={s.kunci}
+                stackId="hari"
+                fill={s.warna}
+                radius={terakhir ? UJUNG_ATAS : 0}
+                {...CELAH}
+                {...animasi(i, terakhir)}
+              >
+                {terakhir && (
+                  <LabelList
+                    dataKey="nama"
+                    content={({ x, y, width, value }) => {
+                      const b = cari(data, value);
+                      if (!b) return null;
+                      return (
+                        <Angka x={x + width / 2} y={y - 6} sorot={b.sorot}>
+                          {angka(b.total, 1)}
+                        </Angka>
+                      );
+                    }}
+                  />
+                )}
+              </Bar>
+            );
+          })}
+        </BarChart>
+      </ResponsiveContainer>
+    </>
+  );
+}
+
+/**
+ * BQ-02, isi grafik mengikuti notebook: batang bertumpuk bayar bunga, gadai baru, dan tebus per
+ * hari loket buka. Angka hari tersibuk dan tersepi ditebalkan (nama harinya ada di keterangan).
+ */
 export function KartuTransaksiHarian({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Rata-rata Transaksi per Hari Loket Buka"
-      keterangan={(d) => `${angka(d.hari_buka)} hari buka`}
+      keterangan={keterangan.transaksiHarian}
       saran={catatan.transaksiHarian}
       hasil={hasil}
       className={className}
     >
-      {(d) => {
-        // Kalau rata-rata semua hari sama, tidak ada yang disorot hijau atau merah.
-        const sorot = d.tersibuk !== d.tersepi;
-        const warna = (b) =>
-          !sorot
-            ? WARNA.hijauMuda
-            : b.hari === d.tersibuk
-              ? WARNA.baik
-              : b.hari === d.tersepi
-                ? WARNA.jelek
-                : WARNA.hijauMuda;
-        const data = d.per_hari.map((h) => ({
-          nama: h.hari.slice(0, 3),
-          judulTooltip: h.hari,
-          hari: h.hari,
-          nilai: h.total,
-          bayar_bunga: h.bayar_bunga,
-          gadai_baru: h.gadai_baru,
-          tebus: h.tebus,
-          hari_buka: h.hari_buka,
-        }));
-        return (
-          <BatangV
-            data={data}
-            lebarBatang={24}
-            seri={[
-              {
-                kunci: 'nilai',
-                judul: 'Rata-rata',
-                format: (v) => `${angka(v, 2)}/hari`,
-                warna,
-                label: (b) => angka(b.nilai, 1),
-              },
-            ]}
-            detail={(b) =>
-              `Bayar bunga ${angka(b.bayar_bunga, 2)} · Gadai baru ${angka(b.gadai_baru, 2)} · Tebus ${angka(b.tebus, 2)} · ${b.hari_buka} hari buka`
-            }
-          />
-        );
-      }}
+      {(d) => <Grafik d={d} />}
     </KartuAnalitik>
   );
 }
