@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownUp, IdCard, Loader2, Lock, Search, UserRound } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { getPendaftaran } from './api';
+import { halamanDariUrl, PER_HALAMAN } from '../pemantauan/halaman';
+import { Paginasi } from '../pemantauan/Paginasi';
+import { getDaftarAnggota } from './api';
 import { kartu, pill, warna } from './gaya';
 import { PeriksaPendaftaran } from './PeriksaPendaftaran';
 
@@ -26,6 +28,7 @@ const KOSONG = {
 
 /**
  * FR-42 · Figma S-02 (daftar), S-02 Kosong, lalu alur periksa 3 langkah di /pengurus/verifikasi/:id.
+ * Daftar per halaman dari server (aturan Pemantauan); saringan di URL ikut dibawa ke halaman periksa.
  */
 export function VerifikasiPage() {
   const { id } = useParams();
@@ -57,41 +60,70 @@ function DaftarPendaftaran({ status }) {
   useJudul('Pendaftaran Anggota', 'Verifikasi calon anggota dengan unggah KTP');
   const { state } = useLocation();
   const [params, setParams] = useSearchParams();
-  const [cari, setCari] = useState('');
-  const [terbaru, setTerbaru] = useState(true);
+  // Aturan Pemantauan: 20 per halaman dari server; cari, urut, halaman di URL (?cari=&urut=&hal=).
+  const cari = params.get('cari') ?? '';
+  const terbaru = params.get('urut') !== 'terlama';
+  const halaman = halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER);
+  const [kata, setKata] = useState(cari);
+  const refDaftar = useRef(null);
 
-  // Hasil muat ditandai kuncinya (status) agar data lama tidak tampil saat tab berganti.
-  const [hasil, setHasil] = useState({ status: null, data: null, galat: '' });
-  const daftar = hasil.status === status ? hasil.data : null;
-  const galat = hasil.status === status ? hasil.galat : '';
+  // Hasil muat ditandai kuncinya agar data lama tidak tampil saat tab/saringan berganti.
+  const kunci = `${status}|${cari}|${terbaru}|${halaman}`;
+  const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
   const [jumlahMenunggu, setJumlahMenunggu] = useState(null);
 
-  const muat = useCallback(() => {
-    getPendaftaran(status).then(
-      (d) => {
-        setHasil({ status, data: d, galat: '' });
-        if (status === 'menunggu') setJumlahMenunggu(d.length);
-      },
-      (e) => setHasil({ status, data: null, galat: e.message }),
+  useEffect(() => {
+    let usang = false;
+    const k = `${status}|${cari}|${terbaru}|${halaman}`;
+    getDaftarAnggota({
+      status_akun: status,
+      cari,
+      urut: terbaru ? 'terbaru' : 'terlama',
+      page: halaman,
+      limit: PER_HALAMAN,
+    }).then(
+      (d) => !usang && setHasil({ kunci: k, d }),
+      (e) => !usang && setHasil({ kunci: k, galat: e.message }),
     );
-    if (status !== 'menunggu')
-      getPendaftaran('menunggu').then(
-        (d) => setJumlahMenunggu(d.length),
-        () => {},
-      );
-  }, [status]);
-  useEffect(muat, [muat]);
+    return () => {
+      usang = true;
+    };
+  }, [status, cari, terbaru, halaman]);
+  // Jumlah di tab Menunggu = seluruh antrean (tidak ikut kata cari).
+  useEffect(() => {
+    getDaftarAnggota({ status_akun: 'menunggu', page: 1, limit: 1 }).then(
+      (d) => setJumlahMenunggu(d.meta.total),
+      () => {},
+    );
+  }, []);
 
-  const kata = cari.trim().toLowerCase();
-  const cocok = daftar?.filter(
-    (a) =>
-      !kata ||
-      a.nama_sesuai_ktp.toLowerCase().includes(kata) ||
-      a.kode_pendaftaran?.toLowerCase().includes(kata),
-  );
-  // Backend mengirim terlama dulu.
-  const tersaring = terbaru ? cocok?.toReversed() : cocok;
+  const kini = hasil?.kunci === kunci ? hasil : null;
+  const daftar = kini?.d?.data;
+  const meta = kini?.d?.meta;
+  const halamanTerakhir = meta?.total_halaman;
   const [judulKosong, subKosong] = KOSONG[status];
+
+  // Mengubah saringan selalu kembali ke halaman 1 (?hal= dihapus).
+  const ubah = (k, v) => {
+    const p = new URLSearchParams(params);
+    if (v) p.set(k, v);
+    else p.delete(k);
+    if (k !== 'hal') p.delete('hal');
+    setParams(p, { replace: true });
+  };
+  const gantiHalaman = (n) => {
+    ubah('hal', n > 1 ? String(n) : '');
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+  // ?hal= melewati halaman terakhir (mis. antrean berkurang setelah diperiksa) → halaman terakhir.
+  useEffect(() => {
+    if (halamanTerakhir && halaman > halamanTerakhir) {
+      const p = new URLSearchParams(params);
+      if (halamanTerakhir > 1) p.set('hal', String(halamanTerakhir));
+      else p.delete('hal');
+      setParams(p, { replace: true });
+    }
+  }, [halaman, halamanTerakhir, params, setParams]);
 
   return (
     <div className="space-y-4">
@@ -107,7 +139,11 @@ function DaftarPendaftaran({ status }) {
               key={nilai}
               role="tab"
               aria-selected={status === nilai}
-              onClick={() => setParams(nilai === 'menunggu' ? {} : { status: nilai })}
+              onClick={() => {
+                if (status === nilai) return;
+                setKata('');
+                setParams(nilai === 'menunggu' ? {} : { status: nilai });
+              }}
               className={cn(
                 'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold',
                 status === nilai ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
@@ -122,21 +158,33 @@ function DaftarPendaftaran({ status }) {
             </button>
           ))}
         </div>
-        <div className="flex gap-2.5 md:ml-auto">
-          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-full bg-white px-4 md:w-56 md:flex-none">
-            <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
-            <span className="sr-only">Cari pendaftaran</span>
-            <input
-              type="search"
-              value={cari}
-              onChange={(e) => setCari(e.target.value)}
-              placeholder="Cari nomor DF / nama"
-              className="w-full bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
-            />
-          </label>
+        <div className="flex flex-wrap gap-2.5 md:ml-auto md:flex-nowrap">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              ubah('cari', kata.trim());
+            }}
+            className="flex min-w-0 basis-full gap-2 md:basis-auto"
+          >
+            <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 md:w-56 md:flex-none">
+              <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
+              <span className="sr-only">Cari pendaftaran</span>
+              <input
+                type="search"
+                value={kata}
+                onChange={(e) => setKata(e.target.value)}
+                maxLength={100}
+                placeholder="Cari nomor DF / nama"
+                className="w-full bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
+              />
+            </label>
+            <button type="submit" className={cn(pill, warna.gelap, 'h-11 shrink-0 px-5')}>
+              Cari
+            </button>
+          </form>
           <button
             type="button"
-            onClick={() => setTerbaru((t) => !t)}
+            onClick={() => ubah('urut', terbaru ? 'terlama' : '')}
             className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#101828]"
           >
             <ArrowDownUp className="size-4" aria-hidden />
@@ -145,33 +193,37 @@ function DaftarPendaftaran({ status }) {
         </div>
       </div>
 
-      <section className={cn(kartu, 'py-2')} aria-label={TAB.find(([n]) => n === status)[1]}>
-        {galat && (
+      <section
+        ref={refDaftar}
+        className={cn(kartu, 'scroll-mt-4 py-2')}
+        aria-label={TAB.find(([n]) => n === status)[1]}
+      >
+        {kini?.galat && (
           <div className="py-3">
-            <Alert variant="error">{galat}</Alert>
+            <Alert variant="error">{kini.galat}</Alert>
           </div>
         )}
-        {!daftar && !galat && (
+        {!kini && (
           <p className="flex items-center gap-2 py-3 text-sm text-[#667085]">
             <Loader2 className="size-4 animate-spin" aria-hidden /> Memuat data…
           </p>
         )}
-        {tersaring?.length === 0 && (
+        {daftar?.length === 0 && halaman <= halamanTerakhir && (
           <div className="flex flex-col items-center px-4 py-16 text-center">
             <span className="flex size-14 items-center justify-center rounded-full border border-[#e4e7ec] text-[#0b5d2a]">
               <UserRound className="size-6" aria-hidden />
             </span>
             <p className="mt-4 font-heading font-bold text-[#101828]">
-              {kata ? 'Tidak ada pendaftaran yang cocok' : judulKosong}
+              {cari ? 'Tidak ada pendaftaran yang cocok' : judulKosong}
             </p>
             <p className="mt-1 max-w-sm text-sm text-[#667085]">
-              {kata ? 'Coba kata kunci lain.' : subKosong}
+              {cari ? 'Coba kata kunci lain.' : subKosong}
             </p>
           </div>
         )}
-        {tersaring?.length > 0 && (
+        {daftar?.length > 0 && (
           <ul className="divide-y divide-[#e4e7ec]">
-            {tersaring.map((a) => (
+            {daftar.map((a) => (
               <li key={a.id} className="flex items-center gap-3 py-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e8f0fe] text-[#2563eb]">
                   <IdCard className="size-4" aria-hidden />
@@ -204,6 +256,17 @@ function DaftarPendaftaran({ status }) {
               </li>
             ))}
           </ul>
+        )}
+        {daftar?.length > 0 && (
+          <div className="border-t border-[#e4e7ec] pt-3 pb-1">
+            <Paginasi
+              halaman={Math.min(halaman, halamanTerakhir)}
+              jumlah={meta.total}
+              onGanti={gantiHalaman}
+              satuan="pendaftaran"
+              label="Halaman pendaftaran"
+            />
+          </div>
         )}
       </section>
 

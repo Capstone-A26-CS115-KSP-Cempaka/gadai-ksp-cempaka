@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCheck, ChevronRight } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { tandaiDibaca, tandaiSemuaDibaca } from '@/api/notifikasi';
+import { ambilNotifikasi, tandaiDibaca, tandaiSemuaDibaca } from '@/api/notifikasi';
+import { halamanDariUrl, PER_HALAMAN } from '@/features/pengurus/pemantauan/halaman';
+import { Paginasi } from '@/features/pengurus/pemantauan/Paginasi';
 import { cn } from '@/lib/utils';
-import { potongHalaman } from '../halaman';
 import { Kosong } from '../Ilustrasi';
-import { Paginasi } from '../Paginasi';
 import { TeksUtuh } from '../TeksUtuh';
 import { useJudul } from '../useJudul';
 import { gaya } from './gaya';
@@ -15,6 +15,8 @@ import { useNotifikasi } from './useNotifikasi';
 
 /**
  * A05 Notifikasi: daftar per waktu, tab jenis, tandai dibaca, buka halaman terkait (FR-38).
+ * Per halaman dari server, aturannya sama dengan Pemantauan pengurus: 20 per halaman, tab &
+ * halaman di URL (?tab=, ?hal=), ganti tab kembali ke halaman 1.
  * Modul: anggota · Penanggung jawab: Hafizh
  */
 
@@ -24,10 +26,6 @@ const TAB = [
   ['gadai', 'Gadai'],
   ['pendaftaran', 'Pendaftaran'],
 ];
-const PER_HALAMAN = 20;
-/** Awalan jenis menentukan tab; selain pengajuan & pendaftaran termasuk Gadai. */
-const tabDari = ({ jenis }) =>
-  ['pengajuan', 'pendaftaran'].find((t) => jenis.startsWith(`${t}_`)) ?? 'gadai';
 
 const hariWib = (d) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(d));
@@ -100,38 +98,90 @@ function Baris({ n, onBuka }) {
 export function NotifikasiPage() {
   useJudul('Notifikasi', 'Kabar terbaru untuk Anda');
   const navigate = useNavigate();
-  const { data, belumDibaca, galat, muat, tandaiLokal } = useNotifikasi();
-  const [tab, setTab] = useState('semua');
-  const [halaman, setHalaman] = useState(1);
+  const { belumDibaca, muat: muatJumlah, kurangiLokal } = useNotifikasi();
+  const [params, setParams] = useSearchParams();
+  const tab = TAB.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'semua';
+  // Batas atas dari server (meta.total_halaman) baru diketahui setelah dimuat.
+  const halaman = halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER);
+  const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
+  const [muatUlang, setMuatUlang] = useState(0);
   const [galatAksi, setGalatAksi] = useState(null);
+  const refDaftar = useRef(null);
 
-  if (!data) {
-    return galat ? (
-      <Alert variant="error">{galat}</Alert>
-    ) : (
-      <p className="text-muted-foreground">Memuat notifikasi…</p>
+  const kunci = `${tab}|${halaman}`;
+  useEffect(() => {
+    let usang = false;
+    const k = `${tab}|${halaman}`;
+    ambilNotifikasi({ tab, page: halaman, limit: PER_HALAMAN }).then(
+      (d) => !usang && setHasil({ kunci: k, d }),
+      (e) => !usang && setHasil({ kunci: k, galat: e.message }),
     );
-  }
+    return () => {
+      usang = true;
+    };
+  }, [tab, halaman, muatUlang]);
+  const kini = hasil?.kunci === kunci ? hasil : null;
+  const data = kini?.d?.data;
+  const meta = kini?.d?.meta;
+  const halamanTerakhir = meta?.total_halaman;
 
+  const ke = (t, h) => {
+    const p = new URLSearchParams(params);
+    if (t !== 'semua') p.set('tab', t);
+    else p.delete('tab');
+    if (h > 1) p.set('hal', String(h));
+    else p.delete('hal');
+    setParams(p, { replace: true });
+  };
+  const gantiHalaman = (n) => {
+    ke(tab, n);
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+  // ?hal= melewati halaman terakhir → pindah ke halaman terakhir (sama dengan Pemantauan).
+  useEffect(() => {
+    if (halamanTerakhir && halaman > halamanTerakhir) {
+      const p = new URLSearchParams(params);
+      if (halamanTerakhir > 1) p.set('hal', String(halamanTerakhir));
+      else p.delete('hal');
+      setParams(p, { replace: true });
+    }
+  }, [halaman, halamanTerakhir, params, setParams]);
+
+  // Tandai dibaca di layar lebih dulu supaya titik & lencana langsung hilang.
+  const tandaiDiLayar = (cocok) =>
+    setHasil((h) =>
+      h?.d
+        ? {
+            ...h,
+            d: { ...h.d, data: h.d.data.map((n) => (cocok(n) ? { ...n, dibaca: true } : n)) },
+          }
+        : h,
+    );
   const buka = (n) => {
     if (!n.dibaca) {
-      tandaiLokal(n.id);
-      tandaiDibaca(n.id).catch(muat); // gagal: ambil ulang supaya lencana kembali benar
+      tandaiDiLayar((x) => x.id === n.id);
+      kurangiLokal(1);
+      tandaiDibaca(n.id).catch(muatJumlah); // gagal: ambil ulang supaya lencana kembali benar
     }
     if (n.tautan) navigate(n.tautan);
   };
   const semuaDibaca = async () => {
     setGalatAksi(null);
-    tandaiLokal();
+    tandaiDiLayar(() => true);
+    kurangiLokal();
     try {
       await tandaiSemuaDibaca();
     } catch (err) {
       setGalatAksi(err.message);
-      muat();
+      muatJumlah();
+      setMuatUlang((x) => x + 1);
     }
   };
 
-  if (!data.length) {
+  if (!kini) return <p className="text-muted-foreground">Memuat notifikasi…</p>;
+  if (kini.galat) return <Alert variant="error">{kini.galat}</Alert>;
+
+  if (tab === 'semua' && meta.total === 0) {
     return (
       <section className="space-y-4">
         <div className="rounded-3xl bg-background">
@@ -153,11 +203,9 @@ export function NotifikasiPage() {
     );
   }
 
-  const tampil = tab === 'semua' ? data : data.filter((n) => tabDari(n) === tab);
-  const potong = potongHalaman(tampil, halaman, PER_HALAMAN);
   // Daftar sudah terbaru dulu, jadi urutan kelompok mengikuti urutan data.
   const perKelompok = new Map();
-  for (const n of potong.isi) {
+  for (const n of data) {
     const k = kelompok(n.dibuat_pada);
     perKelompok.set(k, [...(perKelompok.get(k) ?? []), n]);
   }
@@ -176,10 +224,7 @@ export function NotifikasiPage() {
               type="button"
               role="tab"
               aria-selected={tab === k}
-              onClick={() => {
-                setTab(k);
-                setHalaman(1);
-              }}
+              onClick={() => tab !== k && ke(k, 1)}
               className={cn(
                 'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
                 tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
@@ -206,8 +251,8 @@ export function NotifikasiPage() {
 
       {galatAksi && <Alert variant="error">{galatAksi}</Alert>}
 
-      <div className="space-y-4 rounded-3xl bg-background p-3 sm:p-5">
-        {!tampil.length && (
+      <div ref={refDaftar} className="scroll-mt-20 space-y-4 rounded-3xl bg-background p-3 sm:p-5">
+        {!data.length && halaman <= halamanTerakhir && (
           <p className="py-14 text-center text-sm text-muted-foreground">
             Tidak ada notifikasi jenis ini.
           </p>
@@ -224,8 +269,16 @@ export function NotifikasiPage() {
             </ul>
           </div>
         ))}
+        {data.length > 0 && (
+          <Paginasi
+            halaman={Math.min(halaman, halamanTerakhir)}
+            jumlah={meta.total}
+            onGanti={gantiHalaman}
+            satuan="notifikasi"
+            label="Halaman notifikasi"
+          />
+        )}
       </div>
-      <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { Check, ChevronLeft, FileText, Printer, ReceiptText } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { ambilBuktiSaya, ambilDetailGadai } from '@/api/gadai';
@@ -78,7 +78,8 @@ function TabRingkasan({ g }) {
     aktif && ['Bunga belum dibayar', formatRupiah(g.tagihan_bunga)],
     g.tanggal_tebus && ['Ditebus', formatTanggal(g.tanggal_tebus)],
     g.tanggal_tebus && ['Total tebus', formatRupiah(g.total_tebus)],
-    g.tanggal_lelang && ['Dilelang', formatTanggal(g.tanggal_lelang)],
+    g.tanggal_masuk_lelang && ['Masuk lelang', formatTanggal(g.tanggal_masuk_lelang)],
+    g.tanggal_lelang && ['Terjual', formatTanggal(g.tanggal_lelang)],
   ].filter(Boolean);
 
   return (
@@ -294,6 +295,8 @@ function TabRiwayat({ g, bukti }) {
 
 export function DetailGadaiPage() {
   const { kode } = useParams();
+  // Kembali ke tab & halaman daftar asal (dibawa dari Gadai Saya).
+  const { state } = useLocation();
   const [g, setG] = useState(null);
   const [bukti, setBukti] = useState([]);
   const [galat, setGalat] = useState(null);
@@ -317,7 +320,7 @@ export function DetailGadaiPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          to="/anggota/gadai"
+          to={{ pathname: '/anggota/gadai', search: state?.daftar ?? '' }}
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
         >
           <ChevronLeft className="size-4" aria-hidden /> Gadai Saya

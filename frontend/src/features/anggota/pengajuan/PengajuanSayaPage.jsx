@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Info, Plus } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ambilPengajuanSaya } from '@/api/pengajuan';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { potongHalaman } from '../halaman';
-import { Paginasi } from '../Paginasi';
+import { halamanDariUrl, jumlahHalaman, PER_HALAMAN } from '@/features/pengurus/pemantauan/halaman';
+import { Paginasi } from '@/features/pengurus/pemantauan/Paginasi';
 import { BannerHalaman, IkonGaris, Kosong, ikonJenis } from '../Ilustrasi';
 import { useJudul } from '../useJudul';
 import { ModalBatalkan } from './ModalBatalkan';
@@ -18,10 +18,10 @@ const kelasLime =
 
 /**
  * A08 Pengajuan Saya: daftar pengajuan milik anggota + tab status (FR-35, BR-11, BR-13).
+ * Paginasi mengikuti Pemantauan pengurus: 20 per halaman, tab & halaman di URL (?tab=&hal=).
+ * Daftar milik satu anggota kecil, jadi dimuat utuh lalu dipotong di browser.
  * Modul: anggota · Penanggung jawab: Hafizh
  */
-
-const PER_HALAMAN = 10;
 
 /** Lencana status dengan titik berwarna. */
 export function LencanaStatus({ status }) {
@@ -44,8 +44,10 @@ export function PengajuanSayaPage() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState(null);
-  const [tab, setTab] = useState('semua');
-  const [halaman, setHalaman] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const tab = TAB.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'semua';
+  const halamanUrl = halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER);
+  const refDaftar = useRef(null);
   const [dibatalkan, setDibatalkan] = useState(null);
 
   const muat = useCallback(() => {
@@ -55,15 +57,43 @@ export function PengajuanSayaPage() {
   }, []);
   useEffect(muat, [muat]);
 
+  const isiTab = TAB.find(([k]) => k === tab)[2];
+  const tampil =
+    data && (isiTab ? data.pengajuan.filter((p) => isiTab.includes(p.status)) : data.pengajuan);
+  const halamanTerakhir = tampil && jumlahHalaman(tampil.length);
+  const halaman = Math.min(halamanUrl, halamanTerakhir ?? 1);
+  // ?hal= melewati halaman terakhir (mis. setelah membatalkan) → halaman terakhir.
+  useEffect(() => {
+    if (halamanTerakhir && halamanUrl > halamanTerakhir) {
+      const p = new URLSearchParams(params);
+      if (halamanTerakhir > 1) p.set('hal', String(halamanTerakhir));
+      else p.delete('hal');
+      setParams(p, { replace: true });
+    }
+  }, [halamanUrl, halamanTerakhir, params, setParams]);
+
+  const gantiTab = (k) => {
+    const p = new URLSearchParams(params);
+    if (k === 'semua') p.delete('tab');
+    else p.set('tab', k);
+    p.delete('hal');
+    setParams(p, { replace: true });
+  };
+  const gantiHalaman = (n) => {
+    const p = new URLSearchParams(params);
+    if (n > 1) p.set('hal', String(n));
+    else p.delete('hal');
+    setParams(p, { replace: true });
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!data) return <p className="text-muted-foreground">Memuat pengajuan…</p>;
 
   const daftar = data.pengajuan;
   const hitung = (isi) =>
     isi ? daftar.filter((p) => isi.includes(p.status)).length : daftar.length;
-  const isiTab = TAB.find(([k]) => k === tab)[2];
-  const tampil = isiTab ? daftar.filter((p) => isiTab.includes(p.status)) : daftar;
-  const potong = potongHalaman(tampil, halaman, PER_HALAMAN);
+  const barisHalaman = tampil.slice((halaman - 1) * PER_HALAMAN, halaman * PER_HALAMAN);
   const aktif = hitung(['diajukan', 'diterima']);
   const gadaiAktif = data.gadai_aktif ?? 0;
 
@@ -107,10 +137,7 @@ export function PengajuanSayaPage() {
               type="button"
               role="tab"
               aria-selected={tab === k}
-              onClick={() => {
-                setTab(k);
-                setHalaman(1);
-              }}
+              onClick={() => tab !== k && gantiTab(k)}
               className={cn(
                 'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium',
                 tab === k
@@ -141,19 +168,20 @@ export function PengajuanSayaPage() {
         </Button>
       </div>
 
-      <div className="space-y-2.5 rounded-3xl bg-background p-3 sm:p-6">
+      <div ref={refDaftar} className="scroll-mt-4 space-y-2.5 rounded-3xl bg-background p-3 sm:p-6">
         {!tampil.length && (
           <p className="py-10 text-center text-sm text-muted-foreground">
             Tidak ada pengajuan dengan status ini.
           </p>
         )}
-        {potong.isi.map((p) => (
+        {barisHalaman.map((p) => (
           <div
             key={p.kode}
             className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-muted px-3.5 py-3"
           >
             <Link
               to={`/anggota/pengajuan/${p.kode}`}
+              state={{ daftar: params.toString() }}
               className="flex min-w-0 flex-1 basis-60 items-center gap-4"
             >
               <IkonGaris ikon={ikonJenis(p.jenis)} />
@@ -185,6 +213,7 @@ export function PengajuanSayaPage() {
               ) : (
                 <Link
                   to={`/anggota/pengajuan/${p.kode}`}
+                  state={{ daftar: params.toString() }}
                   className={cn(kelasLime, 'min-h-11 w-32 justify-center px-4 sm:min-h-9')}
                 >
                   Lihat
@@ -193,8 +222,16 @@ export function PengajuanSayaPage() {
             </span>
           </div>
         ))}
+        {tampil.length > 0 && (
+          <Paginasi
+            halaman={halaman}
+            jumlah={tampil.length}
+            onGanti={gantiHalaman}
+            satuan="pengajuan"
+            label="Halaman pengajuan"
+          />
+        )}
       </div>
-      <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
 
       <p className="flex items-center gap-2 rounded-2xl bg-[#e8f0fe] p-3.5 text-sm">
         <Info className="size-4 shrink-0 text-[#2563eb]" aria-hidden />

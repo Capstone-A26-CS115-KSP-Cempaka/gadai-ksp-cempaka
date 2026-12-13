@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check, History, Loader2, MessageSquare, SendHorizontal } from 'lucide-react';
-import { ambilEskalasi, ambilSesiEskalasi, balasEskalasi, tandaiSelesai } from '@/api/eskalasi';
+import {
+  ambilEskalasi,
+  ambilEskalasiHalaman,
+  ambilSesiEskalasi,
+  balasEskalasi,
+  tandaiSelesai,
+} from '@/api/eskalasi';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { HITUNG_BERUBAH } from '../PengurusLayout';
 import { KepalaAlur } from '../alur';
+import { halamanDariUrl, PER_HALAMAN } from '../pemantauan/halaman';
+import { Paginasi } from '../pemantauan/Paginasi';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import { sisaWaktu, waktuAktivitas } from '../waktu';
 
@@ -59,21 +67,58 @@ function Status({ status }) {
   );
 }
 
+/**
+ * Terbuka: semua sesi (sedikit karena dibatasi jam kerja), diperbarui tiap 10 detik.
+ * Selesai: per halaman dari server seperti Pemantauan (20 per halaman, ?hal= di URL).
+ */
 function Daftar({ status }) {
-  const [, setParams] = useSearchParams();
-  const [hasil, setHasil] = useState(null); // { status, d } | { status, galat }
+  const [params, setParams] = useSearchParams();
+  const selesai = status === 'selesai';
+  const halaman = selesai ? halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER) : 1;
+  const kunci = `${status}|${halaman}`;
+  const [hasil, setHasil] = useState(null); // { kunci, d, meta? } | { kunci, galat }
+  const refDaftar = useRef(null);
+  // Kunci permintaan terbaru: jawaban dari tab/halaman yang sudah ditinggalkan diabaikan.
+  const terakhir = useRef(null);
   const muat = useCallback(() => {
-    ambilEskalasi(status).then(
-      (d) => setHasil({ status, d }),
-      (err) => setHasil((h) => (h?.status === status && h.d ? h : { status, galat: err.message })),
+    const k = `${status}|${halaman}`;
+    terakhir.current = k;
+    const ambil = selesai
+      ? ambilEskalasiHalaman(status, halaman, PER_HALAMAN).then((r) => ({
+          d: r.data,
+          meta: r.meta,
+        }))
+      : ambilEskalasi(status).then((d) => ({ d }));
+    ambil.then(
+      (r) => terakhir.current === k && setHasil({ kunci: k, ...r }),
+      (err) =>
+        terakhir.current === k &&
+        setHasil((h) => (h?.kunci === k && h.d ? h : { kunci: k, galat: err.message })),
     );
-  }, [status]);
-  useBerkala(muat, JEDA_DAFTAR);
+  }, [status, halaman, selesai]);
+  useEffect(() => {
+    muat();
+    if (selesai) return;
+    const t = setInterval(muat, JEDA_DAFTAR);
+    return () => clearInterval(t);
+  }, [muat, selesai]);
   useEffect(() => {
     window.addEventListener(HITUNG_BERUBAH, muat);
     return () => window.removeEventListener(HITUNG_BERUBAH, muat);
   }, [muat]);
-  const kini = hasil?.status === status ? hasil : null;
+  const kini = hasil?.kunci === kunci ? hasil : null;
+  const halamanTerakhir = kini?.meta?.total_halaman;
+  const gantiHalaman = (n) => {
+    setParams(n > 1 ? { status, hal: String(n) } : { status }, { replace: true });
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+  // ?hal= melewati halaman terakhir → pindah ke halaman terakhir (sama dengan Pemantauan).
+  useEffect(() => {
+    if (halamanTerakhir && halaman > halamanTerakhir)
+      setParams(halamanTerakhir > 1 ? { status, hal: String(halamanTerakhir) } : { status }, {
+        replace: true,
+      });
+  }, [status, halaman, halamanTerakhir, setParams]);
 
   return (
     <div className="space-y-4">
@@ -100,7 +145,11 @@ function Daftar({ status }) {
         </Link>
       </div>
 
-      <section className={cn(kartu, 'space-y-2 p-4 sm:p-5')} aria-label="Daftar pesan">
+      <section
+        ref={refDaftar}
+        className={cn(kartu, 'scroll-mt-4 space-y-2 p-4 sm:p-5')}
+        aria-label="Daftar pesan"
+      >
         {kini?.galat && <Alert variant="error">{kini.galat}</Alert>}
         {!kini && (
           <Loader2
@@ -108,7 +157,7 @@ function Daftar({ status }) {
             aria-label="Memuat"
           />
         )}
-        {kini?.d?.length === 0 && (
+        {kini?.d?.length === 0 && !(halamanTerakhir && halaman > halamanTerakhir) && (
           <div className="flex flex-col items-center px-4 py-14 text-center">
             <span className="flex size-14 items-center justify-center rounded-full border border-[#e4e7ec] text-[#0b5d2a]">
               <MessageSquare className="size-6" aria-hidden />
@@ -150,7 +199,7 @@ function Daftar({ status }) {
                     : waktuAktivitas(e.ditangani_pada ?? e.berakhir_pada)}
                 </span>
                 <Link
-                  to={`/pengurus/pesan-anggota/${e.id}${status === 'selesai' ? '?status=selesai' : ''}`}
+                  to={`/pengurus/pesan-anggota/${e.id}${params.toString() ? `?${params}` : ''}`}
                   className={cn(pill, terbuka(e.status) ? warna.lime : warna.soft, 'px-5')}
                 >
                   {terbuka(e.status) ? 'Balas' : 'Lihat'}
@@ -158,6 +207,15 @@ function Daftar({ status }) {
               </li>
             ))}
           </ul>
+        )}
+        {kini?.meta && kini.d.length > 0 && (
+          <Paginasi
+            halaman={Math.min(halaman, halamanTerakhir)}
+            jumlah={kini.meta.total}
+            onGanti={gantiHalaman}
+            satuan="sesi"
+            label="Halaman sesi selesai"
+          />
         )}
       </section>
     </div>

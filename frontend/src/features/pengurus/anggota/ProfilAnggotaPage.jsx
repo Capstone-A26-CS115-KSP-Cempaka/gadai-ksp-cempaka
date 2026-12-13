@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronRight, Lock, UserCog } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,10 @@ import { useJudul } from '@/features/anggota/useJudul';
 import { STATUS as STATUS_PENGAJUAN } from '@/features/anggota/pengajuan/status';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { api } from '@/api/axios';
 import { KepalaAlur } from '../alur';
+import { halamanDariUrl, PER_HALAMAN } from '../pemantauan/halaman';
+import { Paginasi } from '../pemantauan/Paginasi';
 import { ubahStatusAnggota } from '../verifikasi/api';
 import { FotoKtp } from '../verifikasi/FotoKtp';
 import { kartu, pill, ukuranAngka, warna } from '../verifikasi/gaya';
@@ -156,14 +159,67 @@ function ModalStatus({ p, onTutup, onBerhasil }) {
 
 export function ProfilAnggotaPage() {
   const { id } = useParams();
+  // Kembali ke halaman & pencarian daftar anggota sebelumnya (dikirim lewat state tautan).
+  const kembali = useLocation().state?.kembali ?? '/pengurus/anggota';
   const [versi, setVersi] = useState(0);
   const { p, galat } = useProfil(id, versi);
   const [ubahStatus, setUbahStatus] = useState(false);
-  const [halaman, setHalaman] = useState('ringkasan');
-  const [tab, setTab] = useState('gadai');
+  // Bagian, jenis riwayat, dan halaman di URL (?bagian=, ?riwayat=, ?hal=) supaya kembali dari
+  // detail gadai/pengajuan tetap di tempat yang sama, seperti Pemantauan.
+  const lokasi = useLocation();
+  const [params, setParams] = useSearchParams();
+  const halaman = HALAMAN.some(([k]) => k === params.get('bagian'))
+    ? params.get('bagian')
+    : 'ringkasan';
+  const tab = TAB.some(([k]) => k === params.get('riwayat')) ? params.get('riwayat') : 'gadai';
+  const hal = halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER);
   const [ktp, setKtp] = useState(false);
   const [hariIni] = useState(hariIniWib);
+  const refRiwayat = useRef(null);
   useJudul('Profil Anggota', p ? `${p.kode_anggota}, ${p.nama_sesuai_ktp}` : 'Anggota');
+
+  // State tautan (alamat kembali ke daftar) ikut dibawa saat URL diganti.
+  const ke = (ubah) => {
+    const q = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(ubah)) {
+      if (v) q.set(k, v);
+      else q.delete(k);
+    }
+    setParams(q, { replace: true, state: lokasi.state });
+  };
+  const gantiHalaman = (n) => {
+    ke({ hal: n > 1 ? String(n) : '' });
+    refRiwayat.current?.scrollIntoView({ block: 'start' });
+  };
+
+  // Riwayat per halaman dari server (20 per halaman), dimuat saat bagian Riwayat dibuka.
+  const [riwayatHasil, setRiwayatHasil] = useState(null); // { kunci, d } | { kunci, galat }
+  const kunciRiwayat = `${id}|${tab}|${hal}|${versi}`;
+  useEffect(() => {
+    if (halaman !== 'riwayat') return;
+    let usang = false;
+    const k = `${id}|${tab}|${hal}|${versi}`;
+    api
+      .get(`/anggota/${id}/riwayat`, { params: { jenis: tab, page: hal, limit: PER_HALAMAN } })
+      .then(
+        (r) => !usang && setRiwayatHasil({ kunci: k, d: r.data }),
+        (e) => !usang && setRiwayatHasil({ kunci: k, galat: e.message }),
+      );
+    return () => {
+      usang = true;
+    };
+  }, [id, tab, hal, versi, halaman]);
+  const riwayatKini = riwayatHasil?.kunci === kunciRiwayat ? riwayatHasil : null;
+  const halamanTerakhir = riwayatKini?.d?.meta.total_halaman;
+  // ?hal= melewati halaman terakhir → pindah ke halaman terakhir (sama dengan Pemantauan).
+  useEffect(() => {
+    if (halamanTerakhir && hal > halamanTerakhir) {
+      const q = new URLSearchParams(params);
+      if (halamanTerakhir > 1) q.set('hal', String(halamanTerakhir));
+      else q.delete('hal');
+      setParams(q, { replace: true, state: lokasi.state });
+    }
+  }, [hal, halamanTerakhir, params, setParams, lokasi.state]);
 
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!p) return <Memuat />;
@@ -176,8 +232,10 @@ export function ProfilAnggotaPage() {
     ['Ditebus', p.statistik.ditebus, 'text-[#059638]'],
   ];
 
-  const riwayat = {
-    gadai: (
+  // Satu pembangun per jenis: hanya tabel jenis yang dibuka yang dibuat, karena bentuk barisnya
+  // berbeda (mis. baris gadai tidak punya diajukan_pada/tanggal_bayar).
+  const tabelRiwayat = {
+    gadai: (daftar) => (
       <Tabel
         kosong="Belum pernah menggadai."
         kolom={[
@@ -187,7 +245,7 @@ export function ProfilAnggotaPage() {
           ['PERIODE', 'md:w-28'],
           ['STATUS', 'md:w-24'],
         ]}
-        baris={p.gadai.map((g) => {
+        baris={daftar.map((g) => {
           const [label, w] = statusGadai(g, hariIni);
           return {
             kunci: g.kode,
@@ -213,7 +271,7 @@ export function ProfilAnggotaPage() {
         })}
       />
     ),
-    pengajuan: (
+    pengajuan: (daftar) => (
       <Tabel
         kosong="Belum ada pengajuan."
         kolom={[
@@ -223,7 +281,7 @@ export function ProfilAnggotaPage() {
           ['DIAJUKAN', 'md:w-28'],
           ['STATUS', 'md:w-24'],
         ]}
-        baris={p.pengajuan.map((q) => ({
+        baris={daftar.map((q) => ({
           kunci: q.kode,
           ke: `/pengurus/pengajuan/${q.kode}`,
           sel: [
@@ -252,7 +310,7 @@ export function ProfilAnggotaPage() {
         }))}
       />
     ),
-    pembayaran: (
+    pembayaran: (daftar) => (
       <Tabel
         kosong="Belum ada pembayaran bunga."
         kolom={[
@@ -262,7 +320,7 @@ export function ProfilAnggotaPage() {
           ['TANGGAL', 'md:w-24'],
           ['STATUS', 'md:w-20'],
         ]}
-        baris={p.pembayaran.map((b) => ({
+        baris={daftar.map((b) => ({
           kunci: b.kode_kuitansi,
           ke: `/pengurus/pembayaran/${b.kode_gadai}`,
           sel: [
@@ -288,7 +346,7 @@ export function ProfilAnggotaPage() {
     ),
   };
 
-  const aktif = p.gadai.filter((g) => g.status === 'gadai_aktif');
+  const aktif = p.barang_aktif;
   const tabs = (
     <div role="tablist" className="flex gap-1 rounded-full bg-white p-1">
       {HALAMAN.map(([k, label]) => (
@@ -297,7 +355,7 @@ export function ProfilAnggotaPage() {
           type="button"
           role="tab"
           aria-selected={halaman === k}
-          onClick={() => setHalaman(k)}
+          onClick={() => halaman !== k && ke({ bagian: k === 'ringkasan' ? '' : k, hal: '' })}
           className={cn(
             'min-h-10 rounded-full px-4 text-sm font-semibold',
             halaman === k ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
@@ -311,7 +369,7 @@ export function ProfilAnggotaPage() {
 
   return (
     <div className="space-y-4">
-      <KepalaAlur label="Anggota" ke="/pengurus/anggota" kanan={tabs} />
+      <KepalaAlur label="Anggota" ke={kembali} kanan={tabs} />
 
       <section className={cn(kartu, 'flex flex-wrap items-center gap-3.5 p-4 sm:p-5')}>
         <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] font-heading text-lg font-bold text-[#0b5d2a]">
@@ -407,7 +465,11 @@ export function ProfilAnggotaPage() {
       )}
 
       {halaman === 'riwayat' && (
-        <section className={cn(kartu, 'min-w-0 space-y-3 p-4 sm:p-5')} aria-label="Riwayat">
+        <section
+          ref={refRiwayat}
+          className={cn(kartu, 'min-w-0 scroll-mt-4 space-y-3 p-4 sm:p-5')}
+          aria-label="Riwayat"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="flex-1 font-heading text-base font-bold text-[#101828]">
               Riwayat {TAB.find(([k]) => k === tab)[1].toLowerCase()}
@@ -419,7 +481,7 @@ export function ProfilAnggotaPage() {
                   type="button"
                   role="tab"
                   aria-selected={tab === k}
-                  onClick={() => setTab(k)}
+                  onClick={() => tab !== k && ke({ riwayat: k === 'gadai' ? '' : k, hal: '' })}
                   className={cn(
                     'min-h-10 rounded-full px-3.5 text-xs font-semibold',
                     tab === k ? warna.gelap : 'text-[#667085]',
@@ -430,7 +492,22 @@ export function ProfilAnggotaPage() {
               ))}
             </div>
           </div>
-          {riwayat[tab]}
+          {riwayatKini?.galat && <Alert variant="error">{riwayatKini.galat}</Alert>}
+          {!riwayatKini && <Memuat />}
+          {riwayatKini?.d && !(halamanTerakhir && hal > halamanTerakhir) && (
+            <>
+              {tabelRiwayat[tab](riwayatKini.d.data)}
+              {riwayatKini.d.data.length > 0 && (
+                <Paginasi
+                  halaman={Math.min(hal, halamanTerakhir)}
+                  jumlah={riwayatKini.d.meta.total}
+                  onGanti={gantiHalaman}
+                  satuan="baris"
+                  label="Halaman riwayat"
+                />
+              )}
+            </>
+          )}
         </section>
       )}
 

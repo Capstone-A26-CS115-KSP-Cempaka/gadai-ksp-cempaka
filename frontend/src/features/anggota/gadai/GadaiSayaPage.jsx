@@ -1,27 +1,30 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Info } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { ambilGadaiSaya } from '@/api/gadai';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { potongHalaman } from '../halaman';
-import { Paginasi } from '../Paginasi';
+import { halamanDariUrl, jumlahHalaman, PER_HALAMAN } from '@/features/pengurus/pemantauan/halaman';
+import { Paginasi } from '@/features/pengurus/pemantauan/Paginasi';
 import { BannerHalaman, IkonGaris, Kosong, ikonJenis } from '../Ilustrasi';
 import { useJudul } from '../useJudul';
 import { WARNA_BULAN, lencanaGadai, ruasBulan } from './status';
 
 /**
  * A10 Gadai Saya: daftar gadai milik anggota per status (FR-39, BR-05).
+ * Paginasi mengikuti Pemantauan pengurus: 20 per halaman, tab & halaman di URL (?tab=&hal=).
+ * Daftar milik satu anggota kecil, jadi dimuat utuh lalu dipotong di browser.
  * Modul: anggota · Penanggung jawab: Hafizh
  */
 
 const TAB = [
   ['gadai_aktif', 'Aktif'],
   ['ditebus', 'Ditebus'],
-  ['dilelang', 'Dilelang'],
+  ['lelang', 'Lelang'],
 ];
-const PER_HALAMAN = 10;
+// Tab Lelang memuat dua status: sedang dilelang dan sudah terjual.
+const STATUS_TAB = { lelang: ['dilelang', 'terjual'] };
 
 /** Lencana status dengan titik berwarna. */
 export function LencanaGadai({ gadai, ambang }) {
@@ -62,7 +65,7 @@ const kelasAbu =
   'inline-flex min-h-12 items-center justify-center rounded-full bg-muted px-6 text-sm font-semibold hover:bg-border';
 
 /** Kartu satu gadai (Figma SA-30): tagihan bulan ini, ruas bulan bunga, lalu Lihat detail & Bayar. */
-function KartuGadai({ g, ambang }) {
+function KartuGadai({ g, ambang, daftar }) {
   const l = lencanaGadai(g, ambang);
   const ruas = ruasBulan(g);
   const berikutnya = g.bulan_terbayar + g.jatuh_tempo_terlewat + 1;
@@ -108,7 +111,7 @@ function KartuGadai({ g, ambang }) {
             </p>
           </div>
           <div className="mt-auto grid gap-2.5 sm:grid-cols-2">
-            <Link to={`/anggota/gadai/${g.kode}`} className={kelasAbu}>
+            <Link to={`/anggota/gadai/${g.kode}`} state={{ daftar }} className={kelasAbu}>
               Lihat detail
             </Link>
             <TombolBayar gadai={g} />
@@ -119,9 +122,15 @@ function KartuGadai({ g, ambang }) {
           <p className="text-muted-foreground">
             {g.status === 'ditebus'
               ? `Ditebus ${formatTanggal(g.tanggal_tebus)}, ${formatRupiah(g.total_tebus)}`
-              : `Dilelang ${formatTanggal(g.tanggal_lelang)}`}
+              : g.status === 'dilelang'
+                ? `Masuk lelang ${formatTanggal(g.tanggal_masuk_lelang)}`
+                : `Terjual ${formatTanggal(g.tanggal_lelang)}`}
           </p>
-          <Link to={`/anggota/gadai/${g.kode}`} className={cn(kelasAbu, 'min-h-11')}>
+          <Link
+            to={`/anggota/gadai/${g.kode}`}
+            state={{ daftar }}
+            className={cn(kelasAbu, 'min-h-11')}
+          >
             Lihat detail
           </Link>
         </div>
@@ -134,8 +143,10 @@ export function GadaiSayaPage() {
   useJudul('Gadai Saya', 'Barang yang Anda gadaikan');
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState(null);
-  const [tab, setTab] = useState('gadai_aktif');
-  const [halaman, setHalaman] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const tab = TAB.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'gadai_aktif';
+  const halamanUrl = halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER);
+  const refDaftar = useRef(null);
 
   useEffect(() => {
     ambilGadaiSaya()
@@ -143,12 +154,39 @@ export function GadaiSayaPage() {
       .catch((err) => setGalat(err.message));
   }, []);
 
+  const per = (k) => data.transaksi.filter((g) => (STATUS_TAB[k] ?? [k]).includes(g.status));
+  const tampil = data && per(tab);
+  const halamanTerakhir = tampil && jumlahHalaman(tampil.length);
+  const halaman = Math.min(halamanUrl, halamanTerakhir ?? 1);
+  // ?hal= melewati halaman terakhir → halaman terakhir.
+  useEffect(() => {
+    if (halamanTerakhir && halamanUrl > halamanTerakhir) {
+      const p = new URLSearchParams(params);
+      if (halamanTerakhir > 1) p.set('hal', String(halamanTerakhir));
+      else p.delete('hal');
+      setParams(p, { replace: true });
+    }
+  }, [halamanUrl, halamanTerakhir, params, setParams]);
+
+  const gantiTab = (k) => {
+    const p = new URLSearchParams(params);
+    if (k === 'gadai_aktif') p.delete('tab');
+    else p.set('tab', k);
+    p.delete('hal');
+    setParams(p, { replace: true });
+  };
+  const gantiHalaman = (n) => {
+    const p = new URLSearchParams(params);
+    if (n > 1) p.set('hal', String(n));
+    else p.delete('hal');
+    setParams(p, { replace: true });
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!data) return <p className="text-muted-foreground">Memuat gadai…</p>;
 
-  const per = (status) => data.transaksi.filter((g) => g.status === status);
-  const tampil = per(tab);
-  const potong = potongHalaman(tampil, halaman, PER_HALAMAN);
+  const barisHalaman = tampil.slice((halaman - 1) * PER_HALAMAN, halaman * PER_HALAMAN);
 
   // Tab Aktif kosong: Hero halaman kosong menggantikan banner (aturan design system).
   const kosongAktif = tab === 'gadai_aktif' && !tampil.length;
@@ -176,10 +214,7 @@ export function GadaiSayaPage() {
             type="button"
             role="tab"
             aria-selected={tab === k}
-            onClick={() => {
-              setTab(k);
-              setHalaman(1);
-            }}
+            onClick={() => tab !== k && gantiTab(k)}
             className={cn(
               'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium',
               tab === k
@@ -222,12 +257,22 @@ export function GadaiSayaPage() {
           </p>
         )
       )}
-      <div className="grid gap-4 xl:grid-cols-2">
-        {potong.isi.map((g) => (
-          <KartuGadai key={g.kode} g={g} ambang={data.ambang_hari} />
+      <div ref={refDaftar} className="grid scroll-mt-4 gap-4 xl:grid-cols-2">
+        {barisHalaman.map((g) => (
+          <KartuGadai key={g.kode} g={g} ambang={data.ambang_hari} daftar={params.toString()} />
         ))}
       </div>
-      <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
+      {tampil.length > 0 && (
+        <div className="rounded-3xl bg-background px-4 py-3">
+          <Paginasi
+            halaman={halaman}
+            jumlah={tampil.length}
+            onGanti={gantiHalaman}
+            satuan="gadai"
+            label="Halaman gadai"
+          />
+        </div>
+      )}
 
       <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />

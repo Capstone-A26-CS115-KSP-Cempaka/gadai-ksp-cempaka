@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronRight, FileText, Printer, Search } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { KepalaAlur } from '../alur';
+import { halamanDariUrl, PER_HALAMAN } from '../pemantauan/halaman';
+import { Paginasi } from '../pemantauan/Paginasi';
 import { pill, warna } from '../verifikasi/gaya';
 import { ambilKuitansi, batalkanKuitansi, kunciBaru } from './api';
 import { ModalAlasan, muat } from './bagian';
@@ -14,6 +16,8 @@ import { KuitansiDokumen } from './KuitansiDokumen';
 /**
  * Tab Riwayat & kuitansi (Figma S-29 daftar, S-30 kuitansi): surat gadai, bayar bunga, penebusan; pratinjau + cetak.
  * Pembatalan hanya dari sini, di hari pencatatan, alasan wajib; status jadi Batal (tidak dihapus).
+ * Daftar per halaman dari server, aturannya sama dengan Pemantauan: 20 per halaman, jenis/cari/
+ * halaman di URL (?jenis=, ?cari=, ?hal=), mengubah saringan kembali ke halaman 1.
  * Penanggung jawab: Daniel.
  */
 
@@ -32,36 +36,63 @@ const kunciItem = (k) => `${k.jenis}-${k.id ?? k.transaksi}`;
 
 export function TabRiwayat() {
   const [params, setParams] = useSearchParams();
-  const [jenis, setJenis] = useState('semua');
-  const [cari, setCari] = useState(params.get('cari') ?? '');
-  const [data, setData] = useState(null);
-  const [galat, setGalat] = useState('');
+  const jenis = JENIS.some(([v]) => v === params.get('jenis')) ? params.get('jenis') : 'semua';
+  const cari = params.get('cari') ?? '';
+  // Batas atas dari server (meta.total_halaman) baru diketahui setelah dimuat.
+  const halaman = halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER);
+  const [kata, setKata] = useState(cari);
+  const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
+  const [muatUlang, setMuatUlang] = useState(0);
   const [pilih, setPilih] = useState(null);
   const [batal, setBatal] = useState(false);
   const [info, setInfo] = useState('');
   const [galatCetak, setGalatCetak] = useState('');
   const dokumen = useRef(null);
+  const refDaftar = useRef(null);
 
-  const muatUlang = useCallback(() => {
-    ambilKuitansi({ jenis, cari: cari.trim() || undefined }).then(
-      (d) => {
-        setData(d);
-        setGalat('');
-      },
-      (e) => setGalat(e.message),
-    );
-  }, [jenis, cari]);
+  const kunci = `${jenis}|${cari}|${halaman}`;
   useEffect(() => {
-    const t = setTimeout(muatUlang, 300);
-    return () => clearTimeout(t);
-  }, [muatUlang]);
+    let usang = false;
+    const k = `${jenis}|${cari}|${halaman}`;
+    ambilKuitansi({ jenis, cari: cari || undefined, page: halaman, limit: PER_HALAMAN }).then(
+      (d) => !usang && setHasil({ kunci: k, d }),
+      (e) => !usang && setHasil({ kunci: k, galat: e.message }),
+    );
+    return () => {
+      usang = true;
+    };
+  }, [jenis, cari, halaman, muatUlang]);
+  // Saat dimuat ulang setelah pembatalan, daftar lama tetap tampil sampai yang baru datang.
+  const kini = hasil?.kunci === kunci ? hasil : null;
+  const data = kini?.d?.data;
+  const meta = kini?.d?.meta;
+  const halamanTerakhir = meta?.total_halaman;
+  const muatDaftar = () => setMuatUlang((n) => n + 1);
+
+  // Mengubah saringan selalu kembali ke halaman 1 (?hal= dihapus).
+  const ubah = (k, v) => {
+    const p = new URLSearchParams(params);
+    if (v) p.set(k, v);
+    else p.delete(k);
+    if (k !== 'hal') p.delete('hal');
+    setPilih(null);
+    setParams(p, { replace: true });
+  };
+  const gantiHalaman = (n) => {
+    ubah('hal', n > 1 ? String(n) : '');
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+  // ?hal= melewati halaman terakhir (mis. daftar menyusut) → pindah ke halaman terakhir.
+  useEffect(() => {
+    if (halamanTerakhir && halaman > halamanTerakhir) {
+      const p = new URLSearchParams(params);
+      if (halamanTerakhir > 1) p.set('hal', String(halamanTerakhir));
+      else p.delete('hal');
+      setParams(p, { replace: true });
+    }
+  }, [halaman, halamanTerakhir, params, setParams]);
 
   const k = data?.find((x) => kunciItem(x) === pilih);
-  const ubahCari = (v) => {
-    setCari(v);
-    setPilih(null);
-    setParams(v ? { tab: 'riwayat', cari: v } : { tab: 'riwayat' }, { replace: true });
-  };
 
   // S-30: kuitansi terpilih + panel cetak / salah catat.
   if (k) {
@@ -138,7 +169,7 @@ export function TabRiwayat() {
               setBatal(false);
               setInfo(`${k.nomor} dibatalkan.`);
               setPilih(null);
-              muatUlang();
+              muatDaftar();
             }}
           />
         )}
@@ -160,7 +191,7 @@ export function TabRiwayat() {
               type="button"
               role="tab"
               aria-selected={jenis === v}
-              onClick={() => setJenis(v)}
+              onClick={() => jenis !== v && ubah('jenis', v === 'semua' ? '' : v)}
               className={cn(
                 'inline-flex min-h-9 shrink-0 items-center rounded-full px-3.5 text-xs font-semibold',
                 jenis === v ? warna.gelap : 'text-[#667085]',
@@ -170,23 +201,39 @@ export function TabRiwayat() {
             </button>
           ))}
         </div>
-        <label className="flex h-11 items-center gap-2 rounded-full bg-white px-4 sm:ml-auto sm:w-64">
-          <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
-          <span className="sr-only">Cari kode atau kuitansi</span>
-          <input
-            type="search"
-            value={cari}
-            onChange={(e) => ubahCari(e.target.value)}
-            placeholder="Cari kode / kuitansi / nama"
-            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
-          />
-        </label>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            ubah('cari', kata.trim());
+          }}
+          className="flex gap-2 sm:ml-auto sm:w-80"
+        >
+          <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4">
+            <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
+            <span className="sr-only">Cari kode GD, nomor kuitansi, atau nama anggota</span>
+            <input
+              type="search"
+              value={kata}
+              onChange={(e) => setKata(e.target.value)}
+              maxLength={50}
+              placeholder="Cari kode / kuitansi / nama"
+              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
+            />
+          </label>
+          <button type="submit" className={cn(pill, warna.gelap, 'h-11 px-5')}>
+            Cari
+          </button>
+        </form>
       </div>
       {info && <Alert variant="success">{info}</Alert>}
-      <section aria-label="Daftar dokumen" className="space-y-2 rounded-3xl bg-white p-4 sm:p-5">
-        {galat && <Alert variant="error">{galat}</Alert>}
-        {!data && !galat && <div className="py-6">{muat}</div>}
-        {data?.length === 0 && (
+      <section
+        ref={refDaftar}
+        aria-label="Daftar dokumen"
+        className="scroll-mt-4 space-y-2 rounded-3xl bg-white p-4 sm:p-5"
+      >
+        {kini?.galat && <Alert variant="error">{kini.galat}</Alert>}
+        {!kini && <div className="py-6">{muat}</div>}
+        {data?.length === 0 && halaman <= halamanTerakhir && (
           <div className="flex flex-col items-center px-4 py-14 text-center">
             <span className="flex size-14 items-center justify-center rounded-full border border-[#e4e7ec] text-[#0b5d2a]">
               <FileText className="size-6" aria-hidden />
@@ -238,6 +285,17 @@ export function TabRiwayat() {
             );
           })}
         </ul>
+        {data?.length > 0 && (
+          <div className="pt-1">
+            <Paginasi
+              halaman={Math.min(halaman, halamanTerakhir)}
+              jumlah={meta.total}
+              onGanti={gantiHalaman}
+              satuan="dokumen"
+              label="Halaman riwayat & kuitansi"
+            />
+          </div>
+        )}
       </section>
     </div>
   );

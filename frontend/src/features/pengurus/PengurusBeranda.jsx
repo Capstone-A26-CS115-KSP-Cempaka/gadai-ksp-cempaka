@@ -9,7 +9,7 @@ import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { IkonJam, IkonKotakMasuk, IkonPeringatan, IkonPermata, IkonTambahOrang } from './ikon';
-import { ambilBukti } from './pembayaran/api';
+import { ambilJumlahBukti } from './pembayaran/api';
 import { Lencana } from './pemantauan/Lencana';
 import { kartu, pill, warna } from './verifikasi/gaya';
 import { waktuAktivitas } from './waktu';
@@ -63,7 +63,7 @@ const PEMBAYARAN = [
   'Pembayaran & risiko',
   [
     [
-      'Jatuh tempo dekat',
+      'Mendekati jatuh tempo',
       IkonJam,
       KUNING,
       pantau('penanda=mendekati_jatuh_tempo'),
@@ -84,14 +84,14 @@ const LELANG = [
   'Lelang',
   [
     [
-      'Batas lelang',
+      'Mendekati batas lelang',
       IkonPeringatan,
       MERAH,
       pantau('penanda=mendekati_lelang'),
       (p) => p?.berisiko.mendekati_lelang,
     ],
     [
-      'Siap lelang',
+      'Melewati batas lelang',
       IkonPermata,
       GELAP,
       pantau('penanda=siap_lelang'),
@@ -102,7 +102,8 @@ const LELANG = [
 
 const STATUS_GADAI = {
   ditebus: ['Ditebus', 'bg-[#e8f0fe] text-[#2563eb]'],
-  dilelang: ['Dilelang', 'bg-[#f5f7f6] text-[#667085]'],
+  dilelang: ['Dilelang', 'bg-[#fef0c7] text-[#b54708]'],
+  terjual: ['Terjual', 'bg-[#f5f7f6] text-[#667085]'],
 };
 const STATUS_BAYAR = {
   valid: ['Tercatat', 'bg-[#e7f6ec] text-[#059638]'],
@@ -326,10 +327,7 @@ export function PengurusBeranda() {
       (p) => setNama(p.username),
       () => {}, // judul cadangan "Beranda"
     );
-    ambilBukti('menunggu').then(
-      (d) => setBukti(d.length),
-      (e) => setGalat((g) => ({ ...g, bukti: e.message })),
-    );
+    ambilJumlahBukti().then(setBukti, (e) => setGalat((g) => ({ ...g, bukti: e.message })));
   }, [setGalat]);
 
   const pesanGalat = [...new Set(Object.values(galat))];

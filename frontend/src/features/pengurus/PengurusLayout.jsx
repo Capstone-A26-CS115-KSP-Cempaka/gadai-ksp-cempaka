@@ -4,24 +4,16 @@ import { Menu, X } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { api } from '@/api/axios';
 import { ambilProfil } from '@/api/auth';
-import { ambilEskalasi } from '@/api/eskalasi';
 import { ModalKeluar } from '@/features/anggota/ModalKeluar';
 import { cn } from '@/lib/utils';
 import { IkonBeranda, IkonKeluar } from './ikon';
-import { getPendaftaran } from './verifikasi/api';
 
 /** Nama event window untuk memuat ulang badge tanpa pindah halaman (mis. setelah sesi ditandai selesai). */
 export const HITUNG_BERUBAH = 'hitung-berubah';
 
-// Jumlah yang perlu ditindaklanjuti (badge "Count" di Nav Item Pengurus).
-const HITUNG = {
-  pendaftaran: () => getPendaftaran('menunggu').then((d) => d.length),
-  pengajuan: () =>
-    api.get('/pengajuan', { params: { status: 'diajukan' } }).then((r) => r.data.pengajuan.length),
-  // Sesi yang belum dibalas pengurus.
-  eskalasi: () =>
-    ambilEskalasi('terbuka').then((d) => d.filter((e) => e.status === 'menunggu').length),
-};
+// Jumlah yang perlu ditindaklanjuti (badge "Count" di Nav Item Pengurus), satu panggilan
+// hitungan saja: { pendaftaran, pengajuan, eskalasi } (eskalasi = sesi yang belum dibalas).
+const HITUNG = () => api.get('/ringkasan/lencana').then((r) => r.data.data);
 
 /**
  * Kerangka halaman Pengurus & Pemilik: sidebar kiri + topbar (Figma "Komponen Halaman Pengurus" 58:67,
@@ -32,7 +24,8 @@ const HITUNG = {
  * Halaman tanpa useJudul memakai label menunya sebagai judul topbar, kecuali item `judulSendiri`
  * (halaman yang menulis judulnya sendiri, mis. Analitik milik DS).
  * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, hitung?: string, judulSendiri?: boolean }[] }[],
- *   panel?: string, hitung?: Record<string, () => Promise<number>>, akun?: string }} props
+ *   panel?: string, hitung?: (() => Promise<Record<string, number>>) | null, akun?: string }} props
+ *   hitung: pengambil angka badge; null = tanpa badge (Pemilik).
  */
 export function PengurusLayout({
   menu,
@@ -57,13 +50,8 @@ export function PengurusLayout({
 
   // Dimuat ulang tiap pindah halaman (dan saat event HITUNG_BERUBAH) supaya badge ikut berkurang.
   useEffect(() => {
-    const muat = () => {
-      for (const [kunci, ambil] of Object.entries(penghitung))
-        ambil().then(
-          (n) => setJumlah((j) => ({ ...j, [kunci]: n })),
-          () => {}, // badge disembunyikan bila gagal; halaman tetap bisa dipakai
-        );
-    };
+    if (!penghitung) return;
+    const muat = () => penghitung().then(setJumlah, () => {}); // badge disembunyikan bila gagal; halaman tetap bisa dipakai
     muat();
     window.addEventListener(HITUNG_BERUBAH, muat);
     return () => window.removeEventListener(HITUNG_BERUBAH, muat);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Check, ChevronLeft, Clock, MessageSquare, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { ambilDetailPengajuan } from '@/api/pengajuan';
@@ -103,6 +103,8 @@ function Linimasa({ p }) {
 
 export function DetailPengajuanPage() {
   const { kode } = useParams();
+  // Kembali ke tab & halaman daftar asal (dibawa dari Pengajuan Saya).
+  const { state } = useLocation();
   const navigate = useNavigate();
   const [p, setP] = useState(null);
   const [galat, setGalat] = useState(null);
@@ -145,7 +147,7 @@ export function DetailPengajuanPage() {
   return (
     <section className="space-y-4">
       <Link
-        to="/anggota/pengajuan"
+        to={{ pathname: '/anggota/pengajuan', search: state?.daftar ?? '' }}
         className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
       >
         <ChevronLeft className="size-4" aria-hidden /> Pengajuan Saya

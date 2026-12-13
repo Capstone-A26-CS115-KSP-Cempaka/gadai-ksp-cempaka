@@ -48,13 +48,9 @@ export const menuPemilik = [
   },
 ];
 
-const TANPA_BADGE = {};
-
 export const rutePemilik = {
   path: '/pemilik',
-  element: (
-    <PengurusLayout menu={menuPemilik} panel="Pemilik" hitung={TANPA_BADGE} akun="/pemilik/akun" />
-  ),
+  element: <PengurusLayout menu={menuPemilik} panel="Pemilik" hitung={null} akun="/pemilik/akun" />,
   children: [
     { index: true, element: <PemilikBeranda /> },
     { path: 'transaksi', element: <TransaksiPage /> },
