@@ -5,8 +5,10 @@ import {
   Check,
   ChevronRight,
   FileText,
+  Gem,
   Menu,
   MessageSquareText,
+  Motorbike,
   Plus,
   Sparkle,
   Wallet,
@@ -15,6 +17,7 @@ import {
 import { ambilProfil } from '@/api/auth';
 import { ambilKetentuan } from '@/api/katalog';
 import { ChipProfil } from '@/components/layout/ChipProfil';
+import { IkonGaris, srcIlustrasi } from '@/features/anggota/Ilustrasi';
 import { useAuth } from '@/features/auth/AuthContext';
 import { berandaPeran } from '@/routes/paths';
 import { ALAMAT_KANTOR, JAM_KANTOR, TELEPON_KANTOR } from '@/lib/kantor';
@@ -206,15 +209,46 @@ function KartuMelayang({ ikon: Ikon, judul, sub, jeda = 0, className, warnaIkon 
   );
 }
 
+/** Kartu ringkasan & baris tugas di tiruan layar HP (Figma "MSA-10 Beranda (mockup)"). */
+const RINGKASAN_HP = [
+  ['spot-brankas', 'Gadai aktif', '2', 'di gudang koperasi', 'text-[#0b5d2a]'],
+  ['spot-kantong-uang', 'Total sisa pokok', 'Rp 12,9 jt', 'dari 2 gadai'],
+  ['spot-kalender', 'Jatuh tempo terdekat', '15 Des 2026', '4 hari lagi', 'text-warning'],
+  ['spot-dompet', 'Bunga bulan ini', 'Rp 258.000', 'tunai atau transfer'],
+];
+const TUGAS_HP = [
+  [
+    Motorbike,
+    'Bawa motor, BPKB & KTP ke kantor',
+    'Diterima · bawa ke kantor sebelum 17 Des 2026',
+    'Lihat',
+  ],
+  [Wallet, 'Bayar bunga Gelang emas 4 gr', 'Rp 68.000 · jatuh tempo 15 Des 2026', 'Bayar'],
+];
+const GADAI_HP = [
+  [
+    'Gelang emas 4 gr',
+    'Bayar Rp 68.000 · jatuh tempo 15 Des',
+    'Jatuh tempo dekat',
+    'bg-[#fef4e2] text-warning',
+  ],
+  [
+    'Gelang emas 10 gr',
+    'Bayar Rp 190.000 · jatuh tempo 3 Jan',
+    'Lancar',
+    'bg-[#e7f6ec] text-success',
+  ],
+];
+
 /**
- * Tiruan layar Beranda anggota (Figma MW04) di HP foto hero. Digambar di kanvas tetap 360×780 lalu
- * diperkecil mengikuti lebar layar foto, jadi tetap tajam di semua ukuran. Angkanya contoh tampilan.
+ * Tiruan layar Beranda anggota (Figma "MSA-10 Beranda (mockup)") di HP foto hero. Digambar di
+ * kanvas tetap 390 px lalu diperkecil mengikuti lebar layar foto, jadi tetap tajam. Angkanya contoh.
  */
 function LayarHp() {
   const ref = useRef(null);
   const [skala, setSkala] = useState(0);
   useLayoutEffect(() => {
-    const ro = new ResizeObserver(([e]) => setSkala(e.contentRect.width / 360));
+    const ro = new ResizeObserver(([e]) => setSkala(e.contentRect.width / 390));
     ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);
@@ -222,91 +256,127 @@ function LayarHp() {
     <div ref={ref} className="size-full">
       <div
         style={{ transform: `scale(${skala})` }}
-        className="w-90 origin-top-left bg-[#f5f7f6] font-sans text-foreground"
+        className="w-97.5 origin-top-left bg-muted font-sans text-foreground"
       >
-        <div className="flex items-center gap-3 bg-white px-5 pt-9 pb-4">
-          <span className="flex size-11 items-center justify-center rounded-full bg-white">
-            <img src={logo} alt="" className="size-10" />
+        <div className="flex h-16 items-center gap-2.5 border-b border-border bg-white pr-3 pl-4">
+          <span className="flex size-9 items-center justify-center rounded-full bg-muted">
+            <img src={logo} alt="" className="size-7 object-contain" />
           </span>
           <span className="flex-1">
-            <span className="block font-heading text-lg font-bold">KSP Cempaka</span>
-            <span className="block text-sm text-success">Portal Anggota</span>
+            <span className="block text-sm leading-5 font-semibold">KSP Cempaka</span>
+            <span className="block text-xs leading-4 font-medium text-[#0b5d2a]">
+              Portal Anggota
+            </span>
           </span>
-          <span className="relative flex size-11 items-center justify-center rounded-full bg-muted">
-            <Bell className="size-5" />
-            <span className="absolute top-2.5 right-3 size-2 rounded-full bg-destructive" />
+          <span className="relative flex size-10 items-center justify-center rounded-full border border-border">
+            <Bell className="size-4.5" />
+            <span className="absolute top-2 right-2.5 size-2 rounded-full bg-destructive" />
           </span>
-          <span className="flex size-11 items-center justify-center rounded-full bg-secondary">
-            <Menu className="size-5 text-primary" />
+          <span className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <Menu className="size-4.5 text-white" />
           </span>
         </div>
-        <div className="space-y-3 px-4 pt-4 pb-6">
-          <div>
-            <p className="font-heading text-2xl font-bold">Halo, Budi</p>
-            <p className="text-sm text-muted-foreground">Selasa, 3 November 2026</p>
+        <div className="flex flex-col gap-4 px-4 pt-5 pb-7">
+          <div className="space-y-0.5">
+            <p className="font-heading text-[22px] leading-7 font-bold">Halo, Budi</p>
+            <p className="text-sm text-muted-foreground">Jumat, 11 Desember 2026</p>
           </div>
-          <div className="rounded-3xl bg-secondary p-4 text-white">
-            <p className="text-sm text-white/70">Total sisa pokok</p>
-            <p className="font-heading text-3xl font-bold text-primary">Rp 12.900.000</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {[
-                ['Gadai aktif', '2 barang'],
-                ['Bunga bulan ini', 'Rp 258.000'],
-              ].map(([a, b]) => (
-                <div key={a} className="rounded-2xl bg-white/10 p-3">
-                  <p className="text-xs text-white/70">{a}</p>
-                  <p className="font-semibold">{b}</p>
+          <div className="flex flex-col gap-5">
+            <div className="grid grid-cols-2 gap-3">
+              {RINGKASAN_HP.map(([spot, label, nilai, sub, warna], i) => (
+                <div
+                  key={label}
+                  className={cn(
+                    'flex h-38.5 flex-col gap-2 rounded-3xl p-3.5',
+                    i ? 'bg-white' : 'border-[1.5px] border-primary bg-[#f2ffe0]',
+                  )}
+                >
+                  <img src={srcIlustrasi(spot)} alt="" className="size-10 rounded-xl" />
+                  <span className="space-y-1">
+                    <span
+                      className={cn(
+                        'block text-xs leading-4 font-medium',
+                        i ? 'text-muted-foreground' : 'text-foreground',
+                      )}
+                    >
+                      {label}
+                    </span>
+                    <span className={cn('block font-heading text-lg leading-6 font-bold', warna)}>
+                      {nilai}
+                    </span>
+                    <span className="block text-[11px] leading-3.5 font-medium text-muted-foreground">
+                      {sub}
+                    </span>
+                  </span>
                 </div>
               ))}
             </div>
-            <p className="mt-3 flex items-center gap-2 rounded-full bg-primary px-3 py-2 text-sm font-semibold text-secondary">
-              <Bell className="size-4" /> Jatuh tempo 8 Nov, 5 hari lagi
-              <ChevronRight className="ml-auto size-4" />
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              ['Ajukan gadai', true],
-              ['Gadai Saya', false],
-              ['Tanya asisten', false],
-            ].map(([t, utama]) => (
-              <div key={t} className="rounded-2xl bg-white py-3 text-center">
-                <span
-                  className={cn(
-                    'mx-auto flex size-10 items-center justify-center rounded-full',
-                    utama ? 'bg-primary' : 'bg-[#e7f6ec]',
-                  )}
-                >
-                  <Check className="size-4 text-secondary" />
-                </span>
-                <p className="mt-2 text-xs font-semibold">{t}</p>
-              </div>
-            ))}
-          </div>
-          <div className="rounded-2xl bg-white p-4">
-            <p className="flex items-center justify-between font-semibold">
-              Pengajuan berjalan
-              <span className="rounded-full bg-[#f1eafe] px-2.5 py-0.5 text-xs text-[#7c3aed]">
-                ● Diterima
+            <div className="flex flex-col gap-2.5 rounded-3xl bg-white p-5">
+              <p className="font-heading text-base leading-5.5 font-bold">Aksi cepat</p>
+              {['Ajukan gadai', 'Lihat Gadai Saya', 'Cek barang & estimasi', 'Tanya asisten'].map(
+                (t, i) => (
+                  <span
+                    key={t}
+                    className={cn(
+                      'flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold',
+                      i ? 'bg-muted' : 'bg-primary',
+                    )}
+                  >
+                    {!i && <Plus className="size-4" />}
+                    {t}
+                  </span>
+                ),
+              )}
+              <span className="flex items-center gap-2 rounded-[14px] bg-[#e8f0fe] px-3 py-2.5 text-sm font-semibold">
+                <Bell className="size-4 text-[#2563eb]" />
+                <span className="flex-1">2 notifikasi baru</span>
+                <ChevronRight className="size-3.5" />
               </span>
-            </p>
-            <p className="text-xs text-muted-foreground">PG-2611-0020, Motor Vixion</p>
-            <div className="mt-3 grid grid-cols-4 gap-1">
-              {[1, 1, 0, 0].map((x, i) => (
-                <span
-                  key={i}
-                  className={cn('h-1.5 rounded-full', x ? 'bg-success' : 'bg-border')}
-                />
+            </div>
+            <div className="flex flex-col gap-2.5 rounded-3xl bg-white p-5">
+              <p className="font-heading text-base leading-5.5 font-bold">
+                Yang perlu Anda lakukan
+              </p>
+              {TUGAS_HP.map(([ikon, judul, sub, aksi]) => (
+                <div key={judul} className="flex flex-col gap-3 rounded-2xl bg-muted px-3.5 py-3">
+                  <IkonGaris ikon={ikon} className="bg-transparent" />
+                  <span className="space-y-0.5">
+                    <span className="block text-sm leading-5 font-semibold">{judul}</span>
+                    <span className="block text-xs leading-4 font-medium text-muted-foreground">
+                      {sub}
+                    </span>
+                  </span>
+                  <span className="flex h-9 w-24 items-center justify-center rounded-full bg-primary text-sm font-semibold">
+                    {aksi}
+                  </span>
+                </div>
+              ))}
+              <p className="text-xs leading-4 font-semibold text-muted-foreground">GADAI AKTIF</p>
+              {GADAI_HP.map(([nama, sub, tag, warna]) => (
+                <div
+                  key={nama}
+                  className="flex items-center gap-4 rounded-2xl bg-muted px-3.5 py-2.5"
+                >
+                  <IkonGaris ikon={Gem} className="bg-transparent" />
+                  <span className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block text-sm leading-5 font-semibold">{nama}</span>
+                    <span className="block text-xs leading-4 font-medium text-muted-foreground">
+                      {sub}
+                    </span>
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs leading-4 font-semibold',
+                        warna,
+                      )}
+                    >
+                      <span className="size-1.5 rounded-full bg-current" />
+                      {tag}
+                    </span>
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </div>
               ))}
             </div>
-            <p className="mt-3 rounded-xl bg-[#fef3e2] p-3 text-xs">
-              Bawa motor, BPKB & KTP ke kantor sebelum 9 Nov. Sebutkan PG-2611-0020.
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white p-4">
-            <p className="font-semibold">Gadai aktif</p>
-            <p className="mt-2 text-sm font-semibold">Gelang emas 4 gr</p>
-            <p className="text-xs text-muted-foreground">Rp 3.400.000, JT 8 Nov</p>
           </div>
         </div>
       </div>

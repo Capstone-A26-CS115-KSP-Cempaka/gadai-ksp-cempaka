@@ -88,3 +88,9 @@ h2,
 h3 {
   font-family: var(--font-heading);
 }
+
+/* Edge menambah tombol mata bawaan di input sandi; kita sudah punya tombol sendiri. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
