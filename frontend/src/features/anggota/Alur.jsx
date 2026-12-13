@@ -224,41 +224,63 @@ export function Gerigi() {
   );
 }
 
+// Pemisah nota (Figma Pemisah): garis putus-putus 1,5 px dengan lubang setengah lingkaran di kedua sisi.
+function PemisahNota() {
+  return (
+    <div aria-hidden className="relative h-6 overflow-hidden bg-background px-5">
+      <span className="absolute top-0 -left-3 size-6 rounded-full bg-[#8f9994]" />
+      <span className="absolute top-0 -right-3 size-6 rounded-full bg-[#8f9994]" />
+      <div className="mt-[11px] border-t-[1.5px] border-dashed border-border" />
+    </div>
+  );
+}
+
 /**
  * Nota pop-up setelah berhasil mengirim (pendaftaran, pengajuan, bukti bayar, pesan ke pengurus).
  * Hero M di atas, rincian di antara garis putus-putus, tepi bawah bergerigi, tombol di luar nota.
+ * Ukuran ikut Figma SA-53 (web 460 px) dan MSA-53 (HP 350 px, tepi 20 px).
  * @param {{ hero: string, judul: string, sub: string, baris: [string, any, string?][],
  *   catatan?: string, aksi: any, children?: any }} props aksi: tombol utama (sudah jadi);
  *   children: isi tambahan di bawah rincian (mis. linimasa, alasan tolak)
  */
 export function Nota({ hero, judul, sub, baris, catatan, aksi, children }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0e2a1a]/45 p-5">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="judul-nota"
         className="w-full max-w-115"
       >
-        <div className="rounded-t-3xl bg-background px-7 pt-8 pb-5 text-center">
+        <div className="rounded-t-3xl bg-background px-7 pt-7 pb-4 text-center">
           <Hero nama={hero} ukuran="M" />
-          <h2 id="judul-nota" className="mt-1 text-xl font-bold">
+          <h2 id="judul-nota" className="mt-2.5 text-lg font-bold sm:text-xl">
             {judul}
           </h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">{sub}</p>
-          <dl className="mt-5 space-y-2.5 border-y-2 border-dashed border-border py-5 text-left text-sm">
+          <p className="mt-2.5 text-sm text-muted-foreground">{sub}</p>
+        </div>
+        <PemisahNota />
+        <div className={cn('bg-background px-7 pt-2 text-left text-sm', catatan ? 'pb-5' : 'pb-4')}>
+          <dl className="space-y-2.5">
             {baris.map(([k, v, kelas]) => (
               <div key={k} className="flex justify-between gap-4">
                 <dt className="shrink-0 text-muted-foreground">{k}</dt>
-                <dd className={cn('min-w-0 text-right wrap-break-word', kelas)}>{v}</dd>
+                <dd className={cn('min-w-0 text-right font-medium wrap-break-word', kelas)}>{v}</dd>
               </div>
             ))}
           </dl>
           {children}
-          {catatan && <p className="mt-4 text-xs text-muted-foreground">{catatan}</p>}
         </div>
+        {catatan && (
+          <>
+            <PemisahNota />
+            <p className="bg-background px-7 pt-1 pb-4.5 text-center text-xs font-medium text-muted-foreground">
+              {catatan}
+            </p>
+          </>
+        )}
         <Gerigi />
-        <div className="mt-3">{aksi}</div>
+        <div className="mt-5">{aksi}</div>
       </div>
     </div>
   );

@@ -260,56 +260,49 @@ function FormPengurus({ jamKerja, jamLayanan, onKirim, onTutup }) {
     }
   }
 
+  if (!jamKerja) {
+    return (
+      <Nota
+        hero="hero-menunggu-daftar"
+        judul="Chat dengan Pengurus"
+        sub={`Pengurus hanya bisa membalas pada jam kerja ${jamLayanan}. Silakan coba lagi nanti atau datang ke kantor.`}
+        baris={[
+          ['Alamat', ALAMAT_KANTOR, 'font-semibold'],
+          ['Jam layanan', JAM_KANTOR, 'font-semibold'],
+        ]}
+        aksi={
+          <button type="button" onClick={onTutup} className={`${kelasUtama} w-full`} autoFocus>
+            Mengerti
+          </button>
+        }
+      />
+    );
+  }
+
   return (
     <Modal judul="Chat dengan Pengurus" ikon={Headset} onTutup={onTutup}>
-      {jamKerja ? (
-        <form onSubmit={kirim} className="mt-2 text-left">
-          <p className="text-sm text-muted-foreground">
-            Tulis pertanyaan Anda. Pengurus membalas langsung di sini selama paling lama 2 jam, lalu
-            Anda kembali ke Asisten.
-          </p>
-          <label htmlFor="pesan-pengurus" className="mt-4 block text-sm font-semibold">
-            Pesan untuk Pengurus
-          </label>
-          <textarea
-            id="pesan-pengurus"
-            rows={3}
-            value={isi}
-            maxLength={MAKS_PESAN_PENGURUS}
-            onChange={(e) => setIsi(e.target.value)}
-            className="mt-1 w-full resize-none rounded-xl border border-border p-3 text-base focus:ring-2 focus:ring-ring focus:outline-none"
-          />
-          {galat && <p className="mt-2 text-sm text-destructive">{galat}</p>}
-          <Button
-            type="submit"
-            className="mt-4 w-full rounded-full"
-            disabled={!isi.trim() || proses}
-          >
-            {proses && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            Kirim ke Pengurus
-          </Button>
-        </form>
-      ) : (
-        <>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Pengurus hanya bisa membalas pada jam kerja {jamLayanan}. Silakan coba lagi nanti atau
-            datang ke kantor.
-          </p>
-          <dl className="mt-4 space-y-2 rounded-xl bg-muted p-4 text-left text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Alamat</dt>
-              <dd className="text-right font-semibold">{ALAMAT_KANTOR}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="shrink-0 text-muted-foreground">Jam layanan</dt>
-              <dd className="text-right font-semibold">{JAM_KANTOR}</dd>
-            </div>
-          </dl>
-          <Button className="mt-5 w-full rounded-full" onClick={onTutup}>
-            Mengerti
-          </Button>
-        </>
-      )}
+      <form onSubmit={kirim} className="mt-2 text-left">
+        <p className="text-sm text-muted-foreground">
+          Tulis pertanyaan Anda. Pengurus membalas langsung di sini selama paling lama 2 jam, lalu
+          Anda kembali ke Asisten.
+        </p>
+        <label htmlFor="pesan-pengurus" className="mt-4 block text-sm font-semibold">
+          Pesan untuk Pengurus
+        </label>
+        <textarea
+          id="pesan-pengurus"
+          rows={3}
+          value={isi}
+          maxLength={MAKS_PESAN_PENGURUS}
+          onChange={(e) => setIsi(e.target.value)}
+          className="mt-1 w-full resize-none rounded-xl border border-border p-3 text-base focus:ring-2 focus:ring-ring focus:outline-none"
+        />
+        {galat && <p className="mt-2 text-sm text-destructive">{galat}</p>}
+        <Button type="submit" className="mt-4 w-full rounded-full" disabled={!isi.trim() || proses}>
+          {proses && <Loader2 className="size-4 animate-spin" aria-hidden />}
+          Kirim ke Pengurus
+        </Button>
+      </form>
     </Modal>
   );
 }
