@@ -137,10 +137,6 @@ def test_kecamatan_dari_backend_lama_diabaikan(klien):
 
 
 @pytest.mark.parametrize("isi, pesan", [
-    (permintaan([gadai("GD-1", "2025-03-01T09:00:00+07:00", tebus="2025-05-01T10:00:00+07:00")],
-                waktu="2026-01-01T00:00:00+07:00", target=["GD-1"]), "sudah ditebus"),
-    (permintaan([gadai("GD-1", "2026-03-01T09:00:00+07:00")], waktu="2026-01-01T00:00:00+07:00",
-                target=["GD-1"]), "belum dimulai"),
     (permintaan([gadai("GD-1", "2026-01-01T09:00:00+07:00")], target=["GD-9"]), "target tidak ada"),
     (permintaan([gadai("GD-1", "2026-01-01T09:00:00+07:00")], [bayar("GD-9", "2026-01-05T09:00:00+07:00", 1)]),
      "pembayaran untuk gadai yang tidak dikirim"),
@@ -154,6 +150,25 @@ def test_data_tidak_valid_422(klien, isi, pesan):
     r = klien.post(ALAMAT, json=isi)
     assert r.status_code == 422
     assert pesan in r.text
+
+
+def test_target_belum_mulai_atau_selesai_dilewati(klien):
+    # satu gadai bermasalah tidak boleh menggagalkan gadai lain milik anggota yang sama
+    isi = permintaan([
+        gadai("GD-1", "2025-10-01T09:00:00+07:00"),
+        gadai("GD-2", "2025-03-01T09:00:00+07:00", tebus="2025-05-01T10:00:00+07:00"),  # sudah ditebus
+        gadai("GD-3", "2026-03-01T09:00:00+07:00"),  # belum dimulai (mis. jam koreksi di masa depan)
+    ], waktu="2026-01-01T00:00:00+07:00", target=["GD-1", "GD-2", "GD-3"])
+    assert [h["kode"] for h in kirim(klien, isi)["prediksi"]] == ["GD-1"]
+    hanya_bermasalah = {**isi, "target": ["GD-2", "GD-3"]}
+    assert kirim(klien, hanya_bermasalah)["prediksi"] == []
+
+
+def test_data_yang_tidak_dipakai_model_boleh_kosong(klien):
+    isi = permintaan([gadai("GD-1", "2026-01-10T09:00:00+07:00")], waktu="2026-01-12T09:00:00+07:00")
+    tanpa = {**isi, "anggota": {"kode": isi["anggota"]["kode"]},
+             "gadai": [{k: v for k, v in g.items() if k != "pinjaman_maks_acuan"} for g in isi["gadai"]]}
+    assert kirim(klien, tanpa) == kirim(klien, isi)
 
 
 def test_model_tidak_ada_503(klien, monkeypatch, tmp_path):

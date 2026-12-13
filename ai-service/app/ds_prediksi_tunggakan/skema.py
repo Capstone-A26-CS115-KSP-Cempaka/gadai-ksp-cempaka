@@ -1,7 +1,7 @@
 """Bentuk permintaan dan jawaban API prediksi tunggakan (tim DS).
 
 Backend mengirim data mentah SATU anggota: semua gadainya (termasuk yang sudah selesai), pembayaran
-bunga yang valid, dan tanggal daftar anggota. ai-service menghitung fitur sendiri (fitur.hitung_fitur), jadi
+bunga yang valid, dan tanggal daftar anggota (boleh kosong). ai-service menghitung fitur sendiri (fitur.hitung_fitur), jadi
 backend tidak perlu tahu rumus fitur. Waktu boleh dengan zona apa pun; tanpa zona dianggap WIB.
 """
 
@@ -20,7 +20,7 @@ class _Dasar(BaseModel):
 
 class AnggotaMasuk(_Dasar):
     kode: Kode
-    tanggal_daftar: datetime
+    tanggal_daftar: datetime | None = None  # tidak dipakai model v2
 
 
 class GadaiMasuk(_Dasar):
@@ -31,7 +31,7 @@ class GadaiMasuk(_Dasar):
     jenis_barang: str = Field(min_length=1, max_length=60)
     pinjaman_diminta: Uang
     pinjaman_disetujui: Uang
-    pinjaman_maks_acuan: Uang
+    pinjaman_maks_acuan: Uang | None = None  # tidak dipakai model v2
 
 
 class PembayaranMasuk(_Dasar):

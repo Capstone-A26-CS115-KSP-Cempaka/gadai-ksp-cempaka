@@ -85,8 +85,6 @@ def label_risiko(peluang, ambang=None) -> np.ndarray:
 def peluang(bundel: dict, fitur_df: pd.DataFrame) -> np.ndarray:
     """Peluang menunggak (0–1) per baris, tanpa pembulatan."""
     p = bundel["model"].predict_proba(siapkan_x(fitur_df, bundel["kategori"], bundel["fitur"]))[:, 1]
-    if bundel.get("kalibrator") is not None:
-        p = bundel["kalibrator"].predict(p)
     return np.clip(p, 0, 1)
 
 
@@ -143,7 +141,7 @@ def _kalimat(fitur, b, arah: str) -> str | None:
     return None
 
 
-def alasan(bundel: dict, fitur_df: pd.DataFrame, maks: int = MAKS_ALASAN) -> pd.Series:
+def alasan(bundel: dict, fitur_df: pd.DataFrame, maks: int = MAKS_ALASAN, label=None) -> pd.Series:
     """Paling banyak 2 fakta perilaku bayar yang paling menentukan, digabung dengan " · ".
 
     Arahnya mengikuti label: tinggi/sedang → fakta yang paling MENAIKKAN risiko; rendah → fakta yang
@@ -157,7 +155,9 @@ def alasan(bundel: dict, fitur_df: pd.DataFrame, maks: int = MAKS_ALASAN) -> pd.
         raise ValueError(f"alasan() butuh semua kolom hitung_fitur(); kurang: {', '.join(kurang)}")
     sumbangan = kontribusi(bundel, fitur_df)
     fakta = [f for f in FITUR_ALASAN if f in sumbangan.columns]
-    label = prediksi(bundel, fitur_df).label_risiko
+    # `label` = label_risiko yang sudah dihitung pemanggil (hindari prediksi dua kali).
+    if label is None:
+        label = prediksi(bundel, fitur_df).label_risiko
     hasil = {}
     for i, baris in sumbangan[fakta].iterrows():
         arah = "turun" if label[i] == "rendah" else "naik"
@@ -226,7 +226,7 @@ def bangun_model(transaksi, pembayaran, anggota, sampai, setelan=None, n_pohon=N
     kategori = {k: v for k, v in kategori.items() if k in fitur}  # hanya kategori yang dipakai model
     bundel = {
         "versi": VERSI, "model": lgbm, "fitur": fitur, "kategori": kategori,
-        "ambang": dict(ambang or AMBANG), "kalibrator": None,
+        "ambang": dict(ambang or AMBANG),
         "setelan": dict(setelan or SETELAN), "n_pohon": n_pohon or N_POHON,
         "batas_latih": sampai, "jumlah_baris_latih": int(len(latih)),
         "persen_menunggak_latih": float(latih.menunggak.mean()),
