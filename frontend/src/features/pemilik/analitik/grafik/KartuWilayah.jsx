@@ -1,75 +1,159 @@
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  ReferenceLine,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
 import { catatan } from '../catatan';
-import { angka, persen } from '../format';
-import { BatangH } from './Batang';
+import { angka, persen, tanggalPendek } from '../format';
+import { Angka } from './dasar';
+import { cari, GRID, SUMBU, sumbuPersen, tooltip, UJUNG_KANAN, useAnimasi } from './bersama.js';
 import { WARNA } from './gaya';
+import { keterangan, skalaLabel } from './notebook.js';
 
-/** Batang di atas rata-rata diberi `warna`, sisanya abu. */
-const diAtas = (kunci, rata, warna) => (b) =>
-  rata != null && (b[kunci] ?? 0) > rata ? warna : WARNA.abu;
+const SERI = [
+  { kunci: 'menunggak', judul: 'Menunggak', warna: WARNA.waspada, rata: 'rata_menunggak_persen' },
+  { kunci: 'dilelang', judul: 'Dilelang', warna: WARNA.jelek, rata: 'rata_dilelang_persen' },
+];
+const GARIS = { strokeDasharray: '4 4', strokeWidth: 1 };
+
+/** Nama kecamatan dan jumlah transaksinya, rata kanan di samping batang. */
+function TickKecamatan({ x, y, payload, data }) {
+  const b = cari(data, payload.value);
+  return (
+    <text x={x - 8} y={y} textAnchor="end" fontSize={12}>
+      <tspan x={x - 8} dy="-0.2em" fill={WARNA.ink}>
+        {payload.value}
+      </tspan>
+      {b && (
+        <tspan x={x - 8} dy="1.25em" fontSize={10} fill={WARNA.muted}>
+          {angka(b.transaksi)} transaksi
+        </tspan>
+      )}
+    </text>
+  );
+}
 
 /**
- * Tunggakan dan lelang per kecamatan (minimal 10 anggota), urut dari % menunggak tertinggi.
- * Kecamatan di atas rata-rata disorot: menunggak amber, dilelang merah.
+ * Tunggakan dan lelang per kecamatan (minimal 10 anggota), isi grafik mengikuti notebook:
+ * urut jumlah transaksi terbanyak (dari backend), batang menunggak amber dan dilelang merah,
+ * rata-rata ditandai garis putus-putus berwarna sama. Angka di atas rata-rata ditebalkan.
  */
+function Grafik({ d }) {
+  const animasi = useAnimasi(d.kecamatan.length);
+  const data = d.kecamatan.map((k) => ({
+    nama: k.kecamatan,
+    menunggak: k.persen_menunggak,
+    dilelang: k.persen_dilelang,
+    anggota: k.anggota,
+    transaksi: k.transaksi,
+  }));
+  const { atas, ticks } = skalaLabel(
+    Math.max(...data.flatMap((b) => [b.menunggak ?? 0, b.dilelang ?? 0])),
+    4,
+    0.12,
+  );
+  const per = tanggalPendek(d.periode.batas);
+
+  return (
+    <>
+      <Legenda
+        className="mb-3"
+        butir={[
+          { label: `Menunggak per ${per}`, warna: WARNA.waspada },
+          { label: 'Dilelang', warna: WARNA.jelek },
+          ...SERI.filter((s) => d[s.rata] != null).map((s) => ({
+            label: `Rata-rata ${persen(d[s.rata])}`,
+            warna: s.warna,
+            putus: true,
+          })),
+        ]}
+      />
+      <ResponsiveContainer width="100%" height={data.length * 40 + 28}>
+        <BarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 0, right: 36, bottom: 0, left: 0 }}
+          barGap={2}
+          barCategoryGap="20%"
+        >
+          <CartesianGrid horizontal={false} {...GRID} />
+          <XAxis
+            type="number"
+            domain={[0, atas]}
+            ticks={ticks}
+            tickFormatter={sumbuPersen}
+            {...SUMBU}
+          />
+          <YAxis
+            type="category"
+            dataKey="nama"
+            width={104}
+            interval={0}
+            axisLine={false}
+            tickLine={false}
+            tick={<TickKecamatan data={data} />}
+          />
+          {tooltip(
+            SERI.map((s) => ({ kunci: s.kunci, judul: s.judul, format: (v) => persen(v, 2) })),
+            (b) => `${angka(b.anggota)} anggota, ${angka(b.transaksi)} transaksi`,
+          )}
+          {SERI.map(
+            (s) =>
+              d[s.rata] != null && (
+                <ReferenceLine key={s.rata} x={d[s.rata]} stroke={s.warna} {...GARIS} />
+              ),
+          )}
+          {SERI.map((s, i) => (
+            <Bar
+              key={s.kunci}
+              dataKey={s.kunci}
+              fill={s.warna}
+              radius={UJUNG_KANAN}
+              {...animasi(i, i === SERI.length - 1)}
+            >
+              <LabelList
+                dataKey="nama"
+                content={({ x, y, width, height, value }) => {
+                  const b = cari(data, value);
+                  if (!b || b[s.kunci] == null) return null;
+                  return (
+                    <Angka
+                      x={x + width + 5}
+                      y={y + height / 2}
+                      anchor="start"
+                      baseline="central"
+                      ukuran={10}
+                      sorot={d[s.rata] != null && b[s.kunci] > d[s.rata]}
+                    >
+                      {persen(b[s.kunci])}
+                    </Angka>
+                  );
+                }}
+              />
+            </Bar>
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </>
+  );
+}
+
 export function KartuWilayah({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Tunggakan dan Lelang per Kecamatan"
-      keterangan={(d) =>
-        `Kecamatan ≥ ${d.minimal_anggota} anggota` +
-        (d.rata_menunggak_persen != null
-          ? `, rata-rata menunggak ${persen(d.rata_menunggak_persen)}`
-          : '') +
-        (d.rata_dilelang_persen != null ? `, lelang ${persen(d.rata_dilelang_persen)}` : '')
-      }
+      keterangan={keterangan.wilayah}
       saran={catatan.wilayah}
       hasil={hasil}
       className={className}
     >
-      {(d) => {
-        const data = [...d.kecamatan]
-          .sort((a, b) => (b.persen_menunggak ?? 0) - (a.persen_menunggak ?? 0))
-          .map((k) => ({
-            nama: k.kecamatan,
-            menunggak: k.persen_menunggak,
-            dilelang: k.persen_dilelang,
-            anggota: k.anggota,
-            transaksi: k.transaksi,
-          }));
-        return (
-          <>
-            <Legenda
-              className="mb-3"
-              butir={[
-                { label: 'Menunggak', warna: WARNA.waspada },
-                { label: 'Dilelang', warna: WARNA.jelek },
-              ]}
-            />
-            <BatangH
-              data={data}
-              detail={(b) => `${angka(b.anggota)} anggota, ${angka(b.transaksi)} transaksi`}
-              lebarNama={100}
-              seri={[
-                {
-                  kunci: 'menunggak',
-                  judul: 'Menunggak',
-                  format: (v) => persen(v, 2),
-                  warna: diAtas('menunggak', d.rata_menunggak_persen, WARNA.waspada),
-                  label: (b) => persen(b.menunggak),
-                },
-                {
-                  kunci: 'dilelang',
-                  judul: 'Dilelang',
-                  format: (v) => persen(v, 2),
-                  warna: diAtas('dilelang', d.rata_dilelang_persen, WARNA.jelek),
-                  label: (b) => persen(b.dilelang),
-                },
-              ]}
-            />
-          </>
-        );
-      }}
+      {(d) => <Grafik d={d} />}
     </KartuAnalitik>
   );
 }

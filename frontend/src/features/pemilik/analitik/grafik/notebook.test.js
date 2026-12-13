@@ -90,7 +90,7 @@ test('keterangan singkat di bawah judul kartu', () => {
   assert.equal(keterangan.pendapatanBunga(bunga), 'Rata-rata Rp39,1 jt per bulan');
   assert.equal(
     keterangan.pendapatanBunga({ ...bunga, periode: periode('2026-07', '2026-12', true) }),
-    'Rata-rata Rp39,1 jt per bulan · *Des belum lengkap',
+    'Rata-rata Rp39,1 jt per bulan, *Des belum lengkap',
   );
 
   assert.equal(

@@ -96,7 +96,7 @@ export const keterangan = {
 
   pendapatanBunga(d) {
     if (!d.tertinggi) return `Bulan berjalan, data sampai ${tanggalPendek(d.periode.batas)}`;
-    const belum = d.periode.sementara ? ` · *${bulanPendek(d.periode.sampai)} belum lengkap` : '';
+    const belum = d.periode.sementara ? `, *${bulanPendek(d.periode.sampai)} belum lengkap` : '';
     return `Rata-rata ${juta(d.rata_rata, 1)} per bulan${belum}`;
   },
 

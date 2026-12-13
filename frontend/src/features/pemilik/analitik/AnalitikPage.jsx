@@ -98,11 +98,7 @@ export function AnalitikPage() {
       {tab === 'ringkasan' ? (
         <TabRingkasan mode={mode} api={api} versi={versi} />
       ) : (
-        <TabSegmen
-          api={{ snapshot: paramsSegmen(bulanBerjalan) }}
-          versi={versi}
-          bulanPertama={info?.bulan_pertama}
-        />
+        <TabSegmen api={{ snapshot: paramsSegmen(bulanBerjalan) }} versi={versi} />
       )}
     </div>
   );
