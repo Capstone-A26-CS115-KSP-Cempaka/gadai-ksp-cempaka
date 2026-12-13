@@ -4,13 +4,11 @@ import { ChevronRight } from 'lucide-react';
 import { api } from '@/api/axios';
 import { ambilProfil } from '@/api/auth';
 import { Alert } from '@/components/ui/alert';
-import { ModalKeluar } from '@/features/anggota/ModalKeluar';
 import { FormKataSandi } from '@/features/anggota/ProfilPage';
 import { useJudul } from '@/features/anggota/useJudul';
 import {
   IkonAnalitik,
   IkonBeranda,
-  IkonKeluar,
   IkonMasterData,
   IkonPemantauan,
 } from '@/features/pengurus/ikon';
@@ -41,13 +39,13 @@ const PANDUAN = [
   ],
 ];
 
-/** Akun Pemilik (Figma "P12 Akun — Pemilik" 101:4873): profil, kata sandi, panduan, keluar. */
+/** Akun Pemilik (Figma "P12 Akun — Pemilik" 101:4873): profil, kata sandi, panduan.
+ * Keluar cukup lewat sidebar/laci (PengurusLayout), tidak diulang di halaman ini. */
 export function AkunPage() {
   useJudul('Akun', 'Profil, keamanan, bantuan, dan jejak audit');
   const [profil, setProfil] = useState(null);
   const [galat, setGalat] = useState(null);
   const [login, setLogin] = useState(undefined);
-  const [keluar, setKeluar] = useState(false);
 
   useEffect(() => {
     ambilProfil().then(setProfil, (err) => setGalat(err.message));
@@ -134,28 +132,10 @@ export function AkunPage() {
             ))}
           </ul>
         </section>
-
-        <section className={`${kartu} flex flex-wrap items-center gap-3`}>
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fdecec] text-[#dc2626]">
-            <IkonKeluar className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[#101828]">Keluar dari aplikasi</p>
-            <p className="text-xs text-muted-foreground">Keluar dari akun di perangkat ini</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setKeluar(true)}
-            className="inline-flex h-11 items-center rounded-full bg-[#dc2626] px-6 text-sm font-semibold text-white hover:brightness-95"
-          >
-            Keluar
-          </button>
-        </section>
       </div>
       <div className="lg:col-span-2">
         <JejakAudit />
       </div>
-      {keluar && <ModalKeluar onTutup={() => setKeluar(false)} />}
     </div>
   );
 }

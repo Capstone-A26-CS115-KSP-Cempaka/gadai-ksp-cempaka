@@ -47,3 +47,16 @@ export function daftarBulan(pertama, kini = bulanWib(new Date().toISOString())) 
     if (--m === 0) [y, m] = [y - 1, 12];
   }
 }
+
+/** Saringan daftar Pemantauan di browser (data sudah dimuat sekali), sama artinya dengan Pengurus. */
+export function cocokPantau(t, { cari, risiko, jenis }) {
+  const kata = cari.toLowerCase();
+  return (
+    (!kata ||
+      [t.kode, t.nama_barang, t.anggota.nama, t.anggota.kode_anggota].some((v) =>
+        v?.toLowerCase().includes(kata),
+      )) &&
+    (!risiko || (t.prediksi?.label_risiko ?? 'belum_ada') === risiko) &&
+    (!jenis || t.jenis_barang_id === Number(jenis))
+  );
+}

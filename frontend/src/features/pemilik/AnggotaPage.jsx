@@ -261,10 +261,11 @@ export function AnggotaPemilikPage() {
                         {a.gadai_aktif} gadai aktif
                       </span>
                     </span>
-                    <span className="hidden text-sm text-[#101828] sm:block">
+                    <span className="hidden shrink-0 text-sm text-[#101828] sm:block">
                       {a.gadai_aktif} gadai aktif
                     </span>
-                    <span className="hidden w-32 sm:block">{penanda}</span>
+                    {/* Selebar lencana terpanjang ("Mendekati batas lelang"), rata kanan: tidak menutupi panah. */}
+                    <span className="hidden w-48 shrink-0 justify-end sm:flex">{penanda}</span>
                     <ChevronRight className="size-4 shrink-0 text-[#667085]" aria-hidden />
                   </Link>
                 </li>
