@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { kelasBarTabPonsel, kelasTabPonsel } from '@/features/anggota/Alur';
 import { pill, warna } from '../verifikasi/gaya';
 import { ambilBukti, ambilTagihan } from './api';
 import { muat } from './bagian';
@@ -238,7 +239,10 @@ export function PembayaranPage() {
         <div
           role="tablist"
           aria-label="Pembayaran & Tebus"
-          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1"
+          className={cn(
+            'flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1',
+            kelasBarTabPonsel,
+          )}
         >
           {TAB.map(([v, l]) => (
             <button
@@ -251,6 +255,7 @@ export function PembayaranPage() {
               }
               className={cn(
                 'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap',
+                kelasTabPonsel,
                 tab === v ? warna.gelap : 'text-[#667085]',
               )}
             >

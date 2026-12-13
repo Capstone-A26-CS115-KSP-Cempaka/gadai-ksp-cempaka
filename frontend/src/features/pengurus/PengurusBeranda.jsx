@@ -391,14 +391,16 @@ export function PengurusBeranda() {
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <section className={cn(kartu, 'min-w-0 flex-1 space-y-4')} aria-labelledby="judul-tindakan">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap">
             <h2
               id="judul-tindakan"
-              className="flex-1 font-heading text-lg font-bold text-[#101828]"
+              className="flex-1 font-heading text-lg font-bold whitespace-nowrap text-[#101828] max-sm:flex-none"
             >
               Perlu tindakan
             </h2>
-            <p className="text-xs text-[#667085]">Klik baris untuk membuka daftarnya</p>
+            <p className="text-xs text-[#667085] max-sm:min-w-0 max-sm:flex-1 max-sm:text-right">
+              Klik baris untuk membuka daftarnya
+            </p>
           </div>
           <div className="grid gap-x-3 gap-y-4 md:grid-cols-2">
             <GrupTindakan grup={KEANGGOTAAN} {...isiGrup} />

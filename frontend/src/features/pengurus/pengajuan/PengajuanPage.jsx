@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { kelasBarTabPonsel, kelasTabPonsel } from '@/features/anggota/Alur';
 import { STATUS } from '@/features/anggota/pengajuan/status';
 import { kartu, warna } from '../verifikasi/gaya';
 import { DetailPengajuan } from './DetailPengajuan';
@@ -178,7 +179,10 @@ export function PengajuanPage() {
 
           <div
             role="tablist"
-            className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1"
+            className={cn(
+              'flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1',
+              kelasBarTabPonsel,
+            )}
           >
             {tabTampil.map(([nilai, label, cocok, angka]) => (
               <button
@@ -189,6 +193,7 @@ export function PengajuanPage() {
                 onClick={() => setParams(nilai === 'diajukan' ? {} : { status: nilai })}
                 className={cn(
                   'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap',
+                  kelasTabPonsel,
                   status === nilai ? warna.gelap : 'text-[#667085]',
                 )}
               >

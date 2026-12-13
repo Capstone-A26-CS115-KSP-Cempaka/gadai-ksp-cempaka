@@ -44,6 +44,14 @@ function useBerkala(fn, jeda) {
   }, [fn, jeda]);
 }
 
+const inisial = (nama) =>
+  nama
+    .split(/\s+/)
+    .map((k) => k[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
 function Status({ status }) {
   const [label, gaya] = STATUS[status] ?? [status, ''];
   return (
@@ -130,8 +138,12 @@ function Daftar({ status }) {
             {kini.d.map((e) => (
               <li
                 key={e.id}
-                className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-[#f5f7f6] px-3.5 py-2.5"
+                className="relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-[#f5f7f6] px-3.5 py-2.5 max-sm:flex-nowrap max-sm:items-start max-sm:py-3"
               >
+                {/* HP (Figma MS-36): avatar inisial, jam di kanan atas, seluruh baris bisa diklik. */}
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0e2a1a] text-sm font-semibold text-[#99ff00] sm:hidden">
+                  {inisial(e.anggota.nama)}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-semibold text-[#101828]">
@@ -144,14 +156,19 @@ function Daftar({ status }) {
                     {e.pesan_terakhir?.isi ?? e.ringkasan}
                   </span>
                 </span>
-                <span className="text-xs text-[#667085]">
+                <span className="text-xs text-[#667085] max-sm:shrink-0 max-sm:pt-0.5">
                   {terbuka(e.status)
                     ? `Sisa ${sisaWaktu(e.berakhir_pada)}`
                     : waktuAktivitas(e.ditangani_pada ?? e.berakhir_pada)}
                 </span>
                 <Link
                   to={`/pengurus/pesan-anggota/${e.id}${status === 'selesai' ? '?status=selesai' : ''}`}
-                  className={cn(pill, terbuka(e.status) ? warna.lime : warna.soft, 'px-5')}
+                  aria-label={`${terbuka(e.status) ? 'Balas' : 'Lihat'} pesan ${e.anggota.nama}`}
+                  className={cn(
+                    pill,
+                    terbuka(e.status) ? warna.lime : warna.soft,
+                    'px-5 max-sm:absolute max-sm:inset-0 max-sm:h-auto max-sm:rounded-2xl max-sm:bg-transparent max-sm:text-transparent max-sm:hover:bg-transparent',
+                  )}
                 >
                   {terbuka(e.status) ? 'Balas' : 'Lihat'}
                 </Link>
@@ -273,12 +290,7 @@ function Obrolan({ id }) {
           <ChevronLeft className="size-5" aria-hidden />
         </button>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0e2a1a] text-sm font-semibold text-[#99ff00]">
-          {sesi.anggota.nama
-            .split(/\s+/)
-            .map((k) => k[0])
-            .join('')
-            .slice(0, 2)
-            .toUpperCase()}
+          {inisial(sesi.anggota.nama)}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-[#101828]">{sesi.anggota.nama}</p>

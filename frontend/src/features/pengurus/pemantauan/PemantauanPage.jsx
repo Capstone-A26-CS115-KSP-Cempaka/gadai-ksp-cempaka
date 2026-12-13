@@ -100,6 +100,35 @@ function TeksPrediksi({ prediksi }) {
   );
 }
 
+// Warna teks risiko di kotak ringkas HP (Figma MS-31).
+const WARNA_RISIKO = {
+  Tinggi: 'text-[#b42318]',
+  Sedang: 'text-[#b54708]',
+  Rendah: 'text-[#067647]',
+};
+
+/** HP (Figma MS-31): kotak putih dua kolom, tunggakan/jatuh tempo dan risiko telat bayar. */
+function RingkasPonsel({ t }) {
+  const r = ringkasPrediksi(t.prediksi);
+  const nunggak = t.bulan_tertunggak > 0;
+  return (
+    <dl className="grid basis-full grid-cols-2 gap-3 rounded-xl bg-white p-3 sm:hidden">
+      <div>
+        <dt className="text-xs text-[#667085]">{nunggak ? 'Tunggakan' : 'Jatuh tempo'}</dt>
+        <dd className={cn('text-sm font-semibold', nunggak ? 'text-[#dc2626]' : 'text-[#101828]')}>
+          {nunggak ? `${t.bulan_tertunggak} bulan` : sisa(t.sisa_hari)}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-xs text-[#667085]">Risiko telat bayar</dt>
+        <dd className={cn('text-sm font-semibold', r ? WARNA_RISIKO[r.label] : 'text-[#667085]')}>
+          {r ? `${r.label}, ${r.persen}` : 'Belum tersedia'}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
 const sisa = (n) =>
   n > 0 ? `${n} hari lagi` : n === 0 ? 'jatuh tempo hari ini' : `terlambat ${-n} hari`;
 
@@ -393,34 +422,44 @@ export function PemantauanPage() {
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#f5f7f6] px-4 py-3 lg:flex-nowrap"
               >
                 <div className="min-w-0 flex-1 basis-full sm:basis-auto">
-                  <p className="truncate text-sm font-semibold text-[#101828]">{t.anggota.nama}</p>
-                  <p className="truncate text-xs text-[#667085]">
-                    <Link
-                      to={`/pengurus/pembayaran/${t.kode}`}
-                      className="font-medium text-[#0b5d2a] hover:underline"
-                    >
-                      {t.kode}
-                    </Link>
-                    , {t.nama_barang}
-                  </p>
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-[#101828]">
+                        {t.anggota.nama}
+                      </p>
+                      <p className="truncate text-xs text-[#667085]">
+                        <Link
+                          to={`/pengurus/pembayaran/${t.kode}`}
+                          className="font-medium text-[#0b5d2a] hover:underline"
+                        >
+                          {t.kode}
+                        </Link>
+                        , {t.nama_barang}
+                      </p>
+                    </div>
+                    <span className="shrink-0 sm:hidden">
+                      <Lencana penanda={t.penanda} />
+                    </span>
+                  </div>
                   {t.ada_bukti_menunggu && (
                     <span className="mt-1 inline-block rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-[#3538cd]">
                       Bukti transfer menunggu
                     </span>
                   )}
                 </div>
-                <div className="min-w-0 flex-1 space-y-1 lg:w-64 lg:flex-none">
+                <div className="min-w-0 flex-1 space-y-1 max-sm:hidden lg:w-64 lg:flex-none">
                   <Lencana penanda={t.penanda} />
                   <TeksPrediksi prediksi={t.prediksi} />
                 </div>
                 <p
-                  className="text-sm font-medium text-[#101828] lg:w-40 lg:text-right"
+                  className="text-sm font-medium text-[#101828] max-sm:hidden lg:w-40 lg:text-right"
                   title={`Jatuh tempo ${tanggalPendek(t.jatuh_tempo)}`}
                 >
                   {t.bulan_tertunggak > 0
                     ? `${t.bulan_tertunggak} bulan belum dibayar`
                     : sisa(t.sisa_hari)}
                 </p>
+                <RingkasPonsel t={t} />
                 {t.penanda === 'siap_lelang' ? (
                   <button
                     type="button"

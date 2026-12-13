@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { kelasBarTabPonsel, kelasTabPonsel } from '@/features/anggota/Alur';
 import { getPendaftaran } from './api';
 import { kartu, pill, warna } from './gaya';
 import { PeriksaPendaftaran } from './PeriksaPendaftaran';
@@ -100,7 +101,10 @@ function DaftarPendaftaran({ status }) {
       <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
         <div
           role="tablist"
-          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1"
+          className={cn(
+            'flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1',
+            kelasBarTabPonsel,
+          )}
         >
           {TAB.map(([nilai, label]) => (
             <button
@@ -110,6 +114,7 @@ function DaftarPendaftaran({ status }) {
               onClick={() => setParams(nilai === 'menunggu' ? {} : { status: nilai })}
               className={cn(
                 'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold',
+                kelasTabPonsel,
                 status === nilai ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
               )}
             >
