@@ -3,9 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
-import { Select } from '@/components/ui/select';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
+import { PilihanBulat } from '../PilihanBulat';
 import { cn } from '@/lib/utils';
 import { halamanDariUrl } from '../pemantauan/halaman';
 import { Paginasi } from '../pemantauan/Paginasi';
@@ -107,18 +107,15 @@ export function RiwayatAsistenPage() {
             Cari
           </button>
         </form>
-        <Select
-          aria-label="Status jawaban"
+        <PilihanBulat
+          label="Status jawaban"
           value={status}
-          onChange={(e) => ubah('status', e.target.value)}
-        >
-          <option value="">Semua status</option>
-          {Object.entries(STATUS).map(([k, [l]]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </Select>
+          onChange={(v) => ubah('status', v)}
+          pilihan={[
+            { nilai: '', label: 'Semua status' },
+            ...Object.entries(STATUS).map(([nilai, [label]]) => ({ nilai, label })),
+          ]}
+        />
       </div>
 
       {kini?.galat && <Alert variant="error">{kini.galat}</Alert>}

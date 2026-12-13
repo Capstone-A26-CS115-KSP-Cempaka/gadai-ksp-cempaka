@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { cn } from '@/lib/utils';
 import { tandaiOnboarding as tandai } from './sesiOnboarding';
+import { bacaPilihan, buatPemutar } from './suaraSplash';
 
 const LIME = 'bg-[#99ff00]';
 /** Kata di bawah bar, dipilih menurut persen muat. */
@@ -24,6 +26,8 @@ const MUAT = [
   [2400, 74],
   [3500, 100],
 ];
+/** Efek suara per tahap (lihat suaraSplash.js); logo muncul 500 ms setelah tahap 5 dimulai. */
+const SUARA_TAHAP = { 2: ['melebar'], 3: ['tutup'], 4: ['huruf'], 5: ['logo', 500], 7: ['buka'] };
 /** Navbar masuk dari 60px di bawah posisinya (translate-y-15 di Navbar). */
 const TURUN_NAV = 60;
 
@@ -50,16 +54,30 @@ export function Onboarding({ ticker, onBuka, onSelesai }) {
   const [persen, setPersen] = useState(0);
   const [terbang, setTerbang] = useState(null);
   const tanda = useRef(null);
+  const pemutar = useRef(null);
+  // 'nyala' | 'mati' (dimatikan pengunjung) | 'terblokir' (browser menunggu interaksi) | null (memeriksa)
+  const [suara, setSuara] = useState(null);
 
   useEffect(() => {
     const akar = document.documentElement;
     akar.style.overflow = 'hidden';
     window.scrollTo(0, 0);
 
+    const p = buatPemutar();
+    pemutar.current = p;
+    // resume() asinkron: periksa sebentar kemudian apakah browser mengizinkan suara.
+    const cek = setTimeout(
+      () => setSuara(p.aktif() ? 'nyala' : bacaPilihan() === 'mati' ? 'mati' : 'terblokir'),
+      150,
+    );
+    const suaraTunda = [];
+
     const waktu = JADWAL.map((ms, i) =>
       setTimeout(() => {
         const t = i + 1;
         setTahap(t);
+        const [efek, tunda = 0] = SUARA_TAHAP[t] ?? [];
+        if (efek) suaraTunda.push(setTimeout(() => p.mainkan(efek), tunda));
         if (t === 7) {
           // Logo terbang ke logo navbar (diukur saat navbar masih di posisi tersembunyi).
           const m = tanda.current?.getBoundingClientRect();
@@ -78,13 +96,29 @@ export function Onboarding({ ticker, onBuka, onSelesai }) {
       }, ms),
     );
 
-    const muat = MUAT.map(([ms, nilai]) => setTimeout(() => setPersen(nilai), ms));
+    const muat = MUAT.map(([ms, nilai], i) =>
+      setTimeout(() => {
+        setPersen(nilai);
+        p.mainkan('muat', i);
+      }, ms),
+    );
 
     return () => {
-      [...waktu, ...muat].forEach(clearTimeout);
+      [cek, ...waktu, ...muat, ...suaraTunda].forEach(clearTimeout);
+      p.tutup();
       akar.style.overflow = '';
     };
   }, [onBuka, onSelesai]);
+
+  const ubahSuara = async () => {
+    const p = pemutar.current;
+    if (suara === 'nyala') {
+      p.matikan();
+      setSuara('mati');
+    } else {
+      setSuara((await p.nyalakan()) ? 'nyala' : 'terblokir');
+    }
+  };
 
   const lewati = () => {
     tandai();
@@ -271,13 +305,35 @@ export function Onboarding({ ticker, onBuka, onSelesai }) {
       </div>
 
       {tahap < 7 && (
-        <button
-          type="button"
-          onClick={lewati}
-          className="absolute top-5 right-4 min-h-11 rounded-full border border-white/15 bg-secondary/80 px-5 text-xs font-semibold text-white/80 transition hover:text-white focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none sm:top-auto sm:right-10 sm:bottom-24 lg:bottom-28"
-        >
-          Lewati
-        </button>
+        <div className="absolute top-5 right-4 flex items-center gap-2 sm:top-auto sm:right-10 sm:bottom-24 lg:bottom-28">
+          {suara && (
+            <button
+              type="button"
+              onClick={ubahSuara}
+              aria-pressed={suara === 'nyala'}
+              aria-label={suara === 'nyala' ? 'Matikan suara' : 'Nyalakan suara'}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-secondary/80 text-xs font-semibold text-white/80 transition hover:text-white focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none',
+                suara === 'nyala' ? 'w-11 justify-center' : 'px-4',
+              )}
+            >
+              {suara === 'nyala' ? (
+                <Volume2 className="size-4" aria-hidden />
+              ) : (
+                <>
+                  <VolumeX className="size-4" aria-hidden /> Nyalakan suara
+                </>
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={lewati}
+            className="min-h-11 rounded-full border border-white/15 bg-secondary/80 px-5 text-xs font-semibold text-white/80 transition hover:text-white focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+          >
+            Lewati
+          </button>
+        </div>
       )}
     </div>
   );

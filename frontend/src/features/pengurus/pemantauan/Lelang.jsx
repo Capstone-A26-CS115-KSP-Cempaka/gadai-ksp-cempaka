@@ -68,7 +68,7 @@ export function AlurLelang({ t, onTutup, onSelesai }) {
                 value={tanggal}
                 onChange={setTanggal}
                 hari={jumlahHari}
-                className={kolom}
+                label="Tanggal terjual"
               />
             </label>
             <label className="block space-y-1.5">

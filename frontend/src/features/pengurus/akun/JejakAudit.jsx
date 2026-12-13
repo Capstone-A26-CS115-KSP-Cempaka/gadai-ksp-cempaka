@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
-import { Select } from '@/components/ui/select';
 import { formatTanggalJam } from '@/lib/format';
+import { PilihanBulat } from '../PilihanBulat';
 import { kartu } from '../verifikasi/gaya';
 
 /**
@@ -94,8 +94,8 @@ export function JejakAudit() {
     };
   }, [filter, halaman]);
 
-  const ubah = (k) => (e) => {
-    setFilter((f) => ({ ...f, [k]: e.target.value }));
+  const ubah = (k) => (v) => {
+    setFilter((f) => ({ ...f, [k]: v }));
     setHalaman(1);
   };
   const jumlahHalaman = data ? Math.max(1, Math.ceil(data.total / data.per_halaman)) : 1;
@@ -112,38 +112,48 @@ export function JejakAudit() {
       </div>
 
       <div className="grid gap-2 sm:grid-cols-3">
-        <label className="space-y-1 text-xs font-semibold text-muted-foreground">
-          Pengguna
-          <Select value={filter.pelaku_id} onChange={ubah('pelaku_id')}>
-            <option value="">Semua pengguna</option>
-            {opsi.pengguna.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.username} ({p.peran})
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="space-y-1 text-xs font-semibold text-muted-foreground">
-          Aksi
-          <Select value={filter.aksi} onChange={ubah('aksi')}>
-            <option value="">Semua aksi</option>
-            {opsi.aksi.map((k) => (
-              <option key={k} value={k}>
-                {LABEL_AKSI[k] ?? k.replaceAll('_', ' ')}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="space-y-1 text-xs font-semibold text-muted-foreground">
-          Periode
-          <Select value={filter.periode} onChange={ubah('periode')}>
-            {PERIODE.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <div className="space-y-1 text-xs font-semibold text-muted-foreground">
+          <p>Pengguna</p>
+          <PilihanBulat
+            label="Pengguna"
+            penuh
+            value={filter.pelaku_id}
+            onChange={ubah('pelaku_id')}
+            pilihan={[
+              { nilai: '', label: 'Semua pengguna' },
+              ...opsi.pengguna.map((p) => ({
+                nilai: String(p.id),
+                label: `${p.username} (${p.peran})`,
+              })),
+            ]}
+          />
+        </div>
+        <div className="space-y-1 text-xs font-semibold text-muted-foreground">
+          <p>Aksi</p>
+          <PilihanBulat
+            label="Aksi"
+            penuh
+            value={filter.aksi}
+            onChange={ubah('aksi')}
+            pilihan={[
+              { nilai: '', label: 'Semua aksi' },
+              ...opsi.aksi.map((k) => ({
+                nilai: k,
+                label: LABEL_AKSI[k] ?? k.replaceAll('_', ' '),
+              })),
+            ]}
+          />
+        </div>
+        <div className="space-y-1 text-xs font-semibold text-muted-foreground">
+          <p>Periode</p>
+          <PilihanBulat
+            label="Periode"
+            penuh
+            value={filter.periode}
+            onChange={ubah('periode')}
+            pilihan={PERIODE.map(([nilai, label]) => ({ nilai, label }))}
+          />
+        </div>
       </div>
 
       {galat && <Alert variant="error">{galat}</Alert>}

@@ -3,8 +3,8 @@ import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
-import { Select } from '@/components/ui/select';
 import { formatRupiah, formatTanggal } from '@/lib/format';
+import { PilihanBulat } from '../PilihanBulat';
 import { cn } from '@/lib/utils';
 
 /**
@@ -130,16 +130,17 @@ export function ModalKoreksi({ d, onTutup, onTersimpan }) {
             Lokasi barang
             <input maxLength={30} value={isi.lokasi} onChange={ubah('lokasi')} className={kolom} />
           </label>
-          <label className="block space-y-1">
-            Grade kondisi
-            <Select value={isi.grade} onChange={ubah('grade')}>
-              {['A', 'B', 'C'].map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </Select>
-          </label>
+          <div className="space-y-1">
+            <p>Grade kondisi</p>
+            <PilihanBulat
+              label="Grade kondisi"
+              penuh
+              saringan={false}
+              value={isi.grade}
+              onChange={(v) => setIsi((s) => ({ ...s, grade: v }))}
+              pilihan={['A', 'B', 'C'].map((g) => ({ nilai: g, label: g }))}
+            />
+          </div>
         </div>
         <label className="block space-y-1">
           Alasan koreksi (wajib, minimal 5 karakter)

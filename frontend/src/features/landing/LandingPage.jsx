@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils';
 import { Onboarding } from './Onboarding';
 import { perluOnboarding } from './sesiOnboarding';
 import { Cahaya, Hitung, Muncul, TeksGulir } from './Muncul';
-import { kurangiGerak, useProgresGulir } from './animasi';
+import { kurangiGerak, useProgresGulir, useTerlihat } from './animasi';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import heroOrang from '@/assets/landing/hero-orang.webp';
 import layarHp from '@/assets/landing/layar-hp.png';
@@ -155,28 +155,57 @@ function Matahari({ className }) {
   );
 }
 
-/** Tiga garis aksen setelah "Tanpa Ribet" (Figma "Accent Lines"). */
-function GarisAksen({ className }) {
+/**
+ * Tiga garis aksen setelah "Tanpa Ribet" (Figma "Accent Lines"): muncul satu per satu (pop dari
+ * ujung dekat teks, sedikit memantul) `jeda` ms setelah terlihat, yaitu setelah sapuan stabilo.
+ */
+const GARIS = ['M30 6 6 14', 'M32 22H8', 'M30 38 6 30'];
+function GarisAksen({ className, jeda = 0 }) {
+  const ref = useRef(null);
+  const [diam] = useState(kurangiGerak);
+  const lihat = useTerlihat(ref, !diam) || diam;
   return (
-    <svg aria-hidden viewBox="0 0 36 44" fill="none" className={className}>
-      <path
-        d="M30 6 6 14M32 22H8M30 38 6 30"
-        stroke="#059638"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
+    <svg ref={ref} aria-hidden viewBox="0 0 36 44" fill="none" className={className}>
+      {GARIS.map((d, i) => (
+        <path
+          key={d}
+          d={d}
+          stroke="#059638"
+          strokeWidth="4"
+          strokeLinecap="round"
+          style={{ transitionDelay: `${jeda + i * 140}ms` }}
+          className={cn(
+            'origin-left transition-[scale,opacity] duration-400 ease-[cubic-bezier(0.34,1.56,0.64,1)] [transform-box:fill-box] motion-reduce:transition-none',
+            lihat ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
+          )}
+        />
+      ))}
     </svg>
   );
 }
 
-function Sorot({ children, gelap = false }) {
+/**
+ * Teks berlatar hijau seperti disapu stabilo: latar memanjang dari kiri ke kanan saat terlihat,
+ * `jeda` ms setelahnya (supaya teksnya sudah muncul dulu). Tanpa animasi bila mengurangi gerak.
+ */
+function Sorot({ children, gelap = false, jeda = 400, className }) {
+  const ref = useRef(null);
+  const [diam] = useState(kurangiGerak);
+  const lihat = useTerlihat(ref, !diam) || diam;
   return (
     <span
-      className={cn(
-        'inline-block rounded-xl px-2.5',
-        gelap ? 'bg-[#99ff00] text-secondary' : 'bg-primary text-secondary',
-      )}
+      ref={ref}
+      className={cn('relative isolate inline-block px-2.5 text-secondary', className)}
     >
+      <span
+        aria-hidden
+        style={{ transitionDelay: `${jeda}ms` }}
+        className={cn(
+          'absolute inset-0 -z-10 origin-left rounded-xl transition-transform in-[.sorot-hero]:xl:rounded-2xl duration-700 ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none',
+          gelap ? 'bg-[#99ff00]' : 'bg-primary',
+          lihat ? 'scale-x-100' : 'scale-x-0',
+        )}
+      />
       {children}
     </span>
   );
@@ -408,30 +437,117 @@ function Navbar({ aktif, onPilih, sembunyi = false }) {
   );
 }
 
+const JEDA_HURUF = 30; // ms antarhuruf
+const POP_HURUF =
+  'inline-block origin-bottom-right transition-[translate,scale,opacity] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none';
+const tersembunyi = (lihat) =>
+  lihat ? 'opacity-100' : 'translate-x-[0.35em] translate-y-[0.5em] scale-50 opacity-0';
+const jumlahHuruf = (teks) => teks.replace(/\s/g, '').length;
+
+/**
+ * Teks yang muncul per huruf: tiap huruf pop dari kanan bawah ke posisinya, bergantian
+ * (`JEDA_HURUF`). `mulai` = urutan huruf pertama, supaya jeda bersambung antarbagian judul.
+ * Huruf satu kata dibungkus bersama supaya kata tidak terpotong saat baris terlipat.
+ */
+function HurufPop({ teks, mulai = 0, jeda = 0, lihat }) {
+  let n = mulai;
+  return teks.split(/(\s+)/).map((kata, k) =>
+    /\s/.test(kata) ? (
+      kata
+    ) : (
+      <span key={k} className="inline-block whitespace-nowrap">
+        {[...kata].map((h) => {
+          const i = n++;
+          return (
+            <span
+              key={i}
+              style={{ transitionDelay: `${jeda + i * JEDA_HURUF}ms` }}
+              className={cn(POP_HURUF, tersembunyi(lihat))}
+            >
+              {h}
+            </span>
+          );
+        })}
+      </span>
+    ),
+  );
+}
+
+const BARIS_1 = 'Butuh Dana Cepat?';
+const BARIS_2 = 'Gadai Barangmu,';
+const SOROT = 'Tanpa Ribet';
+const HURUF_SEBELUM_SOROT = jumlahHuruf(BARIS_1) + jumlahHuruf(BARIS_2);
+// Sapuan stabilo setelah huruf terakhir mendarat, lalu garis aksen setelah sapuan (700 ms).
+const SELESAI_HURUF = (HURUF_SEBELUM_SOROT + jumlahHuruf(SOROT)) * JEDA_HURUF + 400;
+
+/** Judul hero: huruf pop satu per satu dari kanan bawah, lalu sorot stabilo dan garis aksen. */
+function JudulHero({ awal }) {
+  const ref = useRef(null);
+  const [diam] = useState(kurangiGerak);
+  const lihat = useTerlihat(ref, !diam) || diam;
+  return (
+    <h1
+      ref={ref}
+      className="text-center text-[34px] leading-tight font-bold tracking-tight text-foreground sm:text-5xl lg:text-[64px] lg:leading-[1.1] xl:absolute xl:inset-x-0 xl:top-32 xl:text-[60px] xl:leading-[1.12] xl:tracking-[-1.2px]"
+    >
+      <span className="sr-only">
+        {BARIS_1} {BARIS_2} {SOROT}
+      </span>
+      {/* xl: matahari dan garis aksen di luar alur teks, jadi kedua baris tetap di tengah (Figma). */}
+      <span aria-hidden className="block">
+        <span className="relative inline-block">
+          <span
+            style={{ transitionDelay: `${awal}ms` }}
+            className={cn(
+              POP_HURUF,
+              'mr-3 align-[-0.1em] xl:absolute xl:top-[-10.5px] xl:right-full xl:mr-6',
+              tersembunyi(lihat),
+            )}
+          >
+            <Matahari className="inline size-9 animate-berputar motion-reduce:animate-none lg:size-18" />
+          </span>
+          <HurufPop teks={BARIS_1} jeda={awal} lihat={lihat} />
+        </span>
+      </span>
+      <span aria-hidden className="block">
+        <HurufPop teks={BARIS_2} mulai={jumlahHuruf(BARIS_1)} jeda={awal} lihat={lihat} />{' '}
+        <span className="relative inline-block">
+          <Sorot
+            gelap
+            jeda={awal + SELESAI_HURUF}
+            className="sorot-hero xl:px-[18px] xl:pt-0.5 xl:pb-1"
+          >
+            <HurufPop teks={SOROT} mulai={HURUF_SEBELUM_SOROT} jeda={awal} lihat={lihat} />
+          </Sorot>
+          <GarisAksen
+            jeda={awal + SELESAI_HURUF + 700}
+            className="ml-2 inline h-[0.7em] w-auto align-middle lg:ml-4 xl:absolute xl:top-1/2 xl:left-full xl:ml-5 xl:h-11 xl:-translate-y-1/2"
+          />
+        </span>
+      </span>
+    </h1>
+  );
+}
+
 function Hero({ k, setelahOnboarding }) {
   // Setelah onboarding, tunggu lapisan gelapnya memudar dulu supaya hero masuk bertahap terlihat.
   const [awal] = useState(setelahOnboarding ? 900 : 0);
   return (
     <section
       id="beranda"
-      className="relative overflow-hidden rounded-b-[40px] bg-white px-4 pt-28 sm:px-6 lg:rounded-b-[64px] lg:pt-36"
+      className="relative overflow-hidden rounded-b-[40px] bg-white px-4 pt-28 sm:px-6 lg:rounded-b-[64px] lg:pt-36 xl:h-[880px] xl:rounded-b-[72px] xl:pt-0"
     >
-      <div className="mx-auto max-w-7xl">
-        <h1 className="text-center text-[34px] leading-tight font-bold tracking-tight text-foreground sm:text-5xl lg:text-[64px] lg:leading-[1.1]">
-          <Muncul as="span" kabur jarak={60} jeda={awal} className="block">
-            <Matahari className="mr-3 inline size-9 animate-berputar align-[-0.1em] motion-reduce:animate-none lg:size-18" />
-            Butuh Dana Cepat?
-          </Muncul>
-          <Muncul as="span" kabur jarak={60} jeda={awal + 150} className="block">
-            Gadai Barangmu, <Sorot gelap>Tanpa Ribet</Sorot>
-            <GarisAksen className="ml-2 inline h-[0.7em] w-auto align-middle lg:ml-4" />
-          </Muncul>
-        </h1>
+      <div className="mx-auto max-w-7xl xl:relative xl:h-full">
+        <JudulHero awal={awal} />
 
-        <div className="relative mt-8 grid items-center gap-8 lg:mt-4 lg:grid-cols-[1fr_600px_1fr]">
-          <Muncul kabur jeda={awal + 600} className="order-2 text-center lg:order-1 lg:text-left">
+        <div className="relative mt-8 grid items-center gap-8 lg:mt-4 lg:grid-cols-[1fr_600px_1fr] xl:static xl:mt-0 xl:block">
+          <Muncul
+            kabur
+            jeda={awal + 600}
+            className="order-2 text-center lg:order-1 lg:text-left xl:absolute xl:top-[430px] xl:left-0 xl:w-80"
+          >
             <Plus className="mx-auto mb-5 size-6 text-success lg:mx-0" aria-hidden />
-            <p className="text-base text-muted-foreground lg:max-w-75">
+            <p className="text-base text-muted-foreground lg:max-w-75 xl:max-w-none">
               Ajukan dari HP, cek perkiraan pinjaman sebelum ke kantor, dan pantau jatuh tempo tanpa
               takut lupa. Bunga cuma {angka(k, 'bunga_persen')}% per bulan, tanpa biaya admin &
               denda.
@@ -445,18 +561,19 @@ function Hero({ k, setelahOnboarding }) {
             </button>
           </Muncul>
 
-          <div className="relative order-1 mx-auto w-full max-w-150 lg:order-2">
+          {/* xl: posisi Figma, foto 600x804 mulai y=290 dan terpotong bawah section (880). */}
+          <div className="relative order-1 mx-auto w-full max-w-150 lg:order-2 xl:absolute xl:top-[290px] xl:left-1/2 xl:w-150 xl:-translate-x-1/2">
             <Muncul jarak={0} skala={0.8} jeda={awal + 200} className="absolute inset-0">
-              <Cincin className="absolute inset-x-[2%] top-[14%] aspect-square text-success/30" />
+              <Cincin className="absolute inset-x-[2%] top-[14%] aspect-square text-success/30 xl:inset-x-[-40px] xl:top-0" />
               <div
                 aria-hidden
-                className="absolute inset-x-[8%] top-[20%] aspect-square rounded-full bg-[#e7f6ec]"
+                className="absolute inset-x-[8%] top-[20%] aspect-square rounded-full bg-[#e7f6ec] xl:inset-x-0 xl:top-10"
               />
             </Muncul>
             <Muncul
               jarak={120}
               jeda={awal + 350}
-              className="relative mx-auto -mb-1 w-[88%] max-w-120"
+              className="relative mx-auto -mb-1 w-[88%] max-w-120 xl:mb-0 xl:w-full xl:max-w-none"
             >
               <img
                 src={heroOrang}
@@ -480,10 +597,11 @@ function Hero({ k, setelahOnboarding }) {
               kabur
               jarak={40}
               jeda={awal + 900}
-              className="absolute bottom-[22%] hidden sm:left-0 sm:block lg:left-[-28%]"
+              className="absolute bottom-[22%] hidden sm:left-0 sm:block lg:left-[-28%] xl:top-[400px] xl:bottom-auto xl:left-[-173px]"
             >
               <KartuMelayang
                 ikon={Check}
+                className="xl:py-3.5 xl:pr-5"
                 judul="Pengajuan diterima"
                 sub={`Bawa barang dalam ${angka(k, 'batas_kedatangan_hari')} hari`}
               />
@@ -492,10 +610,11 @@ function Hero({ k, setelahOnboarding }) {
               kabur
               jarak={40}
               jeda={awal + 1050}
-              className="absolute top-[64%] hidden sm:right-0 sm:block lg:right-[-24%]"
+              className="absolute top-[64%] hidden sm:right-0 sm:block lg:right-[-24%] xl:top-[350px] xl:right-auto xl:left-[540px] xl:w-max"
             >
               <KartuMelayang
                 ikon={Bell}
+                className="xl:py-3.5 xl:pr-5"
                 judul="Pengingat jatuh tempo"
                 sub="Diingatkan sebelum jatuh tempo"
                 jeda={1500}
@@ -503,46 +622,57 @@ function Hero({ k, setelahOnboarding }) {
             </Muncul>
           </div>
 
-          <Muncul kabur jeda={awal + 700} className="order-3 text-center lg:text-right">
-            <p aria-hidden className="mb-2 flex justify-center gap-1.5 lg:justify-end">
+          <Muncul
+            kabur
+            jeda={awal + 700}
+            className="order-3 text-center lg:text-right xl:absolute xl:top-[430px] xl:-right-2.5 xl:flex xl:flex-col xl:items-end xl:gap-2"
+          >
+            <p aria-hidden className="mb-2 flex justify-center gap-1.5 lg:justify-end xl:mb-0">
               {[0, 1, 2, 3, 4].map((i) => (
                 <span
                   key={i}
-                  className={cn('size-2.5 rounded-full', i < 4 ? 'bg-[#99ff00]' : 'bg-success')}
+                  className={cn(
+                    'size-2.5 rounded-full xl:size-3',
+                    i < 4 ? 'bg-[#99ff00]' : 'bg-success',
+                  )}
                 />
               ))}
             </p>
-            <p className="font-heading text-5xl font-bold text-foreground">&lt; 1 jam</p>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="font-heading text-5xl font-bold text-foreground xl:text-[44px] xl:leading-12 xl:tracking-[-0.88px]">
+              &lt; 1 jam
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground xl:mt-0">
               bukti bayar transfer dicek pengurus
             </p>
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#f2ffe0] px-3 py-1 text-xs font-semibold text-secondary">
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#f2ffe0] px-3 py-1 text-xs xl:mt-0 xl:py-1.5 font-semibold text-secondary">
               <Check className="size-3.5 text-success" aria-hidden /> Rp0 biaya admin & denda
             </p>
           </Muncul>
 
           <Muncul
+            langsung
             jarak={40}
-            jeda={awal + 1200}
-            className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 gap-2 rounded-full bg-secondary p-2 shadow-xl lg:flex"
+            jeda={awal + 500}
+            className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 gap-2 rounded-full bg-secondary p-2 shadow-xl lg:flex xl:top-[776px] xl:bottom-auto xl:bg-secondary/90 xl:backdrop-blur-sm"
           >
             <Link
               to="/masuk"
-              className="flex min-h-12 items-center rounded-full bg-primary px-6 text-sm font-semibold whitespace-nowrap text-secondary transition hover:-translate-y-0.5"
+              className="flex min-h-12 items-center xl:min-h-11 rounded-full bg-primary px-6 text-sm font-semibold whitespace-nowrap text-secondary transition hover:-translate-y-0.5"
             >
               Ajukan Gadai Sekarang
             </Link>
             <Link
               to={CEK}
-              className="flex min-h-12 items-center rounded-full border border-white/20 px-6 text-sm font-semibold whitespace-nowrap text-white transition hover:-translate-y-0.5"
+              className="flex min-h-12 items-center xl:min-h-11 rounded-full border border-white/20 px-6 text-sm font-semibold whitespace-nowrap text-white transition hover:-translate-y-0.5"
             >
               Cek Estimasi Barang
             </Link>
           </Muncul>
         </div>
         <Muncul
+          langsung
           jarak={40}
-          jeda={awal + 900}
+          jeda={awal + 500}
           className="mt-8 flex flex-col gap-2 pb-10 sm:flex-row sm:justify-center lg:hidden"
         >
           <Link
@@ -571,7 +701,7 @@ function Statistik({ k }) {
     [`${angka(k, 'jumlah_jenis')}`, ' jenis', 'barang bisa digadaikan'],
   ];
   return (
-    <div className="relative isolate mx-auto mt-10 grid max-w-7xl grid-cols-2 gap-y-6 rounded-[28px] border border-white/10 px-4 py-6 md:grid-cols-4 lg:mt-14">
+    <div className="relative isolate mx-auto grid max-w-7xl grid-cols-2 gap-y-6 rounded-[28px] border border-white/10 px-4 py-6 md:grid-cols-4">
       <Cahaya kuat={0.4} />
       {isi.map(([a, b, ket], i) => (
         <Muncul key={ket} jeda={i * 120} className="text-center">
@@ -927,13 +1057,13 @@ function Tagline() {
       {/* Kata per kata naik dari blur, lalu bergeser pelan ke kiri mengikuti guliran. */}
       <p
         style={{ transform: 'translateX(calc((0.5 - var(--p, 0.5)) * var(--geser)))' }}
-        className="mx-auto flex w-fit flex-wrap items-center justify-center gap-x-6 [--geser:0px] xl:[--geser:8vw] gap-y-2 font-heading text-5xl font-bold text-white sm:text-6xl lg:text-[88px]"
+        className="mx-auto flex w-fit items-center justify-center gap-x-2 [--geser:0px] xl:[--geser:8vw] gap-y-2 font-heading text-[22px] leading-7 font-bold whitespace-nowrap text-white sm:flex-wrap sm:gap-x-6 sm:text-6xl sm:leading-tight sm:whitespace-normal lg:text-[88px]"
       >
         {['Cepat', '*', 'Akurat', '*', 'Transparan'].map((kata, i) =>
           kata === '*' ? (
             <Muncul as="span" key={i} kabur jarak={40} jeda={i * 140} className="inline-flex">
               <Sparkle
-                className="size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none"
+                className="size-3 animate-berputar fill-[#99ff00] sm:size-8 text-[#99ff00] motion-reduce:animate-none"
                 aria-hidden
               />
             </Muncul>
@@ -944,9 +1074,14 @@ function Tagline() {
           ),
         )}
       </p>
-      <Muncul aria-hidden jeda={700} jarak={0} className="mt-8 flex items-center gap-4">
+      <Muncul
+        aria-hidden
+        jeda={700}
+        jarak={0}
+        className="mt-1.5 flex items-center gap-1 sm:mt-8 sm:gap-4"
+      >
         <span className="h-px flex-1 bg-white/15" />
-        <Sparkle className="size-4 fill-white text-white" />
+        <Sparkle className="size-1.5 fill-white text-white sm:size-4" />
         <span className="h-px flex-1 bg-white/15" />
       </Muncul>
     </div>
@@ -1300,7 +1435,7 @@ export function LandingPage() {
       {terbuka && (
         <main id="isi">
           <Hero k={k} setelahOnboarding={onboarding} />
-          <div className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24">
+          <div className="px-4 py-12 sm:px-6 lg:px-10 lg:py-16">
             <Statistik k={k} />
           </div>
           {/* Figma: bagian Biaya Jelas & Barang berlatar terang di antara dua bagian gelap. */}

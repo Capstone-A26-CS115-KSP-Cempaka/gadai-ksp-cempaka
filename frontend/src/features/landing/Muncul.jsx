@@ -1,35 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { kurangiGerak, useProgresGulir } from './animasi';
-
-/** true setelah elemen pertama kali terlihat di layar (hanya dipantau selama `aktif`). */
-function useTerlihat(ref, aktif) {
-  const [terlihat, setTerlihat] = useState(false);
-  useEffect(() => {
-    if (!aktif || terlihat) return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        io.disconnect();
-        setTerlihat(true);
-      },
-      { rootMargin: '0px 0px -8% 0px' },
-    );
-    io.observe(ref.current);
-    return () => io.disconnect();
-  }, [ref, aktif, terlihat]);
-  return terlihat;
-}
+import { kurangiGerak, useProgresGulir, useTerlihat } from './animasi';
 
 /**
  * Muncul saat terlihat di layar: naik dari `jarak` px (negatif = turun dari atas),
  * dan bila `kabur` dari keadaan blur (Figma "naik dari blur"); `skala` = ukuran awal (mis. 0.85).
+ * `langsung`: muncul begitu dipasang, tanpa menunggu terlihat (mis. tombol hero di bawah lipatan).
  */
 export function Muncul({
   as: Tag = 'div',
   jeda = 0,
   jarak = 32,
   kabur = false,
+  langsung = false,
   skala,
   className,
   style,
@@ -38,7 +21,14 @@ export function Muncul({
 }) {
   const ref = useRef(null);
   const [diam] = useState(kurangiGerak);
-  const lihat = useTerlihat(ref, !diam) || diam;
+  const [dipasang, setDipasang] = useState(false);
+  useEffect(() => {
+    if (!langsung) return;
+    // Dua frame: biarkan keadaan awal tergambar dulu supaya transisinya berjalan.
+    let id = requestAnimationFrame(() => (id = requestAnimationFrame(() => setDipasang(true))));
+    return () => cancelAnimationFrame(id);
+  }, [langsung]);
+  const lihat = useTerlihat(ref, !diam && !langsung) || dipasang || diam;
   return (
     <Tag
       ref={ref}

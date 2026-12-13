@@ -1,4 +1,5 @@
 import { hariIniWib } from '@/lib/format';
+import { PilihanBulat } from './PilihanBulat';
 import { daftarTanggal } from './waktu';
 
 /**
@@ -15,25 +16,25 @@ const LABEL = new Intl.DateTimeFormat('id-ID', {
   timeZone: 'UTC',
 });
 
-/** @param {{ id?: string, value: string, onChange: (tgl: string) => void, hari?: number, className?: string }} p */
-export function PilihTanggal({ id, value, onChange, hari = 60, className }) {
+/** @param {{ id?: string, value: string, onChange: (tgl: string) => void, hari?: number, label?: string }} p */
+export function PilihTanggal({ id, value, onChange, hari = 60, label = 'Tanggal' }) {
   const hariIni = hariIniWib();
   const pilihan = daftarTanggal(hariIni, hari);
   return (
-    <select
+    <PilihanBulat
       id={id}
+      label={label}
+      penuh
+      saringan={false}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      required
-      className={className}
-    >
-      {!pilihan.includes(value) && <option value="">Pilih tanggal</option>}
-      {pilihan.map((t, i) => (
-        <option key={t} value={t}>
-          {i === 0 ? 'Hari ini, ' : i === 1 ? 'Kemarin, ' : ''}
-          {LABEL.format(new Date(`${t}T00:00:00Z`))}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      pilihan={[
+        ...(pilihan.includes(value) ? [] : [{ nilai: '', label: 'Pilih tanggal' }]),
+        ...pilihan.map((t, i) => ({
+          nilai: t,
+          label: `${i === 0 ? 'Hari ini, ' : i === 1 ? 'Kemarin, ' : ''}${LABEL.format(new Date(`${t}T00:00:00Z`))}`,
+        })),
+      ]}
+    />
   );
 }

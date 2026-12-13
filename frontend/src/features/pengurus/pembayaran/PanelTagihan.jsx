@@ -28,6 +28,7 @@ import {
 } from './bagian';
 import { CekBukti } from './CekBukti';
 import { ModalKoreksi, RiwayatSingkat } from './KoreksiTransaksi';
+import { PilihanBulat } from '../PilihanBulat';
 import { PilihTanggal } from '../PilihTanggal';
 import { pill, warna } from '../verifikasi/gaya';
 import { selisihHari, teksBulan } from './hitung';
@@ -95,20 +96,25 @@ function IsianTransfer({ isi, ubah, rekening, tagihan }) {
         <label htmlFor="rekening" className="mb-1.5 block text-xs font-semibold text-[#101828]">
           Rekening tujuan
         </label>
-        <select
+        <PilihanBulat
           id="rekening"
+          label="Rekening tujuan"
+          penuh
+          saringan={false}
+          disabled={!rekening?.length}
           value={isi.rekeningId}
-          onChange={(e) => ubah({ rekeningId: e.target.value })}
-          className={masukan}
-        >
-          {!rekening && <option value="">Memuat rekening…</option>}
-          {rekening?.length === 0 && <option value="">Belum ada rekening aktif</option>}
-          {rekening?.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.nama_bank} {r.nomor_rekening}, {r.atas_nama}
-            </option>
-          ))}
-        </select>
+          onChange={(rekeningId) => ubah({ rekeningId })}
+          pilihan={
+            !rekening
+              ? [{ nilai: '', label: 'Memuat rekening…' }]
+              : rekening.length === 0
+                ? [{ nilai: '', label: 'Belum ada rekening aktif' }]
+                : rekening.map((r) => ({
+                    nilai: String(r.id),
+                    label: `${r.nama_bank} ${r.nomor_rekening}, ${r.atas_nama}`,
+                  }))
+          }
+        />
       </div>
       <div>
         <p className="mb-1.5 text-xs font-semibold text-[#101828]">Bukti transfer</p>
@@ -162,7 +168,7 @@ function IsianTransfer({ isi, ubah, rekening, tagihan }) {
             id="tgl-transfer"
             value={isi.tanggal}
             onChange={(tanggal) => ubah({ tanggal })}
-            className={masukan}
+            label="Tanggal transfer"
           />
         </div>
         <div>
