@@ -5,10 +5,8 @@ import {
   Check,
   ChevronRight,
   FileText,
-  Gem,
   Menu,
   MessageSquareText,
-  Motorbike,
   Plus,
   Sparkle,
   Wallet,
@@ -17,7 +15,6 @@ import {
 import { ambilProfil } from '@/api/auth';
 import { ambilKetentuan } from '@/api/katalog';
 import { ChipProfil } from '@/components/layout/ChipProfil';
-import { IkonGaris, srcIlustrasi } from '@/features/anggota/Ilustrasi';
 import { useAuth } from '@/features/auth/AuthContext';
 import { berandaPeran } from '@/routes/paths';
 import { ALAMAT_KANTOR, JAM_KANTOR, TELEPON_KANTOR } from '@/lib/kantor';
@@ -28,6 +25,7 @@ import { Cahaya, Hitung, Muncul, TeksGulir } from './Muncul';
 import { kurangiGerak, useProgresGulir } from './animasi';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import heroOrang from '@/assets/landing/hero-orang.webp';
+import layarHp from '@/assets/landing/layar-hp.png';
 import ctaOrang from '@/assets/landing/cta-orang.webp';
 import fotoKantor from '@/assets/landing/foto-kantor.webp';
 import pengingat from '@/assets/landing/pengingat.png';
@@ -205,181 +203,6 @@ function KartuMelayang({ ikon: Ikon, judul, sub, jeda = 0, className, warnaIkon 
         <span className="block text-sm font-semibold text-foreground">{judul}</span>
         <span className="block text-xs text-muted-foreground">{sub}</span>
       </span>
-    </div>
-  );
-}
-
-/** Kartu ringkasan & baris tugas di tiruan layar HP (Figma "MSA-10 Beranda (mockup)"). */
-const RINGKASAN_HP = [
-  ['spot-brankas', 'Gadai aktif', '2', 'di gudang koperasi', 'text-[#0b5d2a]'],
-  ['spot-kantong-uang', 'Total sisa pokok', 'Rp 12,9 jt', 'dari 2 gadai'],
-  ['spot-kalender', 'Jatuh tempo terdekat', '15 Des 2026', '4 hari lagi', 'text-warning'],
-  ['spot-dompet', 'Bunga bulan ini', 'Rp 258.000', 'tunai atau transfer'],
-];
-const TUGAS_HP = [
-  [
-    Motorbike,
-    'Bawa motor, BPKB & KTP ke kantor',
-    'Diterima · bawa ke kantor sebelum 17 Des 2026',
-    'Lihat',
-  ],
-  [Wallet, 'Bayar bunga Gelang emas 4 gr', 'Rp 68.000 · jatuh tempo 15 Des 2026', 'Bayar'],
-];
-const GADAI_HP = [
-  [
-    'Gelang emas 4 gr',
-    'Bayar Rp 68.000 · jatuh tempo 15 Des',
-    'Jatuh tempo dekat',
-    'bg-[#fef4e2] text-warning',
-  ],
-  [
-    'Gelang emas 10 gr',
-    'Bayar Rp 190.000 · jatuh tempo 3 Jan',
-    'Lancar',
-    'bg-[#e7f6ec] text-success',
-  ],
-];
-
-/**
- * Tiruan layar Beranda anggota (Figma "MSA-10 Beranda (mockup)") di HP foto hero. Digambar di
- * kanvas tetap 390 px lalu diperkecil mengikuti lebar layar foto, jadi tetap tajam. Angkanya contoh.
- */
-function LayarHp() {
-  const ref = useRef(null);
-  const [skala, setSkala] = useState(0);
-  useLayoutEffect(() => {
-    const ro = new ResizeObserver(([e]) => setSkala(e.contentRect.width / 390));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
-  return (
-    <div ref={ref} className="size-full">
-      <div
-        style={{ transform: `scale(${skala})` }}
-        className="w-97.5 origin-top-left bg-muted font-sans text-foreground"
-      >
-        <div className="flex h-16 items-center gap-2.5 border-b border-border bg-white pr-3 pl-4">
-          <span className="flex size-9 items-center justify-center rounded-full bg-muted">
-            <img src={logo} alt="" className="size-7 object-contain" />
-          </span>
-          <span className="flex-1">
-            <span className="block text-sm leading-5 font-semibold">KSP Cempaka</span>
-            <span className="block text-xs leading-4 font-medium text-[#0b5d2a]">
-              Portal Anggota
-            </span>
-          </span>
-          <span className="relative flex size-10 items-center justify-center rounded-full border border-border">
-            <Bell className="size-4.5" />
-            <span className="absolute top-2 right-2.5 size-2 rounded-full bg-destructive" />
-          </span>
-          <span className="flex size-10 items-center justify-center rounded-full bg-secondary">
-            <Menu className="size-4.5 text-white" />
-          </span>
-        </div>
-        <div className="flex flex-col gap-4 px-4 pt-5 pb-7">
-          <div className="space-y-0.5">
-            <p className="font-heading text-[22px] leading-7 font-bold">Halo, Budi</p>
-            <p className="text-sm text-muted-foreground">Jumat, 11 Desember 2026</p>
-          </div>
-          <div className="flex flex-col gap-5">
-            <div className="grid grid-cols-2 gap-3">
-              {RINGKASAN_HP.map(([spot, label, nilai, sub, warna], i) => (
-                <div
-                  key={label}
-                  className={cn(
-                    'flex h-38.5 flex-col gap-2 rounded-3xl p-3.5',
-                    i ? 'bg-white' : 'border-[1.5px] border-primary bg-[#f2ffe0]',
-                  )}
-                >
-                  <img src={srcIlustrasi(spot)} alt="" className="size-10 rounded-xl" />
-                  <span className="space-y-1">
-                    <span
-                      className={cn(
-                        'block text-xs leading-4 font-medium',
-                        i ? 'text-muted-foreground' : 'text-foreground',
-                      )}
-                    >
-                      {label}
-                    </span>
-                    <span className={cn('block font-heading text-lg leading-6 font-bold', warna)}>
-                      {nilai}
-                    </span>
-                    <span className="block text-[11px] leading-3.5 font-medium text-muted-foreground">
-                      {sub}
-                    </span>
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-col gap-2.5 rounded-3xl bg-white p-5">
-              <p className="font-heading text-base leading-5.5 font-bold">Aksi cepat</p>
-              {['Ajukan gadai', 'Lihat Gadai Saya', 'Cek barang & estimasi', 'Tanya asisten'].map(
-                (t, i) => (
-                  <span
-                    key={t}
-                    className={cn(
-                      'flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold',
-                      i ? 'bg-muted' : 'bg-primary',
-                    )}
-                  >
-                    {!i && <Plus className="size-4" />}
-                    {t}
-                  </span>
-                ),
-              )}
-              <span className="flex items-center gap-2 rounded-[14px] bg-[#e8f0fe] px-3 py-2.5 text-sm font-semibold">
-                <Bell className="size-4 text-[#2563eb]" />
-                <span className="flex-1">2 notifikasi baru</span>
-                <ChevronRight className="size-3.5" />
-              </span>
-            </div>
-            <div className="flex flex-col gap-2.5 rounded-3xl bg-white p-5">
-              <p className="font-heading text-base leading-5.5 font-bold">
-                Yang perlu Anda lakukan
-              </p>
-              {TUGAS_HP.map(([ikon, judul, sub, aksi]) => (
-                <div key={judul} className="flex flex-col gap-3 rounded-2xl bg-muted px-3.5 py-3">
-                  <IkonGaris ikon={ikon} className="bg-transparent" />
-                  <span className="space-y-0.5">
-                    <span className="block text-sm leading-5 font-semibold">{judul}</span>
-                    <span className="block text-xs leading-4 font-medium text-muted-foreground">
-                      {sub}
-                    </span>
-                  </span>
-                  <span className="flex h-9 w-24 items-center justify-center rounded-full bg-primary text-sm font-semibold">
-                    {aksi}
-                  </span>
-                </div>
-              ))}
-              <p className="text-xs leading-4 font-semibold text-muted-foreground">GADAI AKTIF</p>
-              {GADAI_HP.map(([nama, sub, tag, warna]) => (
-                <div
-                  key={nama}
-                  className="flex items-center gap-4 rounded-2xl bg-muted px-3.5 py-2.5"
-                >
-                  <IkonGaris ikon={Gem} className="bg-transparent" />
-                  <span className="min-w-0 flex-1 space-y-0.5">
-                    <span className="block text-sm leading-5 font-semibold">{nama}</span>
-                    <span className="block text-xs leading-4 font-medium text-muted-foreground">
-                      {sub}
-                    </span>
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs leading-4 font-semibold',
-                        warna,
-                      )}
-                    >
-                      <span className="size-1.5 rounded-full bg-current" />
-                      {tag}
-                    </span>
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
@@ -644,12 +467,12 @@ function Hero({ k, setelahOnboarding }) {
                 aria-hidden
                 className="absolute inset-x-[-14%] bottom-0 h-2/5 bg-linear-to-t from-white from-10% via-white/70 via-45% to-transparent lg:hidden"
               />
-              {/* Layar HP digambar ulang (HTML) di atas layar hijau foto supaya tetap tajam. */}
+              {/* Layar Beranda hasil ekspor Figma (frame "Phone Screen · MW04"), menutup layar hijau foto. */}
               <div
                 aria-hidden
-                className="absolute top-[27.2%] left-[14.6%] h-[23.9%] w-[15.2%] overflow-hidden rounded-[16%/7.5%] bg-white"
+                className="absolute top-[27.25%] left-[14.73%] h-[23.83%] w-[15.07%] overflow-hidden rounded-[11%/5.2%] bg-white"
               >
-                <LayarHp />
+                <img src={layarHp} alt="" className="size-full object-cover object-top" />
               </div>
             </Muncul>
             <Muncul
