@@ -28,7 +28,7 @@ const TAB = [
 
 export function AnalitikPage() {
   // Judul di topbar seperti halaman Pemilik lain (Figma P03).
-  useJudul('Analitik Usaha', 'Grafik dan tren usaha, data dari tim DS');
+  useJudul('Analitik Usaha', 'Grafik dan tren usaha');
   const infoHasil = useInfoAnalitik();
   const info = infoHasil.data;
   const periode = usePeriode(info);
