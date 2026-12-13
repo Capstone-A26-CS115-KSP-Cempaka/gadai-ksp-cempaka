@@ -139,7 +139,9 @@ export function KepalaKonfirmasi({ spot, judul, sub }) {
     <div className="flex items-center gap-4">
       <Spot nama={spot} besar />
       <div className="min-w-0">
-        <h2 className="text-xl leading-7 font-bold wrap-break-word">{judul}</h2>
+        <h2 className="text-lg leading-6 font-bold wrap-break-word sm:text-xl sm:leading-7">
+          {judul}
+        </h2>
         <p className="text-xs text-muted-foreground">{sub}</p>
       </div>
     </div>
@@ -246,14 +248,14 @@ export function Gerigi() {
 // tembus pandang di kedua sisi, jadi warna lubang selalu sama dengan latar di belakang nota.
 const latarBerlubang = {
   background:
-    'radial-gradient(circle at left, transparent 12px, var(--color-background) 12.5px) left / 50% 100% no-repeat,' +
-    'radial-gradient(circle at right, transparent 12px, var(--color-background) 12.5px) right / 50% 100% no-repeat',
+    'radial-gradient(circle at left, transparent 12px, var(--color-background) 12.5px) left / 51% 100% no-repeat,' +
+    'radial-gradient(circle at right, transparent 12px, var(--color-background) 12.5px) right / 51% 100% no-repeat',
 };
 
 function PemisahNota() {
   return (
-    <div aria-hidden className="h-6 px-5" style={latarBerlubang}>
-      <div className="mt-[11px] border-t-[1.5px] border-dashed border-border" />
+    <div aria-hidden className="flex h-6 items-center px-5" style={latarBerlubang}>
+      <div className="w-full border-t-[1.5px] border-dashed border-border" />
     </div>
   );
 }

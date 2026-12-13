@@ -782,7 +782,7 @@ export function AsistenPage() {
       )}
 
       {konfirmasi && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0e2a1a]/45 p-5">
           <div
             role="dialog"
             aria-modal="true"
@@ -803,16 +803,20 @@ export function AsistenPage() {
                 'Anda mendapat notifikasi saat ada balasan',
               ]}
             />
-            <div className="flex flex-wrap justify-between gap-3">
+            <div className="grid gap-3 sm:flex sm:justify-between">
               <button
                 type="button"
                 onClick={() => setKonfirmasi(null)}
-                className={kelasAbu}
+                className={`${kelasAbu} w-full sm:w-auto`}
                 autoFocus
               >
                 Kembali periksa
               </button>
-              <button type="button" onClick={() => teruskan(konfirmasi)} className={kelasUtama}>
+              <button
+                type="button"
+                onClick={() => teruskan(konfirmasi)}
+                className={`${kelasUtama} w-full sm:w-auto`}
+              >
                 <Send className="size-4" aria-hidden /> Teruskan
               </button>
             </div>
