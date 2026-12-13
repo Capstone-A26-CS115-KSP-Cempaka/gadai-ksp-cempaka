@@ -431,7 +431,7 @@ class KSPAssistant:
             return "di_luar_konteks"
 
         obvious_out_of_context_patterns = [
-            r"\b(resep|masak|memasak|rendang|nasi goreng|kuliner|makan apa)\b",
+            r"\b(resep|masak|memasak|rendang|nasi goreng|kuliner|makan apa|restoran|cafe|warung)\b",
             r"\b(anime|naruto|sinopsis|film|drakor|lagu|konser)\b",
             r"\b(piala dunia|pertandingan bola|skor bola|liga)\b",
             r"\b(kode python|sorting array|javascript|html|coding)\b",
@@ -447,7 +447,7 @@ class KSPAssistant:
             "smartphone", "motor", "sepeda", "kulkas", "tv", "kamera", "stnk", "bpkb",
             "juta", "ribu", "rp",
         )
-        has_pawn_context = any(k in low for k in pawn_domain_keywords)
+        has_pawn_context = any(re.search(rf"\b{re.escape(k)}\b", low) for k in pawn_domain_keywords)
 
         if not has_pawn_context and any(re.search(p, low) for p in obvious_out_of_context_patterns):
             return "di_luar_konteks"

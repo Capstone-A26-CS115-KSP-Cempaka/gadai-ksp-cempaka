@@ -235,10 +235,20 @@ def test_rates_override_and_2_percent_default_math():
 
 
 def test_webp_image_upload_and_word_boundary_guardrail():
-    """Verifikasi magic bytes WEBP (data[8:12]) diterima 200 OK dan kata 'memasak' tidak tembus sebagai 'emas'."""
+    """Verifikasi magic bytes WEBP (data[8:12]) diterima 200 OK dan word boundary mencegah substring match."""
     a = KSPAssistant()
-    assert a.classify_intent("Bagaimana cara memasak nasi goreng spesial?") == "di_luar_konteks"
-    res_oot = a.reply("Bagaimana cara memasak nasi goreng spesial?", user_id="qa_memasak")
+
+    # Kasus uji langsung yang sebelumnya gagal tanpa \b...\b:
+    # "kalau" memicu has_conditional, sedangkan "memasak" mengandung "emas" & "terpercaya" mengandung "rp"
+    tricky_oot_queries = [
+        "Bagaimana cara memasak nasi goreng spesial?",
+        "Kalau cara memasak rendang yang terpercaya gimana?",
+        "Jika restoran terpercaya itu buka jam berapa?",
+    ]
+    for q in tricky_oot_queries:
+        assert a.classify_intent(q) == "di_luar_konteks", f"Query seharusnya di_luar_konteks: {q}"
+
+    res_oot = a.reply("Kalau cara memasak rendang yang terpercaya gimana?", user_id="qa_memasak")
     assert res_oot["source"] == "guardrail_out_of_context"
 
     webp_bytes = _make_sample_webp_bytes()
