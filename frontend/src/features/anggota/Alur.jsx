@@ -210,26 +210,49 @@ export function SetelahIni({ butir }) {
   );
 }
 
-// Tepi bawah bergerigi seperti struk: deretan segitiga putih mengarah ke bawah.
-export function Gerigi() {
+// Tepi bawah bergerigi seperti struk (Figma Tepi nota): pita 3/4 px lalu gerigi; HP 16×11, web 20×14.
+function PolaGerigi({ id, lebar, tinggi, pita, className }) {
   return (
-    <svg aria-hidden className="block h-2 w-full" preserveAspectRatio="none">
+    <svg aria-hidden className={cn('w-full', className)} height={tinggi}>
       <defs>
-        <pattern id="gerigi-nota" width="16" height="8" patternUnits="userSpaceOnUse">
-          <path d="M0 0H16L8 8Z" fill="white" />
+        <pattern id={id} width={lebar} height={tinggi} patternUnits="userSpaceOnUse">
+          <path
+            d={`M0 0H${lebar}V${pita}L${lebar / 2} ${tinggi}L0 ${pita}Z`}
+            fill="var(--color-background)"
+          />
         </pattern>
       </defs>
-      <rect width="100%" height="8" fill="url(#gerigi-nota)" />
+      <rect width="100%" height={tinggi} fill={`url(#${id})`} />
     </svg>
   );
 }
 
-// Pemisah nota (Figma Pemisah): garis putus-putus 1,5 px dengan lubang setengah lingkaran di kedua sisi.
+export function Gerigi() {
+  return (
+    <>
+      <PolaGerigi id="gerigi-nota-hp" lebar={16} tinggi={11} pita={3} className="block sm:hidden" />
+      <PolaGerigi
+        id="gerigi-nota-web"
+        lebar={20}
+        tinggi={14}
+        pita={4}
+        className="hidden sm:block"
+      />
+    </>
+  );
+}
+
+// Pemisah nota (Figma Pemisah): garis putus-putus 1,5 px dengan lubang setengah lingkaran
+// tembus pandang di kedua sisi, jadi warna lubang selalu sama dengan latar di belakang nota.
+const latarBerlubang = {
+  background:
+    'radial-gradient(circle at left, transparent 12px, var(--color-background) 12.5px) left / 50% 100% no-repeat,' +
+    'radial-gradient(circle at right, transparent 12px, var(--color-background) 12.5px) right / 50% 100% no-repeat',
+};
+
 function PemisahNota() {
   return (
-    <div aria-hidden className="relative h-6 overflow-hidden bg-background px-5">
-      <span className="absolute top-0 -left-3 size-6 rounded-full bg-[#8f9994]" />
-      <span className="absolute top-0 -right-3 size-6 rounded-full bg-[#8f9994]" />
+    <div aria-hidden className="h-6 px-5" style={latarBerlubang}>
       <div className="mt-[11px] border-t-[1.5px] border-dashed border-border" />
     </div>
   );
