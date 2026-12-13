@@ -1,55 +1,81 @@
-import { RefreshCw } from 'lucide-react';
-import { Select } from '@/components/ui/select';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, RefreshCw } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Pilihan } from './KartuAnalitik';
-import { namaBulan } from './format';
-import { PILIHAN_RENTANG, keteranganPeriode, namaRentang, opsiPeriode } from './pilihanPeriode.js';
+import { KotakPeriode } from './KotakPeriode';
+import { PILIHAN_RENTANG, keteranganPeriode, labelPeriode } from './pilihanPeriode.js';
 
 const OPSI_RENTANG = PILIHAN_RENTANG.map((n) => [n, `${n} bln`]);
 
 /**
- * Pilihan periode halaman Analitik, tiga cara (hanya satu aktif, lihat pilihanPeriode.js):
- * tombol 3/6/12 bln terakhir, atau dropdown satu bulan tahun berjalan / satu tahun penuh.
+ * Pilihan periode halaman Analitik (lihat pilihanPeriode.js): tombol yang membuka kotak pilih
+ * bulan, dan pintasan 3/6/12 bln terakhir sampai saat ini.
  * Hanya untuk tab Ringkasan (tab Segmen & wilayah selalu per hari ini, tanpa pilihan periode).
  * @param {{ info: object|null, infoGagal?: boolean, onCobaLagiInfo?: () => void,
  *   periode: ReturnType<import('./usePeriode').usePeriode> }} props
  *   infoGagal: daftar periode gagal dimuat → tombol coba lagi di samping pilihan.
  */
 export function PilihPeriode({ info, infoGagal, onCobaLagiInfo, periode }) {
-  const { mode, bulan, tahun, rentang, bulanBerjalan, ubah } = periode;
-  const terpilih = mode === 'tahun' ? String(tahun) : mode === 'bulan' ? bulan : '';
-  // Saat memakai 3/6/12 bln, dropdown menampilkan rentangnya.
-  const pertama = { nilai: '', label: namaRentang(periode) ?? 'Pilih bulan / tahun' };
-  // Sebelum info datang, dropdown hanya berisi periode yang sedang dipakai (dan dinonaktifkan).
-  const opsi = info
-    ? [pertama, ...opsiPeriode({ bulanBerjalan, bulanPertama: info.bulan_pertama })]
-    : [
-        pertama,
-        ...(terpilih
-          ? [{ nilai: terpilih, label: mode === 'tahun' ? `Tahun ${tahun}` : namaBulan(bulan) }]
-          : []),
-      ];
-  const keterangan = keteranganPeriode(periode, info?.bulan_pertama);
+  const { dari, bulan, rentang, bulanBerjalan, ubah } = periode;
+  const [buka, setBuka] = useState(false);
+  const wadahRef = useRef(null);
+  const pemicuRef = useRef(null);
 
-  const pilih = (nilai) => nilai && ubah({ periode: nilai });
+  const tutup = (kembalikanFokus = true) => {
+    setBuka(false);
+    if (kembalikanFokus) pemicuRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!buka) return undefined;
+    const klikLuar = (e) => !wadahRef.current?.contains(e.target) && setBuka(false);
+    const tombol = (e) => {
+      if (e.key !== 'Escape') return;
+      setBuka(false);
+      pemicuRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', klikLuar);
+    document.addEventListener('keydown', tombol);
+    return () => {
+      document.removeEventListener('pointerdown', klikLuar);
+      document.removeEventListener('keydown', tombol);
+    };
+  }, [buka]);
+
+  const terapkan = (awal, akhir) => {
+    ubah({ dari: awal, sampai: akhir });
+    tutup();
+  };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label className="text-sm">
-        <span className="sr-only">Periode</span>
-        <Select
-          value={terpilih}
-          disabled={!info}
-          title={keterangan ?? undefined}
-          onChange={(e) => pilih(e.target.value)}
-          className="min-w-36 bg-white text-sm font-semibold sm:min-h-[38px]"
-        >
-          {opsi.map((o) => (
-            <option key={o.nilai} value={o.nilai}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
-      </label>
+    <div ref={wadahRef} className="relative flex flex-wrap items-center gap-2">
+      <button
+        ref={pemicuRef}
+        type="button"
+        disabled={!info}
+        onClick={() => setBuka((b) => !b)}
+        aria-haspopup="dialog"
+        aria-expanded={buka}
+        aria-label={`Periode: ${labelPeriode(periode)}`}
+        title={keteranganPeriode(periode) ?? undefined}
+        className="inline-flex min-h-11 min-w-36 items-center justify-between gap-2 rounded-md border border-border bg-white pr-3 pl-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 sm:min-h-[38px]"
+      >
+        {labelPeriode(periode)}
+        <ChevronDown
+          className={cn('size-4 text-muted-foreground transition-transform', buka && 'rotate-180')}
+          aria-hidden
+        />
+      </button>
+      {buka && info && (
+        <KotakPeriode
+          dari={dari}
+          sampai={bulan}
+          bulanBerjalan={bulanBerjalan}
+          bulanPertama={info.bulan_pertama}
+          onTerapkan={terapkan}
+          onTutup={() => tutup()}
+        />
+      )}
       {infoGagal && (
         <button
           type="button"
@@ -62,8 +88,12 @@ export function PilihPeriode({ info, infoGagal, onCobaLagiInfo, periode }) {
       <Pilihan
         nilai={rentang}
         opsi={OPSI_RENTANG}
-        onUbah={(n) => ubah({ rentang: n })}
+        onUbah={(n) => {
+          tutup(false);
+          ubah({ rentang: n });
+        }}
         label="Rentang bulan terakhir"
+        className="sm:min-h-[38px] sm:p-1"
       />
     </div>
   );
