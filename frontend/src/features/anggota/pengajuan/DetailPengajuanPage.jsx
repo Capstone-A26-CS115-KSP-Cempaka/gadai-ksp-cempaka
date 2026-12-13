@@ -146,7 +146,11 @@ export function DetailPengajuanPage() {
 
   return (
     <section className="space-y-4">
-      <KembaliPonsel kembali="/anggota/pengajuan" label="Kembali ke Pengajuan Saya" />
+      {/* Sama dengan tautan desktop: kembali ke tab & halaman daftar asal. */}
+      <KembaliPonsel
+        kembali={{ pathname: '/anggota/pengajuan', search: state?.daftar ?? '' }}
+        label="Kembali ke Pengajuan Saya"
+      />
       <Link
         to={{ pathname: '/anggota/pengajuan', search: state?.daftar ?? '' }}
         className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70 max-sm:hidden"

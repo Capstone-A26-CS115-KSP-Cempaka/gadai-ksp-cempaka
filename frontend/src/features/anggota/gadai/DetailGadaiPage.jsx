@@ -319,7 +319,11 @@ export function DetailGadaiPage() {
 
   return (
     <section className="space-y-4">
-      <KembaliPonsel kembali="/anggota/gadai" label="Kembali ke Gadai Saya" />
+      {/* Sama dengan tautan desktop: kembali ke tab & halaman daftar asal. */}
+      <KembaliPonsel
+        kembali={{ pathname: '/anggota/gadai', search: state?.daftar ?? '' }}
+        label="Kembali ke Gadai Saya"
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to={{ pathname: '/anggota/gadai', search: state?.daftar ?? '' }}
