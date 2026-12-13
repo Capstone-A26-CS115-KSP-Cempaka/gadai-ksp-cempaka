@@ -5,11 +5,9 @@ import { cn } from '@/lib/utils';
 /**
  * Kartu untuk satu grafik, lengkap dengan kerangka saat memuat dan tombol coba lagi saat gagal
  * (NFR-01).
- * @param {{ judul: string | ((data: any|null) => string), hasil: object,
- *   children: (data: any) => any,
+ * @param {{ judul: string, hasil: object, children: (data: any) => any,
  *   keterangan?: (data: any) => string, saran?: (data: any) => string,
  *   aksi?: (data: any) => any, pilihan?: object }} props
- *   judul fungsi = judul ikut data (mis. periode); dipanggil dengan null saat data belum ada.
  *   keterangan = periode/cakupan data di bawah judul; aksi = tombol di samping saran;
  *   pilihan = { nilai, opsi: [[kunci, label]], onUbah } untuk berganti tampilan grafik.
  */
@@ -24,7 +22,6 @@ export function KartuAnalitik({
   children,
 }) {
   const { data, memuat, galat, muatUlang } = hasil;
-  const teksJudul = typeof judul === 'function' ? judul(data ?? null) : judul;
 
   let isi;
   if (galat) isi = <Gagal pesan={galat} memuat={memuat} onCobaLagi={muatUlang} />;
@@ -38,12 +35,12 @@ export function KartuAnalitik({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="font-heading text-base font-bold">{teksJudul}</h2>
+          <h2 className="font-heading text-base font-bold">{judul}</h2>
           {keterangan && data && (
             <p className="mt-1 text-xs font-medium text-muted-foreground">{keterangan(data)}</p>
           )}
         </div>
-        {pilihan && <Pilihan {...pilihan} label={`Tampilan ${teksJudul}`} />}
+        {pilihan && <Pilihan {...pilihan} label={`Tampilan ${judul}`} />}
       </div>
       <div className={cn('mt-3 flex-1', memuat && data && 'opacity-60')}>{isi}</div>
       {data && !galat && (saran || aksi) && (
@@ -93,17 +90,12 @@ function Artinya({ isi }) {
   );
 }
 
-/** Butir legenda: kotak warna, atau garis putus-putus bila `putus` (mis. rata-rata). */
 export function Legenda({ butir, className }) {
   return (
     <ul className={cn('flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground', className)}>
-      {butir.map(({ label, warna, putus }) => (
+      {butir.map(({ label, warna }) => (
         <li key={label} className="flex items-center gap-1.5">
-          {putus ? (
-            <span className="w-4 border-t-[1.5px] border-dashed" style={{ borderColor: warna }} />
-          ) : (
-            <span className="h-2 w-3 rounded-sm" style={{ backgroundColor: warna }} />
-          )}
+          <span className="h-2 w-3 rounded-sm" style={{ backgroundColor: warna }} />
           {label}
         </li>
       ))}

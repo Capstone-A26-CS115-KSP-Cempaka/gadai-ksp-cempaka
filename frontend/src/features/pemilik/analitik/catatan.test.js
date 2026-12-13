@@ -56,21 +56,19 @@ test('pendapatan: satu bulan lengkap menyebut sumber terbesar', () => {
   );
 });
 
-test('lelang: jenis barang dan besar pinjaman tertinggi', () => {
+test('barang masuk', () => {
   const d = {
-    selesai: 706,
-    dilelang: 59,
-    per_jenis: [{ jenis_barang: 'Kipas Angin / AC', persen_dilelang: 16.67 }],
-    per_kelompok: [
-      { kelompok: '≤ 1 juta', persen_dilelang: 11.79 },
-      { kelompok: '> 10 juta', persen_dilelang: 20 },
-    ],
+    total_gadai_baru: 3,
+    per_jenis: [{ jenis_barang: 'TV', gadai_baru: 2, persen: 66.67 }],
   };
   assert.equal(
-    catatan.penyelesaian(d),
-    'Kipas Angin / AC (16,7%) dan pinjaman > 10 jt (20,0%) paling sering berakhir lelang. Taksir lebih hati-hati',
+    catatan.barangMasuk(d),
+    'Paling banyak masuk: TV (2 gadai, 66,7%). Siapkan ruang penyimpanannya',
   );
-  assert.equal(catatan.penyelesaian({ ...d, dilelang: 0 }), 'Tidak ada gadai yang berakhir lelang');
+  assert.equal(
+    catatan.barangMasuk({ total_gadai_baru: 0, per_jenis: [] }),
+    'Belum ada barang masuk pada periode ini',
+  );
 });
 
 test('wilayah: dua tertinggi, sisanya di atas rata-rata cukup jumlahnya', () => {

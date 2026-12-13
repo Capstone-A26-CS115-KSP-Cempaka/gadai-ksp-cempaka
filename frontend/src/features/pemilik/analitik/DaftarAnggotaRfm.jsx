@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Phone, RefreshCw, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Paginasi } from '@/features/pengurus/pemantauan/Paginasi';
-import { jumlahHalaman } from '@/features/pengurus/pemantauan/halaman';
 import { Pilihan } from './KartuAnalitik';
 import { angka, juta, tanggalPendek, waktuBatas } from './format';
 import { useAnggotaRfm } from './useAnalitik';
@@ -10,8 +8,6 @@ import { useAnggotaRfm } from './useAnalitik';
 /**
  * Daftar anggota satu segmen RFM untuk dihubungi kembali (rekomendasi notebook no. 7).
  * Data pribadi (nama, telepon), hanya untuk Pemilik. Urut total pinjaman terbesar.
- * 10 anggota per halaman (Paginasi yang sama dengan daftar prioritas Pemantauan); ganti segmen
- * kembali ke halaman 1.
  * Modul: pemilik/analitik · Penanggung jawab: Patrich
  */
 
@@ -22,36 +18,15 @@ const SEGMEN = [
   ['aktif-rendah', 'Aktif Bernilai Rendah'],
 ];
 
-const PER_HALAMAN = 10;
-
 export function DaftarAnggotaRfm({ bulanAkhir, versi = 0, onTutup }) {
   const [segmen, setSegmen] = useState('pasif-tinggi');
-  const [pilihanHalaman, setHalaman] = useState(1);
   const hasil = useAnggotaRfm(segmen, bulanAkhir, versi);
   const { data, memuat, galat, muatUlang } = hasil;
   const ref = useRef(null);
 
-  // Dibatasi ke halaman terakhir: pembaruan latar bisa membuat daftar lebih pendek.
-  const jumlah = data?.anggota.length ?? 0;
-  const halaman = Math.min(pilihanHalaman, jumlahHalaman(jumlah, PER_HALAMAN));
-  const awal = (halaman - 1) * PER_HALAMAN;
-  const tampil = data?.anggota.slice(awal, awal + PER_HALAMAN) ?? [];
-
   useEffect(() => {
     ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
-
-  const gantiSegmen = (s) => {
-    setSegmen(s);
-    setHalaman(1);
-  };
-
-  // Ganti halaman dari tombol di bawah daftar: gulir ke awal daftar bila sudah tidak terlihat.
-  const gantiHalaman = (n) => {
-    setHalaman(n);
-    if (ref.current && ref.current.getBoundingClientRect().top < 0)
-      ref.current.scrollIntoView({ block: 'start' });
-  };
 
   return (
     <section
@@ -67,8 +42,8 @@ export function DaftarAnggotaRfm({ bulanAkhir, versi = 0, onTutup }) {
           </h2>
           {data && (
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {angka(data.jumlah)} anggota {data.segmen}, per {waktuBatas(data.periode)} · urut
-              total pinjaman terbesar
+              {angka(data.jumlah)} anggota {data.segmen}, per {waktuBatas(data.periode)}, urut total
+              pinjaman terbesar
             </p>
           )}
         </div>
@@ -85,7 +60,7 @@ export function DaftarAnggotaRfm({ bulanAkhir, versi = 0, onTutup }) {
       <Pilihan
         nilai={segmen}
         opsi={SEGMEN}
-        onUbah={gantiSegmen}
+        onUbah={setSegmen}
         label="Pilih segmen"
         className="mt-3 w-fit max-w-full flex-wrap"
       />
@@ -109,19 +84,9 @@ export function DaftarAnggotaRfm({ bulanAkhir, versi = 0, onTutup }) {
             Tidak ada anggota di segmen ini.
           </p>
         ) : (
-          <div className="space-y-3">
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <Tabel anggota={tampil} />
-              <DaftarHp anggota={tampil} />
-            </div>
-            <Paginasi
-              halaman={halaman}
-              jumlah={jumlah}
-              onGanti={gantiHalaman}
-              satuan="anggota"
-              label="Halaman daftar anggota"
-              perHalaman={PER_HALAMAN}
-            />
+          <div className="max-h-[480px] overflow-auto rounded-xl border border-border">
+            <Tabel anggota={data.anggota} />
+            <DaftarHp anggota={data.anggota} />
           </div>
         )}
       </div>
@@ -141,13 +106,13 @@ function Telepon({ nomor }) {
   );
 }
 
-const terakhir = (a) => `${tanggalPendek(a.gadai_terakhir)} · ${angka(a.hari_sejak)} hari lalu`;
+const terakhir = (a) => `${tanggalPendek(a.gadai_terakhir)}, ${angka(a.hari_sejak)} hari lalu`;
 
-/** Laptop: tabel, satu halaman (10 anggota). */
+/** Laptop: tabel dengan kepala tabel menempel saat digulir. */
 function Tabel({ anggota }) {
   return (
     <table className="hidden w-full text-left text-sm sm:table">
-      <thead className="bg-[#F5F7F6] text-xs text-muted-foreground">
+      <thead className="sticky top-0 bg-[#F5F7F6] text-xs text-muted-foreground">
         <tr>
           <th className="px-3 py-2 font-medium">Anggota</th>
           <th className="px-3 py-2 font-medium">Telepon</th>
@@ -191,7 +156,7 @@ function DaftarHp({ anggota }) {
             <p className="shrink-0 font-semibold tabular-nums">{juta(a.total_pinjaman, 1)}</p>
           </div>
           <p className="text-xs text-muted-foreground">
-            {a.kode_anggota ?? '-'} · {angka(a.jumlah_gadai)} gadai · {angka(a.gadai_aktif)} aktif
+            {a.kode_anggota ?? '-'}, {angka(a.jumlah_gadai)} gadai, {angka(a.gadai_aktif)} aktif
           </p>
           <p className="text-xs text-muted-foreground">Terakhir {terakhir(a)}</p>
           <Telepon nomor={a.nomor_telepon} />

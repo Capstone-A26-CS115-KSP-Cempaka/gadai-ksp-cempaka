@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Gem, Lock, Package } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { ambilGadaiSaya } from '@/api/gadai';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { potongHalaman } from '../halaman';
+import { Paginasi } from '../Paginasi';
+import { BannerHalaman, IkonGaris, Kosong, ikonJenis } from '../Ilustrasi';
 import { useJudul } from '../useJudul';
-import { WARNA_BULAN, lencanaGadai, rincianTebus, ruasBulan } from './status';
+import { WARNA_BULAN, lencanaGadai, ruasBulan } from './status';
 
 /**
  * A10 Gadai Saya: daftar gadai milik anggota per status (FR-39, BR-05).
@@ -18,6 +21,7 @@ const TAB = [
   ['ditebus', 'Ditebus'],
   ['dilelang', 'Dilelang'],
 ];
+const PER_HALAMAN = 10;
 
 /** Lencana status dengan titik berwarna. */
 export function LencanaGadai({ gadai, ambang }) {
@@ -35,118 +39,91 @@ export function LencanaGadai({ gadai, ambang }) {
   );
 }
 
-function Kotak({ judul, nilai }) {
-  return (
-    <div className="rounded-xl bg-muted p-3">
-      <p className="text-xs text-muted-foreground">{judul}</p>
-      <p className="font-heading font-bold">{nilai}</p>
-    </div>
-  );
-}
-
 /** Tombol menuju A15; berubah jadi penanda saat bukti masih menunggu (BR-24). */
 export function TombolBayar({ gadai: g }) {
   return (
     <Link
       to={`/anggota/gadai/${g.kode}/bayar`}
       className={cn(
-        'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold',
-        g.bukti_menunggu ? 'bg-warning/20 text-white' : 'bg-primary text-primary-foreground',
+        'inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full px-6 text-sm font-semibold',
+        g.bukti_menunggu
+          ? 'bg-warning/10 text-warning'
+          : 'bg-primary text-primary-foreground hover:brightness-95',
       )}
     >
-      {g.bukti_menunggu ? 'Bukti menunggu verifikasi' : 'Bayar via transfer'}
+      {g.bukti_menunggu ? 'Bukti menunggu verifikasi' : `Bayar ${formatRupiah(g.tagihan_bunga)}`}
     </Link>
   );
 }
 
-function TautanDetail({ kode, kelas }) {
-  return (
-    <Link
-      to={`/anggota/gadai/${kode}`}
-      className={cn(
-        'inline-flex min-h-11 items-center gap-1 rounded-full px-4 text-sm font-semibold',
-        kelas,
-      )}
-    >
-      Lihat detail <ChevronRight className="size-4" aria-hidden />
-    </Link>
-  );
-}
+const kelasLime =
+  'inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:brightness-95';
+const kelasAbu =
+  'inline-flex min-h-12 items-center justify-center rounded-full bg-muted px-6 text-sm font-semibold hover:bg-border';
 
-/** Bagian bawah kartu gadai yang masih aktif: bulan bunga, jatuh tempo, biaya tebus. */
-function RincianAktif({ g }) {
-  return (
-    <>
-      <div>
-        <p className="mb-2 text-xs text-muted-foreground">Bulan bunga</p>
-        <div className="grid grid-cols-4 gap-1.5">
-          {ruasBulan(g).map(({ bulan, status }) => (
-            <div key={bulan} className="min-w-0">
-              <span className={cn('block h-1.5 rounded-full', WARNA_BULAN[status].ruas)} />
-              <span className={cn('mt-1 block truncate text-xs', WARNA_BULAN[status].teks)}>
-                {status === 'akan_datang' ? `Bulan ${bulan}` : WARNA_BULAN[status].label}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-      <p className="flex justify-between gap-3 text-sm">
-        <span className="text-muted-foreground">
-          {g.jatuh_tempo_terlewat ? 'Terlewat sejak' : 'Jatuh tempo berikutnya'}
-        </span>
-        <span className="text-right font-semibold whitespace-nowrap">
-          {formatTanggal(g.jatuh_tempo)}
-        </span>
-      </p>
-      <p className="flex justify-between gap-3 text-sm">
-        <span className="text-muted-foreground">Tagihan bunga</span>
-        <span className="font-semibold">{formatRupiah(g.tagihan_bunga)}</span>
-      </p>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-secondary p-4 text-white">
-        <div>
-          <p className="text-xs text-white/70">Biaya tebus hari ini</p>
-          <p className="font-heading text-xl font-bold text-primary">
-            {formatRupiah(g.biaya_tebus)}
-          </p>
-          <p className="text-xs text-white/70">{rincianTebus(g)}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <TombolBayar gadai={g} />
-          <TautanDetail kode={g.kode} kelas="bg-white/10 hover:bg-white/20" />
-        </div>
-      </div>
-    </>
-  );
-}
-
+/** Kartu satu gadai (Figma SA-30): tagihan bulan ini, ruas bulan bunga, lalu Lihat detail & Bayar. */
 function KartuGadai({ g, ambang }) {
-  const Ikon = g.satuan === 'gram' ? Gem : Package;
+  const l = lencanaGadai(g, ambang);
+  const ruas = ruasBulan(g);
+  const berikutnya = g.bulan_terbayar + g.jatuh_tempo_terlewat + 1;
   return (
-    <article className="space-y-4 rounded-3xl bg-background p-5">
+    <article className="flex flex-col gap-4 rounded-3xl bg-background p-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
-          <Ikon className="size-5 text-success" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1 basis-48">
-          <h2 className="font-bold">{g.nama_barang}</h2>
-          <p className="text-xs font-medium text-success">{g.kode}</p>
+        <IkonGaris ikon={ikonJenis(g.jenis_barang)} />
+        <div className="min-w-0 flex-1 basis-40">
+          <h2 className="font-heading font-bold wrap-break-word">{g.nama_barang}</h2>
+          <p className="text-xs whitespace-nowrap text-muted-foreground">{g.kode}</p>
         </div>
         <LencanaGadai gadai={g} ambang={ambang} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Kotak judul="Pokok" nilai={formatRupiah(g.pinjaman)} />
-        <Kotak judul="Bunga / bulan" nilai={formatRupiah(g.bunga_per_bulan)} />
-      </div>
       {g.status === 'gadai_aktif' ? (
-        <RincianAktif g={g} />
+        <>
+          <div className="rounded-2xl bg-muted p-4">
+            <p className="text-xs text-muted-foreground">
+              {g.jatuh_tempo_terlewat ? 'Tagihan bunga' : 'Bayar bunga bulan ini'}
+            </p>
+            <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
+              <p className="font-heading text-2xl font-bold">{formatRupiah(g.tagihan_bunga)}</p>
+              <p
+                className={cn(
+                  'text-sm font-semibold',
+                  l.label === 'Lancar'
+                    ? undefined
+                    : g.jatuh_tempo_terlewat
+                      ? 'text-destructive'
+                      : 'text-warning',
+                )}
+              >
+                {g.jatuh_tempo_terlewat ? 'Terlewat sejak' : 'Jatuh tempo'}{' '}
+                <span className="whitespace-nowrap">{formatTanggal(g.jatuh_tempo)}</span>
+              </p>
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-1.5" aria-hidden>
+              {ruas.map(({ bulan, status }) => (
+                <span key={bulan} className={cn('h-1.5 rounded-full', WARNA_BULAN[status].ruas)} />
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Bulan ke-{berikutnya}, bisa ditebus kapan saja
+            </p>
+          </div>
+          <div className="mt-auto grid gap-2.5 sm:grid-cols-2">
+            <Link to={`/anggota/gadai/${g.kode}`} className={kelasAbu}>
+              Lihat detail
+            </Link>
+            <TombolBayar gadai={g} />
+          </div>
+        </>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 text-sm">
           <p className="text-muted-foreground">
             {g.status === 'ditebus'
               ? `Ditebus ${formatTanggal(g.tanggal_tebus)}, ${formatRupiah(g.total_tebus)}`
               : `Dilelang ${formatTanggal(g.tanggal_lelang)}`}
           </p>
-          <TautanDetail kode={g.kode} kelas="border border-border hover:bg-muted" />
+          <Link to={`/anggota/gadai/${g.kode}`} className={cn(kelasAbu, 'min-h-11')}>
+            Lihat detail
+          </Link>
         </div>
       )}
     </article>
@@ -158,6 +135,7 @@ export function GadaiSayaPage() {
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState(null);
   const [tab, setTab] = useState('gadai_aktif');
+  const [halaman, setHalaman] = useState(1);
 
   useEffect(() => {
     ambilGadaiSaya()
@@ -170,9 +148,23 @@ export function GadaiSayaPage() {
 
   const per = (status) => data.transaksi.filter((g) => g.status === status);
   const tampil = per(tab);
+  const potong = potongHalaman(tampil, halaman, PER_HALAMAN);
+
+  // Tab Aktif kosong: Hero halaman kosong menggantikan banner (aturan design system).
+  const kosongAktif = tab === 'gadai_aktif' && !tampil.length;
 
   return (
     <section className="space-y-4">
+      {!kosongAktif && (
+        <BannerHalaman
+          nada="lime"
+          label="Gadai Saya"
+          judul="Barang Anda tersimpan aman di brankas koperasi"
+          deskripsi="Bayar bunga tiap bulan atau tebus kapan saja sebelum jatuh tempo."
+          diorama="banner-gadai"
+          tombol={{ label: 'Lihat ketentuan', to: '/anggota/profil?panduan=1' }}
+        />
+      )}
       <div
         role="tablist"
         aria-label="Saring status"
@@ -184,40 +176,63 @@ export function GadaiSayaPage() {
             type="button"
             role="tab"
             aria-selected={tab === k}
-            onClick={() => setTab(k)}
+            onClick={() => {
+              setTab(k);
+              setHalaman(1);
+            }}
             className={cn(
-              'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
-              tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
+              'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium',
+              tab === k
+                ? 'bg-secondary font-semibold text-white'
+                : 'text-muted-foreground hover:bg-muted',
             )}
           >
             {label}
-            <span
-              className={cn(
-                'rounded-full px-1.5 text-xs',
-                tab === k ? 'bg-primary text-secondary' : 'bg-muted',
-              )}
-            >
-              {per(k).length}
-            </span>
+            {per(k).length > 0 && (
+              <span
+                className={cn(
+                  'rounded-full px-1.5 text-xs font-semibold',
+                  tab === k ? 'bg-primary text-secondary' : 'bg-muted text-foreground',
+                )}
+              >
+                {per(k).length}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
-      {!tampil.length && (
-        <p className="rounded-3xl bg-background py-14 text-center text-sm text-muted-foreground">
-          {data.transaksi.length ? 'Tidak ada gadai dengan status ini.' : 'Anda belum punya gadai.'}
-        </p>
+      {kosongAktif ? (
+        <div className="rounded-3xl bg-background">
+          <Kosong
+            hero="hero-kosong-gadai"
+            judul="Belum ada gadai aktif"
+            teks="Barang yang sudah diterima koperasi akan tampil di sini, lengkap dengan jadwal bunganya."
+            aksi={
+              <Link to="/anggota/ajukan/cek" className={kelasLime}>
+                Cek barang & estimasi
+              </Link>
+            }
+          />
+        </div>
+      ) : (
+        !tampil.length && (
+          <p className="rounded-3xl bg-background py-14 text-center text-sm text-muted-foreground">
+            Tidak ada gadai dengan status ini.
+          </p>
+        )
       )}
       <div className="grid gap-4 xl:grid-cols-2">
-        {tampil.map((g) => (
+        {potong.isi.map((g) => (
           <KartuGadai key={g.kode} g={g} ambang={data.ambang_hari} />
         ))}
       </div>
+      <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
 
-      <p className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-sm">
-        <Lock className="size-4 shrink-0 text-blue-600" aria-hidden />
-        Bayar bunga atau tebus tunai di kantor, atau transfer ke rekening koperasi lalu unggah bukti
-        di aplikasi. Pembayaran transfer tercatat setelah diverifikasi Pengurus.
+      <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+        Bayar bunga atau tebus tunai di kantor, atau transfer lalu unggah bukti di aplikasi.
+        Pembayaran transfer tercatat setelah diverifikasi Pengurus.
       </p>
     </section>
   );

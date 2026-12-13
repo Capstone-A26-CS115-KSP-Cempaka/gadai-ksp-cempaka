@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CheckCheck, ChevronRight } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { tandaiDibaca, tandaiSemuaDibaca } from '@/api/notifikasi';
 import { cn } from '@/lib/utils';
+import { potongHalaman } from '../halaman';
+import { Kosong } from '../Ilustrasi';
+import { Paginasi } from '../Paginasi';
 import { TeksUtuh } from '../TeksUtuh';
 import { useJudul } from '../useJudul';
 import { gaya } from './gaya';
@@ -21,6 +24,7 @@ const TAB = [
   ['gadai', 'Gadai'],
   ['pendaftaran', 'Pendaftaran'],
 ];
+const PER_HALAMAN = 20;
 /** Awalan jenis menentukan tab; selain pengajuan & pendaftaran termasuk Gadai. */
 const tabDari = ({ jenis }) =>
   ['pengajuan', 'pendaftaran'].find((t) => jenis.startsWith(`${t}_`)) ?? 'gadai';
@@ -54,10 +58,10 @@ function Baris({ n, onBuka }) {
         onClick={() => onBuka(n)}
         className={cn(
           'flex w-full items-start gap-3 rounded-2xl p-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:items-center sm:p-4',
-          n.dibaca ? 'bg-muted hover:bg-border/60' : 'bg-success/10 hover:bg-success/15',
+          n.dibaca ? 'bg-muted hover:bg-border/60' : 'bg-[#e8f0fe] hover:bg-[#dbe7fd]',
         )}
       >
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-background">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-background">
           <Ikon className={cn('size-5', warna)} aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
@@ -98,6 +102,7 @@ export function NotifikasiPage() {
   const navigate = useNavigate();
   const { data, belumDibaca, galat, muat, tandaiLokal } = useNotifikasi();
   const [tab, setTab] = useState('semua');
+  const [halaman, setHalaman] = useState(1);
   const [galatAksi, setGalatAksi] = useState(null);
 
   if (!data) {
@@ -126,10 +131,33 @@ export function NotifikasiPage() {
     }
   };
 
+  if (!data.length) {
+    return (
+      <section className="space-y-4">
+        <div className="rounded-3xl bg-background">
+          <Kosong
+            hero="hero-kosong-notifikasi"
+            judul="Belum ada notifikasi"
+            teks="Kabar soal pengajuan, jatuh tempo, dan pembayaran akan muncul di sini."
+            aksi={
+              <Link
+                to="/anggota"
+                className="inline-flex min-h-12 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:brightness-95"
+              >
+                Ke Beranda
+              </Link>
+            }
+          />
+        </div>
+      </section>
+    );
+  }
+
   const tampil = tab === 'semua' ? data : data.filter((n) => tabDari(n) === tab);
+  const potong = potongHalaman(tampil, halaman, PER_HALAMAN);
   // Daftar sudah terbaru dulu, jadi urutan kelompok mengikuti urutan data.
   const perKelompok = new Map();
-  for (const n of tampil) {
+  for (const n of potong.isi) {
     const k = kelompok(n.dibuat_pada);
     perKelompok.set(k, [...(perKelompok.get(k) ?? []), n]);
   }
@@ -148,7 +176,10 @@ export function NotifikasiPage() {
               type="button"
               role="tab"
               aria-selected={tab === k}
-              onClick={() => setTab(k)}
+              onClick={() => {
+                setTab(k);
+                setHalaman(1);
+              }}
               className={cn(
                 'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
                 tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
@@ -178,7 +209,7 @@ export function NotifikasiPage() {
       <div className="space-y-4 rounded-3xl bg-background p-3 sm:p-5">
         {!tampil.length && (
           <p className="py-14 text-center text-sm text-muted-foreground">
-            {data.length ? 'Tidak ada notifikasi jenis ini.' : 'Belum ada notifikasi.'}
+            Tidak ada notifikasi jenis ini.
           </p>
         )}
         {[...perKelompok].map(([judul, isi]) => (
@@ -194,6 +225,7 @@ export function NotifikasiPage() {
           </div>
         ))}
       </div>
+      <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
     </section>
   );
 }

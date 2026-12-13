@@ -48,19 +48,28 @@ export const catatan = {
     return `${rata}. Tertinggi ${bulanPendek(d.tertinggi.bulan)} (${juta(d.tertinggi.total, 1)}), terendah ${bulanPendek(d.terendah.bulan)} (${juta(d.terendah.total, 1)})`;
   },
 
+  barangMasuk(d) {
+    const top = d.per_jenis[0];
+    if (!top) return 'Belum ada barang masuk pada periode ini';
+    return `Paling banyak masuk: ${top.jenis_barang} (${angka(top.gadai_baru)} gadai, ${persen(top.persen)}). Siapkan ruang penyimpanannya`;
+  },
+
   jenisBarang(d) {
     const top = d.per_jenis[0];
     if (!top) return 'Belum ada gadai aktif';
     return `Prioritaskan ruang gudang ${top.jenis_barang.toLowerCase()}, pinjamannya ${nominal(top.pinjaman)}`;
   },
 
-  /** Satu kalimat untuk kedua panel kartu Ditebus vs Dilelang (per jenis dan per pinjaman). */
-  penyelesaian(d) {
+  /** @param {'jenis'|'pinjaman'} tampilan */
+  penyelesaian(d, tampilan) {
     if (!d.selesai) return 'Belum ada gadai yang selesai';
     if (!d.dilelang) return 'Tidak ada gadai yang berakhir lelang';
+    if (tampilan === 'pinjaman') {
+      const k = terbesar(d.per_kelompok, (x) => x.persen_dilelang);
+      return `Pinjaman ${singkat(k.kelompok)} paling sering berakhir lelang (${persen(k.persen_dilelang)})`;
+    }
     const top = d.per_jenis[0];
-    const k = terbesar(d.per_kelompok, (x) => x.persen_dilelang);
-    return `${top.jenis_barang} (${persen(top.persen_dilelang)}) dan pinjaman ${singkat(k.kelompok)} (${persen(k.persen_dilelang)}) paling sering berakhir lelang. Taksir lebih hati-hati`;
+    return `${top.jenis_barang} paling sering berakhir lelang (${persen(top.persen_dilelang)}). Taksir lebih hati-hati`;
   },
 
   binning(d) {

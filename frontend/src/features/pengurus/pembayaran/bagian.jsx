@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, Loader2, Wallet, X } from 'lucide-react';
+import { Banknote, ChevronRight, Gem, Landmark, Loader2 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { TombolDokumen } from '@/features/anggota/TombolDokumen';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { KepalaAlur, NotaHasil } from '../alur';
 import { pill, warna } from '../verifikasi/gaya';
+import { teksBulan } from './hitung';
 
 /**
  * Potongan UI panel samping Pembayaran & Tebus (Figma P2–P8, Cek bukti transfer).
@@ -20,59 +22,94 @@ export const muat = (
 export const masukan =
   'w-full min-h-11 rounded-xl border-[1.5px] border-[#e4e7ec] bg-white px-3 py-2.5 text-base text-[#101828] outline-none focus:border-[#059638] sm:text-sm';
 
-/** Kerangka panel kanan: kepala GD + nama + barang, tombol tutup, isi, lalu tombol di bawah. */
-export function Panel({ judul, sub, onTutup, kembali, onKembali, children, aksi, label }) {
+/**
+ * Kerangka satu langkah alur (Figma S-17..S-25): pill kembali + stepper, strip transaksi
+ * (ikon, GD · nama, barang · pokok, chip), lalu kartu tengah berisi langkah dan tombol.
+ * @param {{ judul: string, sub?: string, chip?: string, chipMerah?: boolean, tanpaStrip?: boolean,
+ *   onTutup: () => void, kembali?: string,
+ *   onKembali?: () => void, langkah?: string[], aktif?: number, lebar?: boolean,
+ *   children: any, aksi?: any, label?: string }} props lebar = kartu penuh (cek bukti 2 kolom)
+ */
+export function Panel({
+  judul,
+  sub,
+  chip,
+  chipMerah,
+  tanpaStrip,
+  onTutup,
+  kembali,
+  onKembali,
+  langkah,
+  aktif,
+  lebar,
+  children,
+  aksi,
+  label,
+}) {
   return (
-    <section
-      aria-label={label ?? judul}
-      className="flex min-h-0 flex-col gap-4 rounded-3xl bg-white p-5 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
-    >
-      <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] text-[#0e2a1a]">
-          <Wallet className="size-4.5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-[#101828]">{judul}</p>
-          {sub && <p className="truncate text-xs text-[#667085]">{sub}</p>}
+    <div className="space-y-4">
+      <KepalaAlur
+        label={onKembali ? kembali : 'Daftar tagihan'}
+        onKembali={onKembali ?? onTutup}
+        langkah={langkah}
+        aktif={aktif}
+      />
+      {!lebar && !tanpaStrip && (
+        <div className="mx-auto flex w-full max-w-155 items-center gap-3 rounded-3xl bg-white px-4 py-3.5">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] text-[#0b5d2a]">
+            <Gem className="size-4.5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-[#101828]">{judul}</p>
+            {sub && <p className="truncate text-xs text-[#667085]">{sub}</p>}
+          </div>
+          {chip && (
+            <span
+              className={cn(
+                'hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex',
+                chipMerah ? 'bg-[#fdecec] text-[#dc2626]' : 'bg-[#e8f0fe] text-[#2563eb]',
+              )}
+            >
+              {!chipMerah && <span className="size-1.5 rounded-full bg-current" aria-hidden />}
+              {chip}
+            </span>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={onTutup}
-          aria-label="Tutup panel"
-          className="-mt-2 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-[#f5f7f6]"
-        >
-          <X className="size-4.5" />
-        </button>
-      </div>
-      {onKembali && (
-        <button
-          type="button"
-          onClick={onKembali}
-          className="-my-2 inline-flex min-h-11 items-center gap-1 self-start text-xs font-semibold text-[#059638]"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden /> {kembali}
-        </button>
       )}
-      <div className="flex flex-1 flex-col gap-4">{children}</div>
-      {aksi && <div className="mt-auto flex shrink-0 items-center gap-3 pt-2">{aksi}</div>}
-    </section>
+      <section
+        aria-label={label ?? judul}
+        className={cn(
+          'flex flex-col gap-4',
+          !lebar && 'mx-auto w-full max-w-155 rounded-3xl bg-white p-5 sm:p-6',
+        )}
+      >
+        {children}
+        {aksi && <div className="flex flex-wrap items-center justify-end gap-2.5">{aksi}</div>}
+      </section>
+    </div>
   );
 }
 
 export const judulLangkah = (teks) => (
-  <h2 className="font-heading text-lg font-bold text-[#101828]">{teks}</h2>
+  <h2 className="font-heading text-xl font-bold text-[#101828]">{teks}</h2>
 );
 
-/** Tombol sekunder teks hijau (Batal / Kembali) + tombol utama lime. */
-export function TombolAksi({ kiri, onKiri, utama, onUtama, nonaktif, proses, tipe = 'lime' }) {
+/** Tombol sekunder abu (Batal / Kembali) + tombol utama lime. */
+/** ikonUtama: ikon di kanan teks tombol utama (bawaan ›; null = tanpa ikon). */
+export function TombolAksi({
+  kiri,
+  onKiri,
+  utama,
+  onUtama,
+  nonaktif,
+  proses,
+  tipe = 'lime',
+  ikonUtama,
+}) {
   return (
     <>
       {kiri && (
-        <button
-          type="button"
-          onClick={onKiri}
-          className="inline-flex min-h-11 items-center px-4 text-sm font-semibold text-[#0b5d2a]"
-        >
+        <button type="button" onClick={onKiri} className={cn(pill, warna.soft)}>
           {kiri}
         </button>
       )}
@@ -80,10 +117,11 @@ export function TombolAksi({ kiri, onKiri, utama, onUtama, nonaktif, proses, tip
         type="button"
         onClick={onUtama}
         disabled={nonaktif || proses}
-        className={cn(pill, tipe === 'merah' ? warna.danger : warna.lime, 'flex-1')}
+        className={cn(pill, tipe === 'merah' ? warna.danger : warna.lime)}
       >
         {proses && <Loader2 className="size-4 animate-spin" aria-hidden />}
         {utama}
+        {ikonUtama ?? (!proses && <ChevronRight className="size-4" aria-hidden />)}
       </button>
     </>
   );
@@ -100,28 +138,33 @@ export function KotakGelap({ label, nominal, children }) {
   );
 }
 
-/** Pilihan Tunai / Transfer. */
+/** Pilihan Tunai / Transfer (Figma S-18 "Bagaimana anggota membayar?"). */
 export function PilihMetode({ nilai, onUbah }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 text-xs font-semibold text-[#101828]">Metode</legend>
-      <div className="grid grid-cols-2 gap-2.5">
+      <legend className="mb-3 font-heading text-xl font-bold text-[#101828]">
+        Bagaimana anggota membayar?
+      </legend>
+      <div className="grid grid-cols-2 gap-3">
         {[
-          ['tunai', 'Tunai'],
-          ['transfer', 'Transfer'],
-        ].map(([v, l]) => (
+          ['tunai', 'Tunai', Banknote],
+          ['transfer', 'Transfer', Landmark],
+        ].map(([v, l, Ikon]) => (
           <button
             key={v}
             type="button"
             aria-pressed={nilai === v}
             onClick={() => onUbah(v)}
             className={cn(
-              'min-h-11 rounded-xl border-[1.5px] text-sm font-medium',
+              'flex min-h-14 items-center gap-3 rounded-2xl border-[1.5px] px-4 text-left font-semibold text-[#101828]',
               nilai === v
-                ? 'border-[#059638] bg-[#e7f6ec] text-[#0b5d2a]'
-                : 'border-[#e4e7ec] text-[#667085]',
+                ? 'border-[#059638] bg-[#e7f6ec]'
+                : 'border-[#e4e7ec] bg-white hover:bg-[#f5f7f6]',
             )}
           >
+            <span className="flex size-8 items-center justify-center rounded-full bg-white text-[#0b5d2a]">
+              <Ikon className="size-4" aria-hidden />
+            </span>
             {l}
           </button>
         ))}
@@ -157,19 +200,17 @@ export function Kembalian({ tagihan, uang, tampilTagihan = true }) {
     <div
       className={cn(
         'flex items-center gap-3 rounded-2xl px-4 py-3',
-        kurang ? 'bg-[#fdecec]' : 'bg-[#f0fbe6]',
+        kurang ? 'bg-[#fdecec]' : 'bg-[#e7f6ec]',
       )}
     >
       <div className="flex-1">
         {tampilTagihan && <p className="text-xs text-[#667085]">Tagihan {formatRupiah(tagihan)}</p>}
-        <p className="text-sm font-semibold text-[#101828]">
-          {kurang ? 'Uang kurang' : 'Kembalian'}
-        </p>
+        <p className="text-sm text-[#101828]">{kurang ? 'Uang kurang' : 'Kembalian'}</p>
       </div>
       <p
         className={cn(
           'font-heading text-xl font-bold',
-          kurang ? 'text-[#dc2626]' : 'text-[#101828]',
+          kurang ? 'text-[#dc2626]' : 'text-[#0b5d2a]',
         )}
       >
         {formatRupiah(kurang ? tagihan - uang : Math.max(0, uang - tagihan))}
@@ -274,7 +315,7 @@ export function ModalAlasan({ judul, keterangan, pilihan = [], tombol, onBatal, 
 }
 
 /**
- * Layar berhasil (Figma P5 / P8): nomor kuitansi, cetak, kirim WhatsApp, lanjut, link batalkan.
+ * Nota berhasil (Figma S-21 / S-25): no. kuitansi, cetak, kirim WhatsApp, lanjut, link batalkan.
  * @param {{ kode: string, anggota: string, hasil: object, tebus: boolean, kembalian?: number|null,
  *   lanjut: string, onLanjut: () => void }} props `hasil` = respons simpan bayar / tebus
  */
@@ -283,63 +324,54 @@ export function PanelBerhasil({ kode, anggota, hasil, tebus, kembalian, lanjut, 
   const teksWa = encodeURIComponent(
     `KSP Cempaka: ${tebus ? 'penebusan' : 'pembayaran bunga'} ${kode} atas nama ${anggota} sebesar ${formatRupiah(nominal)} sudah tercatat. No. kuitansi ${hasil.kuitansi}.`,
   );
+  const kelasPutih = cn(pill, 'flex-1 bg-white text-[#101828] hover:bg-[#f5f7f6]');
   return (
-    <section
-      aria-label={tebus ? 'Penebusan tersimpan' : 'Pembayaran tersimpan'}
-      className="flex min-h-0 flex-col gap-4 rounded-3xl bg-white p-5 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
-    >
-      <div className="flex flex-col items-center gap-2 pt-6 text-center" role="status">
-        <span className="flex size-16 items-center justify-center rounded-full bg-[#e7f6ec]">
-          <span className="flex size-9 items-center justify-center rounded-full bg-[#0e2a1a] text-white">
-            <Check className="size-5" aria-hidden />
-          </span>
-        </span>
-        <h2 className="font-heading text-xl font-bold text-[#101828]">
-          {tebus ? 'Penebusan tersimpan' : 'Pembayaran tersimpan'}
-        </h2>
-        <p className="text-xs text-[#667085]">
-          {hasil.kuitansi}, {formatTanggal(tebus ? hasil.tanggal_tebus : hasil.tanggal_bayar)}
-        </p>
-      </div>
-      <div className="space-y-2.5">
-        {kembalian != null && <BarisNilai label="Kembalian" nilai={formatRupiah(kembalian)} />}
-        {tebus ? (
-          <BarisNilai label="Status" nilai="Ditebus, transaksi ditutup" />
-        ) : (
-          <BarisNilai label="Jatuh tempo baru" nilai={formatTanggal(hasil.jatuh_tempo)} />
-        )}
-      </div>
-      <div className="mt-auto flex flex-col gap-2.5 pt-4">
-        <TombolDokumen
-          kode={kode}
-          jenis={tebus ? 'kuitansi-tebus' : 'kuitansi-bayar'}
-          kuitansi={tebus ? undefined : hasil.kuitansi}
-          className={cn(pill, warna.lime, 'w-full')}
-        >
-          Cetak kuitansi
-        </TombolDokumen>
-        <a
-          href={`https://wa.me/?text=${teksWa}`}
-          target="_blank"
-          rel="noreferrer"
-          className={cn(pill, warna.soft, 'w-full')}
-        >
-          Kirim kuitansi ke WhatsApp
-        </a>
-        <button
-          type="button"
-          onClick={onLanjut}
-          className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-[#0b5d2a]"
-        >
-          {lanjut}
-        </button>
-        <Link
-          to={`/pengurus/pembayaran?tab=riwayat&cari=${hasil.kuitansi}`}
-          className="inline-flex min-h-11 items-center justify-center text-xs font-medium text-[#dc2626]"
-        >
-          Salah catat? Batalkan {tebus ? 'penebusan' : 'pembayaran'} ini
-        </Link>
-      </div>
-    </section>
+    <NotaHasil
+      judul={tebus ? 'Penebusan tersimpan' : 'Pembayaran tersimpan'}
+      sub={
+        tebus
+          ? `${anggota}, barang ditebus, transaksi ditutup`
+          : `${anggota}, bunga bulan ${teksBulan(hasil.bulan_dari, hasil.bulan_sampai)} dibayar`
+      }
+      baris={[
+        ['No. kuitansi', hasil.kuitansi, 'font-semibold'],
+        ['Tanggal', formatTanggal(tebus ? hasil.tanggal_tebus : hasil.tanggal_bayar)],
+        ...(kembalian != null ? [['Kembalian', formatRupiah(kembalian)]] : []),
+        tebus ? ['Status', 'Ditebus'] : ['Jatuh tempo baru', formatTanggal(hasil.jatuh_tempo)],
+      ]}
+      aksi={
+        <div className="flex w-full flex-col gap-2.5">
+          <div className="flex gap-2.5">
+            <div className="flex-1 [&>span]:w-full">
+              <TombolDokumen
+                kode={kode}
+                jenis={tebus ? 'kuitansi-tebus' : 'kuitansi-bayar'}
+                kuitansi={tebus ? undefined : hasil.kuitansi}
+                className={cn(kelasPutih, 'w-full')}
+              >
+                Cetak kuitansi
+              </TombolDokumen>
+            </div>
+            <a
+              href={`https://wa.me/?text=${teksWa}`}
+              target="_blank"
+              rel="noreferrer"
+              className={kelasPutih}
+            >
+              Kirim via WhatsApp
+            </a>
+          </div>
+          <button type="button" onClick={onLanjut} className={cn(pill, warna.lime, 'w-full')}>
+            {lanjut}
+          </button>
+          <Link
+            to={`/pengurus/pembayaran?tab=riwayat&cari=${hasil.kuitansi}`}
+            className="inline-flex min-h-11 items-center justify-center text-xs font-semibold text-white"
+          >
+            Salah catat? Batalkan {tebus ? 'penebusan' : 'pembayaran'} ini
+          </Link>
+        </div>
+      }
+    />
   );
 }

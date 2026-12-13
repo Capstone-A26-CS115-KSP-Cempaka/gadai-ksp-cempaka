@@ -2,15 +2,17 @@ import { namaBulan, rentangBulan } from './format.js';
 
 /**
  * Logika pilihan periode halaman Analitik (tanpa React, diuji dengan node --test).
- * Tiga mode, hanya satu aktif (urutan prioritas di alamat: tahun > bulan > rentang):
- * - rentang: 3/6/12 bulan terakhir sampai saat ini (bawaan 6) — ?rentang=3
- * - bulan  : hanya satu bulan tahun berjalan (Jan s.d. bulan berjalan) — ?bulan=YYYY-MM
- * - tahun  : satu tahun penuh sebelum tahun berjalan (Jan–Des) — ?tahun=YYYY
+ * Dua mode, urutan prioritas di alamat: dari dan sampai, tahun, bulan, lalu rentang.
+ * - rentang: beberapa bulan, paling banyak 12. Pintasan 3/6/12 bln terakhir sampai saat ini
+ *   (bawaan 6) ditulis ?rentang=3, rentang pilihan sendiri ?dari=YYYY-MM&sampai=YYYY-MM.
+ * - bulan  : satu bulan saja, ?bulan=YYYY-MM.
+ * ?tahun=YYYY dari alamat lama dibaca sebagai Jan–Des tahun itu.
  * ?tab=segmen untuk tab kedua. Isi alamat yang tidak sah diabaikan diam-diam (→ rentang 6).
  * Modul: pemilik/analitik · Penanggung jawab: Patrich
  */
 
 export const PILIHAN_RENTANG = [3, 6, 12];
+export const MAKS_BULAN = 12;
 const RENTANG_BAWAAN = 6;
 const POLA_BULAN = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const POLA_TAHUN = /^20\d{2}$/;
@@ -23,6 +25,19 @@ export const bulanBerjalanWib = (sekarang = new Date()) =>
 export const hariIniWib = (sekarang = new Date()) =>
   new Date(sekarang.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
+/** Banyak bulan dari `dari` sampai `sampai`, keduanya ikut dihitung (Mei–Okt = 6). */
+export function jumlahBulan(dari, sampai) {
+  const [t1, b1] = dari.split('-').map(Number);
+  const [t2, b2] = sampai.split('-').map(Number);
+  return (t2 - t1) * 12 + (b2 - b1) + 1;
+}
+
+/** 'YYYY-MM' awal rentang n bulan yang berakhir di `kunci` (termasuk `kunci`). */
+function awalRentang(kunci, n) {
+  const [th, bl] = kunci.split('-').map(Number);
+  return new Date(Date.UTC(th, bl - n, 1)).toISOString().slice(0, 7);
+}
+
 /**
  * @param {URLSearchParams} params
  * @param {{ bulanBerjalan: string, bulanPertama?: string|null }} info
@@ -30,41 +45,53 @@ export const hariIniWib = (sekarang = new Date()) =>
  */
 export function bacaPeriode(params, { bulanBerjalan, bulanPertama }) {
   const tab = params.get('tab') === 'segmen' ? 'segmen' : 'ringkasan';
-  const tahunIni = Number(bulanBerjalan.slice(0, 4));
-  const tahunPertama = bulanPertama ? Number(bulanPertama.slice(0, 4)) : -Infinity;
+  const sah = (k) =>
+    POLA_BULAN.test(k) && k <= bulanBerjalan && (!bulanPertama || k >= bulanPertama);
+  const pilihan = (dari, sampai) => ({
+    tab,
+    mode: dari === sampai ? 'bulan' : 'rentang',
+    dari,
+    bulan: sampai,
+    rentang: null,
+    langsung: sampai === bulanBerjalan,
+  });
+
+  const dari = params.get('dari') ?? '';
+  const sampai = params.get('sampai') ?? '';
+  if (sah(dari) && sah(sampai) && dari <= sampai && jumlahBulan(dari, sampai) <= MAKS_BULAN)
+    return pilihan(dari, sampai);
 
   const t = params.get('tahun') ?? '';
-  const tahun = Number(t);
-  if (POLA_TAHUN.test(t) && tahun < tahunIni && tahun >= tahunPertama) {
-    return { tab, mode: 'tahun', bulan: `${t}-12`, tahun, rentang: null, langsung: false };
+  const tahunPertama = bulanPertama ? bulanPertama.slice(0, 4) : '';
+  if (POLA_TAHUN.test(t) && t < bulanBerjalan.slice(0, 4) && t >= tahunPertama) {
+    const awal = bulanPertama && bulanPertama > `${t}-01` ? bulanPertama : `${t}-01`;
+    return pilihan(awal, `${t}-12`);
   }
 
   const bulan = params.get('bulan') ?? '';
-  const sah =
-    POLA_BULAN.test(bulan) &&
-    bulan.slice(0, 4) === bulanBerjalan.slice(0, 4) &&
-    bulan <= bulanBerjalan &&
-    (!bulanPertama || bulan >= bulanPertama);
-  if (sah) {
-    const langsung = bulan === bulanBerjalan;
-    return { tab, mode: 'bulan', bulan, tahun: null, rentang: null, langsung };
-  }
+  if (sah(bulan)) return pilihan(bulan, bulan);
 
   const r = Number(params.get('rentang'));
   const rentang = PILIHAN_RENTANG.includes(r) ? r : RENTANG_BAWAAN;
-  return { tab, mode: 'rentang', bulan: bulanBerjalan, tahun: null, rentang, langsung: true };
+  return {
+    tab,
+    mode: 'rentang',
+    dari: awalRentang(bulanBerjalan, rentang),
+    bulan: bulanBerjalan,
+    rentang,
+    langsung: true,
+  };
 }
 
 /**
  * Parameter API: berperiode (tunggakan, harian, lelang, pendapatan, barang masuk) dan snapshot.
- * jumlah_bulan: rentang → 3/6/12, bulan → 1, tahun → 12, dipotong agar tidak mundur melewati
- * bulanPertama (mis. Tahun 2021 dengan data mulai Nov → 2 bulan), supaya bulan tanpa data tidak
- * dihitung 0 di rata-rata dan terendah.
+ * jumlah_bulan dipotong agar tidak mundur melewati bulanPertama (mis. 12 bln dengan data baru
+ * 4 bulan → 4), supaya bulan tanpa data tidak dihitung 0 di rata-rata dan terendah.
  */
-export function paramsApi({ mode, bulan, rentang }, bulanPertama) {
-  let jumlah = mode === 'rentang' ? rentang : mode === 'bulan' ? 1 : 12;
+export function paramsApi({ dari, bulan }, bulanPertama) {
+  let jumlah = jumlahBulan(dari, bulan);
   if (bulanPertama && bulanPertama <= bulan)
-    jumlah = Math.min(jumlah, selisihBulan(bulanPertama, bulan) + 1);
+    jumlah = Math.min(jumlah, jumlahBulan(bulanPertama, bulan));
   return {
     berperiode: { bulan_akhir: bulan, jumlah_bulan: jumlah },
     snapshot: { bulan_akhir: bulan },
@@ -80,82 +107,86 @@ export const paramsSegmen = (bulanBerjalan) => ({ bulan_akhir: bulanBerjalan });
 /** Pembaruan 60 detik aktif bila data memuat saat ini: tab Segmen, atau periode langsung. */
 export const perluSegarkan = ({ tab, langsung }) => tab === 'segmen' || langsung;
 
-/** Jumlah bulan dari `dari` ke `sampai` ('YYYY-MM'), mis. 2021-11 → 2021-12 = 1. */
-function selisihBulan(dari, sampai) {
-  const [t1, b1] = dari.split('-').map(Number);
-  const [t2, b2] = sampai.split('-').map(Number);
-  return (t2 - t1) * 12 + (b2 - b1);
-}
-
-/** 'YYYY-MM' awal rentang n bulan yang berakhir di `kunci` (termasuk `kunci`). */
-function awalRentang(kunci, n) {
-  const [th, bl] = kunci.split('-').map(Number);
-  return new Date(Date.UTC(th, bl - n, 1)).toISOString().slice(0, 7);
-}
-
 /**
- * Keterangan di bawah pilihan periode tab Ringkasan (mengikuti mode).
+ * Keterangan saat kursor di atas tombol periode tab Ringkasan (mengikuti mode).
  * Tab Segmen & wilayah tanpa keterangan (null): cakupannya sudah tertulis di tiap kartu.
  * @param {ReturnType<typeof bacaPeriode>} periode
  * @returns {string|null}
  */
-export function keteranganPeriode({ tab, mode, bulan, tahun, rentang }, bulanPertama) {
+export function keteranganPeriode({ tab, mode, dari, bulan, rentang }) {
   if (tab === 'segmen') return null;
-  if (mode === 'tahun' && bulanPertama?.startsWith(`${tahun}-`) && bulanPertama !== `${tahun}-01`)
-    return `${rentangBulan(bulanPertama, bulan)} (data mulai ${namaBulan(bulanPertama)})`;
-  if (mode === 'rentang')
-    return `${rentang} bln terakhir: ${rentangBulan(awalRentang(bulan, rentang), bulan)}, sampai saat ini`;
   if (mode === 'bulan') return `Hanya ${namaBulan(bulan)}`;
-  return `Jan–Des ${tahun} (setahun penuh)`;
+  if (rentang) return `${rentang} bln terakhir: ${rentangBulan(dari, bulan)}, sampai saat ini`;
+  return `${rentangBulan(dari, bulan)}, ${jumlahBulan(dari, bulan)} bulan`;
 }
 
-/** Nama rentang yang sedang dipakai untuk pilihan periode, mis. "Jun – Nov 2026". */
-export function namaRentang({ mode, bulan, rentang }) {
-  if (mode !== 'rentang') return null;
-  return rentangBulan(awalRentang(bulan, rentang), bulan).replace('–', ' – ');
+/** Tulisan di tombol periode, mis. "Mei – Okt 2026" atau "Nov 2025 – Apr 2026". */
+export const labelPeriode = ({ dari, bulan }) => rentangBulan(dari, bulan).replace('–', ' – ');
+
+/** Tahun yang punya data, dari yang terlama sampai tahun berjalan. */
+export function daftarTahun({ bulanBerjalan, bulanPertama }) {
+  const akhir = Number(bulanBerjalan.slice(0, 4));
+  const awal = bulanPertama ? Math.min(Number(bulanPertama.slice(0, 4)), akhir) : akhir;
+  return Array.from({ length: akhir - awal + 1 }, (_, i) => awal + i);
 }
 
 /**
- * Isi pilihan periode: bulan tahun berjalan (menurun), lalu tahun-tahun sebelumnya.
- * @returns {Array<{ nilai: string, label: string }>}
+ * Alasan sebuah bulan tidak bisa dipilih, atau null bila bisa.
+ * `awal` terisi berarti pengguna sedang memilih bulan kedua, jadi rentang dibatasi 12 bulan.
  */
-export function opsiPeriode({ bulanBerjalan, bulanPertama }) {
-  if (!bulanPertama)
-    return [{ nilai: bulanBerjalan, label: `${namaBulan(bulanBerjalan)} (berjalan)` }];
-  const tahunIni = Number(bulanBerjalan.slice(0, 4));
-  const opsi = [];
-  for (let bl = Number(bulanBerjalan.slice(5, 7)); bl >= 1; bl -= 1) {
-    const kunci = `${tahunIni}-${String(bl).padStart(2, '0')}`;
-    if (kunci < bulanPertama) break;
-    const label = namaBulan(kunci) + (kunci === bulanBerjalan ? ' (berjalan)' : '');
-    opsi.push({ nilai: kunci, label });
+export function bulanTerkunci(kunci, { bulanBerjalan, bulanPertama, awal }) {
+  if (kunci > bulanBerjalan) return 'Belum ada data';
+  if (bulanPertama ? kunci < bulanPertama : kunci !== bulanBerjalan) return 'Belum ada data';
+  if (awal) {
+    const [a, b] = kunci < awal ? [kunci, awal] : [awal, kunci];
+    if (jumlahBulan(a, b) > MAKS_BULAN) return `Maks. ${MAKS_BULAN} bulan`;
   }
-  for (let th = tahunIni - 1; th >= Number(bulanPertama.slice(0, 4)); th -= 1)
-    opsi.push({ nilai: String(th), label: `Tahun ${th}` });
-  return opsi;
+  return null;
 }
 
 /**
- * Ubah sebagian isi alamat. periode 'YYYY' = tahun, 'YYYY-MM' = bulan (keduanya menghapus rentang);
- * rentang menghapus bulan & tahun. Nilai bawaan (rentang 6, tab ringkasan) dihapus agar alamat
+ * Pilihan sementara di kotak periode setelah satu bulan diklik.
+ * Klik pertama = bulan awal; klik kedua = bulan lainnya, urutannya dirapikan otomatis.
+ * @param {{ awal: string|null, akhir: string|null }} pilihan
+ */
+export function klikBulan({ awal, akhir }, kunci) {
+  if (!awal || akhir) return { awal: kunci, akhir: null };
+  return kunci < awal ? { awal: kunci, akhir: awal } : { awal, akhir: kunci };
+}
+
+/**
+ * Ubah sebagian isi alamat. dari dan sampai menghapus pilihan periode lain: satu bulan ditulis
+ * ?bulan=, dan 3/6/12 bulan yang berakhir di bulan berjalan ditulis sebagai pintasannya.
+ * rentang menghapus pilihan lain. Nilai bawaan (rentang 6, tab ringkasan) dihapus agar alamat
  * tetap pendek. params masukan tidak diubah.
  * @param {URLSearchParams} params
- * @param {{ periode?: string, rentang?: number, tab?: string }} perubahan
+ * @param {{ dari?: string, sampai?: string, rentang?: number, tab?: string }} perubahan
+ * @param {string} bulanBerjalan
  */
-export function ubahParams(params, perubahan) {
+export function ubahParams(params, perubahan, bulanBerjalan) {
   const baru = new URLSearchParams(params);
   const atur = (k, v, bawaan) =>
     v == null || v === bawaan ? baru.delete(k) : baru.set(k, String(v));
-  if (perubahan.periode) {
-    const tahun = perubahan.periode.length === 4;
-    baru.delete(tahun ? 'bulan' : 'tahun');
-    baru.delete('rentang');
-    baru.set(tahun ? 'tahun' : 'bulan', perubahan.periode);
+  const kosongkanPeriode = () =>
+    ['dari', 'sampai', 'bulan', 'tahun', 'rentang'].forEach((k) => baru.delete(k));
+
+  let { rentang } = perubahan;
+  const { dari, sampai } = perubahan;
+  if (dari && sampai) {
+    const n = jumlahBulan(dari, sampai);
+    if (sampai === bulanBerjalan && PILIHAN_RENTANG.includes(n)) rentang = n;
+    else {
+      kosongkanPeriode();
+      if (n === 1) baru.set('bulan', dari);
+      else {
+        baru.set('dari', dari);
+        baru.set('sampai', sampai);
+      }
+    }
   }
-  if (perubahan.rentang != null) {
-    baru.delete('bulan');
-    baru.delete('tahun');
-    atur('rentang', perubahan.rentang, RENTANG_BAWAAN);
+  if (rentang != null) {
+    kosongkanPeriode();
+    atur('rentang', rentang, RENTANG_BAWAAN);
   }
   if (perubahan.tab != null) atur('tab', perubahan.tab, 'ringkasan');
   return baru;

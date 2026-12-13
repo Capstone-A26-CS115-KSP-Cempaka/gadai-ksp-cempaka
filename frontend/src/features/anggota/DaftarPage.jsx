@@ -2,42 +2,51 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  Check,
-  CircleCheck,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Crop,
   IdCard,
-  Info,
   Lock,
-  MapPin,
-  Phone,
-  Upload,
-  User,
-  UserPlus,
+  Send,
+  SquareCheck,
+  Sun,
+  UserX,
+  X,
 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Modal } from '@/components/ui/modal';
-import { KembaliKeLanding } from '@/components/layout/KembaliKeLanding';
 import { Merek } from '@/components/layout/Merek';
 import { daftar } from '@/api/pendaftaran';
+import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import {
+  KepalaKonfirmasi,
+  KotakSetuju,
+  Nota,
+  Ringkasan,
+  SetelahIni,
+  Stepper,
+  kelasAbu,
+  kelasUtama,
+} from './Alur';
 import { GambarBerkas } from './Gambar';
+import { srcIlustrasi } from './Ilustrasi';
 
 /**
  * Halaman pendaftaran anggota baru + unggah foto KTP (FR-41, BR-10).
- * Penanggung jawab: Hafizh. Acuan tampilan: Figma "A02 Daftar — Data diri & KTP",
- * "A02b Daftar — Akun & Kirim", dan "A Modal — Pendaftaran Terkirim".
- * Aturan validasi sama dengan skema Joi di back-end (pendaftaran.validation.js).
+ * Penanggung jawab: Hafizh. Acuan tampilan: Figma SA-01..SA-05 (4 langkah, panduan foto KTP,
+ * nota terkirim). Aturan validasi sama dengan skema Joi di back-end (pendaftaran.validation.js).
  */
 
 const MAKS_KTP = 2 * 1024 * 1024; // 2 MB (FR-41)
-const KOLOM_LANGKAH_1 = ['nama_sesuai_ktp', 'nik', 'alamat', 'nomor_telepon', 'ktp'];
-const TAHAP = [
-  ['Data diri', 'Data diri sesuai KTP'],
-  ['Unggah KTP', 'Foto jelas, JPG/PNG, maks. 2 MB'],
-  ['Akun', 'Nama pengguna & kata sandi'],
-  ['Setuju & kirim', 'Persetujuan penggunaan data'],
+const LANGKAH = ['Data diri', 'Foto KTP', 'Akun', 'Konfirmasi'];
+// Kolom yang diperiksa sebelum pindah dari langkah 1–3 (indeks = langkah - 1).
+const KOLOM = [
+  ['nama_sesuai_ktp', 'nik', 'alamat', 'nomor_telepon'],
+  ['ktp'],
+  ['username', 'password', 'ulangi_password'],
 ];
 
 // NIK dan nomor HP boleh diketik berspasi atau bertanda hubung; yang dikirim hanya angkanya.
@@ -98,26 +107,178 @@ function Kolom({ id, label, galat, petunjuk, children }) {
   );
 }
 
-/** Judul bagian bernomor, mis. "① Data diri" di Figma. */
-function JudulBagian({ nomor, children }) {
+/** Kartu putih satu langkah: judul, satu kalimat, isi. */
+function KartuLangkah({ judul, sub, children }) {
   return (
-    <h2 className="flex items-center gap-2 text-lg font-bold">
-      <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-xs text-primary">
-        {nomor}
-      </span>
+    <div className="space-y-4 rounded-3xl bg-background p-5 sm:p-6">
+      {judul && (
+        <div>
+          <h2 className="text-xl font-bold">{judul}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{sub}</p>
+        </div>
+      )}
       {children}
-    </h2>
+    </div>
+  );
+}
+
+/** Contoh KTP gambar sederhana untuk slide perbandingan. */
+function ContohKtp({ className }) {
+  return (
+    <span
+      className={cn('flex h-16 w-26 items-center gap-2 rounded-lg bg-[#2563eb] p-2', className)}
+    >
+      <span className="flex h-full w-6 items-center justify-center rounded bg-white/90">
+        <IdCard className="size-3 text-[#2563eb]" aria-hidden />
+      </span>
+      <span className="flex-1 space-y-1">
+        <span className="block h-1 w-full rounded bg-white/80" />
+        <span className="block h-1 w-3/4 rounded bg-white/80" />
+        <span className="block h-1 w-full rounded bg-white/80" />
+      </span>
+    </span>
   );
 }
 
 /**
- * Formulir dua langkah: (1) data diri + foto KTP, (2) akun + persetujuan + kirim.
- * Tiga keadaan NFR-01: tombol Kirim berputar saat diproses, modal saat berhasil,
+ * Panduan foto KTP 2 slide (Figma SA-02a, SA-02b). Slide 2 punya tombol pilih foto.
+ * @param {{ onTutup: () => void }} props
+ */
+function PanduanKtp({ onTutup }) {
+  const [slide, setSlide] = useState(0);
+  const tombolGeser =
+    'absolute top-1/2 hidden size-13 -translate-y-1/2 items-center justify-center rounded-2xl bg-background shadow-sm disabled:opacity-50 sm:flex';
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="judul-panduan"
+        className="relative w-full max-w-120 rounded-3xl bg-background px-5 pt-10 pb-6 text-center sm:px-7"
+      >
+        <button
+          type="button"
+          onClick={onTutup}
+          aria-label="Tutup panduan"
+          className="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-full hover:bg-muted"
+        >
+          <X className="size-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setSlide(0)}
+          disabled={slide === 0}
+          aria-label="Slide sebelumnya"
+          className={cn(tombolGeser, '-left-19')}
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setSlide(1)}
+          disabled={slide === 1}
+          aria-label="Slide berikutnya"
+          className={cn(tombolGeser, '-right-19')}
+        >
+          <ChevronRight className="size-5" />
+        </button>
+
+        {slide === 0 ? (
+          <>
+            <h2 id="judul-panduan" className="text-xl font-bold">
+              Foto KTP Anda
+            </h2>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Agar Pengurus bisa memverifikasi data Anda, foto KTP dengan jelas.
+            </p>
+            <img src={srcIlustrasi('panduan-ktp')} alt="" className="mx-auto mt-6 size-55" />
+            <ul className="mt-6 space-y-2.5 rounded-2xl border border-success p-4 text-left text-sm">
+              {[
+                [Sun, 'Foto di tempat yang terang'],
+                [SquareCheck, 'KTP dalam kondisi baik: terbaca, tidak tertekuk atau rusak'],
+                [Crop, 'Seluruh sisi KTP terlihat, tidak terpotong'],
+                [UserX, 'Foto KTP saja, jangan selfie'],
+              ].map(([Ikon, teks]) => (
+                <li key={teks} className="flex gap-3">
+                  <Ikon className="mt-0.5 size-4 shrink-0 text-[#0b5d2a]" aria-hidden />
+                  {teks}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => setSlide(1)}
+              className={cn(kelasUtama, 'mt-5 w-full sm:hidden')}
+            >
+              Lanjut
+            </button>
+          </>
+        ) : (
+          <>
+            <h2 id="judul-panduan" className="text-xl font-bold">
+              Contoh foto KTP
+            </h2>
+            <p className="mt-3 text-sm text-muted-foreground">Bandingkan sebelum mengunggah.</p>
+            <div className="mx-auto mt-4 flex h-34 max-w-60 items-center justify-center rounded-2xl bg-muted">
+              <ContohKtp className="scale-150" />
+            </div>
+            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
+              Jelas & utuh
+            </span>
+            <div className="mt-4 grid grid-cols-2 gap-4">
+              <div>
+                <div className="flex h-32 items-center justify-center rounded-2xl bg-muted">
+                  <ContohKtp className="scale-125 blur-[3px]" />
+                </div>
+                <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
+                  <X className="size-3" aria-hidden /> Buram
+                </span>
+              </div>
+              <div>
+                <div className="flex h-32 items-center overflow-hidden rounded-2xl bg-muted">
+                  <ContohKtp className="ml-auto translate-x-8 scale-125" />
+                </div>
+                <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive">
+                  <X className="size-3" aria-hidden /> Terpotong
+                </span>
+              </div>
+            </div>
+            <label
+              htmlFor="ktp"
+              onClick={onTutup}
+              className={cn(kelasUtama, 'mt-5 w-full cursor-pointer')}
+            >
+              Pilih foto KTP
+            </label>
+          </>
+        )}
+        <div className="mt-5 flex justify-center gap-1.5" aria-hidden>
+          {[0, 1].map((i) => (
+            <span
+              key={i}
+              className={cn(
+                'h-1.5 rounded-full',
+                slide === i ? 'w-6 bg-[#0b5d2a]' : 'w-1.5 bg-border',
+              )}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Formulir 4 langkah: data diri, foto KTP, akun, konfirmasi. Semua langkah tetap terpasang
+ * (hanya disembunyikan) supaya berkas KTP tidak hilang saat bolak-balik.
+ * Tiga keadaan NFR-01: tombol Kirim berputar saat diproses, nota saat berhasil,
  * pesan merah saat gagal. Galat per kolom dari back-end ditaruh di bawah kolomnya.
  */
 export function DaftarPage() {
   const navigate = useNavigate();
   const [langkah, setLangkah] = useState(1);
+  const [panduan, setPanduan] = useState(false);
+  const [sudahPanduan, setSudahPanduan] = useState(false);
   const [galat, setGalat] = useState(null);
   const [hasil, setHasil] = useState(null);
   const {
@@ -142,9 +303,19 @@ export function DaftarPage() {
 
   const ktp = watch('ktp')?.[0];
   const nik = hanyaAngka(watch('nik'));
+  const daftarNik = register('nik', ATURAN.nik);
 
+  const ke = (n) => {
+    setLangkah(n);
+    // Panduan foto tampil sekali saat pertama kali masuk langkah Foto KTP.
+    if (n === 2 && !ktp && !sudahPanduan) {
+      setPanduan(true);
+      setSudahPanduan(true);
+    }
+    window.scrollTo({ top: 0 });
+  };
   const lanjut = async () => {
-    if (await trigger(KOLOM_LANGKAH_1)) setLangkah(2);
+    if (await trigger(KOLOM[langkah - 1])) ke(langkah + 1);
   };
 
   const kirim = async (nilai) => {
@@ -159,290 +330,302 @@ export function DaftarPage() {
     data.append('setuju', 'true');
     data.append('ktp', nilai.ktp[0]);
     try {
-      setHasil(await daftar(data));
+      setHasil({ ...(await daftar(data)), dikirim: new Date() });
     } catch (err) {
       err.details.forEach((d) => setError(d.field, { message: d.message }));
-      if (err.details.some((d) => KOLOM_LANGKAH_1.includes(d.field))) setLangkah(1);
+      // Kembali ke langkah pertama yang punya kolom bermasalah.
+      const i = KOLOM.findIndex((k) => err.details.some((d) => k.includes(d.field)));
+      if (i >= 0) setLangkah(i + 1);
       setGalat(err.message);
     }
   };
 
+  const tombolLanjut = (
+    <button type="button" onClick={lanjut} className={kelasUtama}>
+      Lanjut <ChevronRight className="size-4" aria-hidden />
+    </button>
+  );
+  const tombolKembali = (
+    <button type="button" onClick={() => ke(langkah - 1)} className={kelasAbu}>
+      Kembali
+    </button>
+  );
+
   return (
-    <main className="min-h-dvh bg-muted p-4 md:grid md:grid-cols-[420px_1fr] md:gap-6 md:p-6">
-      {/* Panel hijau kiri (desktop): judul, tahapan, dan catatan keamanan KTP. */}
-      <aside className="hidden flex-col gap-10 rounded-3xl bg-secondary p-10 text-white md:flex">
-        <Merek subjudul="Portal Anggota" />
-        <div>
-          <h1 className="text-4xl font-bold">Daftar Anggota Baru</h1>
-          <p className="mt-4 text-sm text-white/80">
-            Isi data sesuai KTP. Pengurus akan memverifikasi sebelum akun Anda aktif.
-          </p>
-        </div>
-        <ol>
-          {TAHAP.map(([judul, ket], i) => {
-            const selesai = langkah === 2 && i < 2;
-            const aktif = langkah === 1 ? i < 2 : i >= 2;
-            return (
-              <li key={judul} className="relative flex gap-4 pb-6 last:pb-0">
-                {i < TAHAP.length - 1 && (
-                  <span className="absolute top-8 left-3.75 h-[calc(100%-32px)] w-0.5 bg-white/15" />
-                )}
-                <span
-                  className={cn(
-                    'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold',
-                    selesai && 'bg-primary text-secondary',
-                    aktif && 'bg-white/20 text-white',
-                    !aktif && !selesai && 'bg-white/10 text-white/50',
-                  )}
-                >
-                  {selesai ? <Check className="size-4" aria-hidden /> : i + 1}
-                </span>
-                <span className={cn(!aktif && !selesai && 'opacity-50')}>
-                  <span className="block font-semibold">{judul}</span>
-                  <span className="text-xs text-white/70">{ket}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="mt-auto flex gap-3 rounded-xl bg-white/10 p-4 text-sm text-white/90">
-          <Lock className="size-4 shrink-0 text-primary" aria-hidden />
-          Foto KTP disimpan dengan aman dan hanya dilihat Pengurus untuk verifikasi.
+    <main className="min-h-dvh bg-muted px-4 py-4 sm:px-10 sm:py-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-4xl bg-background py-2 pr-3 pl-4 sm:pl-6">
+        <Merek subjudul="Portal Anggota" terang />
+        <p className="flex items-center gap-3 text-sm text-muted-foreground">
+          <span className="hidden sm:inline">Sudah punya akun?</span>
+          <Link to="/masuk" className={cn(kelasAbu, 'min-h-11 px-4 text-foreground')}>
+            Masuk
+          </Link>
         </p>
-      </aside>
+      </header>
 
-      <section className="flex items-center justify-center py-6">
-        <form onSubmit={handleSubmit(kirim)} noValidate className="w-full max-w-120 space-y-5">
-          <KembaliKeLanding className="-mb-2" />
-          <div className="space-y-3 rounded-2xl bg-secondary p-5 text-white md:hidden">
-            <Merek subjudul="Portal Anggota" />
-            <p className="text-sm text-white/80">
-              Daftar Anggota Baru, langkah {langkah} dari 2. Pengurus memverifikasi sebelum akun
-              Anda aktif.
-            </p>
-          </div>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        {langkah === 1 ? (
+          <Link
+            to="/masuk"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
+          >
+            <ChevronLeft className="size-4" aria-hidden /> Kembali ke login
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => ke(langkah - 1)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
+          >
+            <ChevronLeft className="size-4" aria-hidden /> Kembali
+          </button>
+        )}
+        <Stepper langkah={LANGKAH} aktif={langkah} />
+      </div>
 
-          {galat && <Alert variant="error">{galat}</Alert>}
+      <form
+        onSubmit={handleSubmit(kirim)}
+        noValidate
+        className="mx-auto mt-6 w-full max-w-160 space-y-4"
+      >
+        <h1 className="sr-only">Daftar anggota baru</h1>
+        {galat && <Alert variant="error">{galat}</Alert>}
 
-          {/* Langkah 1 tetap terpasang (hanya disembunyikan) supaya berkas KTP tidak hilang. */}
-          <div className={cn('space-y-5', langkah !== 1 && 'hidden')}>
-            <JudulBagian nomor="1">Data diri</JudulBagian>
+        <div className={cn(langkah !== 1 && 'hidden')}>
+          <KartuLangkah judul="Data diri sesuai KTP" sub="Isi persis seperti yang tertulis di KTP.">
             <Kolom id="nama_sesuai_ktp" label="Nama sesuai KTP" galat={errors.nama_sesuai_ktp}>
               <Input
                 id="nama_sesuai_ktp"
-                ikon={User}
                 autoComplete="name"
                 placeholder="Dewi Anggraini"
                 invalid={!!errors.nama_sesuai_ktp}
                 {...register('nama_sesuai_ktp', ATURAN.nama_sesuai_ktp)}
               />
             </Kolom>
-            <Kolom id="nik" label="NIK" galat={errors.nik} petunjuk="16 digit sesuai KTP">
+            <Kolom id="nik" label="NIK" galat={errors.nik} petunjuk="16 digit angka">
               <Input
                 id="nik"
-                ikon={IdCard}
-                akhir={
-                  nik.length === 16 && /^\d+$/.test(nik) ? (
-                    <CircleCheck className="size-4 text-success" aria-label="NIK 16 digit" />
-                  ) : null
-                }
                 inputMode="numeric"
-                placeholder="3201 0412 8803 0007"
+                autoComplete="off"
+                maxLength={16}
+                placeholder="3201041288030007"
                 invalid={!!errors.nik}
-                {...register('nik', ATURAN.nik)}
+                {...daftarNik}
+                // Hanya angka, berhenti di 16 digit.
+                onChange={(e) => {
+                  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16);
+                  daftarNik.onChange(e);
+                }}
               />
             </Kolom>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Kolom id="alamat" label="Alamat" galat={errors.alamat}>
-                <Input
-                  id="alamat"
-                  ikon={MapPin}
-                  autoComplete="street-address"
-                  placeholder="Jl. Melati No. 8, Mejayan"
-                  invalid={!!errors.alamat}
-                  {...register('alamat', ATURAN.alamat)}
-                />
-              </Kolom>
-              <Kolom id="nomor_telepon" label="Nomor HP" galat={errors.nomor_telepon}>
-                <Input
-                  id="nomor_telepon"
-                  ikon={Phone}
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder="0812 3456 7890"
-                  invalid={!!errors.nomor_telepon}
-                  {...register('nomor_telepon', ATURAN.nomor_telepon)}
-                />
-              </Kolom>
-            </div>
+            <Kolom id="alamat" label="Alamat" galat={errors.alamat}>
+              <Input
+                id="alamat"
+                autoComplete="street-address"
+                placeholder="Jl. Melati No. 8, Mejayan"
+                invalid={!!errors.alamat}
+                {...register('alamat', ATURAN.alamat)}
+              />
+            </Kolom>
+            <Kolom
+              id="nomor_telepon"
+              label="Nomor HP"
+              galat={errors.nomor_telepon}
+              petunjuk="Diawali 08, 10–13 digit"
+            >
+              <Input
+                id="nomor_telepon"
+                type="tel"
+                autoComplete="tel"
+                placeholder="0812 3456 7890"
+                invalid={!!errors.nomor_telepon}
+                {...register('nomor_telepon', ATURAN.nomor_telepon)}
+              />
+            </Kolom>
+            <div className="flex justify-end">{tombolLanjut}</div>
+          </KartuLangkah>
+        </div>
 
-            <JudulBagian nomor="2">Unggah foto KTP</JudulBagian>
+        <div className={cn(langkah !== 2 && 'hidden')}>
+          <KartuLangkah judul="Unggah foto KTP" sub="Foto jelas, JPG/PNG, maks. 2 MB.">
             <div className="space-y-1.5">
               <div
                 className={cn(
-                  'flex flex-wrap items-center gap-4 rounded-xl border-2 border-dashed border-success/50 bg-background p-4',
-                  errors.ktp && 'border-destructive',
+                  'flex flex-wrap items-center gap-4 rounded-2xl bg-muted p-4',
+                  errors.ktp && 'ring-2 ring-destructive',
                 )}
               >
-                {ktp && !errors.ktp ? (
-                  <GambarBerkas berkas={ktp} alt="Foto KTP" className="h-20 w-32 shrink-0" />
+                {/* Foto tetap ditampilkan walau ditolak, supaya anggota tahu foto mana yang salah. */}
+                {ktp?.type.startsWith('image/') ? (
+                  <GambarBerkas berkas={ktp} alt="Foto KTP" className="h-19 w-30 shrink-0" />
                 ) : (
-                  <span className="flex h-20 w-32 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+                  <span className="flex h-19 w-30 shrink-0 items-center justify-center rounded-xl bg-[#e8f0fe] text-[#2563eb]">
                     <IdCard className="size-6" aria-hidden />
                   </span>
                 )}
-                <div className="min-w-0 flex-1 basis-40 space-y-2">
-                  <div className="text-sm">
-                    <p className="truncate font-semibold">{ktp ? ktp.name : 'Foto KTP'}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {ktp
-                        ? `${(ktp.size / 1024 / 1024).toLocaleString('id-ID', {
-                            maximumFractionDigits: 1,
-                          })} MB, ${ktp.type === 'image/png' ? 'PNG' : 'JPG'}`
-                        : 'JPG/PNG, maks. 2 MB'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      id="ktp"
-                      type="file"
-                      accept="image/jpeg,image/png"
-                      className="peer sr-only"
-                      {...register('ktp', ATURAN.ktp)}
-                    />
-                    <label
-                      htmlFor="ktp"
-                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-                    >
-                      <Upload className="size-4" aria-hidden />
-                      {ktp ? 'Ganti foto' : 'Pilih foto'}
-                    </label>
-                  </div>
+                <div className="min-w-0 flex-1 basis-32 text-sm">
+                  <p className="truncate font-semibold">{ktp ? ktp.name : 'Belum ada foto'}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {ktp
+                      ? `${(ktp.size / 1024 / 1024).toLocaleString('id-ID', {
+                          maximumFractionDigits: 1,
+                        })} MB, ${ktp.type === 'image/png' ? 'PNG' : 'JPG'}`
+                      : 'JPG/PNG, maks. 2 MB'}
+                  </p>
                 </div>
+                <input
+                  id="ktp"
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  className="peer sr-only"
+                  {...register('ktp', ATURAN.ktp)}
+                />
+                <label
+                  htmlFor="ktp"
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-background px-4 text-sm font-semibold hover:bg-background/70 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                >
+                  {ktp ? 'Ganti foto' : 'Pilih foto'}
+                </label>
               </div>
               {errors.ktp && <p className="text-sm text-destructive">{errors.ktp.message}</p>}
             </div>
-            <p className="flex gap-2 rounded-xl bg-blue-50 p-3 text-xs text-foreground">
-              <Info className="size-4 shrink-0 text-blue-600" aria-hidden />
-              Pastikan seluruh sisi KTP terlihat, tidak buram, dan tidak terpotong. Jangan unggah
-              selfie.
+            <p className="flex gap-3 rounded-2xl bg-[#fef4e2] p-4 text-sm">
+              <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+              <span>
+                Pastikan seluruh sisi KTP terlihat, tidak buram, dan tidak terpotong. Jangan unggah
+                selfie.{' '}
+                <button
+                  type="button"
+                  onClick={() => setPanduan(true)}
+                  className="font-semibold text-[#0b5d2a] underline"
+                >
+                  Lihat panduan
+                </button>
+              </span>
             </p>
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="ghost" onClick={() => navigate('/masuk')}>
-                Kembali ke login
-              </Button>
-              <Button type="button" className="rounded-full" onClick={lanjut}>
-                Lanjut
-              </Button>
+            <p className="flex gap-3 rounded-2xl bg-muted p-4 text-sm">
+              <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              Foto KTP disimpan dengan aman dan hanya dilihat Pengurus untuk verifikasi.
+            </p>
+            <div className="flex justify-end gap-3">
+              {tombolKembali}
+              {tombolLanjut}
             </div>
-          </div>
+          </KartuLangkah>
+        </div>
 
-          <div className={cn('space-y-5', langkah !== 2 && 'hidden')}>
-            <JudulBagian nomor="3">Buat akun</JudulBagian>
-            <Kolom id="username" label="Nama pengguna" galat={errors.username}>
+        <div className={cn(langkah !== 3 && 'hidden')}>
+          <KartuLangkah judul="Buat akun" sub="Nama pengguna dan kata sandi untuk masuk ke portal.">
+            <Kolom
+              id="username"
+              label="Nama pengguna"
+              galat={errors.username}
+              petunjuk="3–50 karakter: huruf, angka, titik, atau garis bawah"
+            >
               <Input
                 id="username"
-                ikon={User}
                 autoComplete="username"
                 placeholder="dewi.anggraini"
                 invalid={!!errors.username}
                 {...register('username', ATURAN.username)}
               />
             </Kolom>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Kolom id="password" label="Kata sandi" galat={errors.password}>
-                <Input
-                  id="password"
-                  ikon={Lock}
-                  type="password"
-                  autoComplete="new-password"
-                  invalid={!!errors.password}
-                  {...register('password', ATURAN.password)}
-                />
-              </Kolom>
-              <Kolom id="ulangi_password" label="Ulangi kata sandi" galat={errors.ulangi_password}>
-                <Input
-                  id="ulangi_password"
-                  ikon={Lock}
-                  type="password"
-                  autoComplete="new-password"
-                  invalid={!!errors.ulangi_password}
-                  {...register('ulangi_password', ATURAN.ulangi_password)}
-                />
-              </Kolom>
+            <Kolom
+              id="password"
+              label="Kata sandi"
+              galat={errors.password}
+              petunjuk="Minimal 8 karakter"
+            >
+              <Input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                invalid={!!errors.password}
+                {...register('password', ATURAN.password)}
+              />
+            </Kolom>
+            <Kolom id="ulangi_password" label="Ulangi kata sandi" galat={errors.ulangi_password}>
+              <Input
+                id="ulangi_password"
+                type="password"
+                autoComplete="new-password"
+                invalid={!!errors.ulangi_password}
+                {...register('ulangi_password', ATURAN.ulangi_password)}
+              />
+            </Kolom>
+            <div className="flex justify-end gap-3">
+              {tombolKembali}
+              {tombolLanjut}
             </div>
+          </KartuLangkah>
+        </div>
 
-            <JudulBagian nomor="4">Setuju &amp; kirim</JudulBagian>
-            {/* Ringkasan data langkah 1; NIK disamarkan seperti di desain. */}
-            <dl className="space-y-2 rounded-xl border border-border bg-background p-4 text-sm">
-              {[
-                ['Nama sesuai KTP', watch('nama_sesuai_ktp')],
+        <div className={cn(langkah !== 4 && 'hidden')}>
+          <KartuLangkah>
+            <KepalaKonfirmasi
+              spot="spot-ktp"
+              judul={`Kirim pendaftaran ${watch('nama_sesuai_ktp').trim() || ''}?`}
+              sub="Cek sekali lagi. Data ini akan diverifikasi Pengurus."
+            />
+            {/* NIK disamarkan seperti di desain. */}
+            <Ringkasan
+              baris={[
+                ['Nama sesuai KTP', watch('nama_sesuai_ktp'), 'font-semibold'],
                 ['NIK', nik.length === 16 ? `${nik.slice(0, 4)} •••• •••• ${nik.slice(12)}` : '-'],
                 ['Alamat', watch('alamat')],
                 ['Nomor HP', watch('nomor_telepon')],
                 ['Foto KTP', ktp ? `${ktp.name} ✓` : '-'],
                 ['Nama pengguna', watch('username') || '-'],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">{k}</dt>
-                  <dd className="truncate text-right font-medium">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="space-y-1.5">
-              <label className="flex min-h-11 items-start gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-5 shrink-0 accent-success"
-                  aria-invalid={!!errors.setuju || undefined}
-                  {...register('setuju', ATURAN.setuju)}
-                />
-                Saya setuju data diri (nama, NIK, foto KTP, alamat, nomor HP) digunakan hanya untuk
-                keanggotaan KSP Cempaka dan disimpan dengan aman.
-              </label>
-              {errors.setuju && <p className="text-sm text-destructive">{errors.setuju.message}</p>}
+              ]}
+            />
+            <KotakSetuju galat={errors.setuju?.message} {...register('setuju', ATURAN.setuju)}>
+              Saya setuju data diri (nama, NIK, foto KTP, alamat, nomor HP) digunakan hanya untuk
+              keanggotaan KSP Cempaka dan disimpan dengan aman.
+            </KotakSetuju>
+            <SetelahIni
+              butir={[
+                'Pengurus memverifikasi data dan foto KTP, biasanya 1 hari kerja',
+                'Anda tetap bisa masuk untuk melihat status pendaftaran',
+              ]}
+            />
+            <div className="flex flex-wrap justify-between gap-3">
+              <button type="button" onClick={() => ke(1)} className={kelasAbu}>
+                Kembali periksa
+              </button>
+              <button type="submit" disabled={isSubmitting} className={kelasUtama}>
+                <Send className="size-4" aria-hidden />
+                {isSubmitting ? 'Mengirim…' : 'Kirim pendaftaran'}
+              </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Button type="button" variant="ghost" onClick={() => setLangkah(1)}>
-                Kembali
-              </Button>
-              <Button type="submit" className="rounded-full" loading={isSubmitting}>
-                {isSubmitting ? 'Mengirim…' : 'Kirim Pendaftaran'}
-              </Button>
-            </div>
-          </div>
+          </KartuLangkah>
+        </div>
+      </form>
 
-          <p className="text-center text-sm text-muted-foreground">
-            Sudah punya akun?{' '}
-            <Link to="/masuk" className="font-semibold text-secondary hover:underline">
-              Masuk
-            </Link>
-          </p>
-        </form>
-      </section>
+      {panduan && <PanduanKtp onTutup={() => setPanduan(false)} />}
 
-      {/* Figma "A Modal — Pendaftaran Terkirim". */}
       {hasil && (
-        // Tutup (✕) juga ke halaman masuk: formulir sudah terkirim, tidak untuk diisi ulang.
-        <Modal judul="Pendaftaran terkirim" ikon={UserPlus} onTutup={() => navigate('/masuk')}>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Pengurus akan memverifikasi data dan foto KTP Anda. Anda bisa masuk untuk melihat
-            status.
-          </p>
-          <dl className="mt-4 space-y-2 rounded-xl bg-muted p-4 text-left text-sm">
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">Nomor pendaftaran</dt>
-              <dd className="font-heading font-bold text-success">{hasil.kode}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">Status</dt>
-              <dd className="font-semibold text-warning">Menunggu verifikasi</dd>
-            </div>
-          </dl>
-          <Button className="mt-5 w-full rounded-full" autoFocus onClick={() => navigate('/masuk')}>
-            Lihat status
-          </Button>
-        </Modal>
+        <Nota
+          hero="hero-nota-daftar"
+          judul="Pendaftaran terkirim"
+          sub="Pengurus akan memverifikasi data dan foto KTP Anda."
+          baris={[
+            ['Nomor pendaftaran', hasil.kode, 'font-heading font-bold'],
+            ['Nama', watch('nama_sesuai_ktp').trim()],
+            ['Dikirim', formatTanggalJam(hasil.dikirim)],
+            ['Status', 'Menunggu verifikasi', 'font-semibold text-[#2563eb]'],
+          ]}
+          catatan="Simpan nomor ini bila ingin menanyakan status di kantor koperasi."
+          aksi={
+            <button
+              type="button"
+              autoFocus
+              onClick={() => navigate('/masuk')}
+              className={cn(kelasUtama, 'w-full')}
+            >
+              Lihat status
+            </button>
+          }
+        />
       )}
     </main>
   );

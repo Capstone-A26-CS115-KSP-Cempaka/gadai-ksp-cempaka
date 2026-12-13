@@ -41,6 +41,7 @@ import { getDaftarTagihan, tagihanDaftarQuery } from './transaksi.tagihan.js';
  *                                            (pengurus) daftar Tagihan ?filter=semua|menunggak|tujuh_hari&cari=
  *                                            -> { jumlah: { semua, menunggak, tujuh_hari }, data }
  *   GET  /api/v1/transaksi/:kode             (pengurus) detail + riwayat pembayaran (FR-14)
+ *                                            (pemilik) sama, hanya baca, tanpa kode verifikasi & bukti
  *                                            (anggota pemilik; selain itu 404) detail Gadai Saya
  *   PATCH /api/v1/transaksi/:kode            (pengurus) koreksi data salah input + alasan (FR-12)
  *   POST /api/v1/transaksi/:kode/pembayaran  (pengurus) catat bayar bunga tunai + kuitansi KW (FR-13)
@@ -76,9 +77,9 @@ router.get(
 );
 router.get(
   '/:kode',
-  requireRole('anggota', 'pengurus'),
+  requireRole('anggota', 'pengurus', 'pemilik'),
   validate({ params: kodeParams }),
-  perPeran(getDetail, getDetailSaya),
+  (req, res, next) => (req.user.peran === 'anggota' ? getDetailSaya : getDetail)(req, res, next),
 );
 router.patch(
   '/:kode',

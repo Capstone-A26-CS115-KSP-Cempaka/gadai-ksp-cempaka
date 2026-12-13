@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useJudul } from '@/features/anggota/useJudul';
 import { PilihPeriode } from './PilihPeriode';
 import { TabRingkasan } from './TabRingkasan';
 import { TabSegmen } from './TabSegmen';
@@ -26,6 +27,8 @@ const TAB = [
 ];
 
 export function AnalitikPage() {
+  // Judul di topbar seperti halaman Pemilik lain (Figma P03).
+  useJudul('Analitik Usaha', 'Grafik dan tren usaha, data dari tim DS');
   const infoHasil = useInfoAnalitik();
   const info = infoHasil.data;
   const periode = usePeriode(info);
@@ -34,18 +37,13 @@ export function AnalitikPage() {
   const { versi, segarkan } = useSegarkan(segarkanAktif);
 
   const hariIni = tanggalPendek(hariIniWib());
-  const sejak = info?.bulan_pertama ? ` · semua gadai sejak ${namaBulan(info.bulan_pertama)}` : '';
+  const sejak = info?.bulan_pertama ? `, semua gadai sejak ${namaBulan(info.bulan_pertama)}` : '';
 
   // Data yang disimpan selama halaman terbuka dibuang saat halaman ditutup.
   useEffect(() => kosongkanSimpanan, []);
 
   return (
     <div className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold">Analitik Usaha</h1>
-        <p className="text-sm text-muted-foreground">Grafik dan tren usaha</p>
-      </header>
-
       <div className="flex flex-wrap items-start gap-3">
         <div role="tablist" className="flex gap-1 rounded-xl bg-[#E9EDEB] p-1">
           {TAB.map(([kunci, label]) => (
@@ -83,7 +81,7 @@ export function AnalitikPage() {
             <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden />
             {tab === 'segmen'
               ? `Kondisi per ${hariIni}${sejak}`
-              : `Data sampai ${hariIni} · diperbarui otomatis tiap 60 detik`}
+              : `Data sampai ${hariIni}, diperbarui otomatis tiap 60 detik`}
           </span>
           {tab === 'ringkasan' && (
             <button
@@ -100,7 +98,11 @@ export function AnalitikPage() {
       {tab === 'ringkasan' ? (
         <TabRingkasan mode={mode} api={api} versi={versi} />
       ) : (
-        <TabSegmen api={{ snapshot: paramsSegmen(bulanBerjalan) }} versi={versi} />
+        <TabSegmen
+          api={{ snapshot: paramsSegmen(bulanBerjalan) }}
+          versi={versi}
+          bulanPertama={info?.bulan_pertama}
+        />
       )}
     </div>
   );

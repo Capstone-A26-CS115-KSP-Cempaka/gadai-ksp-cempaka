@@ -7,7 +7,7 @@ import { ambilProfil } from '@/api/auth';
 import { ambilEskalasi } from '@/api/eskalasi';
 import { ModalKeluar } from '@/features/anggota/ModalKeluar';
 import { cn } from '@/lib/utils';
-import { IkonKeluar } from './ikon';
+import { IkonBeranda, IkonKeluar } from './ikon';
 import { getPendaftaran } from './verifikasi/api';
 
 /** Nama event window untuk memuat ulang badge tanpa pindah halaman (mis. setelah sesi ditandai selesai). */
@@ -142,13 +142,19 @@ export function PengurusLayout({
           </div>
         ))}
       </nav>
+      <Link
+        to="/"
+        className="mt-2 flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium hover:bg-muted"
+      >
+        <IkonBeranda className="size-5" /> Halaman depan
+      </Link>
       <button
         type="button"
         onClick={() => {
           setTerbuka(false);
           setKeluar(true); // sesi baru dihapus setelah "Ya, keluar" di modal (konfirmasi kedua)
         }}
-        className="mt-2 flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium text-destructive hover:bg-destructive/10"
+        className="flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium text-destructive hover:bg-destructive/10"
       >
         <IkonKeluar className="size-5" /> Keluar
       </button>

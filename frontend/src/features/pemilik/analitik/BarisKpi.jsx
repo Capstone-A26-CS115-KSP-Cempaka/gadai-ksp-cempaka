@@ -94,7 +94,7 @@ function Kotak({ judul, nilai, keterangan, spark, formatSpark, warnaSpark, gagal
   );
 }
 
-const dengan = (judul, waktu) => (waktu ? `${judul} · ${waktu}` : judul);
+const dengan = (judul, waktu) => (waktu ? `${judul}, ${waktu}` : judul);
 
 /** Selisih bunga bulan terpilih dengan bulan sebelumnya, mis. "Naik Rp4,2 jt dari Okt". */
 function selisihBunga(baris) {
@@ -131,7 +131,7 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding
   const pbLengkap = pd?.periode.sementara ? pb.slice(0, -1) : pb;
 
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Kotak
         judul={dengan('Menunggak', batasTunggakan)}
         nilai={t1 && persen(t1.persen)}

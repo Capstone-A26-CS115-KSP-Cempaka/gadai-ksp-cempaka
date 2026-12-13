@@ -8,7 +8,7 @@ export async function ambilAnalitik(bagian, periode) {
   return data.data;
 }
 
-/** GET /api/v1/analitik/info → bulan pertama data dan bulan berjalan (WIB) */
+/** GET /api/v1/analitik/info → bulan pertama data, bulan berjalan, bawaan, data contoh */
 export async function ambilInfo() {
   const { data } = await api.get('/analitik/info');
   return data.data;

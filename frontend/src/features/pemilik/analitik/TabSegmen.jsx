@@ -8,11 +8,11 @@ import { useAnalitik } from './useAnalitik';
 
 /**
  * Tab Segmen & wilayah: kelompok pinjaman, lama tunggakan, segmen RFM, kecamatan, dan daftar
- * anggota per segmen. Isi grafik meniru gambar notebook. Profil keseluruhan dari data pertama
- * sampai hari ini (api.snapshot = bulan berjalan, lihat paramsSegmen), tidak dipengaruhi pilihan
- * periode di tab Ringkasan.
+ * anggota per segmen. Profil keseluruhan dari data pertama sampai hari ini (api.snapshot =
+ * bulan berjalan, lihat paramsSegmen), tidak dipengaruhi pilihan periode di tab Ringkasan.
+ * `bulanPertama` dari /analitik/info untuk keterangan kartu.
  */
-export function TabSegmen({ api, versi }) {
+export function TabSegmen({ api, versi, bulanPertama }) {
   const periode = api.snapshot;
   const binning = useAnalitik('binning', periode, versi);
   const rfm = useAnalitik('rfm', periode, versi);
@@ -21,11 +21,11 @@ export function TabSegmen({ api, versi }) {
 
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-[7fr_5fr]">
-        <KartuBinning hasil={binning} />
+      <div className="grid gap-4 lg:grid-cols-[7fr_5fr]">
+        <KartuBinning hasil={binning} bulanPertama={bulanPertama} />
         <KartuLamaTunggakan hasil={binning} />
       </div>
-      <div className="grid gap-4 xl:grid-cols-[5fr_7fr]">
+      <div className="grid gap-4 lg:grid-cols-[5fr_7fr]">
         <KartuRfm hasil={rfm} onLihatDaftar={() => setDaftar(true)} />
         <KartuWilayah hasil={wilayah} />
       </div>

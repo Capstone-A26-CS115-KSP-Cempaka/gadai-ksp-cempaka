@@ -1,8 +1,7 @@
-// Tes kolom Prediksi & pop up Hubungi di halaman Pemantauan (FR-19, FR-18). Jalankan: npm test.
+// Tes isi blok prediksi risiko di halaman Pemantauan (FR-19). Jalankan: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pilihanRisiko, ringkasPrediksi, tanggalPendek } from './prediksi.js';
-import { formatNomorHp, keteranganPenanda, nomorPolos, sisaHari } from './kontak.js';
+import { chipRisiko, persen, ringkasPrediksi, tanggalPendek, urutkan } from './prediksi.js';
 
 const prediksi = (label, p, alasan, jt = '2026-11-29') => ({
   label_risiko: label,
@@ -12,33 +11,36 @@ const prediksi = (label, p, alasan, jt = '2026-11-29') => ({
   diperbarui_pada: '2026-11-28T17:30:05.000Z',
 });
 
-test('tinggi: label, warna, dan alasan apa adanya; tanpa persen', () => {
-  const r = ringkasPrediksi(prediksi('tinggi', 0.923, 'Tunggakan 2 bulan · telat 8 dari 9'));
+test('tinggi: kalimat utama, persen, dua alasan, dan saran dengan tanggal yang diprediksi', () => {
+  const r = ringkasPrediksi(
+    prediksi(
+      'tinggi',
+      0.923,
+      '2 bulan bunga belum dibayar · sering telat: 52% jatuh tempo sebelumnya',
+    ),
+  );
   assert.deepEqual(r, {
     label: 'Tinggi',
     gaya: 'bg-[#fef3f2] text-[#b42318]',
-    alasan: 'Tunggakan 2 bulan · telat 8 dari 9',
-    aksi: 'Hubungi anggota sebelum 29 Nov',
+    judul: 'Kemungkinan besar telat bayar',
+    persen: '92%',
+    tanggal: '29 Nov',
+    alasan: ['2 bulan bunga belum dibayar', 'sering telat: 52% jatuh tempo sebelumnya'],
+    saran: 'Ingatkan anggota sebelum 29 Nov',
   });
-  assert.equal('persen' in r, false);
 });
 
-test('aksi "Hubungi anggota" hanya untuk risiko tinggi', () => {
-  assert.equal(ringkasPrediksi(prediksi('sedang', 0.4, 'Anggota baru')).aksi, null);
-  assert.equal(ringkasPrediksi(prediksi('rendah', 0.05, 'Tanpa tunggakan')).aksi, null);
-  // tanggal target rusak → tetap ada aksinya, tanpa tanggal
-  assert.equal(ringkasPrediksi(prediksi('tinggi', 0.9, 'x', null)).aksi, 'Hubungi anggota');
-});
-
-test('sedang & rendah; alasan kosong atau berspasi dirapikan', () => {
-  assert.equal(
-    ringkasPrediksi(prediksi('sedang', 0.318, 'Telat 3 dari 6 terakhir')).label,
-    'Sedang',
+test('sedang: pantau; rendah: tanpa saran tindakan', () => {
+  const s = ringkasPrediksi(
+    prediksi('sedang', 0.123, 'telat 2 dari 6 jatuh tempo terakhir', '2026-12-15'),
   );
-  const r = ringkasPrediksi(prediksi('rendah', 0.031, ' Tanpa tunggakan ·  tidak pernah telat '));
-  assert.equal(r.gaya, 'bg-[#ecfdf3] text-[#067647]');
-  assert.equal(r.alasan, 'Tanpa tunggakan · tidak pernah telat');
-  assert.equal(ringkasPrediksi(prediksi('rendah', 0.02, null)).alasan, '');
+  assert.equal(s.judul, 'Mungkin telat bayar');
+  assert.equal(s.saran, 'Pantau menjelang 15 Des');
+  const r = ringkasPrediksi(prediksi('rendah', 0.031, 'tidak ada bunga tertunggak'));
+  assert.equal(r.judul, 'Kemungkinan bayar tepat waktu');
+  assert.equal(r.persen, '3%');
+  assert.equal(r.saran, null);
+  assert.deepEqual(r.alasan, ['tidak ada bunga tertunggak']);
 });
 
 test('tanpa prediksi atau label tidak dikenal → null', () => {
@@ -47,53 +49,47 @@ test('tanpa prediksi atau label tidak dikenal → null', () => {
   assert.equal(ringkasPrediksi(prediksi('parah', 0.5, 'x')), null);
 });
 
-test('format tanggal pendek', () => {
+test('format tanggal dan persen', () => {
   assert.equal(tanggalPendek('2027-01-05'), '5 Jan');
   assert.equal(tanggalPendek('2026-12-31'), '31 Des');
   assert.equal(tanggalPendek('rusak'), '-');
+  assert.equal(persen(0.004), '<1%');
+  assert.equal(persen(0.005), '1%');
+  assert.equal(persen(0.999), '100%');
+  assert.equal(persen('0.687'), '69%'); // Decimal dari JSON bisa berupa teks
 });
 
-test('dropdown prediksi: tanpa jumlah; "Belum ada" bila ada atau sedang dipilih', () => {
+test('chip risiko dari ringkasan; "Belum ada" hanya bila ada', () => {
   const ringkasan = {
     total_aktif: 493,
-    risiko: { tinggi: 77, sedang: 40, rendah: 225, belum_ada: 0 },
+    risiko: { tinggi: 112, sedang: 51, rendah: 330, belum_ada: 0 },
   };
-  assert.deepEqual(pilihanRisiko(ringkasan), [
-    ['', 'Semua prediksi'],
-    ['tinggi', 'Prediksi tinggi'],
-    ['sedang', 'Prediksi sedang'],
-    ['rendah', 'Prediksi rendah'],
+  assert.deepEqual(chipRisiko(ringkasan), [
+    ['', 'Semua', 493],
+    ['tinggi', 'Tinggi', 112],
+    ['sedang', 'Sedang', 51],
+    ['rendah', 'Rendah', 330],
   ]);
-  // dipilih lewat URL walau jumlahnya 0 → tetap ada supaya <select> menampilkan pilihan yang benar
-  assert.deepEqual(pilihanRisiko(ringkasan, 'belum_ada').at(-1), [
-    'belum_ada',
-    'Belum ada prediksi',
-  ]);
-  ringkasan.risiko.belum_ada = 151;
-  assert.deepEqual(pilihanRisiko(ringkasan).at(-1), ['belum_ada', 'Belum ada prediksi']);
-  // masih memuat: pilihan dasar tetap ada
-  assert.equal(pilihanRisiko(undefined).length, 4);
+  ringkasan.risiko.belum_ada = 2;
+  assert.deepEqual(chipRisiko(ringkasan).at(-1), ['belum_ada', 'Belum ada', 2]);
+  assert.equal(chipRisiko(undefined)[0][2], undefined); // masih memuat
 });
 
-test('nomor HP: dikelompokkan 4 angka untuk dibaca, disalin tanpa tanda hubung', () => {
-  assert.equal(formatNomorHp('081234567890'), '0812-3456-7890');
-  assert.equal(formatNomorHp('0812345678901'), '0812-3456-7890-1');
-  assert.equal(formatNomorHp('+62 812-3456-789'), '6281-2345-6789');
-  assert.equal(formatNomorHp(''), '-');
-  assert.equal(formatNomorHp(null), '-');
-  assert.equal(nomorPolos('0812-3456-7890'), '081234567890');
-});
-
-test('keterangan penanda: tunggakan merah, jatuh tempo abu', () => {
-  assert.equal(sisaHari(7), '7 hari lagi');
-  assert.equal(sisaHari(0), 'jatuh tempo hari ini');
-  assert.equal(sisaHari(-26), 'terlambat 26 hari');
-  assert.deepEqual(keteranganPenanda({ bulan_tertunggak: 3, sisa_hari: -88 }, '14 Sep'), {
-    teks: '3 bulan bunga · terlambat 88 hari',
-    telat: true,
-  });
-  assert.deepEqual(keteranganPenanda({ bulan_tertunggak: 0, sisa_hari: 7 }, '18 Des'), {
-    teks: 'Jatuh tempo 18 Des · 7 hari lagi',
-    telat: false,
-  });
+test('urutkan peluang: tertinggi dulu, tanpa prediksi di akhir; bawaan = urutan server', () => {
+  const data = [
+    { kode: 'A', prediksi: prediksi('rendah', 0.05, 'x') },
+    { kode: 'B', prediksi: null },
+    { kode: 'C', prediksi: prediksi('tinggi', 0.92, 'x') },
+    { kode: 'D', prediksi: prediksi('sedang', 0.12, 'x') },
+  ];
+  assert.deepEqual(
+    urutkan(data, 'peluang').map((t) => t.kode),
+    ['C', 'D', 'A', 'B'],
+  );
+  assert.equal(urutkan(data, 'mendesak'), data);
+  assert.equal(urutkan(data, ''), data);
+  assert.deepEqual(
+    data.map((t) => t.kode),
+    ['A', 'B', 'C', 'D'],
+  ); // array asli tidak berubah
 });

@@ -222,7 +222,7 @@ export function DaftarParameter({ bisaUbah = false }) {
                         judul={judul}
                         ket={
                           p.diubah_pada &&
-                          `Diubah ${p.diubah_oleh} · ${formatTanggalJam(p.diubah_pada)}`
+                          `Diubah ${p.diubah_oleh}, ${formatTanggalJam(p.diubah_pada)}`
                         }
                         nilai={nilai === null ? 'Belum diisi' : denganSatuan(nilai, satuan)}
                         onUbah={

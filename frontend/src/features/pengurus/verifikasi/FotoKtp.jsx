@@ -46,7 +46,7 @@ export function FotoKtp({
 
   if (!url) {
     return (
-      <div className="flex h-[170px] flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#d1e5f7] to-[#e5f5eb] text-center">
+      <div className="flex h-42.5 flex-col items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-[#d1e5f7] to-[#e5f5eb] text-center">
         {berkasId && !galat ? (
           <Loader2
             className="size-6 animate-spin text-[#2563eb]"
@@ -74,7 +74,7 @@ export function FotoKtp({
 
   return (
     <div className="space-y-2">
-      <div className="flex h-[200px] items-center justify-center overflow-hidden rounded-2xl bg-[#f5f7f6]">
+      <div className="flex h-50 items-center justify-center overflow-hidden rounded-2xl bg-[#f5f7f6]">
         {gambar('max-h-full max-w-full')}
       </div>
       <div className="grid grid-cols-2 gap-2">

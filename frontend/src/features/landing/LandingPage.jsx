@@ -7,6 +7,7 @@ import {
   FileText,
   Menu,
   MessageSquareText,
+  Plus,
   Sparkle,
   Wallet,
   X,
@@ -16,7 +17,7 @@ import { ambilKetentuan } from '@/api/katalog';
 import { ChipProfil } from '@/components/layout/ChipProfil';
 import { useAuth } from '@/features/auth/AuthContext';
 import { berandaPeran } from '@/routes/paths';
-import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
+import { ALAMAT_KANTOR, JAM_KANTOR, TELEPON_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import { Onboarding } from './Onboarding';
 import { perluOnboarding } from './sesiOnboarding';
@@ -27,15 +28,6 @@ import heroOrang from '@/assets/landing/hero-orang.webp';
 import ctaOrang from '@/assets/landing/cta-orang.webp';
 import fotoKantor from '@/assets/landing/foto-kantor.webp';
 import pengingat from '@/assets/landing/pengingat.png';
-import laptop from '@/assets/landing/barang-laptop.png';
-import smartphone from '@/assets/landing/barang-smartphone.png';
-import motor from '@/assets/landing/barang-motor.png';
-import sepeda from '@/assets/landing/barang-sepeda.png';
-import emas from '@/assets/landing/barang-emas.png';
-import kulkas from '@/assets/landing/barang-kulkas.png';
-import kompor from '@/assets/landing/barang-kompor.png';
-import kipas from '@/assets/landing/barang-kipas-ac.png';
-import riceCooker from '@/assets/landing/barang-rice-cooker.png';
 import langkah1 from '@/assets/landing/langkah-1.png';
 import langkah2 from '@/assets/landing/langkah-2.png';
 import langkah3 from '@/assets/landing/langkah-3.png';
@@ -55,17 +47,70 @@ const MENU = [
   ['kontak', 'Kontak'],
 ];
 
+/** Ikon garis tiap barang dari Figma "Grid Barang" (viewBox 20×20). */
 const BARANG = [
-  ['Laptop', laptop],
-  ['Smartphone', smartphone],
-  ['Motor', motor],
-  ['Sepeda', sepeda],
-  ['Perhiasan Emas', emas],
-  ['Kulkas', kulkas],
-  ['Kompor Gas', kompor],
-  ['Kipas / AC', kipas],
-  ['Rice Cooker', riceCooker],
+  [
+    'Laptop',
+    [
+      'M4.17 3.33h11.66c.92 0 1.67.75 1.67 1.67v6.67c0 .92-.75 1.66-1.67 1.66H4.17c-.92 0-1.67-.74-1.67-1.66V5c0-.92.75-1.67 1.67-1.67Z',
+      'M1.67 16.67h16.66',
+    ],
+  ],
+  [
+    'Smartphone',
+    [
+      'M7.5 1.67h5c.92 0 1.67.74 1.67 1.66v13.34c0 .92-.75 1.66-1.67 1.66h-5c-.92 0-1.67-.74-1.67-1.66V3.33c0-.92.75-1.66 1.67-1.66Z',
+      'M9.17 15h1.66',
+    ],
+  ],
+  [
+    'Motor',
+    [
+      'M6.67 14.17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+      'M18.33 14.17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+      'M6.67 14.17h6.66L15 9.17h-4.17L9.17 6.67h-2.5m5-2.5h2.5',
+    ],
+  ],
+  [
+    'Sepeda',
+    [
+      'M7.5 14.17a2.92 2.92 0 1 1-5.83 0 2.92 2.92 0 0 1 5.83 0Z',
+      'M18.33 14.17a2.92 2.92 0 1 1-5.83 0 2.92 2.92 0 0 1 5.83 0Z',
+      'M15.42 14.17 12.5 7.5h-5l-2.92 6.67M7.5 7.5l2.5 6.67m.83-10h2.5',
+    ],
+  ],
+  ['Perhiasan Emas', ['M5 2.5h10l3.33 5L10 17.5 1.67 7.5 5 2.5Z', 'M1.67 7.5h16.66']],
+  [
+    'Kulkas',
+    [
+      'M5.83 1.67h8.34c.92 0 1.66.74 1.66 1.66v13.34c0 .92-.74 1.66-1.66 1.66H5.83c-.92 0-1.66-.74-1.66-1.66V3.33c0-.92.74-1.66 1.66-1.66Z',
+      'M4.17 8.33h11.66M6.67 4.17v1.66m0 5v2.5',
+    ],
+  ],
+  [
+    'Kompor Gas',
+    [
+      'M4.17 10h11.66c.92 0 1.67.75 1.67 1.67v4.16c0 .92-.75 1.67-1.67 1.67H4.17c-.92 0-1.67-.75-1.67-1.67v-4.16c0-.92.75-1.67 1.67-1.67Z',
+      'M6.67 10V8.33m6.66 1.67V8.33M5.83 4.17c.84.83.84 1.66 0 2.5M10 3.33c.83 1.25.83 2.5 0 3.75m4.17-2.91c.83.83.83 1.66 0 2.5',
+    ],
+  ],
+  [
+    'Kipas / AC',
+    [
+      'M11.25 8.33a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z',
+      'M10 7.08c0-2.91 1.67-4.58 3.33-3.75 1.67.84 0 3.75-2.25 4.34M11.08 9c2.5 1.42 3.34 3.58 2 4.5-1.33.92-3.25-1.17-3.66-3.5M8.83 8.75C6.33 10 4 9.58 4 7.92s3-2.09 5.08-.75M10 9.58v7.92m-3.33 0h6.66',
+    ],
+  ],
+  [
+    'Rice Cooker',
+    [
+      'M3.33 9.17h13.34v5a3.33 3.33 0 0 1-3.34 3.33H6.67a3.33 3.33 0 0 1-3.34-3.33v-5Z',
+      'M3.33 9.17c0-.89.7-1.74 1.96-2.36A10.6 10.6 0 0 1 10 5.83c1.77 0 3.46.35 4.71.98 1.26.62 1.96 1.47 1.96 2.36M10 4.17V2.5m-1.67 10h3.34',
+    ],
+  ],
 ];
+/** Contoh perkiraan pinjaman di kartu "Biaya Jelas" (batas atas, dibulatkan jadi 4,2 juta). */
+const CONTOH_MAKS = 4_160_000;
 
 const CEK = '/anggota/ajukan/cek';
 const TAHUN = new Date().getFullYear();
@@ -90,6 +135,34 @@ function Cincin({ className }) {
         strokeWidth="0.35"
         strokeDasharray="1.6 1.6"
         className="animate-cincin motion-reduce:animate-none"
+      />
+    </svg>
+  );
+}
+
+/** Bintang bergerigi lime di depan judul hero (Figma "Sparkle"). */
+function Matahari({ className }) {
+  const titik = Array.from({ length: 24 }, (_, i) => {
+    const sudut = (i * Math.PI) / 12;
+    const jari = i % 2 ? 20 : 50;
+    return `${50 + jari * Math.sin(sudut)},${50 - jari * Math.cos(sudut)}`;
+  }).join(' ');
+  return (
+    <svg aria-hidden viewBox="0 0 100 100" className={className}>
+      <polygon points={titik} fill="#99ff00" />
+    </svg>
+  );
+}
+
+/** Tiga garis aksen setelah "Tanpa Ribet" (Figma "Accent Lines"). */
+function GarisAksen({ className }) {
+  return (
+    <svg aria-hidden viewBox="0 0 36 44" fill="none" className={className}>
+      <path
+        d="M30 6 6 14M32 22H8M30 38 6 30"
+        stroke="#059638"
+        strokeWidth="4"
+        strokeLinecap="round"
       />
     </svg>
   );
@@ -187,7 +260,7 @@ function LayarHp() {
               ))}
             </div>
             <p className="mt-3 flex items-center gap-2 rounded-full bg-primary px-3 py-2 text-sm font-semibold text-secondary">
-              <Bell className="size-4" /> Jatuh tempo 8 Nov · 5 hari lagi
+              <Bell className="size-4" /> Jatuh tempo 8 Nov, 5 hari lagi
               <ChevronRight className="ml-auto size-4" />
             </p>
           </div>
@@ -217,7 +290,7 @@ function LayarHp() {
                 ● Diterima
               </span>
             </p>
-            <p className="text-xs text-muted-foreground">PG-2611-0020 · Motor Vixion</p>
+            <p className="text-xs text-muted-foreground">PG-2611-0020, Motor Vixion</p>
             <div className="mt-3 grid grid-cols-4 gap-1">
               {[1, 1, 0, 0].map((x, i) => (
                 <span
@@ -233,7 +306,7 @@ function LayarHp() {
           <div className="rounded-2xl bg-white p-4">
             <p className="font-semibold">Gadai aktif</p>
             <p className="mt-2 text-sm font-semibold">Gelang emas 4 gr</p>
-            <p className="text-xs text-muted-foreground">Rp 3.400.000 · JT 8 Nov</p>
+            <p className="text-xs text-muted-foreground">Rp 3.400.000, JT 8 Nov</p>
           </div>
         </div>
       </div>
@@ -258,7 +331,7 @@ function useAkunMasuk() {
   return {
     to: berandaPeran(sesi.peran),
     nama: profil?.anggota?.nama_sesuai_ktp ?? profil?.username ?? peran,
-    sub: kode ? `${peran} · ${kode}` : peran,
+    sub: kode ? `${peran}, ${kode}` : peran,
   };
 }
 
@@ -452,19 +525,18 @@ function Hero({ k, setelahOnboarding }) {
       <div className="mx-auto max-w-7xl">
         <h1 className="text-center text-[34px] leading-tight font-bold tracking-tight text-foreground sm:text-5xl lg:text-[64px] lg:leading-[1.1]">
           <Muncul as="span" kabur jarak={60} jeda={awal} className="block">
-            <Sparkle
-              className="mr-2 inline size-8 animate-berputar fill-[#99ff00] text-[#99ff00] motion-reduce:animate-none lg:size-14"
-              aria-hidden
-            />
+            <Matahari className="mr-3 inline size-9 animate-berputar align-[-0.1em] motion-reduce:animate-none lg:size-18" />
             Butuh Dana Cepat?
           </Muncul>
           <Muncul as="span" kabur jarak={60} jeda={awal + 150} className="block">
             Gadai Barangmu, <Sorot gelap>Tanpa Ribet</Sorot>
+            <GarisAksen className="ml-2 inline h-[0.7em] w-auto align-middle lg:ml-4" />
           </Muncul>
         </h1>
 
         <div className="relative mt-8 grid items-center gap-8 lg:mt-4 lg:grid-cols-[1fr_600px_1fr]">
           <Muncul kabur jeda={awal + 600} className="order-2 text-center lg:order-1 lg:text-left">
+            <Plus className="mx-auto mb-5 size-6 text-success lg:mx-0" aria-hidden />
             <p className="text-base text-muted-foreground lg:max-w-75">
               Ajukan dari HP, cek perkiraan pinjaman sebelum ke kantor, dan pantau jatuh tempo tanpa
               takut lupa. Bunga cuma {angka(k, 'bunga_persen')}% per bulan, tanpa biaya admin &
@@ -546,11 +618,9 @@ function Hero({ k, setelahOnboarding }) {
                 />
               ))}
             </p>
-            <p className="font-heading text-5xl font-bold text-foreground">
-              s.d. {angka(k, 'persen_maks_tertinggi')}%
-            </p>
+            <p className="font-heading text-5xl font-bold text-foreground">&lt; 1 jam</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              dana cair dari nilai taksiran barang
+              bukti bayar transfer dicek pengurus
             </p>
             <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#f2ffe0] px-3 py-1 text-xs font-semibold text-secondary">
               <Check className="size-3.5 text-success" aria-hidden /> Rp0 biaya admin & denda
@@ -603,7 +673,7 @@ function Statistik({ k }) {
   const isi = [
     [`${angka(k, 'bunga_persen')}`, '%', 'bunga per bulan'],
     ['Rp', '0', 'biaya admin & denda'],
-    [`${angka(k, 'persen_maks_tertinggi')}`, '%', 'maks. pinjaman dari taksiran'],
+    [`${angka(k, 'masa_gadai_bulan')}`, ' bulan', 'masa gadai per pinjaman'],
     [`${angka(k, 'jumlah_jenis')}`, ' jenis', 'barang bisa digadaikan'],
   ];
   return (
@@ -626,13 +696,12 @@ function Statistik({ k }) {
 
 function Tentang({ k }) {
   return (
-    <div className="relative isolate mx-auto mt-16 max-w-300 lg:mt-24">
-      <Cahaya kuat={0.55} className="top-[58%] left-[17%]" />
+    <div className="relative isolate mx-auto max-w-300 pt-16 lg:pt-24">
       <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
         <Muncul
           as="h2"
           kabur
-          className="text-3xl leading-tight font-bold text-white lg:text-[40px]"
+          className="text-3xl leading-tight font-bold text-foreground lg:text-[40px]"
         >
           Pinjaman Cepat,
           <br />
@@ -641,7 +710,7 @@ function Tentang({ k }) {
         <Muncul kabur jeda={150}>
           <TeksGulir
             teks="Tidak ada biaya tersembunyi. Sebelum mengajukan, Anda sudah tahu kisaran pinjaman dan bunga per bulannya. Setelah dana cair, tagihan, jatuh tempo, dan kuitansi tercatat rapi di akun Anda."
-            className="text-sm leading-relaxed text-white lg:text-base"
+            className="text-sm leading-relaxed text-muted-foreground lg:text-base"
           />
         </Muncul>
       </div>
@@ -651,14 +720,14 @@ function Tentang({ k }) {
           kabur
           jarak={56}
           jeda={300}
-          className="flex flex-col rounded-4xl bg-[#0b5d2a] p-6 sm:p-10"
+          className="flex flex-col overflow-hidden rounded-4xl bg-white p-6 pb-0 sm:p-10 sm:pb-0"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm text-white/75">
-                Contoh perkiraan pinjaman · Asus VivoBook 14 (2023)
+              <p className="text-sm text-muted-foreground">
+                Perkiraan pinjaman, Asus VivoBook 14 (2023)
               </p>
-              <p className="mt-1 font-heading text-4xl font-bold text-[#99ff00] sm:text-5xl">
+              <p className="mt-1 font-heading text-4xl font-bold text-[#0b5d2a] sm:text-5xl">
                 Rp3,7 – 4,2 juta
               </p>
             </div>
@@ -666,21 +735,26 @@ function Tentang({ k }) {
               <Wallet className="size-6 text-secondary" aria-hidden />
             </span>
           </div>
-          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+          <div className="mt-8 mb-8 grid gap-3 sm:grid-cols-3">
             {[
-              ['Bunga per bulan', `${angka(k, 'bunga_persen')}% dari pinjaman`],
+              [
+                'Bunga per bulan',
+                k?.bunga_persen != null
+                  ? `± Rp${Math.round((CONTOH_MAKS * k.bunga_persen) / 100).toLocaleString('id-ID')}`
+                  : '–',
+              ],
               ['Biaya admin', 'Rp0'],
               ['Masa gadai', `${angka(k, 'masa_gadai_bulan')} bulan`],
             ].map(([a, b]) => (
-              <div key={a} className="rounded-2xl bg-white/10 px-5 py-4">
-                <p className="text-xs text-white/70">{a}</p>
-                <p className="mt-1 font-heading text-lg font-bold text-white">{b}</p>
+              <div key={a} className="rounded-2xl bg-[#f5f7f6] px-5 py-4">
+                <p className="text-xs text-muted-foreground">{a}</p>
+                <p className="mt-1 font-heading text-lg font-bold text-foreground">{b}</p>
               </div>
             ))}
           </div>
           <Link
             to={CEK}
-            className="mt-8 flex min-h-12 items-center gap-2 rounded-2xl bg-[#99ff00] px-6 text-xs font-bold tracking-wider text-secondary uppercase transition hover:-translate-y-0.5"
+            className="mt-auto flex min-h-12 items-center gap-2 rounded-t-2xl bg-[#99ff00] px-6 text-xs font-bold tracking-wider text-secondary uppercase transition hover:bg-[#8ae600]"
           >
             <Check className="size-4" aria-hidden /> Cek gratis sebelum datang ke kantor
           </Link>
@@ -724,8 +798,7 @@ function Tentang({ k }) {
             Barang Anda diperiksa langsung oleh pengurus
           </h3>
           <p className="mt-3 text-sm text-white/75">
-            Datang ke kantor koperasi cukup sekali — saat membawa barang. Selebihnya, pantau dari
-            HP.
+            Datang ke kantor koperasi cukup sekali, saat membawa barang. Selebihnya, pantau dari HP.
           </p>
         </div>
       </Muncul>
@@ -736,21 +809,20 @@ function Tentang({ k }) {
 function Barang({ k }) {
   return (
     <section id="barang" className="relative isolate mx-auto max-w-300 scroll-mt-28 pt-20 lg:pt-28">
-      <Cahaya kuat={0.4} className="top-[92%] left-[92%]" />
       <div className="grid gap-6 lg:grid-cols-2 lg:items-end">
         <Muncul
           as="h2"
           kabur
-          className="text-3xl leading-tight font-bold text-white lg:text-[40px]"
+          className="text-3xl leading-tight font-bold text-foreground lg:text-[40px]"
         >
           Barang Apa Saja
           <br />
           yang <Sorot gelap>Bisa Digadai?</Sorot>
         </Muncul>
         <Muncul kabur jeda={150} className="lg:text-right">
-          <p className="text-sm leading-relaxed text-white/75 lg:ml-auto lg:max-w-105 lg:text-left lg:text-base">
+          <p className="text-sm leading-relaxed text-muted-foreground lg:ml-auto lg:max-w-105 lg:text-left lg:text-base">
             Barang elektronik, kendaraan, sampai perhiasan emas. Cek dulu kisaran pinjamannya
-            berdasarkan merek, model, dan tahun — gratis.
+            berdasarkan merek, model, dan tahun secara gratis.
           </p>
           <Link
             to={CEK}
@@ -761,29 +833,42 @@ function Barang({ k }) {
         </Muncul>
       </div>
       <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-        {BARANG.map(([nama, gambar], i) => (
+        {BARANG.map(([nama, garis], i) => (
           // Gelombang diagonal: kolom + baris (grid 5 kolom di laptop).
           <Muncul as="li" key={nama} jarak={48} jeda={((i % 5) + Math.floor(i / 5)) * 90}>
             <Link
               to={CEK}
-              className="group flex h-full min-h-44 flex-col rounded-3xl border border-white/10 bg-[#1c3727] p-5 transition duration-300 hover:-translate-y-1.5 hover:border-primary/60 hover:shadow-[0_16px_32px_rgba(0,0,0,0.25)]"
+              className="group flex h-full min-h-38.5 flex-col rounded-3xl border border-[#e4e7ec] bg-white p-5 transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_16px_32px_rgba(14,42,26,0.1)]"
             >
               <span className="flex items-start justify-between">
-                <img
-                  src={gambar}
-                  alt=""
-                  className="h-16 w-18 object-contain transition duration-300 group-hover:scale-110 group-hover:-rotate-3"
-                />
+                <span className="flex size-10 items-center justify-center rounded-full border border-[#e4e7ec] bg-white transition duration-300 group-hover:scale-110">
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="#0b5d2a"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="size-5"
+                  >
+                    {garis.map((d) => (
+                      <path key={d} d={d} />
+                    ))}
+                  </svg>
+                </span>
                 <ChevronRight
-                  className="size-5 text-white transition group-hover:translate-x-1"
+                  className="size-5 text-[#667085] transition group-hover:translate-x-1"
                   aria-hidden
                 />
               </span>
               <span className="mt-auto pt-4">
-                <span className="block font-heading text-lg leading-tight font-bold text-white">
+                <span className="block font-heading text-lg leading-tight font-bold text-foreground">
                   {nama}
                 </span>
-                <span className="mt-1 block text-xs text-white/60">Lihat kisaran pinjaman</span>
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  Lihat kisaran pinjaman
+                </span>
               </span>
             </Link>
           </Muncul>
@@ -791,7 +876,7 @@ function Barang({ k }) {
         <Muncul as="li" jarak={48} jeda={450}>
           <Link
             to="/anggota/asisten"
-            className="flex h-full min-h-44 flex-col rounded-3xl bg-[#99ff00] p-5 transition duration-300 hover:-translate-y-1.5"
+            className="flex h-full min-h-38.5 flex-col rounded-3xl bg-[#99ff00] p-5 transition duration-300 hover:-translate-y-1.5"
           >
             <span className="flex size-10 items-center justify-center rounded-full bg-secondary">
               <MessageSquareText className="size-4 text-[#99ff00]" aria-hidden />
@@ -805,8 +890,8 @@ function Barang({ k }) {
           </Link>
         </Muncul>
       </ul>
-      <p className="mt-6 text-xs text-white/55">
-        Pinjaman maks. berbeda per jenis barang, s.d. {angka(k, 'persen_maks_tertinggi')}% dari
+      <p className="mt-6 text-xs text-muted-foreground">
+        Kisaran pinjaman berbeda per jenis barang, s.d. {angka(k, 'persen_maks_tertinggi')}% dari
         nilai taksiran. Angka di aplikasi adalah perkiraan; nilai akhir ditentukan setelah barang
         diperiksa di kantor.
       </p>
@@ -833,7 +918,7 @@ function Layanan() {
   return (
     <section
       id="layanan"
-      className="mx-auto mt-20 max-w-7xl scroll-mt-28 rounded-[40px] border border-white/10 bg-white/4 p-5 sm:p-10 lg:mt-28 lg:p-14"
+      className="mx-auto mt-16 max-w-7xl scroll-mt-28 rounded-[40px] border border-white/10 bg-white/4 p-5 sm:p-10 lg:mt-24 lg:p-14"
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)_230px]">
         <div>
@@ -842,7 +927,7 @@ function Layanan() {
               Layanan <Sorot gelap>Kami</Sorot>
             </h2>
             <p className="mt-4 text-sm text-white/75">
-              Dari pengajuan sampai barang kembali ke tangan Anda — semuanya bisa dipantau dari HP.
+              Dari pengajuan sampai barang kembali ke tangan Anda, semuanya bisa dipantau dari HP.
             </p>
           </Muncul>
           <ol className="mt-6 space-y-3">
@@ -872,7 +957,7 @@ function Layanan() {
             <span>
               <span className="block text-sm font-semibold text-foreground">Asisten Cempaka</span>
               <span className="flex items-center gap-1.5 text-xs text-success">
-                <span className="size-2 rounded-full bg-success" /> Online · balas otomatis
+                <span className="size-2 rounded-full bg-success" /> Online, balas otomatis
               </span>
             </span>
           </div>
@@ -984,7 +1069,7 @@ function CaraKerja({ k }) {
     [
       langkah2,
       'Ditinjau pengurus',
-      'Anda dapat notifikasi saat pengajuan diterima — tanpa perlu bolak-balik ke kantor.',
+      'Anda dapat notifikasi saat pengajuan diterima, tanpa perlu bolak-balik ke kantor.',
     ],
     [
       langkah3,
@@ -1000,7 +1085,7 @@ function CaraKerja({ k }) {
   return (
     <section
       id="cara-kerja"
-      className="mx-auto mt-16 max-w-7xl scroll-mt-28 rounded-[40px] border border-white/10 bg-white/4 p-5 sm:p-10 lg:p-14"
+      className="relative mx-auto mt-16 max-w-7xl scroll-mt-28 rounded-[40px] border border-white/10 bg-white/4 p-5 sm:p-10 lg:p-14"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Muncul as="h2" kabur className="text-3xl font-bold text-white lg:text-[40px]">
@@ -1069,7 +1154,7 @@ function Pita({ k }) {
         {isi.map((t) => (
           <span key={t} className="flex items-center gap-8 pr-8 whitespace-nowrap">
             {t}
-            <Sparkle className="size-4" aria-hidden />
+            <Plus className="size-5" strokeWidth={3} aria-hidden />
           </span>
         ))}
       </span>
@@ -1149,12 +1234,12 @@ function Ajakan() {
         <Muncul
           jeda={600}
           jarak={202}
-          className="relative mt-4 space-y-2.5 sm:absolute sm:top-[50%] sm:left-0 sm:mt-0 lg:-left-[9%] sm:w-[64%] sm:max-w-82"
+          className="relative mt-4 space-y-2.5 sm:absolute sm:top-[50%] sm:left-0 sm:mt-0 lg:left-[-9%] sm:w-[64%] sm:max-w-82"
         >
           <KartuMelayang
             ikon={Check}
             judul="Pengajuan diterima"
-            sub="PG-2611-0020 · Motor Vixion · baru saja"
+            sub="PG-2611-0020, Motor Vixion, baru saja"
             className="py-2.5"
           />
           <KartuMelayang
@@ -1195,6 +1280,7 @@ function Kaki() {
       [
         ['Masuk Anggota', '/masuk'],
         ['Daftar dengan KTP', '/daftar'],
+        ['Lupa Kata Sandi', '/masuk'],
         ['Asisten Virtual', '/anggota/asisten'],
       ],
     ],
@@ -1202,7 +1288,7 @@ function Kaki() {
   return (
     <footer
       id="kontak"
-      className="mt-20 scroll-mt-28 bg-primary px-4 py-8 text-secondary sm:px-6 lg:mt-28 lg:px-10 lg:py-10"
+      className="mt-20 scroll-mt-28 rounded-t-[40px] bg-primary px-4 py-8 text-secondary sm:px-6 lg:mt-28 lg:rounded-t-[64px] lg:px-10 lg:py-10"
     >
       <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[1fr_auto] lg:gap-12">
         <Muncul>
@@ -1240,10 +1326,10 @@ function Kaki() {
           ))}
           <Muncul className="col-span-2 sm:col-span-1">
             <h3 className="text-xs font-bold tracking-wider uppercase">Kontak</h3>
-            {/* Nomor WhatsApp & email belum ada datanya dari koperasi. */}
             <address className="mt-3 space-y-1 text-sm not-italic sm:max-w-55">
               <p>{ALAMAT_KANTOR}</p>
               <p>{JAM_KANTOR}</p>
+              <p>{TELEPON_KANTOR}</p>
             </address>
           </Muncul>
         </div>
@@ -1262,7 +1348,7 @@ export function LandingPage() {
   const [terbuka, setTerbuka] = useState(!onboarding);
 
   useEffect(() => {
-    document.title = 'KSP Cempaka · Gadai Tanpa Ribet';
+    document.title = 'KSP Cempaka, Gadai Tanpa Ribet';
     ambilKetentuan().then(setK, () => {});
   }, []);
 
@@ -1320,10 +1406,15 @@ export function LandingPage() {
       {terbuka && (
         <main id="isi">
           <Hero k={k} setelahOnboarding={onboarding} />
-          <div className="px-4 sm:px-6 lg:px-10">
+          <div className="px-4 pb-16 sm:px-6 lg:px-10 lg:pb-24">
             <Statistik k={k} />
+          </div>
+          {/* Figma: bagian Biaya Jelas & Barang berlatar terang di antara dua bagian gelap. */}
+          <div className="relative bg-[#f5f7f6] px-4 pb-20 sm:px-6 lg:px-10 lg:pb-28">
             <Tentang k={k} />
             <Barang k={k} />
+          </div>
+          <div className="px-4 sm:px-6 lg:px-10">
             <Layanan />
             <Tagline />
             <CaraKerja k={k} />

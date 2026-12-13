@@ -1,4 +1,12 @@
-import { Bell, CirclePlus, Gem, House, Inbox, MessageSquareText, User } from 'lucide-react';
+import {
+  IkonAkun,
+  IkonAsisten,
+  IkonBeranda,
+  IkonKotakMasuk,
+  IkonLonceng,
+  IkonPermata,
+  IkonTambah,
+} from '@/features/pengurus/ikon';
 import { AnggotaLayout } from './AnggotaLayout';
 import { AnggotaBeranda } from './AnggotaBeranda';
 import { AjukanGadaiPage } from './AjukanGadaiPage';
@@ -18,24 +26,29 @@ export const menuAnggota = [
   {
     grup: 'Utama',
     item: [
-      { to: '/anggota', label: 'Beranda', ikon: House },
-      { to: '/anggota/notifikasi', label: 'Notifikasi', ikon: Bell, lencana: true },
+      { to: '/anggota', label: 'Beranda', ikon: IkonBeranda },
+      { to: '/anggota/notifikasi', label: 'Notifikasi', ikon: IkonLonceng, lencana: 'notifikasi' },
     ],
   },
   {
     grup: 'Gadai',
     item: [
       // hanyaAktif: akun yang belum Aktif tidak melihat menu ini (BR-14); back-end tetap menolak 403.
-      { to: '/anggota/ajukan', label: 'Ajukan Gadai', ikon: CirclePlus, hanyaAktif: true },
-      { to: '/anggota/pengajuan', label: 'Pengajuan Saya', ikon: Inbox },
-      { to: '/anggota/gadai', label: 'Gadai Saya', ikon: Gem },
+      { to: '/anggota/ajukan', label: 'Ajukan Gadai', ikon: IkonTambah, hanyaAktif: true },
+      {
+        to: '/anggota/pengajuan',
+        label: 'Pengajuan Saya',
+        ikon: IkonKotakMasuk,
+        lencana: 'pengajuan',
+      },
+      { to: '/anggota/gadai', label: 'Gadai Saya', ikon: IkonPermata },
     ],
   },
   {
     grup: 'Bantuan',
     item: [
-      { to: '/anggota/asisten', label: 'Asisten', ikon: MessageSquareText, hanyaAktif: true },
-      { to: '/anggota/profil', label: 'Profil', ikon: User },
+      { to: '/anggota/asisten', label: 'Asisten', ikon: IkonAsisten, hanyaAktif: true },
+      { to: '/anggota/profil', label: 'Profil', ikon: IkonAkun },
     ],
   },
 ];
