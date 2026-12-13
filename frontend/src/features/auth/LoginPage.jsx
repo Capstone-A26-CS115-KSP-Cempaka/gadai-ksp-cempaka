@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
-import { InfoLipat } from '@/components/ui/info-lipat';
 import { KembaliKeLanding } from '@/components/layout/KembaliKeLanding';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import gambarLogin from '@/assets/ilustrasi/login.webp';
@@ -171,11 +170,10 @@ export function LoginPage() {
             {isSubmitting ? 'Memproses…' : 'Masuk'}
           </Button>
 
-          <p className="flex items-center gap-2.5 rounded-xl bg-[#e7f6ec] px-3.5 py-3 text-xs font-medium text-[#101828] max-sm:hidden">
+          <p className="flex items-center gap-2.5 rounded-xl bg-[#e7f6ec] px-3.5 py-3 text-xs font-medium text-[#101828]">
             <CircleAlert className="size-4.5 shrink-0 fill-[#059638] text-white" aria-hidden />
             {TEKS_INFO}
           </p>
-          <InfoLipat>{TEKS_INFO}</InfoLipat>
 
           <p className="text-center text-sm text-[#667085] max-sm:flex max-sm:justify-between max-sm:gap-2">
             Belum jadi anggota?{' '}

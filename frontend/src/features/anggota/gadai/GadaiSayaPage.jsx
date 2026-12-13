@@ -5,7 +5,6 @@ import { Alert } from '@/components/ui/alert';
 import { ambilGadaiSaya } from '@/api/gadai';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { InfoLipat } from '@/components/ui/info-lipat';
 import { kelasBarTabPonsel } from '../Alur';
 import { potongHalaman } from '../halaman';
 import { Paginasi } from '../Paginasi';
@@ -239,11 +238,10 @@ export function GadaiSayaPage() {
       </div>
       <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
 
-      <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground max-sm:hidden">
+      <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
         {INFO_BAYAR}
       </p>
-      <InfoLipat>{INFO_BAYAR}</InfoLipat>
     </section>
   );
 }

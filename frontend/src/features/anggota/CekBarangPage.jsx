@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { InfoLipat } from '@/components/ui/info-lipat';
 import { Stepper, StripLangkah, kelasAbu, kelasUtama } from './Alur';
 import { BannerHalaman, IkonGaris, ikonJenis } from './Ilustrasi';
 import { useJudul } from './useJudul';
@@ -233,11 +232,10 @@ function PanelBarang({ barang, ketentuan }) {
         </ul>
       </div>
 
-      <p className="flex gap-3 rounded-2xl bg-[#e8f0fe] p-4 text-sm max-sm:hidden">
+      <p className="flex gap-3 rounded-2xl bg-[#e8f0fe] p-4 text-sm">
         <Info className="mt-0.5 size-4 shrink-0 text-[#2563eb]" aria-hidden />
         {TEKS_PERKIRAAN}
       </p>
-      <InfoLipat>{TEKS_PERKIRAAN}</InfoLipat>
       <div className="flex flex-wrap justify-end gap-3 max-sm:flex-col max-sm:gap-2.5">
         <Link to="/anggota/asisten" className={kelasAbu}>
           <MessageSquareText className="size-4" aria-hidden /> Tanya asisten

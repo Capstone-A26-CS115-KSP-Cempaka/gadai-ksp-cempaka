@@ -17,7 +17,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { useJudul } from './useJudul';
-import { InfoLipat } from '@/components/ui/info-lipat';
 
 const TEKS_UBAH_DATA = 'Perubahan data diri dilakukan di kantor koperasi dengan membawa KTP asli.';
 
@@ -340,11 +339,10 @@ export function ProfilPage() {
                 />
                 <Baris label="Nama pengguna" nilai={profil.username} />
               </dl>
-              <p className="mt-3 flex gap-2 rounded-2xl bg-[#e8f0fe] p-3 text-xs text-foreground max-sm:hidden">
+              <p className="mt-3 flex gap-2 rounded-2xl bg-[#e8f0fe] p-3 text-xs text-foreground">
                 <Info className="size-4 shrink-0 text-[#2563eb]" aria-hidden />
                 {TEKS_UBAH_DATA}
               </p>
-              <InfoLipat className="mt-3">{TEKS_UBAH_DATA}</InfoLipat>
             </>
           )}
         </section>

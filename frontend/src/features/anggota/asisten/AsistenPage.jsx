@@ -15,7 +15,6 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { InfoLipat } from '@/components/ui/info-lipat';
 import { Modal } from '@/components/ui/modal';
 import {
   ambilPesanPengurus,
@@ -772,11 +771,10 @@ export function AsistenPage() {
         </div>
       )}
 
-      <p className="flex gap-2 px-1 text-xs text-muted-foreground max-sm:hidden">
+      <p className="flex gap-2 px-1 text-xs text-muted-foreground">
         <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         {teksKunci}
       </p>
-      {layarTopik && <InfoLipat>{teksKunci}</InfoLipat>}
 
       {formPengurus && (
         <FormPengurus

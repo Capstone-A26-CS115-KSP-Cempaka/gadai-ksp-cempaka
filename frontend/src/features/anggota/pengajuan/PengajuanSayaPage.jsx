@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { ambilPengajuanSaya } from '@/api/pengajuan';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { InfoLipat } from '@/components/ui/info-lipat';
 import { kelasBarTabPonsel } from '../Alur';
 import { potongHalaman } from '../halaman';
 import { Paginasi } from '../Paginasi';
@@ -216,11 +215,10 @@ export function PengajuanSayaPage() {
       </div>
       <Paginasi halaman={potong.halaman} jumlah={potong.jumlah} onGanti={setHalaman} />
 
-      <p className="flex items-center gap-2 rounded-2xl bg-[#e8f0fe] p-3.5 text-sm max-sm:hidden">
+      <p className="flex items-center gap-2 rounded-2xl bg-[#e8f0fe] p-3.5 text-sm">
         <Info className="size-4 shrink-0 text-[#2563eb]" aria-hidden />
         {teksBatas}
       </p>
-      <InfoLipat>{teksBatas}</InfoLipat>
 
       {dibatalkan && (
         <ModalBatalkan
