@@ -25,6 +25,7 @@ import { Cahaya, Hitung, Muncul, TeksGulir } from './Muncul';
 import { kurangiGerak, useProgresGulir } from './animasi';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import heroOrang from '@/assets/landing/hero-orang.webp';
+import layarHp from '@/assets/landing/layar-hp.png';
 import ctaOrang from '@/assets/landing/cta-orang.webp';
 import fotoKantor from '@/assets/landing/foto-kantor.webp';
 import pengingat from '@/assets/landing/pengingat.png';
@@ -202,114 +203,6 @@ function KartuMelayang({ ikon: Ikon, judul, sub, jeda = 0, className, warnaIkon 
         <span className="block text-sm font-semibold text-foreground">{judul}</span>
         <span className="block text-xs text-muted-foreground">{sub}</span>
       </span>
-    </div>
-  );
-}
-
-/**
- * Tiruan layar Beranda anggota (Figma MW04) di HP foto hero. Digambar di kanvas tetap 360×780 lalu
- * diperkecil mengikuti lebar layar foto, jadi tetap tajam di semua ukuran. Angkanya contoh tampilan.
- */
-function LayarHp() {
-  const ref = useRef(null);
-  const [skala, setSkala] = useState(0);
-  useLayoutEffect(() => {
-    const ro = new ResizeObserver(([e]) => setSkala(e.contentRect.width / 360));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
-  return (
-    <div ref={ref} className="size-full">
-      <div
-        style={{ transform: `scale(${skala})` }}
-        className="w-90 origin-top-left bg-[#f5f7f6] font-sans text-foreground"
-      >
-        <div className="flex items-center gap-3 bg-white px-5 pt-9 pb-4">
-          <span className="flex size-11 items-center justify-center rounded-full bg-white">
-            <img src={logo} alt="" className="size-10" />
-          </span>
-          <span className="flex-1">
-            <span className="block font-heading text-lg font-bold">KSP Cempaka</span>
-            <span className="block text-sm text-success">Portal Anggota</span>
-          </span>
-          <span className="relative flex size-11 items-center justify-center rounded-full bg-muted">
-            <Bell className="size-5" />
-            <span className="absolute top-2.5 right-3 size-2 rounded-full bg-destructive" />
-          </span>
-          <span className="flex size-11 items-center justify-center rounded-full bg-secondary">
-            <Menu className="size-5 text-primary" />
-          </span>
-        </div>
-        <div className="space-y-3 px-4 pt-4 pb-6">
-          <div>
-            <p className="font-heading text-2xl font-bold">Halo, Budi</p>
-            <p className="text-sm text-muted-foreground">Selasa, 3 November 2026</p>
-          </div>
-          <div className="rounded-3xl bg-secondary p-4 text-white">
-            <p className="text-sm text-white/70">Total sisa pokok</p>
-            <p className="font-heading text-3xl font-bold text-primary">Rp 12.900.000</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {[
-                ['Gadai aktif', '2 barang'],
-                ['Bunga bulan ini', 'Rp 258.000'],
-              ].map(([a, b]) => (
-                <div key={a} className="rounded-2xl bg-white/10 p-3">
-                  <p className="text-xs text-white/70">{a}</p>
-                  <p className="font-semibold">{b}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 flex items-center gap-2 rounded-full bg-primary px-3 py-2 text-sm font-semibold text-secondary">
-              <Bell className="size-4" /> Jatuh tempo 8 Nov, 5 hari lagi
-              <ChevronRight className="ml-auto size-4" />
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              ['Ajukan gadai', true],
-              ['Gadai Saya', false],
-              ['Tanya asisten', false],
-            ].map(([t, utama]) => (
-              <div key={t} className="rounded-2xl bg-white py-3 text-center">
-                <span
-                  className={cn(
-                    'mx-auto flex size-10 items-center justify-center rounded-full',
-                    utama ? 'bg-primary' : 'bg-[#e7f6ec]',
-                  )}
-                >
-                  <Check className="size-4 text-secondary" />
-                </span>
-                <p className="mt-2 text-xs font-semibold">{t}</p>
-              </div>
-            ))}
-          </div>
-          <div className="rounded-2xl bg-white p-4">
-            <p className="flex items-center justify-between font-semibold">
-              Pengajuan berjalan
-              <span className="rounded-full bg-[#f1eafe] px-2.5 py-0.5 text-xs text-[#7c3aed]">
-                ● Diterima
-              </span>
-            </p>
-            <p className="text-xs text-muted-foreground">PG-2611-0020, Motor Vixion</p>
-            <div className="mt-3 grid grid-cols-4 gap-1">
-              {[1, 1, 0, 0].map((x, i) => (
-                <span
-                  key={i}
-                  className={cn('h-1.5 rounded-full', x ? 'bg-success' : 'bg-border')}
-                />
-              ))}
-            </div>
-            <p className="mt-3 rounded-xl bg-[#fef3e2] p-3 text-xs">
-              Bawa motor, BPKB & KTP ke kantor sebelum 9 Nov. Sebutkan PG-2611-0020.
-            </p>
-          </div>
-          <div className="rounded-2xl bg-white p-4">
-            <p className="font-semibold">Gadai aktif</p>
-            <p className="mt-2 text-sm font-semibold">Gelang emas 4 gr</p>
-            <p className="text-xs text-muted-foreground">Rp 3.400.000, JT 8 Nov</p>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
@@ -574,12 +467,12 @@ function Hero({ k, setelahOnboarding }) {
                 aria-hidden
                 className="absolute inset-x-[-14%] bottom-0 h-2/5 bg-linear-to-t from-white from-10% via-white/70 via-45% to-transparent lg:hidden"
               />
-              {/* Layar HP digambar ulang (HTML) di atas layar hijau foto supaya tetap tajam. */}
+              {/* Layar Beranda hasil ekspor Figma (frame "Phone Screen · MW04"), menutup layar hijau foto. */}
               <div
                 aria-hidden
-                className="absolute top-[27.2%] left-[14.6%] h-[23.9%] w-[15.2%] overflow-hidden rounded-[16%/7.5%] bg-white"
+                className="absolute top-[27.25%] left-[14.73%] h-[23.83%] w-[15.07%] overflow-hidden rounded-[11%/5.2%] bg-white"
               >
-                <LayarHp />
+                <img src={layarHp} alt="" className="size-full object-cover object-top" />
               </div>
             </Muncul>
             <Muncul
