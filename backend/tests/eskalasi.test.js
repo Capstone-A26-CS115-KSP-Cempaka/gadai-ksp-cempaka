@@ -198,6 +198,24 @@ describe('GET /eskalasi', () => {
     });
   });
 
+  it('selesai per halaman (20, sama dengan Pemantauan): skip/take + meta', async () => {
+    db.eskalasi.count.mockResolvedValue(41);
+    const res = await minta('get', '/eskalasi?status=selesai&page=3');
+    expect(res.status).toBe(200);
+    expect(db.eskalasi.findMany.mock.calls[0][0]).toMatchObject({ skip: 40, take: 20 });
+    expect(db.eskalasi.count).toHaveBeenCalledWith({
+      where: { status: { in: ['selesai', 'kedaluwarsa'] } },
+    });
+    expect(res.body.meta).toEqual({ page: 3, limit: 20, total: 41, total_halaman: 3 });
+    expect(Array.isArray(res.body.data)).toBe(true);
+  });
+
+  it('tanpa page tetap paling banyak 100 tanpa meta', async () => {
+    const res = await minta('get', '/eskalasi');
+    expect(db.eskalasi.findMany.mock.calls[0][0].take).toBe(100);
+    expect(res.body.meta).toBeUndefined();
+  });
+
   it('status tidak dikenal → 400; anggota & pemilik → 403; tanpa token → 401', async () => {
     expect((await minta('get', '/eskalasi?status=baru')).status).toBe(400);
     expect((await minta('get', '/eskalasi', 'anggota')).status).toBe(403);

@@ -223,22 +223,35 @@ export async function pesanAnggota(anggota, isi) {
 
 /**
  * Daftar sesi: terbuka = menunggu dulu lalu terlama dibuka; selesai = terbaru dulu.
- * shortcut: paling banyak 100 baris; tambah halaman bila sesi sudah sebanyak itu.
- * @param {{ status: 'terbuka'|'selesai' }} query
+ * Tanpa `page` paling banyak 100 baris (sesi terbuka hanya sedikit karena dibatasi jam kerja);
+ * dengan `page` → 20 per halaman + meta, seperti Pemantauan (dipakai tab Selesai).
+ * @param {{ status: 'terbuka'|'selesai', page?: number, limit?: number }} query
  */
-export async function daftarEskalasi({ status }) {
+export async function daftarEskalasi({ status, page, limit = 20 }) {
   await tutupKedaluwarsa();
   const terbuka = status === 'terbuka';
-  const baris = await prisma.eskalasi.findMany({
-    where: { status: { in: terbuka ? TERBUKA : TERTUTUP } },
-    orderBy: terbuka ? [{ status: 'desc' }, { id: 'asc' }] : { id: 'desc' },
-    take: MAKS_DAFTAR,
-    select: { ...PILIH, pesan: { ...PESAN, orderBy: { id: 'desc' }, take: 1 } },
-  });
-  return baris.map(({ pesan, ...e }) => ({
-    ...keJson(e),
-    pesan_terakhir: pesan[0] ? keJsonPesan(pesan[0]) : null,
-  }));
+  const where = { status: { in: terbuka ? TERBUKA : TERTUTUP } };
+  const cari = (lain) =>
+    prisma.eskalasi.findMany({
+      where,
+      orderBy: terbuka ? [{ status: 'desc' }, { id: 'asc' }] : { id: 'desc' },
+      select: { ...PILIH, pesan: { ...PESAN, orderBy: { id: 'desc' }, take: 1 } },
+      ...lain,
+    });
+  const keBaris = (baris) =>
+    baris.map(({ pesan, ...e }) => ({
+      ...keJson(e),
+      pesan_terakhir: pesan[0] ? keJsonPesan(pesan[0]) : null,
+    }));
+  if (!page) return keBaris(await cari({ take: MAKS_DAFTAR }));
+  const [baris, total] = await Promise.all([
+    cari({ skip: (page - 1) * limit, take: limit }),
+    prisma.eskalasi.count({ where }),
+  ]);
+  return {
+    data: keBaris(baris),
+    meta: { page, limit, total, total_halaman: Math.max(1, Math.ceil(total / limit)) },
+  };
 }
 
 /** Satu sesi beserta seluruh pesannya. @throws {AppError} 404 */

@@ -21,7 +21,9 @@ import { getDaftarSaya, getGambar } from './bukti-bayar.controller.js';
  *   POST  /api/v1/transaksi/:kode/bukti-bayar  (anggota pemilik, multipart) ada di modul transaksi
  *     -> 201 { kode: 'BP-YYMM-NNNN', status: 'menunggu', nominal_tagihan }
  *     -> 400 VALIDASI_GAGAL, 404, 409 (gadai selesai / masih ada bukti menunggu), 415
- *   GET   /api/v1/bukti-bayar?status=menunggu  (pengurus) daftar bukti (Daniel)
+ *   GET   /api/v1/bukti-bayar?status=menunggu  (pengurus) daftar bukti (Daniel); status juga
+ *         diterima, ditolak, atau selesai_hari_ini (diverifikasi hari ini WIB);
+ *         &page=&limit= (20, maks. 100) -> { data, meta }; tanpa page -> { data } maks. 100
  *         /api/v1/bukti-bayar?transaksi=GD-…   (anggota: miliknya) (Hafizh)
  *   GET   /api/v1/bukti-bayar/:id/gambar       (pengurus, anggota pengunggah; anggota lain 403)
  *   PATCH /api/v1/bukti-bayar/:id              (pengurus) terima → catat bunga / tebus; tolak wajib alasan (Daniel)

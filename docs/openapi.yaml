@@ -266,14 +266,19 @@ paths:
         - in: query
           name: status_akun
           schema: { type: string, enum: [menunggu, aktif, nonaktif, ditolak], default: menunggu }
+        - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: 'Nama, kode anggota, atau kode pendaftaran (DF-…); % dan _ dicari apa adanya' }
+        - { in: query, name: urut, schema: { type: string, enum: [terlama, terbaru], default: terlama }, description: Urut tanggal daftar }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 }, description: 'Diisi → per halaman, jawaban berisi meta (sama dengan /pemantauan/lelang). Kosong → semua baris.' }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         '200':
-          description: Daftar, urut dari pendaftaran terlama
+          description: Daftar, urut dari pendaftaran terlama (atau terbaru bila urut=terbaru). `meta` hanya ada bila `page` diisi.
           content:
             application/json:
               example:
                 data:
                   - { id: 1, kode_pendaftaran: DF-2611-0001, kode_anggota: null, nama_sesuai_ktp: Budi Santoso, nik_tersamar: '3519********0001', status_akun: menunggu, dibuat_pada: '2026-11-18T03:00:00.000Z', gadai_aktif: 0 }
+                meta: { page: 1, limit: 20, total: 1, total_halaman: 1 }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus/pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /anggota/{id}:
@@ -293,12 +298,14 @@ paths:
         '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /anggota/{id}/profil:
     get:
-      summary: Profil anggota untuk pengurus (statistik + riwayat gadai, pengajuan, pembayaran)
+      summary: Profil anggota (statistik + barang gadai aktif; riwayat lewat /anggota/{id}/riwayat)
       tags: [Anggota]
       security: [{ bearerAuth: [] }]
       description: |
         Pengurus dan pemilik (untuk pemilik tanpa nik_tersamar, ktp_berkas_id, alamat, nomor_telepon). Bentuk detail ditambah username, diverifikasi_oleh_nama, statistik
-        { gadai_aktif, total_gadai, ditebus, pokok_aktif }, gadai[], pengajuan[], pembayaran[] (terbaru dulu).
+        { gadai_aktif, total_gadai, ditebus, pokok_aktif }.
+        Pengurus: barang_aktif[] (gadai berstatus aktif); riwayat lengkap per halaman lewat GET /anggota/{id}/riwayat.
+        Pemilik: gadai[] (semua gadai, terbaru dulu).
         NIK hanya tersamar; foto KTP lewat GET /berkas/{ktp_berkas_id}.
       parameters:
         - { in: path, name: id, required: true, schema: { type: integer } }
@@ -316,11 +323,31 @@ paths:
                   status_akun: aktif
                   username: budi.santoso
                   statistik: { gadai_aktif: 1, total_gadai: 2, ditebus: 1, pokok_aktif: 3500000 }
-                  gadai: [{ kode: GD-2610-0002, nama_barang: Laptop Asus, pinjaman: 3500000, tanggal_gadai: '2026-10-01T03:00:00.000Z', jatuh_tempo: '2026-11-01', tanggal_selesai: null, status: gadai_aktif }]
-                  pengajuan: [{ kode: PG-2610-0001, nama_barang: Laptop Asus, pinjaman_diminta: 3500000, status: selesai, diajukan_pada: '2026-09-30T03:00:00.000Z' }]
-                  pembayaran: [{ kode_kuitansi: KW-2611-0001, kode_gadai: GD-2610-0002, tanggal_bayar: '2026-11-01T03:00:00.000Z', bulan_dari: 1, bulan_sampai: 1, nominal: 70000, metode: tunai, status: valid }]
+                  barang_aktif: [{ kode: GD-2610-0002, nama_barang: Laptop Asus, pinjaman: 3500000, tanggal_gadai: '2026-10-01T03:00:00.000Z', jatuh_tempo: '2026-11-01', tanggal_selesai: null, status: gadai_aktif }]
         '403': { description: Bukan Pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /anggota/{id}/riwayat:
+    get:
+      summary: Riwayat gadai, pengajuan, atau pembayaran satu anggota per halaman (pengurus)
+      tags: [Anggota]
+      security: [{ bearerAuth: [] }]
+      description: Terbaru dulu, 20 per halaman (sama dengan Pemantauan).
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: integer } }
+        - { in: query, name: jenis, schema: { type: string, enum: [gadai, pengajuan, pembayaran], default: gadai } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Item gadai sama dengan barang_aktif di profil; pengajuan { kode, nama_barang, pinjaman_diminta, status, diajukan_pada }; pembayaran { kode_kuitansi, kode_gadai, tanggal_bayar, bulan_dari, bulan_sampai, nominal, metode, status }.
+          content:
+            application/json:
+              example:
+                data: [{ kode: PG-2610-0001, nama_barang: Laptop Asus, pinjaman_diminta: 3500000, status: selesai, diajukan_pada: '2026-09-30T03:00:00.000Z' }]
+                meta: { page: 1, limit: 20, total: 1, total_halaman: 1 }
+        '400': { description: jenis/page/limit tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Anggota tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /anggota/{id}/status:
     patch:
       summary: Ubah status anggota aktif ↔ nonaktif (BR-14) - pengurus
@@ -531,10 +558,19 @@ paths:
         kedaluwarsa saat daftar/detail dibuka, sekali beserta notifikasi pengajuan_kedaluwarsa.
         Berlaku juga untuk daftar, detail, dan peninjauan oleh pengurus (peninjauan → 409).
       parameters:
-        - { in: query, name: status, schema: { type: string, enum: [diajukan, diterima, ditolak, dibatalkan, kedaluwarsa, selesai, akan_kedaluwarsa] }, description: 'pengurus saja; akan_kedaluwarsa = Diterima yang batas kedatangannya ≤ 1 hari lagi' }
+        - { in: query, name: status, schema: { type: string, enum: [diajukan, diterima, ditolak, dibatalkan, kedaluwarsa, selesai, akan_kedaluwarsa, ditolak_dibatalkan] }, description: 'pengurus & pemilik; akan_kedaluwarsa = Diterima yang batas kedatangannya ≤ 1 hari lagi; ditolak_dibatalkan = tab Ditolak / Dibatalkan' }
+        - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: 'pengurus & pemilik; kode PG, nama barang, nama/kode anggota (% _ [ dicari apa adanya)' }
+        - { in: query, name: jenis_barang_id, schema: { type: integer, minimum: 1 }, description: pengurus & pemilik }
+        - { in: query, name: urut, schema: { type: string, enum: [terbaru, terlama], default: terbaru }, description: 'pengurus & pemilik; menurut diajukan_pada' }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 }, description: 'pengurus & pemilik; bila diisi → per halaman + meta. Tanpa page → semua baris tanpa meta' }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         '200':
-          description: Terbaru dulu
+          description: |
+            Anggota: miliknya, terbaru dulu (contoh di bawah). Pengurus & pemilik dengan page:
+            { pengajuan: [...], meta: { page, limit, total, total_halaman, jumlah } }; jumlah = banyaknya per
+            status (plus akan_kedaluwarsa & ditolak_dibatalkan), tidak ikut tersaring status/cari/jenis,
+            untuk angka di tab.
           content:
             application/json:
               example:
@@ -594,9 +630,12 @@ paths:
         grup perlu_segera (menunggak / mendekati / siap lelang) dan tujuh_hari (jatuh tempo ≤ ambang hari),
         urut paling mendesak. Mendekati/siap lelang → tagihan = total tebus + sisa_hari_lelang; lainnya → bunga bulan tertua.
         ?cari= nama, no. HP, kode anggota, kode GD, atau barang. Pemilik → 403.
+        Pengurus dengan ?page= → per halaman (grup perlu_segera selalu di depan), ditambah meta; jumlah tetap seluruhnya.
       parameters:
         - { in: query, name: filter, schema: { type: string, enum: [semua, menunggak, tujuh_hari], default: semua }, description: pengurus saja }
         - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: pengurus saja }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 }, description: 'pengurus saja; kosong → semua baris tanpa meta' }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         '200':
           description: Anggota terbaru dulu; pengurus paling mendesak dulu
@@ -702,18 +741,37 @@ paths:
         '400': { description: 'VALIDASI_GAGAL: jumlah bulan, nominal, tanggal bayar, atau uang diterima kurang dari tagihan', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'KONFLIK: transaksi bukan Gadai Aktif (mis. Ditebus/Dilelang), nominal beda dengan hitungan server, dicatat bersamaan, masih ada bukti transfer Menunggu, atau Idempotency-Key sedang diproses', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /transaksi/{kode}/lelang:
+        '409': { description: 'KONFLIK: transaksi bukan Gadai Aktif (mis. Ditebus/Dilelang/Terjual), nominal beda dengan hitungan server, dicatat bersamaan, masih ada bukti transfer Menunggu, atau Idempotency-Key sedang diproses', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}/lelang/masuk:
     post:
-      summary: Tandai barang Siap lelang sebagai Dilelang + selisih hasil lelang (pengurus, FR-21, BR-04)
+      summary: Masukkan barang yang melewati batas lelang ke lelang → Dilelang (pengurus, FR-21, BR-04)
       tags: [Transaksi]
       security: [{ bearerAuth: [] }]
       description: |
-        Hanya Gadai Aktif yang pada tanggal_lelang tertunggak ≥ batas_lelang_bulan (4) dan tanpa bukti transfer
-        Menunggu (BR-25), sama dengan penanda siap_lelang di /pemantauan. kewajiban = pokok + bulan tertunggak ×
-        bunga per bulan; selisih = hasil_lelang − kewajiban (> 0 kelebihan untuk anggota, < 0 kekurangan).
-        Status, tanggal & hasil lelang, dan JejakAudit disimpan dalam satu transaksi basis data.
-        Rincian yang sama tersedia di `lelang` pada GET /transaksi/{kode} bila status dilelang.
+        Langkah 1 lelang. Hanya Gadai Aktif yang hari ini tertunggak ≥ batas_lelang_bulan (4) dan tanpa bukti
+        transfer Menunggu (BR-25), sama dengan penanda siap_lelang di /pemantauan. Status → dilelang dan
+        tanggal_masuk_lelang = saat ini. Sejak itu gadai terkunci: tidak bisa dibayar, ditebus, atau dibatalkan.
+        kewajiban = pokok + bulan tertunggak × bunga per bulan per hari ini (terus bertambah sampai terjual).
+        Status, tanggal masuk lelang, dan JejakAudit (aksi masuk_lelang) disimpan dalam satu transaksi basis data.
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
+      responses:
+        '200': { description: Dilelang, content: { application/json: { example: { data: { kode: GD-2611-0005, status: dilelang, tanggal_masuk_lelang: '2027-04-15T09:00:00+07:00', pokok: 3500000, bulan_tertunggak: 5, bunga_tertunggak: 350000, kewajiban: 3850000 } } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Transaksi tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Bukan Gadai Aktif, belum melewati batas lelang, ada bukti menunggu, atau bentrok', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /transaksi/{kode}/lelang:
+    post:
+      summary: Tandai barang yang dilelang sudah terjual → Terjual + selisih hasil penjualan (pengurus, FR-21)
+      tags: [Transaksi]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Langkah 2 lelang. Hanya gadai berstatus dilelang (lihat POST /transaksi/{kode}/lelang/masuk).
+        tanggal_lelang = tanggal terjual: setelah jatuh tempo, tidak sebelum tanggal masuk lelang, paling
+        lambat hari ini. kewajiban = pokok + bulan tertunggak × bunga per bulan per tanggal terjual;
+        selisih = hasil_lelang − kewajiban (> 0 kelebihan = keuntungan koperasi, < 0 kekurangan).
+        Status, tanggal & hasil, dan JejakAudit (aksi lelang) disimpan dalam satu transaksi basis data.
+        Rincian yang sama tersedia di `lelang` pada GET /transaksi/{kode} bila status terjual.
       parameters:
         - { in: path, name: kode, required: true, schema: { type: string, example: GD-2611-0005 } }
       requestBody:
@@ -724,15 +782,15 @@ paths:
               type: object
               required: [tanggal_lelang, hasil_lelang]
               properties:
-                tanggal_lelang: { type: string, format: date, description: 'Paling lambat hari ini (WIB), setelah jatuh tempo' }
-                hasil_lelang: { type: integer, minimum: 1 }
+                tanggal_lelang: { type: string, format: date, description: 'Tanggal terjual. Paling lambat hari ini (WIB), setelah jatuh tempo, tidak sebelum masuk lelang' }
+                hasil_lelang: { type: integer, minimum: 1, description: Hasil penjualan }
             example: { tanggal_lelang: '2027-04-12', hasil_lelang: 4000000 }
       responses:
-        '200': { description: Dilelang, content: { application/json: { example: { data: { kode: GD-2611-0005, status: dilelang, tanggal_lelang: '2027-04-12T00:00:00+07:00', hasil_lelang: 4000000, pokok: 3500000, bulan_tertunggak: 5, bunga_tertunggak: 350000, kewajiban: 3850000, selisih: 150000 } } } } }
-        '400': { description: 'Tanggal di masa depan / tidak setelah jatuh tempo, hasil tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '200': { description: Terjual, content: { application/json: { example: { data: { kode: GD-2611-0005, status: terjual, tanggal_lelang: '2027-04-12T00:00:00+07:00', hasil_lelang: 4000000, pokok: 3500000, bulan_tertunggak: 5, bunga_tertunggak: 350000, kewajiban: 3850000, selisih: 150000 } } } } }
+        '400': { description: 'Tanggal di masa depan / tidak setelah jatuh tempo / sebelum masuk lelang, hasil tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ada, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'Bukan Gadai Aktif, belum siap lelang, ada bukti menunggu, atau bentrok', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Belum dimasukkan ke lelang (masih Gadai Aktif), sudah Terjual/Ditebus, atau bentrok', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/pembayaran/{id}/batal:
     patch:
       summary: Batalkan pembayaran bunga yang salah dicatat (pengurus, FR-16)
@@ -822,7 +880,7 @@ paths:
         '400': { description: 'VALIDASI_GAGAL: tanggal, nominal, checklist serah terima, atau uang diterima kurang', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'AKSES_DITOLAK: bukan pengurus', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Transaksi tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'KONFLIK: sudah Ditebus/Dilelang, nominal beda, dibayar/ditebus bersamaan, atau masih ada bukti transfer Menunggu', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'KONFLIK: sudah Ditebus/Dilelang/Terjual, nominal beda, dibayar/ditebus bersamaan, atau masih ada bukti transfer Menunggu', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /transaksi/{kode}/tebus/batal:
     patch:
       summary: Batalkan penebusan yang tidak valid (pengurus), hari yang sama
@@ -896,14 +954,16 @@ paths:
       tags: [Transaksi]
       security: [{ bearerAuth: [] }]
       description: |
-        Surat gadai (nomor GD-…), kuitansi bayar bunga dan penebusan (KW-…), termasuk yang Batal. Terbaru dulu, maks 100.
+        Surat gadai (nomor GD-…), kuitansi bayar bunga dan penebusan (KW-…), termasuk yang Batal. Terbaru dulu, 20 per halaman.
         bisa_batal = valid dan dicatat hari ini (WIB); pembatalan lewat PATCH /transaksi/{kode}/pembayaran/{id}/batal
         atau PATCH /transaksi/{kode}/tebus/batal. Penebusan lama tanpa baris Penebusan tampil dengan nomor null.
       parameters:
         - { in: query, name: jenis, schema: { type: string, enum: [semua, surat, bayar, tebus], default: semua } }
         - { in: query, name: cari, schema: { type: string, maxLength: 50 }, description: Nomor kuitansi, kode GD, atau nama anggota }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
-        '200': { description: Daftar, content: { application/json: { example: { data: [{ jenis: bayar, id: 21, nomor: KW-261103-014, transaksi: GD-2610-0037, nama_barang: Motor Honda Beat, anggota: { nama: Agus Contoh, kode: AG-0064 }, nominal: 120000, bulan_dari: 1, bulan_sampai: 1, metode: tunai, waktu: '2026-11-03T13:20:00+07:00', tanggal_bayar: '2026-11-03T13:20:00+07:00', status: aktif, alasan_batal: null, bisa_batal: true }] } } } }
+        '200': { description: Daftar, content: { application/json: { example: { data: [{ jenis: bayar, id: 21, nomor: KW-261103-014, transaksi: GD-2610-0037, nama_barang: Motor Honda Beat, anggota: { nama: Agus Contoh, kode: AG-0064 }, nominal: 120000, bulan_dari: 1, bulan_sampai: 1, metode: tunai, waktu: '2026-11-03T13:20:00+07:00', tanggal_bayar: '2026-11-03T13:20:00+07:00', status: aktif, alasan_batal: null, bisa_batal: true }], meta: { page: 1, limit: 20, total: 1, total_halaman: 1 } } } } }
         '400': { description: 'VALIDASI_GAGAL: jenis tidak dikenal', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /bukti-bayar:
@@ -913,6 +973,8 @@ paths:
       security: [{ bearerAuth: [] }]
       description: |
         Pengurus: daftar per ?status= untuk diverifikasi (bentuk pada contoh). Bawaan status=menunggu (terlama dulu), maksimal 100.
+        Dengan ?page= → per halaman (limit bawaan 20) ditambah meta { page, limit, total, total_halaman }; meta.total dipakai untuk lencana.
+        status=selesai_hari_ini = diterima/ditolak yang diverifikasi sejak 00.00 WIB hari ini, terbaru dulu.
         Gambar bukti dibuka lewat GET /bukti-bayar/{id}/gambar atau GET /berkas/{berkas_id}.
         cocok = nominal_transfer sama dengan nominal_tagihan (BR-23). Rekening pengirim tidak disimpan (BR-26).
         Untuk dicocokkan di panel Cek bukti: nama_pengirim, no_referensi (null bila anggota belum mengisinya), sumber (anggota|loket),
@@ -923,7 +985,9 @@ paths:
         kode_kuitansi (dari pembayaran bunga, atau dari penebusan untuk bukti tebus), pembayaran_dibatalkan
         (true bila bukti diterima tetapi pembayaran atau penebusannya kemudian dibatalkan pengurus).
       parameters:
-        - { in: query, name: status, schema: { type: string, enum: [menunggu, diterima, ditolak], default: menunggu }, description: pengurus saja }
+        - { in: query, name: status, schema: { type: string, enum: [menunggu, diterima, ditolak, selesai_hari_ini], default: menunggu }, description: pengurus saja }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 }, description: 'pengurus saja; kosong → maks. 100 baris tanpa meta' }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
         - { in: query, name: transaksi, schema: { type: string, example: GD-2611-0005 }, description: 'anggota saja, hanya untuk satu gadai' }
       responses:
         '200': { description: Daftar, content: { application/json: { example: { data: [{ id: 5, kode: BP-2612-0001, jenis: bunga, status: menunggu, jumlah_bulan: 1, bulan_dari: 1, bulan_sampai: 1, nominal_tagihan: 70000, nominal_transfer: 70000, cocok: true, tanggal_transfer: '2026-12-08', catatan: null, berkas_id: 12, diunggah_pada: '2026-12-08T12:00:00+07:00', alasan_tolak: null, diverifikasi_pada: null, rekening_tujuan: { bank: Bank Contoh, nomor: '1234567890', atas_nama: KSP Cempaka }, transaksi: { kode: GD-2611-0005, nama_barang: Laptop Asus, anggota: Budi Contoh } }] } } } }
@@ -1112,6 +1176,17 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { example: { data: { peringatan: { pendaftaran_baru: 1, pengajuan_baru: 4, menunggu_kedatangan: 3, akan_kedaluwarsa: 1, berisiko: { siap_lelang: 20, mendekati_lelang: 19, menunggak: 453, mendekati_jatuh_tempo: 121 } } } } } } }
         '403': { description: Bukan pengurus atau pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /ringkasan/lencana:
+    get:
+      summary: Angka badge menu samping pengurus, hanya hitungan (pengurus)
+      tags: [Ringkasan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        pendaftaran = anggota berstatus menunggu, pengajuan = berstatus diajukan, eskalasi = sesi pesan
+        yang belum dibalas (menunggu; sesi lewat waktu ditutup dulu). Baris datanya tidak dimuat.
+      responses:
+        '200': { description: OK, content: { application/json: { example: { data: { pendaftaran: 1, pengajuan: 4, eskalasi: 2 } } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /ringkasan/pengurus:
     get:
       summary: Kartu bulan ini & aktivitas terbaru beranda pengurus (pengurus)
@@ -1189,7 +1264,7 @@ paths:
       parameters:
         - { in: query, name: penanda, schema: { type: string, enum: [siap_lelang, mendekati_lelang, menunggak, mendekati_jatuh_tempo] } }
         - { in: query, name: risiko, schema: { type: string, enum: [tinggi, sedang, rendah, belum_ada] }, description: 'Saring menurut label prediksi (FR-19)' }
-        - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: 'Kode GD, nama barang, nama atau kode anggota; % dan _ dicari apa adanya' }
+        - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: 'Kode GD, nama barang, nama atau kode anggota, nomor HP; % dan _ dicari apa adanya' }
         - { in: query, name: jenis_barang_id, schema: { type: integer, minimum: 1 }, description: 'Saring jenis barang (FR-11)' }
         - { in: query, name: jatuh_tempo_dari, schema: { type: string, format: date }, description: 'Jatuh tempo ≥ tanggal ini (FR-11)' }
         - { in: query, name: jatuh_tempo_sampai, schema: { type: string, format: date }, description: 'Jatuh tempo ≤ tanggal ini (FR-11). Saringan hanya untuk data; ringkasan tetap semua gadai aktif.' }
@@ -1197,6 +1272,27 @@ paths:
         '200': { description: OK, content: { application/json: { example: { ringkasan: { siap_lelang: 1, mendekati_lelang: 0, menunggak: 2, mendekati_jatuh_tempo: 3, total_aktif: 12, risiko: { tinggi: 4, sedang: 3, rendah: 4, belum_ada: 1 } }, data: [{ kode: GD-2611-0005, nama_barang: Laptop Asus VivoBook 14, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_per_bulan: 70000, jatuh_tempo: '2026-12-10', sisa_hari: -91, bulan_tertunggak: 4, penanda: siap_lelang, ada_bukti_menunggu: false, prediksi: { label_risiko: tinggi, probabilitas_menunggak: 0.973, alasan: 'Tunggakan 4 bulan · telat 7 dari 9', jatuh_tempo_target: '2027-03-10', diperbarui_pada: '2027-03-10T17:30:05.000Z' } }] } } } }
         '400': { description: Penanda atau risiko tidak dikenal, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus/pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /pemantauan/lelang:
+    get:
+      summary: Gadai yang dilelang & terjual untuk tab Lelang di Pemantauan (pengurus; FR-21)
+      tags: [Pemantauan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        status=dilelang (bawaan): sudah dimasukkan ke lelang, menunggu terjual; paling lama menunggu dulu;
+        kewajiban = pokok + bunga tertunggak per hari ini. status=terjual: terjual terbaru dulu, kewajiban null.
+        Dibagi per halaman di server; meta.jumlah = banyaknya tiap bagian dengan saringan yang sama.
+        Tanggal = tanggal WIB (YYYY-MM-DD). Rincian selisih ada di GET /transaksi/{kode} (`lelang`).
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [dilelang, terjual], default: dilelang } }
+        - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: 'Kode GD, nama barang, nama atau kode anggota, nomor HP; % dan _ dicari apa adanya' }
+        - { in: query, name: jenis_barang_id, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+      responses:
+        '200': { description: OK, content: { application/json: { example: { data: [{ kode: GD-2611-0001, status: dilelang, jenis_barang_id: 1, nama_barang: Emas 10 gram, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, tanggal_masuk_lelang: '2027-03-10', kewajiban: 3780000, tanggal_lelang: null, hasil_lelang: null }], meta: { page: 1, limit: 10, total: 1, total_halaman: 1, jumlah: { dilelang: 1, terjual: 7 } } } } } }
+        '400': { description: Query tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: Belum login, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pemantauan/{kode}/kontak:
     get:
       summary: Kontak anggota pemilik gadai untuk tombol Hubungi di Pemantauan (pengurus; FR-18)
@@ -1330,9 +1426,11 @@ paths:
       security: [{ bearerAuth: [] }]
       description: |
         terbuka = menunggu (belum dibalas, didahulukan) + aktif, terlama dulu; selesai = selesai + kedaluwarsa, terbaru dulu.
-        Paling banyak 100 baris. Tiap baris memuat pesan_terakhir (tanpa daftar pesan lengkap). NIK/nomor KTP disamarkan.
+        Tanpa page paling banyak 100 baris; dengan page → per halaman + meta. Tiap baris memuat pesan_terakhir (tanpa daftar pesan lengkap). NIK/nomor KTP disamarkan.
       parameters:
         - { in: query, name: status, schema: { type: string, enum: [terbuka, selesai], default: terbuka } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 }, description: 'Diisi → { data, meta }' }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         '200': { description: Daftar, content: { application/json: { example: { data: [{ id: 5, ringkasan: Kenapa bunga saya berbeda?, status: menunggu, dibuka_pada: '2026-12-03T03:00:00.000Z', berakhir_pada: '2026-12-03T05:00:00.000Z', ditangani_pada: null, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, asisten: null, ditangani_oleh: null, pesan_terakhir: { id: 1, dari: anggota, isi: Kenapa bunga saya berbeda?, dibuat_pada: '2026-12-03T03:00:00.000Z', pengirim: null } }] } } } }
         '400': { description: Status tidak dikenal, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -1390,9 +1488,22 @@ paths:
       tags: [Notifikasi]
       security: [{ bearerAuth: [] }]
       description: |
-        Maksimal 100 terbaru. Untuk anggota, pengingat jatuh tempo (≤ ambang_jatuh_tempo_hari) dibuat saat ini dipanggil, satu kali per jatuh tempo.
+        20 per halaman, terbaru dulu. belum_dibaca = seluruh notifikasi belum dibaca (semua tab).
+        Untuk anggota, pengingat jatuh tempo (≤ ambang_jatuh_tempo_hari) dibuat saat ini dipanggil, satu kali per jatuh tempo.
+      parameters:
+        - { in: query, name: tab, schema: { type: string, enum: [semua, pengajuan, gadai, pendaftaran], default: semua } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
-        '200': { description: Terbaru dulu, content: { application/json: { example: { belum_dibaca: 1, data: [{ id: 5, jenis: pengajuan_diterima, judul: Pengajuan diterima, pesan: Silakan datang ke koperasi paling lambat 9 Nov 2026 dengan membawa barang dan dokumen. Sebutkan nomor PG-2611-0020., tautan: /anggota/pengajuan/PG-2611-0020, dibaca: false, dibuat_pada: '2026-11-02T07:12:00.000Z' }] } } } }
+        '200': { description: Terbaru dulu, content: { application/json: { example: { belum_dibaca: 1, data: [{ id: 5, jenis: pengajuan_diterima, judul: Pengajuan diterima, pesan: Silakan datang ke koperasi paling lambat 9 Nov 2026 dengan membawa barang dan dokumen. Sebutkan nomor PG-2611-0020., tautan: /anggota/pengajuan/PG-2611-0020, dibaca: false, dibuat_pada: '2026-11-02T07:12:00.000Z' }], meta: { page: 1, limit: 20, total: 1, total_halaman: 1 } } } } }
+        '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /notifikasi/jumlah:
+    get:
+      summary: Jumlah notifikasi belum dibaca (lencana, diminta tiap menit)
+      tags: [Notifikasi]
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { example: { belum_dibaca: 3 } } } }
         '401': { description: Belum masuk, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /notifikasi/dibaca:
     patch:

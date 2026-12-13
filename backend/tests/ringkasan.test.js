@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 const db = vi.hoisted(() => ({
   anggota: { count: vi.fn() },
   pengajuanGadai: { count: vi.fn(), findMany: vi.fn() },
+  eskalasi: { count: vi.fn(), updateMany: vi.fn() },
   transaksiGadai: { findMany: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
 }));
@@ -95,5 +96,27 @@ describe('GET /ringkasan', () => {
 
   it('status pengajuan tidak dikenal → 400', async () => {
     expect((await ambil('/pengajuan?status=ngawur')).status).toBe(400);
+  });
+});
+
+describe('GET /ringkasan/lencana', () => {
+  it('hanya hitungan badge menu: pendaftaran, pengajuan diajukan, sesi pesan menunggu', async () => {
+    db.eskalasi.count.mockResolvedValue(5);
+    const res = await ambil('/ringkasan/lencana');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ pendaftaran: 2, pengajuan: 4, eskalasi: 5 });
+    expect(db.anggota.count).toHaveBeenCalledWith({ where: { status_akun: 'menunggu' } });
+    expect(db.pengajuanGadai.count).toHaveBeenCalledWith({ where: { status: 'diajukan' } });
+    expect(db.eskalasi.count).toHaveBeenCalledWith({ where: { status: 'menunggu' } });
+    // Sesi lewat waktu ditutup dulu supaya tidak ikut terhitung; baris data tidak dimuat.
+    expect(db.eskalasi.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      db.eskalasi.count.mock.invocationCallOrder[0],
+    );
+    expect(db.pengajuanGadai.findMany).not.toHaveBeenCalled();
+  });
+
+  it('khusus pengurus', async () => {
+    expect((await ambil('/ringkasan/lencana', 'pemilik')).status).toBe(403);
+    expect((await ambil('/ringkasan/lencana', 'anggota')).status).toBe(403);
   });
 });

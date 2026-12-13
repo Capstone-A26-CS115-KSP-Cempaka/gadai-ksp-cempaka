@@ -2,6 +2,7 @@ import {
   daftarAnggota,
   detailAnggota,
   profilAnggota,
+  riwayatAnggota,
   ubahStatusAnggota,
   verifikasiAnggota,
 } from './anggota.service.js';
@@ -16,8 +17,10 @@ const untukPeran = (req, a) =>
 
 export async function getDaftar(req, res, next) {
   try {
-    const data = await daftarAnggota(req.validated.query);
-    res.json({ data: data.map((a) => untukPeran(req, a)) });
+    const hasil = await daftarAnggota(req.validated.query);
+    // Dengan ?page= → { data, meta }; tanpa → semua baris.
+    const { data, meta } = Array.isArray(hasil) ? { data: hasil } : hasil;
+    res.json({ data: data.map((a) => untukPeran(req, a)), ...(meta && { meta }) });
   } catch (err) {
     next(err);
   }
@@ -34,7 +37,19 @@ export async function getDetail(req, res, next) {
 /** GET /api/v1/anggota/:id/profil (pengurus, Figma 23) */
 export async function getProfil(req, res, next) {
   try {
-    res.json({ data: untukPeran(req, await profilAnggota(req.validated.params.id)) });
+    const semuaGadai = req.user.peran === 'pemilik';
+    res.json({
+      data: untukPeran(req, await profilAnggota(req.validated.params.id, { semuaGadai })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /api/v1/anggota/:id/riwayat (pengurus) */
+export async function getRiwayat(req, res, next) {
+  try {
+    res.json(await riwayatAnggota(req.validated.params.id, req.validated.query));
   } catch (err) {
     next(err);
   }

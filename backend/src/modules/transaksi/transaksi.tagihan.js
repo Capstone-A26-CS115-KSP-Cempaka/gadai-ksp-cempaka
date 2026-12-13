@@ -19,6 +19,9 @@ export const tagihanDaftarQuery = Joi.object({
     .valid(...FILTER)
     .default('semua'),
   cari: Joi.string().trim().max(100).allow(''),
+  // Per halaman seperti Pemantauan; tanpa page = semua (pemakai lama).
+  page: Joi.number().integer().min(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
 });
 
 /**
@@ -66,19 +69,35 @@ export function barisTagihan(t, hari, batasLelang) {
   };
 }
 
-/** @param {{ filter: string, cari?: string }} q */
-export async function daftarTagihan({ filter, cari }, sekarang = new Date()) {
+/**
+ * Grup Perlu segera selalu di atas grup ≤ ambang hari (urutan Pemantauan di dalam grup tetap),
+ * supaya halaman yang dipotong tetap berurutan per grup.
+ * @param {{ filter: string, cari?: string, page?: number, limit?: number }} q
+ * @returns {Promise<{ jumlah: object, data: object[], meta?: object }>}
+ */
+export async function daftarTagihan({ filter, cari, page, limit = 20 }, sekarang = new Date()) {
   const { batas_lelang_bulan: batasLelang } = await bacaParameter(['batas_lelang_bulan']);
   const { data } = await daftarPemantauan({ cari }, sekarang);
   const hari = tanggalWib(sekarang);
-  const semua = data.filter((t) => t.penanda).map((t) => barisTagihan(t, hari, batasLelang));
+  const baris = data.filter((t) => t.penanda).map((t) => barisTagihan(t, hari, batasLelang));
+  const semua = [
+    ...baris.filter((t) => t.grup === 'perlu_segera'),
+    ...baris.filter((t) => t.grup === 'tujuh_hari'),
+  ];
   const jumlah = {
     semua: semua.length,
     menunggak: semua.filter((t) => t.grup === 'perlu_segera').length,
     tujuh_hari: semua.filter((t) => t.grup === 'tujuh_hari').length,
   };
   const grup = filter === 'menunggak' ? 'perlu_segera' : filter;
-  return { jumlah, data: filter === 'semua' ? semua : semua.filter((t) => t.grup === grup) };
+  const tersaring = filter === 'semua' ? semua : semua.filter((t) => t.grup === grup);
+  if (!page) return { jumlah, data: tersaring };
+  const total = tersaring.length;
+  return {
+    jumlah,
+    data: tersaring.slice((page - 1) * limit, page * limit),
+    meta: { page, limit, total, total_halaman: Math.max(1, Math.ceil(total / limit)) },
+  };
 }
 
 export async function getDaftarTagihan(req, res, next) {

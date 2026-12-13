@@ -5,7 +5,7 @@ import {
   getRingkasan as getDasborPemilik,
   getTransaksiPemantauan,
 } from './ringkasan.controller.js';
-import { getRingkasan } from './ringkasan.peringatan.js';
+import { getLencana, getRingkasan } from './ringkasan.peringatan.js';
 import { getRingkasanPengurus } from './ringkasan.pengurus.js';
 import { getRekap, getRekapEkspor, rekapQuery } from './ringkasan.rekap.js';
 import { transaksiPemantauanQuery } from './ringkasan.validation.js';
@@ -16,6 +16,8 @@ import { transaksiPemantauanQuery } from './ringkasan.validation.js';
  *
  * Endpoint:
  *   GET /api/v1/ringkasan            (pengurus, pemilik) -> { data: { peringatan } }
+ *   GET /api/v1/ringkasan/lencana    (pengurus)          -> { data: { pendaftaran, pengajuan, eskalasi } }
+ *        (angka badge menu samping; hanya hitungan)
  *   GET /api/v1/ringkasan/pemilik    (pemilik)           -> { data: { jumlah_gadai_aktif, ... } }
  *   GET /api/v1/ringkasan/transaksi  (pemilik)           -> { data: [...], meta: { page, limit, total } }
  *   GET /api/v1/ringkasan/pengurus   (pengurus)          -> { data: { bulan_ini, transaksi_terakhir,
@@ -26,6 +28,7 @@ import { transaksiPemantauanQuery } from './ringkasan.validation.js';
 const router = Router();
 
 router.get('/', requireAuth, requireRole('pengurus', 'pemilik'), getRingkasan);
+router.get('/lencana', requireAuth, requireRole('pengurus'), getLencana);
 router.get('/pemilik', requireAuth, requireRole('pemilik'), getDasborPemilik);
 router.get('/pengurus', requireAuth, requireRole('pengurus'), getRingkasanPengurus);
 router.get(

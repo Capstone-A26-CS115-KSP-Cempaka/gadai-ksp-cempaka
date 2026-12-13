@@ -46,7 +46,7 @@ export async function rekapBulanan(bulan) {
       _count: true,
     }),
     prisma.transaksiGadai.aggregate({
-      where: { status: 'dilelang', tanggal_lelang: dalam },
+      where: { status: 'terjual', tanggal_lelang: dalam },
       _sum: { pinjaman_disetujui: true },
       _count: true,
     }),

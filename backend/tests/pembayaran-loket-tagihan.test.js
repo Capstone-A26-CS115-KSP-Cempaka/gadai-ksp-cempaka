@@ -283,4 +283,43 @@ describe('Daftar Tagihan (P1)', () => {
     const where = db.transaksiGadai.findMany.mock.calls[0][0].where;
     expect(where.OR).toContainEqual({ anggota: { nomor_telepon: { contains: '081' } } });
   });
+
+  it('GET /transaksi?page= → per halaman, Perlu segera dulu, jumlah tetap seluruhnya', async () => {
+    const t = (kode, jatuhTempo) => ({
+      kode,
+      nama_barang_snap: 'Barang',
+      tanggal_gadai: new Date(new Date(jatuhTempo).getTime() - 30 * 86_400_000),
+      jatuh_tempo: new Date(jatuhTempo),
+      pinjaman_disetujui: 1_000_000n,
+      bunga_per_bulan: 20_000n,
+      anggota: { kode_anggota: 'AG-1', nama_sesuai_ktp: 'Agus' },
+      pembayaran_bunga: [],
+      _count: { bukti_pembayaran: 0 },
+      prediksi_tunggakan: [],
+    });
+    // Urutan dari basis data mencampur grup; daftar Tagihan mengelompokkannya.
+    db.transaksiGadai.findMany.mockResolvedValue([
+      t('GD-A', '2026-12-12T00:00:00Z'),
+      t('GD-B', '2026-11-10T00:00:00Z'),
+      t('GD-C', '2026-12-13T00:00:00Z'),
+    ]);
+    const res = await request(app)
+      .get('/api/v1/transaksi?page=2&limit=1')
+      .set('Authorization', token());
+    expect(res.status).toBe(200);
+    expect(res.body.jumlah).toEqual({ semua: 3, menunggak: 1, tujuh_hari: 2 });
+    expect(res.body.meta).toEqual({ page: 2, limit: 1, total: 3, total_halaman: 3 });
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].grup).toBe('tujuh_hari');
+
+    const pertama = await request(app)
+      .get('/api/v1/transaksi?page=1&limit=1')
+      .set('Authorization', token());
+    expect(pertama.body.data.map((x) => x.kode)).toEqual(['GD-B']);
+
+    const lebih = await request(app)
+      .get('/api/v1/transaksi?page=1&limit=101')
+      .set('Authorization', token());
+    expect(lebih.status).toBe(400);
+  });
 });

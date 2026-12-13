@@ -9,6 +9,8 @@ export const daftarQuery = Joi.object({
     .valid('terbuka', 'selesai')
     .default('terbuka')
     .messages({ '*': 'Status terbuka atau selesai.' }),
+  page: Joi.number().integer().min(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
 });
 
 export const idParams = Joi.object({

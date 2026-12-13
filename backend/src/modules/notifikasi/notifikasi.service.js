@@ -12,7 +12,6 @@ import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
  *   await kirimNotifikasi('pengajuan_diterima', kodePengajuan);
  */
 
-const MAKS_DAFTAR = 100;
 const HARI = 86_400_000;
 const rupiah = (n) => `Rp ${Number(n).toLocaleString('id-ID')}`;
 const tanggal = (d) =>
@@ -232,27 +231,47 @@ async function buatPengingat(penggunaId) {
 }
 
 /**
- * Notifikasi milik akun yang masuk, terbaru dulu, beserta jumlah belum dibaca.
- * @param {{ id: number, peran: string }} user isi token
- * @returns {Promise<{ data: object[], belum_dibaca: number }>}
+ * Disiapkan sebelum notifikasi anggota dibaca (daftar maupun jumlah lonceng): pengingat jatuh
+ * tempo dibuat dan pengajuan yang lewat batas kedatangan ditandai (BR-13), supaya kabarnya
+ * muncul tanpa anggota harus membuka halaman lain dulu. Gagal tidak menutup daftar; dicoba lagi
+ * pada pembukaan berikutnya.
  */
-export async function daftarNotifikasi(user) {
-  if (user.peran === 'anggota') {
-    // Pengingat yang gagal dibuat tidak boleh menutup daftar; dicoba lagi pada pembukaan berikutnya.
-    await buatPengingat(user.id).catch((err) =>
-      console.error('Pengingat jatuh tempo gagal dibuat:', err.message),
-    );
-    // Pengajuan yang lewat batas kedatangan ditandai di sini juga, supaya notifikasi kedaluwarsa
-    // muncul di lonceng tanpa anggota harus membuka Pengajuan Saya dulu (BR-13).
-    await tandaiKedaluwarsa({ anggota: { pengguna_id: user.id } }).catch((err) =>
-      console.error('Penanda kedaluwarsa gagal:', err.message),
-    );
-  }
-  const [data, belum_dibaca] = await Promise.all([
+async function siapkan(user) {
+  if (user.peran !== 'anggota') return;
+  await buatPengingat(user.id).catch((err) =>
+    console.error('Pengingat jatuh tempo gagal dibuat:', err.message),
+  );
+  await tandaiKedaluwarsa({ anggota: { pengguna_id: user.id } }).catch((err) =>
+    console.error('Penanda kedaluwarsa gagal:', err.message),
+  );
+}
+
+// Tab di halaman Notifikasi (A05): pengajuan_* dan pendaftaran_*; sisanya (termasuk jenis lama
+// yang tidak dikenal) masuk Gadai.
+const AWALAN_TAB = ['pengajuan', 'pendaftaran'];
+const jenisTab = (tab) => Object.keys(JENIS).filter((j) => j.startsWith(`${tab}_`));
+function saringTab(tab) {
+  if (AWALAN_TAB.includes(tab)) return { jenis: { in: jenisTab(tab) } };
+  if (tab === 'gadai') return { jenis: { notIn: AWALAN_TAB.flatMap(jenisTab) } };
+  return {};
+}
+
+/**
+ * Notifikasi milik akun yang masuk, terbaru dulu, per halaman (20, sama dengan Pemantauan),
+ * beserta jumlah belum dibaca.
+ * @param {{ id: number, peran: string }} user isi token
+ * @param {{ tab?: string, page?: number, limit?: number }} [q]
+ * @returns {Promise<{ data: object[], belum_dibaca: number, meta: object }>}
+ */
+export async function daftarNotifikasi(user, { tab = 'semua', page = 1, limit = 20 } = {}) {
+  await siapkan(user);
+  const where = { pengguna_id: user.id, ...saringTab(tab) };
+  const [data, total, belum_dibaca] = await Promise.all([
     prisma.notifikasi.findMany({
-      where: { pengguna_id: user.id },
+      where,
       orderBy: [{ dibuat_pada: 'desc' }, { id: 'desc' }],
-      take: MAKS_DAFTAR,
+      skip: (page - 1) * limit,
+      take: limit,
       select: {
         id: true,
         jenis: true,
@@ -263,9 +282,25 @@ export async function daftarNotifikasi(user) {
         dibuat_pada: true,
       },
     }),
+    prisma.notifikasi.count({ where }),
     prisma.notifikasi.count({ where: { pengguna_id: user.id, dibaca: false } }),
   ]);
-  return { data, belum_dibaca };
+  return {
+    data,
+    belum_dibaca,
+    meta: { page, limit, total, total_halaman: Math.max(1, Math.ceil(total / limit)) },
+  };
+}
+
+/**
+ * Hanya jumlah belum dibaca, untuk lencana lonceng yang dimuat ulang tiap menit.
+ * @param {{ id: number, peran: string }} user
+ */
+export async function jumlahBelumDibaca(user) {
+  await siapkan(user);
+  return {
+    belum_dibaca: await prisma.notifikasi.count({ where: { pengguna_id: user.id, dibaca: false } }),
+  };
 }
 
 /**

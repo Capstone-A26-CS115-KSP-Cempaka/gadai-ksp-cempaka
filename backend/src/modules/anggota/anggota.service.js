@@ -27,18 +27,46 @@ const kolomDetail = {
 
 const AKTIF = 'gadai_aktif';
 
-/** Daftar per status, dengan jumlah gadai aktif (kolom AKTIF di Figma 11). */
-export async function daftarAnggota({ status_akun }) {
-  const baris = await prisma.anggota.findMany({
-    where: { status_akun },
-    select: {
-      ...kolomDaftar,
-      kode_anggota: true,
-      _count: { select: { transaksi: { where: { status: AKTIF } } } },
-    },
-    orderBy: { dibuat_pada: 'asc' },
-  });
-  return baris.map(({ _count, ...a }) => ({ ...a, gadai_aktif: _count?.transaksi ?? 0 }));
+/**
+ * Daftar per status, dengan jumlah gadai aktif (kolom AKTIF di Figma 11). Urut dari pendaftaran
+ * terlama (atau `urut: 'terbaru'`). `cari` = nama, kode anggota, atau kode pendaftaran
+ * (% _ [ dicari apa adanya).
+ * Dengan `page`: per halaman → { data, meta: { page, limit, total, total_halaman } }, sama dengan
+ * GET /pemantauan/lelang. Tanpa `page`: semua baris (array) untuk pemakai yang belum pindah.
+ */
+export async function daftarAnggota({ status_akun, cari, urut = 'terlama', page, limit = 20 }) {
+  const kata = cari?.trim().replace(/[%_[]/g, '[$&]');
+  const where = {
+    status_akun,
+    ...(kata && {
+      OR: [
+        { nama_sesuai_ktp: { contains: kata } },
+        { kode_anggota: { contains: kata } },
+        { kode_pendaftaran: { contains: kata } },
+      ],
+    }),
+  };
+  const arah = urut === 'terbaru' ? 'desc' : 'asc';
+  const ambil = (halaman) =>
+    prisma.anggota.findMany({
+      where,
+      select: {
+        ...kolomDaftar,
+        kode_anggota: true,
+        _count: { select: { transaksi: { where: { status: AKTIF } } } },
+      },
+      orderBy: [{ dibuat_pada: arah }, { id: arah }],
+      ...(halaman && { skip: (halaman - 1) * limit, take: limit }),
+    });
+  const rapikan = (baris) =>
+    baris.map(({ _count, ...a }) => ({ ...a, gadai_aktif: _count?.transaksi ?? 0 }));
+
+  if (!page) return rapikan(await ambil());
+  const [total, baris] = await Promise.all([prisma.anggota.count({ where }), ambil(page)]);
+  return {
+    data: rapikan(baris),
+    meta: { page, limit, total, total_halaman: Math.max(1, Math.ceil(total / limit)) },
+  };
 }
 
 export async function detailAnggota(id) {
@@ -55,98 +83,154 @@ export async function detailAnggota(id) {
 const iso = (d) => d?.toISOString() ?? null;
 const tanggal = (d) => d?.toISOString().slice(0, 10) ?? null;
 
+const PILIH_GADAI = {
+  kode: true,
+  nama_barang_snap: true,
+  pinjaman_disetujui: true,
+  tanggal_gadai: true,
+  jatuh_tempo: true,
+  tanggal_tebus: true,
+  tanggal_lelang: true,
+  status: true,
+};
+const keGadai = (t) => ({
+  kode: t.kode,
+  nama_barang: t.nama_barang_snap,
+  pinjaman: Number(t.pinjaman_disetujui),
+  tanggal_gadai: iso(t.tanggal_gadai),
+  jatuh_tempo: tanggal(t.jatuh_tempo),
+  tanggal_selesai: iso(t.tanggal_tebus ?? t.tanggal_lelang),
+  status: t.status,
+});
+
 /**
- * Profil anggota untuk pengurus (Figma 23): data pribadi minimal, akun login, statistik,
- * dan riwayat gadai, pengajuan, serta pembayaran. NIK hanya tersamar; KTP lewat GET /berkas/:id.
+ * Profil anggota untuk pengurus (Figma 23): data pribadi minimal, akun login, statistik, dan
+ * barang yang masih digadai. Riwayat lengkap per halaman lewat riwayatAnggota.
+ * `semuaGadai`: panel profil Pemilik (Figma P08) tetap mendapat semua gadai seperti sebelumnya.
+ * NIK hanya tersamar; KTP lewat GET /berkas/:id.
+ * @param {number} id
+ * @param {{ semuaGadai?: boolean }} [opsi]
  * @throws {AppError} 404 bila tidak ada
  */
-export async function profilAnggota(id) {
-  const a = await prisma.anggota.findUnique({
-    where: { id },
-    select: {
-      ...kolomDetail,
-      pengguna: { select: { username: true } },
-      verifikator: { select: { username: true } },
-      transaksi: {
-        orderBy: { tanggal_gadai: 'desc' },
-        select: {
-          kode: true,
-          nama_barang_snap: true,
-          pinjaman_disetujui: true,
-          tanggal_gadai: true,
-          jatuh_tempo: true,
-          tanggal_tebus: true,
-          tanggal_lelang: true,
-          status: true,
-          pembayaran_bunga: {
-            orderBy: { tanggal_bayar: 'desc' },
-            select: {
-              kode_kuitansi: true,
-              tanggal_bayar: true,
-              bulan_dari: true,
-              bulan_sampai: true,
-              nominal: true,
-              metode: true,
-              status: true,
-            },
-          },
-        },
+export async function profilAnggota(id, { semuaGadai = false } = {}) {
+  const [a, perStatus, gadai] = await Promise.all([
+    prisma.anggota.findUnique({
+      where: { id },
+      select: {
+        ...kolomDetail,
+        pengguna: { select: { username: true } },
+        verifikator: { select: { username: true } },
       },
-      pengajuan: {
-        orderBy: { diajukan_pada: 'desc' },
-        select: {
-          kode: true,
-          nama_barang_snap: true,
-          pinjaman_diminta: true,
-          status: true,
-          diajukan_pada: true,
-        },
-      },
-    },
-  });
+    }),
+    prisma.transaksiGadai.groupBy({
+      by: ['status'],
+      where: { anggota_id: id },
+      _count: { _all: true },
+      _sum: { pinjaman_disetujui: true },
+    }),
+    prisma.transaksiGadai.findMany({
+      where: { anggota_id: id, ...(!semuaGadai && { status: AKTIF }) },
+      orderBy: [{ tanggal_gadai: 'desc' }, { id: 'desc' }],
+      select: PILIH_GADAI,
+    }),
+  ]);
   if (!a) throw AppError.notFound('Anggota tidak ditemukan.');
-  const { pengguna, verifikator, transaksi, pengajuan, ...data } = a;
-  const aktif = transaksi.filter((t) => t.status === AKTIF);
+  const { pengguna, verifikator, ...data } = a;
+  const per = (s) => perStatus.find((g) => g.status === s);
   return {
     ...data,
     username: pengguna?.username ?? null,
     diverifikasi_oleh_nama: verifikator?.username ?? null,
     statistik: {
-      gadai_aktif: aktif.length,
-      total_gadai: transaksi.length,
-      ditebus: transaksi.filter((t) => t.status === 'ditebus').length,
-      pokok_aktif: aktif.reduce((s, t) => s + Number(t.pinjaman_disetujui), 0),
+      gadai_aktif: per(AKTIF)?._count._all ?? 0,
+      total_gadai: perStatus.reduce((n, g) => n + g._count._all, 0),
+      ditebus: per('ditebus')?._count._all ?? 0,
+      pokok_aktif: Number(per(AKTIF)?._sum.pinjaman_disetujui ?? 0),
     },
-    gadai: transaksi.map((t) => ({
-      kode: t.kode,
-      nama_barang: t.nama_barang_snap,
-      pinjaman: Number(t.pinjaman_disetujui),
-      tanggal_gadai: iso(t.tanggal_gadai),
-      jatuh_tempo: tanggal(t.jatuh_tempo),
-      tanggal_selesai: iso(t.tanggal_tebus ?? t.tanggal_lelang),
-      status: t.status,
-    })),
-    pengajuan: pengajuan.map((p) => ({
+    ...(semuaGadai ? { gadai: gadai.map(keGadai) } : { barang_aktif: gadai.map(keGadai) }),
+  };
+}
+
+// Riwayat di profil: [model, where per anggota, urutan, select, bentuk JSON].
+const RIWAYAT = {
+  gadai: {
+    model: 'transaksiGadai',
+    where: (id) => ({ anggota_id: id }),
+    orderBy: [{ tanggal_gadai: 'desc' }, { id: 'desc' }],
+    select: PILIH_GADAI,
+    keJson: keGadai,
+  },
+  pengajuan: {
+    model: 'pengajuanGadai',
+    where: (id) => ({ anggota_id: id }),
+    orderBy: [{ diajukan_pada: 'desc' }, { id: 'desc' }],
+    select: {
+      kode: true,
+      nama_barang_snap: true,
+      pinjaman_diminta: true,
+      status: true,
+      diajukan_pada: true,
+    },
+    keJson: (p) => ({
       kode: p.kode,
       nama_barang: p.nama_barang_snap,
       pinjaman_diminta: Number(p.pinjaman_diminta),
       status: p.status,
       diajukan_pada: iso(p.diajukan_pada),
-    })),
-    pembayaran: transaksi
-      .flatMap((t) =>
-        t.pembayaran_bunga.map((b) => ({
-          kode_kuitansi: b.kode_kuitansi,
-          kode_gadai: t.kode,
-          tanggal_bayar: iso(b.tanggal_bayar),
-          bulan_dari: b.bulan_dari,
-          bulan_sampai: b.bulan_sampai,
-          nominal: Number(b.nominal),
-          metode: b.metode,
-          status: b.status,
-        })),
-      )
-      .sort((x, y) => y.tanggal_bayar.localeCompare(x.tanggal_bayar)),
+    }),
+  },
+  pembayaran: {
+    model: 'pembayaranBunga',
+    where: (id) => ({ transaksi: { anggota_id: id } }),
+    orderBy: [{ tanggal_bayar: 'desc' }, { id: 'desc' }],
+    select: {
+      kode_kuitansi: true,
+      tanggal_bayar: true,
+      bulan_dari: true,
+      bulan_sampai: true,
+      nominal: true,
+      metode: true,
+      status: true,
+      transaksi: { select: { kode: true } },
+    },
+    keJson: (b) => ({
+      kode_kuitansi: b.kode_kuitansi,
+      kode_gadai: b.transaksi.kode,
+      tanggal_bayar: iso(b.tanggal_bayar),
+      bulan_dari: b.bulan_dari,
+      bulan_sampai: b.bulan_sampai,
+      nominal: Number(b.nominal),
+      metode: b.metode,
+      status: b.status,
+    }),
+  },
+};
+
+/**
+ * Riwayat gadai, pengajuan, atau pembayaran bunga satu anggota, terbaru dulu, per halaman
+ * (20, sama dengan Pemantauan).
+ * @param {number} id
+ * @param {{ jenis: 'gadai'|'pengajuan'|'pembayaran', page: number, limit: number }} q
+ * @throws {AppError} 404 bila anggota tidak ada
+ */
+export async function riwayatAnggota(id, { jenis, page, limit }) {
+  const r = RIWAYAT[jenis];
+  const where = r.where(id);
+  const [ada, baris, total] = await Promise.all([
+    prisma.anggota.findUnique({ where: { id }, select: { id: true } }),
+    prisma[r.model].findMany({
+      where,
+      orderBy: r.orderBy,
+      select: r.select,
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma[r.model].count({ where }),
+  ]);
+  if (!ada) throw AppError.notFound('Anggota tidak ditemukan.');
+  return {
+    data: baris.map(r.keJson),
+    meta: { page, limit, total, total_halaman: Math.max(1, Math.ceil(total / limit)) },
   };
 }
 

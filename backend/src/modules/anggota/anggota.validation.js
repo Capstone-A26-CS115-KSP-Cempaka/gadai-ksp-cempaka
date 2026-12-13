@@ -15,6 +15,20 @@ export const daftarQuery = Joi.object({
     .messages({
       '*': 'status_akun harus menunggu, aktif, nonaktif, atau ditolak.',
     }),
+  // Cari nama, kode anggota, atau kode pendaftaran (DF-…).
+  cari: Joi.string().trim().max(100).allow(''),
+  // Urut tanggal daftar; bawaan terlama dulu (antrean verifikasi).
+  urut: Joi.string().valid('terlama', 'terbaru').default('terlama'),
+  // Per halaman (aturan sama dengan GET /pemantauan/lelang). Tanpa `page` = semua (pemakai lama).
+  page: Joi.number().integer().min(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
+});
+
+// Riwayat di profil anggota, 20 per halaman (sama dengan Pemantauan).
+export const riwayatQuery = Joi.object({
+  jenis: Joi.string().valid('gadai', 'pengajuan', 'pembayaran').default('gadai'),
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
 });
 
 export const verifikasiBody = Joi.object({
