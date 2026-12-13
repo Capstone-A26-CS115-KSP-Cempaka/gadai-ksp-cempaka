@@ -277,11 +277,11 @@ export function PeriksaPendaftaran({ id, onKembali, onBerubah }) {
               />
             </>
           )}
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 max-sm:flex-col">
             <button
               type="button"
               onClick={() => setLangkah(layarAlasan ? 2 : 1)}
-              className={cn(pill, warna.soft)}
+              className={cn(pill, warna.soft, 'max-sm:hidden')}
             >
               Kembali
             </button>
@@ -358,7 +358,7 @@ export function PeriksaPendaftaran({ id, onKembali, onBerubah }) {
             type="button"
             onClick={kirim}
             disabled={proses}
-            className={cn(pill, tolak ? warna.danger : warna.lime)}
+            className={cn(pill, tolak ? warna.danger : warna.lime, 'max-sm:h-12')}
           >
             {proses ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />

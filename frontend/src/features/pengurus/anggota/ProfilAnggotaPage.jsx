@@ -290,7 +290,7 @@ export function ProfilAnggotaPage() {
 
   const aktif = p.gadai.filter((g) => g.status === 'gadai_aktif');
   const tabs = (
-    <div role="tablist" className="flex gap-1 rounded-full bg-white p-1">
+    <div role="tablist" className="flex gap-1 rounded-full bg-white p-1 max-sm:w-full">
       {HALAMAN.map(([k, label]) => (
         <button
           key={k}
@@ -384,17 +384,26 @@ export function ProfilAnggotaPage() {
                         className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#f5f7f6] px-3.5 py-2.5 hover:bg-[#eef1ef]"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-[#101828]">
+                          <span className="block text-sm font-semibold text-[#101828] sm:truncate">
                             {g.nama_barang}
                           </span>
-                          <span className="block truncate text-xs text-[#667085]">
+                          <span className="block text-xs text-[#667085] sm:truncate">
                             {g.kode}, jatuh tempo {formatTanggal(g.jatuh_tempo)}
+                          </span>
+                          {/* HP (Figma MS-34): pokok dan status di bawah nama barang. */}
+                          <span className="block text-xs text-[#667085] sm:hidden">
+                            Pokok {formatRupiah(g.pinjaman)}
+                          </span>
+                          <span className="mt-1 block sm:hidden">
+                            <Tag warna={w}>{label}</Tag>
                           </span>
                         </span>
                         <span className="hidden text-sm font-semibold text-[#101828] sm:block">
                           {formatRupiah(g.pinjaman)}
                         </span>
-                        <Tag warna={w}>{label}</Tag>
+                        <span className="max-sm:hidden">
+                          <Tag warna={w}>{label}</Tag>
+                        </span>
                         <ChevronRight className="size-4 shrink-0 text-[#667085]" aria-hidden />
                       </Link>
                     </li>

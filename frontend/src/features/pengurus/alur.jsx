@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { Gerigi, Stepper } from '@/features/anggota/Alur';
+import { Gerigi, KembaliPonsel, Stepper, StripLangkah } from '@/features/anggota/Alur';
 import { cn } from '@/lib/utils';
 import { pill, warna } from './verifikasi/gaya';
 
@@ -14,7 +14,8 @@ const kelasKembali =
   'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#101828] hover:bg-[#eceeed]';
 
 /**
- * Pill "‹ Kembali" di kiri dan stepper di kanan.
+ * Pill "‹ Kembali" di kiri dan stepper di kanan. Di HP (Figma MS-03 dst.) diganti strip langkah
+ * atau tombol kembali bulat di atas judul halaman; isi `kanan` tetap tampil.
  * @param {{ label: string, ke?: string, onKembali?: () => void, langkah?: string[], aktif?: number,
  *   kanan?: import('react').ReactNode }} props
  *   ke = tautan; onKembali = aksi (mis. mundur satu langkah). langkah kosong = tanpa stepper.
@@ -26,26 +27,39 @@ export function KepalaAlur({ label, ke, onKembali, langkah, aktif, kanan }) {
       <ChevronLeft className="size-4" aria-hidden /> {label}
     </>
   );
+  const kembali = ke ?? onKembali;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      {ke ? (
-        <Link to={ke} className={kelasKembali}>
-          {isi}
-        </Link>
+    <>
+      {langkah && !kanan ? (
+        <StripLangkah langkah={langkah} aktif={aktif} kembali={kembali} />
       ) : (
-        <button type="button" onClick={onKembali} className={kelasKembali}>
-          {isi}
-        </button>
+        <KembaliPonsel kembali={kembali} />
       )}
-      {kanan ?? (langkah && <Stepper langkah={langkah} aktif={aktif} />)}
-    </div>
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-3',
+          !kanan && 'max-sm:hidden',
+        )}
+      >
+        {ke ? (
+          <Link to={ke} className={cn(kelasKembali, 'max-sm:hidden')}>
+            {isi}
+          </Link>
+        ) : (
+          <button type="button" onClick={onKembali} className={cn(kelasKembali, 'max-sm:hidden')}>
+            {isi}
+          </button>
+        )}
+        {kanan ?? (langkah && <Stepper langkah={langkah} aktif={aktif} />)}
+      </div>
+    </>
   );
 }
 
 /** Tombol lime "Lanjut ›" (CTA alur). */
 export function TombolLanjut({ children = 'Lanjut', className, ...props }) {
   return (
-    <button type="button" className={cn(pill, warna.lime, className)} {...props}>
+    <button type="button" className={cn(pill, warna.lime, 'max-sm:h-12', className)} {...props}>
       {children} <ChevronRight className="size-4" aria-hidden />
     </button>
   );

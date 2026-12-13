@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import { api } from '@/api/axios';
 import { ambilProfil } from '@/api/auth';
 import { ambilEskalasi } from '@/api/eskalasi';
+import { NavbarMobile } from '@/components/layout/NavbarMobile';
 import { ModalKeluar } from '@/features/anggota/ModalKeluar';
 import { cn } from '@/lib/utils';
 import { IkonBeranda, IkonKeluar } from './ikon';
@@ -29,6 +30,9 @@ const HITUNG = {
  * Judul topbar diisi halaman lewat useJudul. Kotak cari & lonceng di Figma belum dipasang
  * karena fiturnya (pencarian global, notifikasi) belum ada (NFR-13).
  *
+ * Di bawah 1024 px: navbar HP (Figma "Navbar Web Mobile"), laci menu dari kanan (Figma "PM Overlay Menu"),
+ * dan judul halaman di atas konten. Lonceng di navbar HP Figma juga belum dipasang (NFR-13).
+ *
  * Halaman tanpa useJudul memakai label menunya sebagai judul topbar, kecuali item `judulSendiri`
  * (halaman yang menulis judulnya sendiri, mis. Analitik milik DS).
  * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, hitung?: string, judulSendiri?: boolean }[] }[],
@@ -46,6 +50,12 @@ export function PengurusLayout({
   const [kepala, setKepala] = useState({ judul: '', sub: '', path: '' });
   // Judul diikat ke path supaya halaman tanpa useJudul tidak mewarisi judul halaman sebelumnya.
   const aturKepala = useCallback((k) => setKepala({ ...k, path: pathname }), [pathname]);
+  // Wadah di atas judul HP; halaman mengisinya lewat portal (strip langkah, tombol kembali).
+  const [slotAtas, setSlotAtas] = useState(null);
+  const konteksOutlet = useMemo(
+    () => ({ setKepala: aturKepala, slotAtas }),
+    [aturKepala, slotAtas],
+  );
   const [profil, setProfil] = useState(null);
   const [jumlah, setJumlah] = useState({});
 
@@ -74,7 +84,8 @@ export function PengurusLayout({
     .flatMap((g) => g.item)
     .find((m) => m.to !== beranda && pathname.startsWith(m.to));
   const judulMenu = itemAktif?.judulSendiri ? '' : itemAktif?.label;
-  const kepalaIni = kepala.path === pathname ? kepala : { judul: judulMenu, sub: '' };
+  const kepalaIni =
+    kepala.path === pathname ? kepala : { judul: judulMenu, sub: '', subPonsel: true };
   const nama = profil?.username ?? panel; // pengurus & pemilik belum punya kolom nama lengkap
   const inisial = nama
     .split(/[\s._-]+/)
@@ -82,6 +93,56 @@ export function PengurusLayout({
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+  // laci: versi laci HP (Figma PM Overlay Menu, baris 36 px).
+  const daftarMenu = (laci) =>
+    menu.map(({ grup, item }) => (
+      <div key={grup}>
+        <p
+          className={cn(
+            'text-xs font-semibold text-muted-foreground uppercase',
+            laci ? 'pt-2 pb-0.5 pl-3' : 'pt-2.5 pb-1 pl-3.5 tracking-[0.6px]',
+          )}
+        >
+          {grup}
+        </p>
+        {item.map(({ to, label, ikon: Ikon, hitung }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === beranda}
+            onClick={() => setTerbuka(false)}
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-2.5 rounded-full pr-2 pl-3 text-sm',
+                laci ? 'min-h-9' : 'min-h-11',
+                isActive ? 'bg-secondary font-semibold text-white' : 'font-medium hover:bg-muted',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Ikon
+                  className={cn('size-5 shrink-0', isActive ? 'text-[#99ff00]' : 'text-[#667085]')}
+                  aria-hidden
+                />
+                <span className="flex-1">{label}</span>
+                {hitung && jumlah[hitung] > 0 && (
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-xs font-semibold',
+                      isActive ? 'bg-[#99ff00] text-secondary' : 'bg-destructive text-white',
+                    )}
+                  >
+                    {jumlah[hitung]}
+                  </span>
+                )}
+              </>
+            )}
+          </NavLink>
+        ))}
+      </div>
+    ));
 
   const isiSidebar = (
     <>
@@ -95,52 +156,7 @@ export function PengurusLayout({
         </span>
       </div>
       <nav className="flex-1" aria-label={`Menu ${panel.toLowerCase()}`}>
-        {menu.map(({ grup, item }) => (
-          <div key={grup}>
-            <p className="pt-2.5 pb-1 pl-3.5 text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase">
-              {grup}
-            </p>
-            {item.map(({ to, label, ikon: Ikon, hitung }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === beranda}
-                onClick={() => setTerbuka(false)}
-                className={({ isActive }) =>
-                  cn(
-                    'flex min-h-11 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm',
-                    isActive
-                      ? 'bg-secondary font-semibold text-white'
-                      : 'font-medium hover:bg-muted',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <Ikon
-                      className={cn(
-                        'size-5 shrink-0',
-                        isActive ? 'text-[#99ff00]' : 'text-[#667085]',
-                      )}
-                      aria-hidden
-                    />
-                    <span className="flex-1">{label}</span>
-                    {hitung && jumlah[hitung] > 0 && (
-                      <span
-                        className={cn(
-                          'rounded-full px-2 py-0.5 text-xs font-semibold',
-                          isActive ? 'bg-[#99ff00] text-secondary' : 'bg-destructive text-white',
-                        )}
-                      >
-                        {jumlah[hitung]}
-                      </span>
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </div>
-        ))}
+        {daftarMenu(false)}
       </nav>
       <Link
         to="/"
@@ -168,34 +184,76 @@ export function PengurusLayout({
       </aside>
 
       {terbuka && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setTerbuka(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col gap-0.5 overflow-y-auto bg-background px-3 py-4 shadow-xl">
+        <div className="fixed inset-0 z-40 bg-[#0d1712]/45 lg:hidden">
+          <button
+            type="button"
+            aria-label="Tutup menu"
+            tabIndex={-1}
+            className="absolute inset-0 cursor-default"
+            onClick={() => setTerbuka(false)}
+          />
+          {/* Figma "PM Overlay Menu": laci 320 px dari kanan, sudut kiri 28 px. */}
+          <aside
+            aria-label={`Menu ${panel.toLowerCase()}`}
+            className="absolute inset-y-0 right-0 flex w-80 max-w-[calc(100%-3rem)] flex-col gap-0.5 overflow-y-auto rounded-l-[28px] bg-background px-3.5 py-4"
+          >
+            <div className="flex items-center gap-2.5 pb-2">
+              <Link
+                to={akun}
+                onClick={() => setTerbuka(false)}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e7f6ec] text-sm font-semibold text-[#0b5d2a]">
+                  {inisial}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm leading-5 font-semibold">{nama}</span>
+                  <span className="block truncate text-xs leading-4 font-medium text-muted-foreground">
+                    {panel}, lihat akun
+                  </span>
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setTerbuka(false)}
+                aria-label="Tutup menu"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <nav className="flex-1">{daftarMenu(true)}</nav>
+            <Link
+              to="/"
+              className="mt-2 flex min-h-9 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium hover:bg-muted"
+            >
+              <IkonBeranda className="size-5 text-muted-foreground" /> Halaman depan
+            </Link>
             <button
               type="button"
-              onClick={() => setTerbuka(false)}
-              aria-label="Tutup menu"
-              className="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-full hover:bg-muted"
+              onClick={() => {
+                setTerbuka(false);
+                setKeluar(true);
+              }}
+              className="flex min-h-9 items-center gap-2.5 rounded-full pr-2 pl-3 text-sm font-medium text-destructive hover:bg-destructive/10"
             >
-              <X className="size-5" />
+              <IkonKeluar className="size-5" /> Keluar
             </button>
-            {isiSidebar}
           </aside>
         </div>
       )}
 
+      <NavbarMobile
+        sub={`Panel ${panel}`}
+        beranda={beranda}
+        onMenu={() => setTerbuka(true)}
+        className="lg:hidden"
+      />
+
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-border bg-background px-4 lg:static lg:mb-5 lg:min-h-14 lg:border-0 lg:bg-transparent lg:px-0">
-          <button
-            type="button"
-            onClick={() => setTerbuka(true)}
-            aria-label="Buka menu"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted lg:hidden"
-          >
-            <Menu className="size-5" />
-          </button>
+        <header className="mb-5 hidden min-h-14 items-center gap-3 lg:flex">
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-heading text-xl font-bold tracking-[-0.4px] lg:text-2xl">
+            <h1 className="truncate font-heading text-2xl font-bold tracking-[-0.4px]">
               {kepalaIni.judul}
             </h1>
             {kepalaIni.sub && (
@@ -205,19 +263,33 @@ export function PengurusLayout({
           <Link
             to={akun}
             aria-label={`Akun ${nama}`}
-            className="flex shrink-0 items-center gap-2.5 rounded-full bg-background p-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:pr-4"
+            className="flex shrink-0 items-center gap-2.5 rounded-full bg-background p-1 pr-4 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <span className="flex size-10 items-center justify-center rounded-full bg-[#e7f6ec] text-sm font-semibold text-[#0b5d2a]">
               {inisial}
             </span>
-            <span className="hidden leading-tight sm:block">
+            <span className="leading-tight">
               <span className="block text-sm font-semibold">{nama}</span>
               <span className="block text-xs font-medium text-muted-foreground">{panel}</span>
             </span>
           </Link>
         </header>
-        <main className="p-4 lg:p-0">
-          <Outlet context={aturKepala} />
+        <main className="px-4 pt-5 pb-7 lg:p-0">
+          {/* Judul HP (Figma Mobile/H1 22/28); slot di atasnya diisi strip langkah / tombol kembali. */}
+          <div className="mb-4 space-y-4 lg:hidden">
+            <div ref={setSlotAtas} className="empty:hidden" />
+            {kepalaIni.judul && (
+              <div className="space-y-0.5">
+                <h1 className="font-heading text-[22px] leading-7 font-bold wrap-break-word">
+                  {kepalaIni.judul}
+                </h1>
+                {kepalaIni.sub && kepalaIni.subPonsel !== false && (
+                  <p className="text-sm leading-5 text-muted-foreground">{kepalaIni.sub}</p>
+                )}
+              </div>
+            )}
+          </div>
+          <Outlet context={konteksOutlet} />
         </main>
       </div>
       {keluar && <ModalKeluar onTutup={() => setKeluar(false)} />}

@@ -70,13 +70,14 @@ export function Stepper({ langkah, aktif }) {
 
 /**
  * Tombol kembali bulat 40 px (Figma mobile "Btn Kembali ikon").
- * @param {{ kembali: string | (() => void), label?: string }} props kembali: tujuan tautan atau fungsi klik
+ * @param {{ kembali: import('react-router-dom').To | (() => void), label?: string }} props
+ *   kembali: tujuan tautan (teks atau objek lokasi) atau fungsi klik
  */
 export function TombolKembaliBulat({ kembali, label = 'Kembali' }) {
   const kelas =
     'inline-flex size-10 shrink-0 items-center justify-center rounded-[20px] border border-border bg-background hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
   const ikon = <ChevronLeft className="size-4.5" aria-hidden />;
-  return typeof kembali === 'string' ? (
+  return typeof kembali !== 'function' ? (
     <Link to={kembali} aria-label={label} className={kelas}>
       {ikon}
     </Link>
