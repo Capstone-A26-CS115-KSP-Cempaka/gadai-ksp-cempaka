@@ -247,14 +247,17 @@ export function NotifikasiPage() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         {barTab}
-        <Button
-          variant="outline"
-          className="ml-auto rounded-full max-sm:px-3 max-sm:text-xs"
-          onClick={semuaDibaca}
-          disabled={!belumDibaca}
-        >
-          <CheckCheck className="size-4" aria-hidden /> Tandai semua dibaca
-        </Button>
+        {/* Tab yang sedang kosong tidak perlu tombol ini. */}
+        {data.length > 0 && (
+          <Button
+            variant="outline"
+            className="ml-auto rounded-full max-sm:px-3 max-sm:text-xs"
+            onClick={semuaDibaca}
+            disabled={!belumDibaca}
+          >
+            <CheckCheck className="size-4" aria-hidden /> Tandai semua dibaca
+          </Button>
+        )}
       </div>
 
       {galatAksi && <Alert variant="error">{galatAksi}</Alert>}
