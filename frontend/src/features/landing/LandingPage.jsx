@@ -333,9 +333,10 @@ function Navbar({ aktif, onPilih, sembunyi = false }) {
           </button>
         </nav>
         {akun ? (
+          // Pil gelap senada navbar; jarak avatar ke tepi atas/bawah/kiri sama (8 px), tinggi = navbar (64 px).
           <ChipProfil
             {...akun}
-            className="hidden max-w-64 min-h-14 border border-secondary pr-4 shadow-[0_12px_32px_rgba(14,42,26,0.18)] sm:flex sm:min-h-16 lg:pr-5"
+            className="hidden max-w-64 bg-secondary p-1.5 pr-5 text-white hover:bg-[#13371f] sm:flex sm:p-2 sm:pr-6 lg:pr-6 [&>span:first-child]:size-11 sm:[&>span:first-child]:size-12 [&>span:first-child]:bg-primary [&>span:first-child]:text-secondary [&_.text-muted-foreground]:text-white/70"
             teksClassName="block"
           />
         ) : (

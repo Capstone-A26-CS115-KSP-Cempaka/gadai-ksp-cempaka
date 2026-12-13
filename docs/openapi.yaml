@@ -562,6 +562,7 @@ paths:
         - { in: query, name: cari, schema: { type: string, maxLength: 100 }, description: 'pengurus & pemilik; kode PG, nama barang, nama/kode anggota (% _ [ dicari apa adanya)' }
         - { in: query, name: jenis_barang_id, schema: { type: integer, minimum: 1 }, description: pengurus & pemilik }
         - { in: query, name: urut, schema: { type: string, enum: [terbaru, terlama], default: terbaru }, description: 'pengurus & pemilik; menurut diajukan_pada' }
+        - { in: query, name: bulan, schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', example: '2026-12' }, description: 'pengurus & pemilik; hanya pengajuan yang masuk pada bulan itu (WIB). Tanpa page → ditambah bulan_pertama' }
         - { in: query, name: page, schema: { type: integer, minimum: 1 }, description: 'pengurus & pemilik; bila diisi → per halaman + meta. Tanpa page → semua baris tanpa meta' }
         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -570,7 +571,9 @@ paths:
             Anggota: miliknya, terbaru dulu (contoh di bawah). Pengurus & pemilik dengan page:
             { pengajuan: [...], meta: { page, limit, total, total_halaman, jumlah } }; jumlah = banyaknya per
             status (plus akan_kedaluwarsa & ditolak_dibatalkan), tidak ikut tersaring status/cari/jenis,
-            untuk angka di tab.
+            untuk angka di tab. Dengan bulan tanpa page (Transaksi pemilik, tab Pengajuan):
+            { pengajuan: [...bulan itu], bulan_pertama: 'YYYY-MM' } = bulan pengajuan paling awal (WIB),
+            null bila belum ada pengajuan.
           content:
             application/json:
               example:

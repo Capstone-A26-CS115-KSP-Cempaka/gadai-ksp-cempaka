@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Memuat } from '@/features/pengurus/anggota/bagian';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { labelBulan, pengajuanBulan, tanggalSingkat } from './format';
+import { Paginasi } from '@/features/pengurus/pemantauan/Paginasi';
+import { PER_HALAMAN } from '@/features/pengurus/pemantauan/halaman';
+import { labelBulan, tanggalSingkat } from './format';
 
 // Warna status mengikuti Figma P07: Selesai hijau, Ditolak merah, Diajukan biru, Diterima ungu.
 const STATUS = {
@@ -54,10 +57,12 @@ const kolom =
  * pengajuan: Lihat"). Tanpa foto, dokumen, dan KTP; detail berkas tetap khusus Pengurus.
  */
 export function PengajuanTab({ daftar, galat, bulan }) {
+  const [halaman, setHalaman] = useState(1);
   if (galat) return <Alert variant="error">{galat}</Alert>;
   if (!daftar) return <Memuat />;
 
-  const isi = pengajuanBulan(daftar, bulan);
+  // `daftar` sudah disaring server untuk `bulan` (GET /pengajuan?bulan=).
+  const isi = daftar;
   const jumlah = (s) => isi.filter((p) => s.includes(p.status)).length;
   const diterima = jumlah(LOLOS);
   const ditolak = jumlah(['ditolak']);
@@ -65,6 +70,7 @@ export function PengajuanTab({ daftar, galat, bulan }) {
   const masuk = isi.length;
   const rata = rataTinjau(isi);
   const persen = (n) => (masuk ? (n / masuk) * 100 : 0);
+  const tampil = isi.slice((halaman - 1) * PER_HALAMAN, halaman * PER_HALAMAN);
 
   const alasan = Object.entries(
     isi
@@ -167,7 +173,7 @@ export function PengajuanTab({ daftar, galat, bulan }) {
               <span>Alasan / catatan</span>
             </div>
             <ul>
-              {isi.map((p) => {
+              {tampil.map((p) => {
                 const [label, gaya] = STATUS[p.status] ?? [p.status, 'bg-muted'];
                 return (
                   <li
@@ -228,6 +234,17 @@ export function PengajuanTab({ daftar, galat, bulan }) {
                 );
               })}
             </ul>
+          </div>
+        )}
+        {isi.length > 0 && (
+          <div className="mt-3">
+            <Paginasi
+              halaman={halaman}
+              jumlah={isi.length}
+              onGanti={setHalaman}
+              satuan="pengajuan"
+              label="Halaman daftar pengajuan"
+            />
           </div>
         )}
       </section>

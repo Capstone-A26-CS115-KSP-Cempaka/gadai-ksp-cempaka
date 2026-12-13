@@ -10,6 +10,7 @@ const db = vi.hoisted(() => ({
     updateMany: vi.fn(),
     count: vi.fn(),
     groupBy: vi.fn(),
+    aggregate: vi.fn(),
   },
   parameterGadai: { findMany: vi.fn() },
   jejakAudit: { create: vi.fn() },
@@ -225,9 +226,33 @@ describe('GET /pengajuan per halaman (sama dengan Pemantauan)', () => {
     expect(db.pengajuanGadai.count).not.toHaveBeenCalled();
   });
 
-  it.each(['?page=0', '?limit=101', '?urut=acak', '?status=semua'])('%s → 400', async (q) =>
-    expect((await ambil(q)).status).toBe(400),
-  );
+  it('?bulan= (pemilik): hanya bulan itu menurut WIB + bulan_pertama', async () => {
+    db.pengajuanGadai.findMany.mockResolvedValue([baris]);
+    db.pengajuanGadai.aggregate.mockResolvedValue({
+      _min: { diajukan_pada: new Date('2021-10-31T17:30:00Z') },
+    });
+    const res = await ambil('?bulan=2026-12', 'pemilik');
+    expect(res.status).toBe(200);
+    // 1 Des 00.00 WIB = 30 Nov 17.00 UTC; 1 Jan 00.00 WIB = 31 Des 17.00 UTC.
+    expect(db.pengajuanGadai.findMany.mock.calls[0][0].where).toEqual({
+      diajukan_pada: {
+        gte: new Date('2026-11-30T17:00:00Z'),
+        lt: new Date('2026-12-31T17:00:00Z'),
+      },
+    });
+    expect(res.body.pengajuan).toHaveLength(1);
+    // 31 Okt 17.30 UTC = 1 Nov 00.30 WIB.
+    expect(res.body.bulan_pertama).toBe('2021-11');
+  });
+
+  it.each([
+    '?page=0',
+    '?limit=101',
+    '?urut=acak',
+    '?status=semua',
+    '?bulan=2026-13',
+    '?bulan=12-2026',
+  ])('%s → 400', async (q) => expect((await ambil(q)).status).toBe(400));
 });
 
 describe('BR-13 batas kedatangan', () => {
