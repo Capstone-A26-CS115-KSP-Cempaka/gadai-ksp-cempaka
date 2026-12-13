@@ -534,7 +534,7 @@ export function AsistenPage() {
       className="flex items-center gap-2"
     >
       {!sesiBuka && (
-        <span className="rounded-full border border-border">
+        <span className="relative rounded-full border border-border">
           <PilihFoto {...opsiFoto} disabled={menunggu} />
         </span>
       )}
