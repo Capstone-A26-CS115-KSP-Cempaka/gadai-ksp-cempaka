@@ -32,14 +32,18 @@ const bulanWib = (iso) =>
 /** "2026-11" → "November 2026". */
 export const labelBulan = (ym) => namaBulan.format(new Date(`${ym}-15T00:00:00Z`));
 
-/** Bulan (YYYY-MM, WIB) yang punya pengajuan, terbaru dulu; bulan ini selalu ada. */
-export function daftarBulan(daftar) {
-  const kini = bulanWib(new Date().toISOString());
-  return [...new Set([kini, ...(daftar ?? []).map((p) => bulanWib(p.diajukan_pada))])].sort(
-    (a, b) => b.localeCompare(a),
-  );
+/**
+ * Pilihan bulan (YYYY-MM, WIB) dari bulan ini mundur sampai `pertama` (bulan pengajuan paling
+ * awal dari server), terbaru dulu; tanpa `pertama` hanya bulan ini.
+ */
+export function daftarBulan(pertama, kini = bulanWib(new Date().toISOString())) {
+  const hasil = [];
+  let [y, m] = kini.split('-').map(Number);
+  const batas = pertama && pertama < kini ? pertama : kini;
+  for (;;) {
+    const b = `${y}-${String(m).padStart(2, '0')}`;
+    hasil.push(b);
+    if (b <= batas) return hasil;
+    if (--m === 0) [y, m] = [y - 1, 12];
+  }
 }
-
-/** Pengajuan yang masuk pada bulan `ym` (WIB). */
-export const pengajuanBulan = (daftar, ym) =>
-  (daftar ?? []).filter((p) => bulanWib(p.diajukan_pada) === ym);

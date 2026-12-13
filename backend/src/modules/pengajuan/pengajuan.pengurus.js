@@ -29,9 +29,21 @@ export const daftarQuery = Joi.object({
   cari: Joi.string().trim().max(100).allow(''),
   jenis_barang_id: Joi.number().integer().min(1),
   urut: Joi.string().valid('terbaru', 'terlama').default('terbaru'),
+  // Bulan masuk (WIB), mis. 2026-12: Transaksi pemilik tab Pengajuan memuat satu bulan saja.
+  bulan: Joi.string()
+    .pattern(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .messages({ 'string.pattern.base': 'bulan harus berformat YYYY-MM.' }),
   page: Joi.number().integer().min(1),
   limit: Joi.number().integer().min(1).max(100).default(20),
 });
+
+const WIB = 7 * 3600_000;
+
+/** '2026-12' → rentang diajukan_pada (UTC) untuk 1 Des 00.00 WIB s.d. sebelum 1 Jan 00.00 WIB. */
+export function rentangBulanWib(bulan) {
+  const [y, m] = bulan.split('-').map(Number);
+  return { gte: new Date(Date.UTC(y, m - 1, 1) - WIB), lt: new Date(Date.UTC(y, m, 1) - WIB) };
+}
 
 /**
  * Syarat daftar pengajuan per status; dipakai juga oleh peringatan beranda supaya angkanya sama.
@@ -97,13 +109,15 @@ async function jumlahPerStatus() {
 /**
  * Daftar pengajuan untuk pengurus & pemilik. Dengan `page` (Pengajuan Masuk pengurus): 20 per
  * halaman seperti Pemantauan, plus `meta.jumlah` = banyaknya per status (tidak ikut tersaring
- * status/cari/jenis) untuk angka di tab. Tanpa `page`: semua baris (anggota & pemilik).
+ * status/cari/jenis) untuk angka di tab. Tanpa `page`: semua baris; dengan `bulan` (YYYY-MM, WIB)
+ * hanya bulan itu + `bulan_pertama` (Transaksi pemilik, tab Pengajuan).
  */
 export async function daftarPengajuan({
   status,
   cari,
   jenis_barang_id,
   urut = 'terbaru',
+  bulan,
   page,
   limit = 20,
 }) {
@@ -112,6 +126,7 @@ export async function daftarPengajuan({
     ...saringanDaftar(status),
     ...saringCari(cari),
     ...(jenis_barang_id && { jenis_barang_id }),
+    ...(bulan && { diajukan_pada: rentangBulanWib(bulan) }),
   };
   const arah = urut === 'terlama' ? 'asc' : 'desc';
   const cariBaris = (lain) =>
@@ -121,6 +136,18 @@ export async function daftarPengajuan({
       select: PILIH_PENGURUS,
       ...lain,
     });
+  if (!page && bulan) {
+    // Bulan pengajuan pertama (WIB) untuk pilihan bulan di layar, tanpa memuat semua baris.
+    const [baris, awal] = await Promise.all([
+      cariBaris(),
+      prisma.pengajuanGadai.aggregate({ _min: { diajukan_pada: true } }),
+    ]);
+    const pertama = awal._min.diajukan_pada;
+    return {
+      pengajuan: baris.map(keJsonPengurus),
+      bulan_pertama: pertama && new Date(pertama.getTime() + WIB).toISOString().slice(0, 7),
+    };
+  }
   if (!page) return { pengajuan: (await cariBaris()).map(keJsonPengurus) };
 
   const [total, baris, jumlah] = await Promise.all([

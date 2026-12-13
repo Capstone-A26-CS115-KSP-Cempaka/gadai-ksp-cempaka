@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Lock, Search } from 'lucide-react';
+import { ChevronRight, Download, Lock, Search } from 'lucide-react';
 import { api } from '@/api/axios';
 import { ambilTransaksiPemantauan } from '@/api/ringkasan';
 import { Alert } from '@/components/ui/alert';
@@ -8,13 +8,16 @@ import { kelasBarTabPonsel, kelasTabPonsel } from '@/features/anggota/Alur';
 import { useJudul } from '@/features/anggota/useJudul';
 import { IkonPeringatan, IkonPermata } from '@/features/pengurus/ikon';
 import { Lencana } from '@/features/pengurus/pemantauan/Lencana';
-import { PilSaring, SaringanGadai, kelasPil } from '@/features/pengurus/SaringanGadai';
+import { PilihanBulat } from '@/features/pengurus/PilihanBulat';
+import { SaringanGadai } from '@/features/pengurus/SaringanGadai';
 import { rentangTempo } from '@/features/pengurus/tempo';
 import { ringkasPrediksi } from '@/features/pengurus/pemantauan/prediksi';
-import { kartu } from '@/features/pengurus/verifikasi/gaya';
+import { Paginasi } from '@/features/pengurus/pemantauan/Paginasi';
+import { PER_HALAMAN } from '@/features/pengurus/pemantauan/halaman';
+import { kartu, pill, warna } from '@/features/pengurus/verifikasi/gaya';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { daftarBulan, labelBulan, pengajuanBulan, rupiahRingkas, tanggalSingkat } from './format';
+import { daftarBulan, labelBulan, rupiahRingkas, tanggalSingkat } from './format';
 import { PengajuanTab } from './PengajuanPage';
 
 const STATUS = {
@@ -25,7 +28,7 @@ const STATUS = {
   terjual: ['Terjual', 'bg-[#f2f4f7] text-[#344054]'],
 };
 const FILTER_STATUS = [
-  ['semua', 'Status'],
+  ['semua', 'Semua status'],
   ['gadai_aktif', 'Aktif'],
   ['menunggak', 'Menunggak'],
   ['ditebus', 'Ditebus'],
@@ -39,7 +42,8 @@ const KARTU = [
   ['siap_lelang', 'Melewati batas lelang', '4 jatuh tempo lewat', IkonPermata, true],
 ];
 const BERISIKO = KARTU.map(([p]) => p);
-const PER_HALAMAN = 20;
+// Dropdown setinggi kotak cari, sama dengan Pengajuan pengurus.
+const DROPDOWN = 'min-h-11 text-sm font-semibold text-[#101828] max-sm:min-h-9 max-sm:text-xs';
 
 const th = 'text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase';
 const kolomDaftar =
@@ -67,44 +71,6 @@ function Anggota({ nama, kode }) {
       <span className="block truncate text-sm font-medium text-[#101828]">{nama}</span>
       <span className="block text-xs text-muted-foreground">{kode}</span>
     </span>
-  );
-}
-
-function Halaman({ halaman, total, onGanti, keterangan }) {
-  return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-      <span>{keterangan}</span>
-      {total > 1 ? (
-        <span className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="Halaman sebelumnya"
-            disabled={halaman <= 1}
-            onClick={() => onGanti(halaman - 1)}
-            className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-          {halaman} / {total}
-          <button
-            type="button"
-            aria-label="Halaman berikutnya"
-            disabled={halaman >= total}
-            onClick={() => onGanti(halaman + 1)}
-            className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40"
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        </span>
-      ) : (
-        <span
-          className="flex size-9 items-center justify-center rounded-xl bg-muted"
-          title="Hanya baca"
-        >
-          <Lock className="size-3.5" aria-label="Hanya baca" />
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -207,12 +173,15 @@ function DaftarTransaksi({ status, saringan, onTotal }) {
           })}
         </ul>
       </div>
-      <Halaman
-        halaman={halaman}
-        total={hasil.meta.total_halaman}
-        onGanti={setHalaman}
-        keterangan={`Menampilkan ${hasil.items.length} dari ${hasil.meta.total} transaksi`}
-      />
+      <div className="mt-3">
+        <Paginasi
+          halaman={halaman}
+          jumlah={hasil.meta.total}
+          onGanti={setHalaman}
+          satuan="transaksi"
+          label="Halaman daftar transaksi"
+        />
+      </div>
     </>
   );
 }
@@ -223,7 +192,6 @@ function Pemantauan({ data, galat }) {
   if (!data) return <p className="text-sm text-muted-foreground">Memuat pemantauan…</p>;
 
   const berisiko = data.data.filter((t) => BERISIKO.includes(t.penanda));
-  const total = Math.max(1, Math.ceil(berisiko.length / PER_HALAMAN));
   const tampil = berisiko.slice((halaman - 1) * PER_HALAMAN, halaman * PER_HALAMAN);
 
   return (
@@ -371,12 +339,15 @@ function Pemantauan({ data, galat }) {
                 })}
               </ul>
             </div>
-            <Halaman
-              halaman={halaman}
-              total={total}
-              onGanti={setHalaman}
-              keterangan={`${berisiko.length} gadai berisiko`}
-            />
+            <div className="mt-3">
+              <Paginasi
+                halaman={halaman}
+                jumlah={berisiko.length}
+                onGanti={setHalaman}
+                satuan="gadai berisiko"
+                label="Halaman gadai berisiko"
+              />
+            </div>
           </>
         )}
       </section>
@@ -404,10 +375,11 @@ export function TransaksiPage() {
   const [jumlah, setJumlah] = useState(null);
   const [pantau, setPantau] = useState(null);
   const [galatPantau, setGalatPantau] = useState('');
-  const [pengajuan, setPengajuan] = useState(null);
-  const [galatPengajuan, setGalatPengajuan] = useState('');
-  const pilihanBulan = useMemo(() => daftarBulan(pengajuan), [pengajuan]);
-  const [bulan, setBulan] = useState(() => daftarBulan([])[0]);
+  const [bulan, setBulan] = useState(() => daftarBulan(null)[0]);
+  // Pengajuan satu bulan dari server: { bulan, d: { pengajuan, bulan_pertama } } | { bulan, galat }
+  const [hasilPengajuan, setHasilPengajuan] = useState(null);
+  const [bulanPertama, setBulanPertama] = useState(null);
+  const pilihanBulan = useMemo(() => daftarBulan(bulanPertama), [bulanPertama]);
   useJudul(
     'Transaksi',
     {
@@ -422,17 +394,32 @@ export function TransaksiPage() {
       (r) => setPantau(r.data),
       (err) => setGalatPantau(err.message),
     );
-    api.get('/pengajuan').then(
-      (r) => setPengajuan(r.data.pengajuan),
-      (err) => setGalatPengajuan(err.message),
-    );
   }, []);
+
+  // Pengajuan diambil per bulan (±100 baris), baru saat tab Pengajuan dibuka.
+  const kiniPengajuan = hasilPengajuan?.bulan === bulan ? hasilPengajuan : null;
+  const perluPengajuan = tab === 'pengajuan' && !kiniPengajuan;
+  useEffect(() => {
+    if (!perluPengajuan) return undefined;
+    let usang = false;
+    api.get('/pengajuan', { params: { bulan } }).then(
+      (r) => {
+        if (usang) return;
+        setHasilPengajuan({ bulan, d: r.data.pengajuan });
+        setBulanPertama(r.data.bulan_pertama);
+      },
+      (err) => !usang && setHasilPengajuan({ bulan, galat: err.message }),
+    );
+    return () => {
+      usang = true;
+    };
+  }, [perluPengajuan, bulan]);
 
   const jumlahBerisiko = pantau && BERISIKO.reduce((n, p) => n + (pantau.ringkasan[p] ?? 0), 0);
   const TAB = [
     ['daftar', 'Daftar transaksi', jumlah],
     ['pemantauan', 'Pemantauan', jumlahBerisiko],
-    ['pengajuan', 'Pengajuan', pengajuan && pengajuanBulan(pengajuan, bulan).length],
+    ['pengajuan', 'Pengajuan', kiniPengajuan?.d?.length],
   ];
 
   return (
@@ -474,15 +461,14 @@ export function TransaksiPage() {
         </div>
         {tab === 'daftar' && (
           <div className="flex flex-wrap items-center gap-2">
-            {/* Cari dengan Enter (Figma P04 tanpa tombol Cari). */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 setCari(kata.trim());
               }}
-              className="min-w-0 flex-1 max-sm:basis-full sm:w-52 sm:flex-none"
+              className="flex min-w-0 flex-1 gap-2 max-sm:basis-full sm:w-80 sm:flex-none"
             >
-              <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-white px-4">
+              <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4">
                 <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
                 <span className="sr-only">Cari kode GD, barang, atau anggota</span>
                 <input
@@ -494,42 +480,37 @@ export function TransaksiPage() {
                   }}
                   maxLength={100}
                   placeholder="Cari kode / nama"
-                  className="w-full min-w-0 bg-transparent text-base outline-none sm:text-sm"
+                  className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
                 />
               </label>
+              <button type="submit" className={cn(pill, warna.gelap, 'h-11 px-5')}>
+                Cari
+              </button>
             </form>
-            <PilSaring>
-              <select
-                aria-label="Status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className={kelasPil}
-              >
-                {FILTER_STATUS.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </PilSaring>
-            <SaringanGadai jenis={jenis} tempo={tempo} onJenis={setJenis} onTempo={setTempo} pil />
+            <PilihanBulat
+              label="Status"
+              value={status}
+              onChange={setStatus}
+              kelas={DROPDOWN}
+              pilihan={FILTER_STATUS.map(([nilai, label]) => ({ nilai, label }))}
+            />
+            <SaringanGadai
+              jenis={jenis}
+              tempo={tempo}
+              onJenis={setJenis}
+              onTempo={setTempo}
+              kelas={DROPDOWN}
+            />
           </div>
         )}
         {tab === 'pengajuan' && (
-          <label className="relative inline-flex">
-            <CalendarDays
-              className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#101828] max-sm:left-3 max-sm:size-3.5"
-              aria-hidden
-            />
-            <span className="sr-only">Bulan</span>
-            <select value={bulan} onChange={(e) => setBulan(e.target.value)} className={kelasPil}>
-              {pilihanBulan.map((b) => (
-                <option key={b} value={b}>
-                  {labelBulan(b)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PilihanBulat
+            label="Bulan"
+            value={bulan}
+            onChange={setBulan}
+            kelas={DROPDOWN}
+            pilihan={pilihanBulan.map((b) => ({ nilai: b, label: labelBulan(b) }))}
+          />
         )}
       </div>
 
@@ -551,7 +532,12 @@ export function TransaksiPage() {
       )}
       {tab === 'pemantauan' && <Pemantauan data={pantau} galat={galatPantau} />}
       {tab === 'pengajuan' && (
-        <PengajuanTab daftar={pengajuan} galat={galatPengajuan} bulan={bulan} />
+        <PengajuanTab
+          key={bulan}
+          daftar={kiniPengajuan?.d}
+          galat={kiniPengajuan?.galat}
+          bulan={bulan}
+        />
       )}
     </div>
   );
