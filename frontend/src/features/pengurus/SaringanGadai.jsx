@@ -5,7 +5,8 @@ import { PILIHAN_TEMPO } from './tempo';
 
 /**
  * Saringan jenis barang & jatuh tempo (FR-11) untuk Pemantauan pengurus dan Transaksi pemilik.
- * Jatuh tempo memakai pilihan siap pakai (bukan kalender bawaan peramban yang berbahasa Inggris).
+ * Jatuh tempo memakai pilihan siap pakai (bukan kalender bawaan peramban yang berbahasa Inggris);
+ * saringan ini hanya tampil bila `onTempo` diberikan (Pemantauan tidak memakainya).
  */
 
 let janjiJenis = null;
@@ -27,7 +28,7 @@ export const kelasPil =
 
 const Polos = ({ children }) => children;
 
-export function SaringanGadai({ jenis, tempo, onJenis, onTempo, kelas = '', pil = false }) {
+export function SaringanGadai({ jenis, tempo = '', onJenis, onTempo, kelas = '', pil = false }) {
   const [daftarJenis, setDaftarJenis] = useState([]);
   useEffect(() => {
     let usang = false;
@@ -65,20 +66,22 @@ export function SaringanGadai({ jenis, tempo, onJenis, onTempo, kelas = '', pil 
           ))}
         </select>
       </Bungkus>
-      <Bungkus>
-        <select
-          aria-label="Jatuh tempo"
-          value={tempo}
-          onChange={(e) => onTempo(e.target.value)}
-          className={gaya}
-        >
-          {PILIHAN_TEMPO.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </Bungkus>
+      {onTempo && (
+        <Bungkus>
+          <select
+            aria-label="Jatuh tempo"
+            value={tempo}
+            onChange={(e) => onTempo(e.target.value)}
+            className={gaya}
+          >
+            {PILIHAN_TEMPO.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </Bungkus>
+      )}
     </>
   );
 }

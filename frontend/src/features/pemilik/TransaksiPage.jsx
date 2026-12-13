@@ -6,7 +6,7 @@ import { ambilTransaksiPemantauan } from '@/api/ringkasan';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { IkonPeringatan, IkonPermata } from '@/features/pengurus/ikon';
-import { Lencana } from '@/features/pengurus/pemantauan/PemantauanPage';
+import { Lencana } from '@/features/pengurus/pemantauan/Lencana';
 import { PilSaring, SaringanGadai, kelasPil } from '@/features/pengurus/SaringanGadai';
 import { rentangTempo } from '@/features/pengurus/tempo';
 import { ringkasPrediksi } from '@/features/pengurus/pemantauan/prediksi';
@@ -277,17 +277,14 @@ function Pemantauan({ data, galat }) {
                         <span className="flex flex-col items-start gap-0.5">
                           <Lencana penanda={t.penanda} />
                           <span
-                            className={cn('text-xs', p ? p.gaya.split(' ')[1] : 'text-[#6941c6]')}
+                            className={cn(
+                              'text-xs',
+                              p ? cn('font-semibold', p.gaya.split(' ')[1]) : 'text-[#667085]',
+                            )}
                           >
-                            {p
-                              ? `Prediksi: risiko ${p.label.toLowerCase()}, ${p.persen}`
-                              : 'Prediksi belum tersedia'}
+                            {p ? `Prediksi ${p.label.toLowerCase()}` : 'Belum ada prediksi'}
                           </span>
-                          {p?.alasan.length > 0 && (
-                            <span className="text-xs text-[#667085]">
-                              Alasan: {p.alasan.join(', ')}
-                            </span>
-                          )}
+                          {p?.alasan && <span className="text-xs text-[#667085]">{p.alasan}</span>}
                         </span>
                       </Link>
                     </li>

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Eye, Search, Sparkles, X } from 'lucide-react';
+import { ChevronRight, Eye, Search, X } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
@@ -8,19 +8,14 @@ import { cn } from '@/lib/utils';
 import { IkonJam, IkonPeringatan, IkonPermata } from '../ikon';
 import { kartu, pill, warna } from '../verifikasi/gaya';
 import { AlurLelang } from './Lelang';
-import { chipRisiko, RISIKO, ringkasPrediksi, tanggalPendek, URUTAN, urutkan } from './prediksi';
+import { Lencana, LencanaRisiko } from './Lencana';
+import { ModalKontak } from './ModalKontak';
+import { keteranganPenanda } from './kontak';
+import { halamanDariUrl, jumlahHalaman, PER_HALAMAN } from './halaman';
+import { Paginasi } from './Paginasi';
+import { pilihanRisiko, RISIKO, ringkasPrediksi, tanggalPendek } from './prediksi';
 import { useAmbangHari } from '../useParameter';
-import { SaringanGadai } from '../SaringanGadai';
-import { rentangTempo } from '../tempo';
-
-// Urutan = tingkat keparahan, sama dengan back-end. [label lencana, gaya lencana, warna titik]
-const PENANDA = {
-  siap_lelang: ['Siap lelang', 'bg-[#0e2a1a] text-white', 'bg-[#99ff00]'],
-  mendekati_lelang: ['Batas lelang', 'bg-[#fdecec] text-[#dc2626]', 'bg-current'],
-  menunggak: ['Menunggak', 'bg-[#fdecec] text-[#dc2626]', 'bg-current'],
-  mendekati_jatuh_tempo: ['Jatuh tempo dekat', 'bg-[#fef4e2] text-[#d97706]', 'bg-current'],
-};
-const LANCAR = ['Lancar', 'bg-[#e7f6ec] text-[#059638]', 'bg-current'];
+import { kelasPil, PilSaring, SaringanGadai } from '../SaringanGadai';
 
 // Kartu ringkasan (Figma "10 Pemantauan"), sekaligus tombol filter penanda.
 // [penanda, judul, keterangan, ikon, gaya lingkaran ikon, warna angka]
@@ -68,40 +63,39 @@ const SEGMEN = [
   ['siap_lelang', 'Siap lelang'],
 ];
 
-const PER_HALAMAN = 20;
+// Lebar kolom baris daftar di laptop; kepala kolom memakai lebar yang sama.
+const LEBAR = { penanda: 'lg:w-52', prediksi: 'lg:w-64', aksi: 'lg:w-44' };
 
 const ambilPemantauan = (params) => api.get('/pemantauan', { params }).then((r) => r.data);
 
-export function Lencana({ penanda }) {
-  const [label, gaya, titik] = PENANDA[penanda] ?? LANCAR;
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs font-semibold whitespace-nowrap',
-        gaya,
-      )}
-    >
-      <span className={cn('size-1.5 rounded-full', titik)} aria-hidden />
-      {label}
-    </span>
-  );
-}
-
-/** FR-19: ringkasan prediksi jatuh tempo berikutnya di bawah lencana penanda (Figma S-31). */
-function TeksPrediksi({ prediksi }) {
+/**
+ * Isi kolom Prediksi (FR-19): lencana Tinggi/Sedang/Rendah + alasan singkat, tanpa persen.
+ * Risiko tinggi mendapat rekomendasi "Hubungi anggota sebelum …" yang membuka pop up kontak.
+ */
+function SelPrediksi({ prediksi, nama, onHubungi }) {
   const r = ringkasPrediksi(prediksi);
-  if (!r) return <p className="text-xs text-[#667085]">Prediksi belum tersedia</p>;
-  const detail = [...r.alasan, r.saran && `Saran: ${r.saran}`].filter(Boolean).join('. ');
+  if (!r) return <p className="text-xs text-[#667085]">Belum ada prediksi</p>;
   return (
-    <p className="text-xs text-[#667085]" title={detail || undefined}>
-      Prediksi {r.label.toLowerCase()}, {r.persen} peluang telat bayar
-      {detail && <span className="sr-only">. {detail}</span>}
-    </p>
+    <div className="flex flex-col items-start gap-1.5">
+      <LencanaRisiko label={prediksi.label_risiko} />
+      {r.alasan && <p className="text-xs leading-[18px] text-[#667085]">{r.alasan}</p>}
+      {r.aksi && (
+        <button
+          type="button"
+          onClick={onHubungi}
+          aria-label={`${r.aksi}: lihat nomor HP ${nama}`}
+          className="-my-2.5 inline-flex min-h-11 items-center text-left text-xs font-semibold text-[#0b5d2a] hover:underline"
+        >
+          {/* Panah ikut baris terakhir teks saat terlipat di layar sempit. */}
+          <span>
+            {r.aksi}
+            <ChevronRight className="ml-0.5 inline size-3.5 align-[-3px]" aria-hidden />
+          </span>
+        </button>
+      )}
+    </div>
   );
 }
-
-const sisa = (n) =>
-  n > 0 ? `${n} hari lagi` : n === 0 ? 'jatuh tempo hari ini' : `terlambat ${-n} hari`;
 
 /** Kerangka baris saat data dimuat. */
 function BarisMemuat() {
@@ -124,10 +118,11 @@ function BarisMemuat() {
 
 /**
  * FR-18 · Pemantauan gadai aktif: penanda jatuh tempo, tunggakan, lelang + filter.
- * FR-19 · Prediksi risiko jatuh tempo berikutnya dari ai-service: label + peluang + alasan + saran,
- * filter risiko (?risiko=), dan urutan peluang telat (?urut=peluang, diurutkan di sini).
+ * FR-19 · Prediksi risiko jatuh tempo berikutnya dari ai-service: label + alasan singkat di kolom
+ * Prediksi (tanpa persen), filter risiko (?risiko=), dan untuk risiko tinggi rekomendasi "Hubungi
+ * anggota sebelum …" yang membuka pop up nomor HP anggota.
  * Tata letak mengikuti Figma S-31 (kartu ringkasan, tab segmen, daftar prioritas); Tandai dilelang
- * membuka alur S-32/S-32b.
+ * membuka alur S-32/S-32b. Daftar dibagi per 20 gadai, halaman di URL (?hal=).
  */
 export function PemantauanPage() {
   const ambang = useAmbangHari();
@@ -135,12 +130,11 @@ export function PemantauanPage() {
   const penanda = params.get('penanda') ?? '';
   const cari = params.get('cari') ?? '';
   const risiko = params.get('risiko') ?? '';
-  const urut = params.get('urut') ?? '';
   const jenis = params.get('jenis') ?? '';
-  const tempo = params.get('tempo') ?? '';
   const [kata, setKata] = useState(cari);
   const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
   const [lelang, setLelang] = useState(null); // gadai yang sedang ditandai dilelang
+  const [kontak, setKontak] = useState(null); // gadai yang anggotanya sedang dihubungi
   const [segar, setSegar] = useState(0);
   useJudul(
     lelang ? 'Tandai Dilelang' : 'Pemantauan',
@@ -149,19 +143,16 @@ export function PemantauanPage() {
       : 'Gadai aktif yang perlu ditindaklanjuti, paling mendesak di atas',
   );
 
-  const kunci = `${penanda}|${risiko}|${cari}|${jenis}|${tempo}`;
-  // Jumlah baris yang tampil; kembali ke 20 setiap saringan berubah.
-  const [batas, setBatas] = useState({ kunci, n: PER_HALAMAN });
-  const tampil = batas.kunci === kunci ? batas.n : PER_HALAMAN;
+  const kunci = `${penanda}|${risiko}|${cari}|${jenis}`;
+  const refDaftar = useRef(null);
   useEffect(() => {
     let usang = false;
-    const k = `${penanda}|${risiko}|${cari}|${jenis}|${tempo}`;
+    const k = `${penanda}|${risiko}|${cari}|${jenis}`;
     ambilPemantauan({
       penanda: penanda || undefined,
       risiko: risiko || undefined,
       cari: cari || undefined,
       jenis_barang_id: jenis || undefined,
-      ...rentangTempo(tempo),
     }).then(
       (d) => !usang && setHasil({ kunci: k, d }),
       (e) => !usang && setHasil({ kunci: k, galat: e.message }),
@@ -169,29 +160,40 @@ export function PemantauanPage() {
     return () => {
       usang = true;
     };
-  }, [penanda, risiko, cari, jenis, tempo, segar]);
+  }, [penanda, risiko, cari, jenis, segar]);
   // Hasil saringan lama tidak ditampilkan saat saringan baru dimuat.
   const kini = hasil?.kunci === kunci ? hasil : null;
 
+  // Mengubah saringan selalu kembali ke halaman 1 (?hal= dihapus).
   const ubah = (k, v) => {
     const p = new URLSearchParams(params);
     if (v) p.set(k, v);
     else p.delete(k);
+    if (k !== 'hal') p.delete('hal');
     setParams(p, { replace: true });
   };
   const hapusFilter = () => {
     setKata('');
-    setParams(urut ? { urut } : {}, { replace: true });
+    setParams({}, { replace: true });
   };
-  const adaFilter = Boolean(penanda || risiko || cari || jenis || tempo);
+  const adaFilter = Boolean(penanda || risiko || cari || jenis);
   const ringkasan = kini?.d?.ringkasan ?? hasil?.d?.ringkasan;
-  const daftar = kini?.d ? urutkan(kini.d.data, urut) : [];
+  const daftar = kini?.d?.data ?? [];
 
-  // Kalimat filter yang sedang aktif, mis. "Menunggak · prediksi tinggi · "budi"".
+  // Halaman ada di URL (?hal=) supaya tombol kembali dari detail gadai tetap di halaman yang sama.
+  const halaman = halamanDariUrl(params.get('hal'), jumlahHalaman(daftar.length));
+  const barisHalaman = daftar.slice((halaman - 1) * PER_HALAMAN, halaman * PER_HALAMAN);
+  const gantiHalaman = (n) => {
+    ubah('hal', n > 1 ? String(n) : '');
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+
+  // Kalimat filter yang sedang aktif, mis. "Menunggak, prediksi tinggi, "budi"".
   const keteranganFilter = [
-    penanda && PENANDA[penanda][0],
+    SEGMEN.find(([k]) => k && k === penanda)?.[1],
     RISIKO[risiko] && `prediksi ${RISIKO[risiko].label.toLowerCase()}`,
     risiko === 'belum_ada' && 'belum ada prediksi',
+    jenis && 'jenis barang',
     cari && `"${cari}"`,
   ]
     .filter(Boolean)
@@ -304,64 +306,39 @@ export function PemantauanPage() {
         </form>
       </div>
 
-      {/* Baris 2: filter prediksi (FR-19, bisa digabung dengan penanda) + urutan. */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="flex items-center gap-1 pr-1 text-xs font-semibold text-[#667085]">
-          <Sparkles className="size-3.5" aria-hidden /> Prediksi bulan depan
-        </span>
-        {chipRisiko(ringkasan).map(([nilai, label, jumlah]) => (
-          <button
-            key={nilai || 'semua'}
-            type="button"
-            onClick={() => ubah('risiko', nilai)}
-            aria-pressed={risiko === nilai}
-            className={cn(
-              'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold',
-              risiko === nilai ? 'bg-[#0e2a1a] text-white' : 'bg-white text-[#101828]',
-            )}
-          >
-            {RISIKO[nilai] && (
-              <span className={cn('size-2 rounded-full', RISIKO[nilai].titik)} aria-hidden />
-            )}
-            {label}
-            <span className={risiko === nilai ? 'text-[#b6f24a]' : 'text-[#667085]'}>
-              {jumlah ?? '–'}
-            </span>
-          </button>
-        ))}
-        <SaringanGadai
-          jenis={jenis}
-          tempo={tempo}
-          onJenis={(v) => ubah('jenis', v)}
-          onTempo={(v) => ubah('tempo', v)}
-          kelas="text-xs"
-        />
-        <label className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full bg-white pl-3.5 text-xs font-semibold text-[#667085]">
-          Urutkan
+      {/* Baris 2: saringan prediksi (FR-19, bisa digabung dengan penanda) + jenis barang. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <PilSaring>
           <select
-            value={urut === 'peluang' ? 'peluang' : 'mendesak'}
-            onChange={(e) => ubah('urut', e.target.value === 'peluang' ? 'peluang' : '')}
-            className="min-h-9 rounded-full bg-transparent pr-3 text-xs font-semibold text-[#101828] outline-none"
+            aria-label="Prediksi risiko"
+            value={risiko}
+            onChange={(e) => ubah('risiko', e.target.value)}
+            className={kelasPil}
           >
-            {Object.entries(URUTAN).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
+            {pilihanRisiko(ringkasan, risiko).map(([nilai, label]) => (
+              <option key={nilai || 'semua'} value={nilai}>
+                {label}
               </option>
             ))}
           </select>
-        </label>
+        </PilSaring>
+        <SaringanGadai jenis={jenis} onJenis={(v) => ubah('jenis', v)} pil />
         {adaFilter && (
           <button
             type="button"
             onClick={hapusFilter}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#0b5d2a] hover:bg-[#e7f6ec]"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#0b5d2a] hover:bg-[#e7f6ec] sm:ml-auto"
           >
             <X className="size-3.5" aria-hidden /> Hapus filter ({keteranganFilter})
           </button>
         )}
       </div>
 
-      <section className={cn(kartu, 'space-y-2 p-4 sm:p-5')} aria-label="Daftar prioritas">
+      <section
+        ref={refDaftar}
+        className={cn(kartu, 'scroll-mt-4 space-y-2 p-4 sm:p-5')}
+        aria-label="Daftar prioritas"
+      >
         {kini?.galat && <Alert variant="error">{kini.galat}</Alert>}
         {!kini && <BarisMemuat />}
         {kini?.d?.data.length === 0 && (
@@ -386,73 +363,93 @@ export function PemantauanPage() {
         )}
 
         {daftar.length > 0 && (
-          <ul className="space-y-2">
-            {daftar.slice(0, tampil).map((t) => (
-              <li
-                key={t.kode}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#f5f7f6] px-4 py-3 lg:flex-nowrap"
-              >
-                <div className="min-w-0 flex-1 basis-full sm:basis-auto">
-                  <p className="truncate text-sm font-semibold text-[#101828]">{t.anggota.nama}</p>
-                  <p className="truncate text-xs text-[#667085]">
-                    <Link
-                      to={`/pengurus/pembayaran/${t.kode}`}
-                      className="font-medium text-[#0b5d2a] hover:underline"
-                    >
-                      {t.kode}
-                    </Link>
-                    , {t.nama_barang}
-                  </p>
-                  {t.ada_bukti_menunggu && (
-                    <span className="mt-1 inline-block rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-[#3538cd]">
-                      Bukti transfer menunggu
-                    </span>
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 space-y-1 lg:w-64 lg:flex-none">
-                  <Lencana penanda={t.penanda} />
-                  <TeksPrediksi prediksi={t.prediksi} />
-                </div>
-                <p
-                  className="text-sm font-medium text-[#101828] lg:w-40 lg:text-right"
-                  title={`Jatuh tempo ${tanggalPendek(t.jatuh_tempo)}`}
-                >
-                  {t.bulan_tertunggak > 0
-                    ? `${t.bulan_tertunggak} bulan belum dibayar`
-                    : sisa(t.sisa_hari)}
-                </p>
-                {t.penanda === 'siap_lelang' ? (
-                  <button
-                    type="button"
-                    onClick={() => setLelang(t)}
-                    className={cn(pill, warna.gelap, 'h-10 shrink-0 px-5 lg:w-44')}
+          <>
+            <div
+              className="hidden gap-x-4 px-4 pb-1 text-[11px] font-semibold tracking-[0.6px] text-[#667085] lg:flex"
+              aria-hidden
+            >
+              <span className="flex-1">GADAI</span>
+              <span className={LEBAR.penanda}>PENANDA</span>
+              <span className={LEBAR.prediksi}>PREDIKSI</span>
+              <span className={LEBAR.aksi} />
+            </div>
+            <ul className="space-y-2">
+              {barisHalaman.map((t) => {
+                const ket = keteranganPenanda(t, tanggalPendek(t.jatuh_tempo));
+                return (
+                  <li
+                    key={t.kode}
+                    className="flex flex-wrap items-start gap-x-4 gap-y-3 rounded-2xl bg-[#f5f7f6] px-4 py-3 lg:flex-nowrap lg:items-center"
                   >
-                    Tandai dilelang
-                  </button>
-                ) : (
-                  <Link
-                    to={`/pengurus/pembayaran/${t.kode}`}
-                    className={cn(pill, warna.lime, 'h-10 shrink-0 px-5 lg:w-44')}
-                  >
-                    {t.bulan_tertunggak > 0 ? 'Catat pembayaran' : 'Lihat detail'}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {daftar.length > tampil && (
-          <button
-            type="button"
-            onClick={() => setBatas({ kunci, n: tampil + PER_HALAMAN })}
-            className={cn(pill, warna.soft, 'w-full')}
-          >
-            Tampilkan {Math.min(PER_HALAMAN, daftar.length - tampil)} lagi ({daftar.length - tampil}{' '}
-            tersisa)
-          </button>
+                    {/* Gadai dan anggota */}
+                    <div className="min-w-0 flex-1 basis-full lg:basis-auto">
+                      <p className="truncate text-sm font-semibold text-[#101828]">
+                        {t.anggota.nama}
+                      </p>
+                      <p className="truncate text-xs text-[#667085]">
+                        <Link
+                          to={`/pengurus/pembayaran/${t.kode}`}
+                          className="font-medium text-[#0b5d2a] hover:underline"
+                        >
+                          {t.kode}
+                        </Link>
+                        , {t.nama_barang}
+                      </p>
+                      {t.ada_bukti_menunggu && (
+                        <span className="mt-1 inline-block rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-[#3538cd]">
+                          Bukti transfer menunggu
+                        </span>
+                      )}
+                    </div>
+                    {/* Penanda: kondisi sekarang */}
+                    <div className={cn('min-w-0 flex-1 space-y-1 lg:flex-none', LEBAR.penanda)}>
+                      <Lencana penanda={t.penanda} />
+                      <p
+                        className={cn(
+                          'text-xs leading-[18px]',
+                          ket.telat ? 'text-[#dc2626]' : 'text-[#667085]',
+                        )}
+                      >
+                        {ket.teks}
+                      </p>
+                    </div>
+                    {/* Prediksi: perkiraan jatuh tempo berikutnya */}
+                    <div className={cn('min-w-0 flex-1 lg:flex-none', LEBAR.prediksi)}>
+                      <p className="mb-1 text-[11px] font-semibold tracking-[0.6px] text-[#667085] lg:hidden">
+                        PREDIKSI
+                      </p>
+                      <SelPrediksi
+                        prediksi={t.prediksi}
+                        nama={t.anggota.nama}
+                        onHubungi={() => setKontak(t)}
+                      />
+                    </div>
+                    {t.penanda === 'siap_lelang' ? (
+                      <button
+                        type="button"
+                        onClick={() => setLelang(t)}
+                        className={cn(pill, warna.gelap, 'h-10 w-full shrink-0 px-5 lg:w-44')}
+                      >
+                        Tandai dilelang
+                      </button>
+                    ) : (
+                      <Link
+                        to={`/pengurus/pembayaran/${t.kode}`}
+                        className={cn(pill, warna.lime, 'h-10 w-full shrink-0 px-5 lg:w-44')}
+                      >
+                        {t.bulan_tertunggak > 0 ? 'Catat pembayaran' : 'Lihat detail'}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <Paginasi halaman={halaman} jumlah={daftar.length} onGanti={gantiHalaman} />
+          </>
         )}
       </section>
+
+      {kontak && <ModalKontak t={kontak} onTutup={() => setKontak(null)} />}
     </div>
   );
 }

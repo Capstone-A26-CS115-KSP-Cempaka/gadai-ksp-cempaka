@@ -78,7 +78,7 @@ export function ModalKontak({ t, onTutup }) {
       onTutup={onTutup}
     >
       <p className="mt-0.5 text-xs text-[#667085]">
-        {t.anggota.kode_anggota ?? '-'} · {t.kode}
+        {t.anggota.kode_anggota ?? '-'}, {t.kode}
       </p>
 
       {hasil?.galat && (

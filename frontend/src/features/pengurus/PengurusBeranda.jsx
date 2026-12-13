@@ -10,7 +10,7 @@ import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { IkonJam, IkonKotakMasuk, IkonPeringatan, IkonPermata, IkonTambahOrang } from './ikon';
 import { ambilBukti } from './pembayaran/api';
-import { Lencana } from './pemantauan/PemantauanPage';
+import { Lencana } from './pemantauan/Lencana';
 import { kartu, pill, warna } from './verifikasi/gaya';
 import { waktuAktivitas } from './waktu';
 

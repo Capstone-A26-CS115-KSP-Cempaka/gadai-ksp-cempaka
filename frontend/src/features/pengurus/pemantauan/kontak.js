@@ -25,7 +25,7 @@ export function keteranganPenanda(t, tanggal) {
   const telat = t.bulan_tertunggak > 0 || t.sisa_hari < 0;
   const teks =
     t.bulan_tertunggak > 0
-      ? `${t.bulan_tertunggak} bulan bunga · ${sisaHari(t.sisa_hari)}`
-      : `Jatuh tempo ${tanggal} · ${sisaHari(t.sisa_hari)}`;
+      ? `${t.bulan_tertunggak} bulan bunga, ${sisaHari(t.sisa_hari)}`
+      : `Jatuh tempo ${tanggal}, ${sisaHari(t.sisa_hari)}`;
   return { teks, telat };
 }
