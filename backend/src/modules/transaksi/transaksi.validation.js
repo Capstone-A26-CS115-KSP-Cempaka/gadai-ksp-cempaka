@@ -76,15 +76,15 @@ export const tebusBody = Joi.object({
     .messages({ '*': 'Lengkapi checklist serah terima: identitas, barang dari gudang, kondisi.' }),
 });
 
-/** POST /transaksi/:kode/lelang (FR-21). */
+/** POST /transaksi/:kode/lelang (FR-21): tandai terjual. */
 export const lelangBody = Joi.object({
-  tanggal_lelang: tanggalLalu('Tanggal lelang').required(),
+  tanggal_lelang: tanggalLalu('Tanggal terjual').required(),
   hasil_lelang: Joi.number()
     .integer()
     .positive()
     .max(Number.MAX_SAFE_INTEGER)
     .required()
-    .messages({ '*': 'Hasil lelang wajib diisi, bilangan bulat rupiah lebih dari 0.' }),
+    .messages({ '*': 'Hasil penjualan wajib diisi, bilangan bulat rupiah lebih dari 0.' }),
 });
 
 /** PATCH /transaksi/:kode/pembayaran/:id/batal (FR-16). */

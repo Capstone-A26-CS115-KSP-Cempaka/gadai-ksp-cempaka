@@ -1,7 +1,7 @@
 import Joi from 'joi';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
-import { bulanTertunggak } from '../../utils/hitung.js';
+import { bulanTertunggak, bungaBulanan } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
 import { LABEL_RISIKO } from '../prediksi/prediksi.service.js';
@@ -16,8 +16,27 @@ import { LABEL_RISIKO } from '../prediksi/prediksi.service.js';
 
 // Urutan = tingkat keparahan (paling parah dulu di daftar).
 export const PENANDA = ['siap_lelang', 'mendekati_lelang', 'menunggak', 'mendekati_jatuh_tempo'];
-export const RISIKO = [...LABEL_RISIKO, 'belum_ada'];
+const RISIKO = [...LABEL_RISIKO, 'belum_ada'];
 const HARI = 86_400_000;
+
+/**
+ * Saringan pencarian (kode GD, barang, nama, kode anggota, nomor HP), sama untuk daftar gadai aktif
+ * dan tab Lelang. SQL Server LIKE: % _ [ ditulis dalam [ ] supaya dicari apa adanya.
+ * @returns {object} potongan `where` Prisma; kosong bila tidak ada kata
+ */
+function saringCari(cari) {
+  const kata = cari?.trim().replace(/[%_[]/g, '[$&]');
+  if (!kata) return {};
+  return {
+    OR: [
+      { kode: { contains: kata } },
+      { nama_barang_snap: { contains: kata } },
+      { anggota: { nama_sesuai_ktp: { contains: kata } } },
+      { anggota: { kode_anggota: { contains: kata } } },
+      { anggota: { nomor_telepon: { contains: kata } } },
+    ],
+  };
+}
 
 const tanggal = Joi.string()
   .pattern(/^\d{4}-\d{2}-\d{2}$/)
@@ -50,7 +69,8 @@ export function penanda(tertunggak, sisaHari, { ambang, batasLelang }, adaBukti 
 /**
  * Daftar gadai aktif + penanda + prediksi; `ringkasan` dihitung sebelum saringan penanda/risiko
  * (untuk chip filter). `ringkasan.risiko` = jumlah per label prediksi (belum_ada = tanpa prediksi).
- * @param {{ penanda?: string, risiko?: string, cari?: string }} q
+ * @param {{ penanda?: string, risiko?: string, cari?: string, jenis_barang_id?: number,
+ *   jatuh_tempo_dari?: string, jatuh_tempo_sampai?: string }} q
  */
 export async function daftarPemantauan(
   { penanda: saring, risiko, cari, jenis_barang_id, jatuh_tempo_dari, jatuh_tempo_sampai },
@@ -60,22 +80,9 @@ export async function daftarPemantauan(
     'ambang_jatuh_tempo_hari',
     'batas_lelang_bulan',
   ]);
-  // SQL Server LIKE: % _ [ ditulis dalam [ ] supaya dicari apa adanya, bukan jadi wildcard.
-  const kata = cari?.trim().replace(/[%_[]/g, '[$&]');
   const hari = tanggalWib(sekarang);
   const baris = await prisma.transaksiGadai.findMany({
-    where: {
-      status: 'gadai_aktif',
-      ...(kata && {
-        OR: [
-          { kode: { contains: kata } },
-          { nama_barang_snap: { contains: kata } },
-          { anggota: { nama_sesuai_ktp: { contains: kata } } },
-          { anggota: { kode_anggota: { contains: kata } } },
-          { anggota: { nomor_telepon: { contains: kata } } },
-        ],
-      }),
-    },
+    where: { status: 'gadai_aktif', ...saringCari(cari) },
     select: {
       kode: true,
       jenis_barang_id: true,
@@ -156,6 +163,98 @@ export async function daftarPemantauan(
     )
     .sort((a, b) => tingkat(a) - tingkat(b) || a.sisa_hari - b.sisa_hari);
   return { ringkasan: { ...ringkasan, total_aktif: semua.length }, data };
+}
+
+export const lelangQuery = Joi.object({
+  status: Joi.string().valid('dilelang', 'terjual').default('dilelang'),
+  cari: Joi.string().trim().max(100).allow(''),
+  jenis_barang_id: Joi.number().integer().positive(),
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(100).default(10),
+});
+
+const keTanggal = (w) => (w ? tanggalWib(w).toISOString().slice(0, 10) : null);
+
+/**
+ * Tab "Lelang" di Pemantauan (FR-21), dibagi dua: 'dilelang' (sudah dimasukkan ke lelang, menunggu
+ * terjual; paling lama menunggu dulu) dan 'terjual' (terjual terbaru dulu). Dibagi per halaman di
+ * server; `jumlah` = banyaknya tiap bagian dengan saringan yang sama. Rincian selisih ada di
+ * GET /transaksi/:kode (pop up detail).
+ * @param {{ status?: 'dilelang'|'terjual', cari?: string, jenis_barang_id?: number, page?: number, limit?: number }} q
+ * @returns {Promise<{ data: object[], meta: { page, limit, total, total_halaman, jumlah: { dilelang, terjual } } }>}
+ */
+export async function daftarLelang(
+  { status = 'dilelang', cari, jenis_barang_id, page = 1, limit = 10 } = {},
+  sekarang = new Date(),
+) {
+  const saringan = { ...(jenis_barang_id && { jenis_barang_id }), ...saringCari(cari) };
+  const dilelang = status === 'dilelang';
+  const [nDilelang, nTerjual, baris] = await Promise.all([
+    prisma.transaksiGadai.count({ where: { ...saringan, status: 'dilelang' } }),
+    prisma.transaksiGadai.count({ where: { ...saringan, status: 'terjual' } }),
+    prisma.transaksiGadai.findMany({
+      where: { ...saringan, status },
+      orderBy: dilelang
+        ? [{ tanggal_masuk_lelang: 'asc' }, { id: 'asc' }]
+        : [{ tanggal_lelang: 'desc' }, { id: 'desc' }],
+      skip: (page - 1) * limit,
+      take: limit,
+      select: {
+        kode: true,
+        jenis_barang_id: true,
+        nama_barang_snap: true,
+        pinjaman_disetujui: true,
+        bunga_persen: true,
+        tanggal_gadai: true,
+        tanggal_masuk_lelang: true,
+        tanggal_lelang: true,
+        hasil_lelang: true,
+        anggota: { select: { kode_anggota: true, nama_sesuai_ktp: true } },
+        // Bulan terbayar, untuk kewajiban hari ini pada barang yang belum terjual.
+        pembayaran_bunga: dilelang
+          ? {
+              where: { status: 'valid' },
+              orderBy: { bulan_sampai: 'desc' },
+              take: 1,
+              select: { bulan_sampai: true },
+            }
+          : false,
+      },
+    }),
+  ]);
+  const hari = tanggalWib(sekarang);
+  const total = dilelang ? nDilelang : nTerjual;
+  return {
+    data: baris.map((t) => {
+      const pokok = Number(t.pinjaman_disetujui);
+      let kewajiban = null;
+      if (dilelang) {
+        const terbayar = t.pembayaran_bunga[0]?.bulan_sampai ?? 0;
+        const tertunggak = bulanTertunggak(tanggalWib(t.tanggal_gadai), terbayar, hari);
+        kewajiban = pokok + tertunggak * bungaBulanan(pokok, Number(t.bunga_persen));
+      }
+      return {
+        kode: t.kode,
+        status,
+        jenis_barang_id: t.jenis_barang_id,
+        nama_barang: t.nama_barang_snap,
+        anggota: { kode_anggota: t.anggota.kode_anggota, nama: t.anggota.nama_sesuai_ktp },
+        pinjaman: pokok,
+        tanggal_masuk_lelang: keTanggal(t.tanggal_masuk_lelang),
+        // Pokok + bunga tertunggak per hari ini; hanya untuk yang belum terjual.
+        kewajiban,
+        tanggal_lelang: keTanggal(t.tanggal_lelang),
+        hasil_lelang: t.hasil_lelang == null ? null : Number(t.hasil_lelang),
+      };
+    }),
+    meta: {
+      page,
+      limit,
+      total,
+      total_halaman: Math.max(1, Math.ceil(total / limit)),
+      jumlah: { dilelang: nDilelang, terjual: nTerjual },
+    },
+  };
 }
 
 /** Baris PrediksiTunggakan → JSON halaman (Decimal → angka, tanggal → YYYY-MM-DD). */

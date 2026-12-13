@@ -350,7 +350,7 @@ async function hapusSintetis(tx, idSintetis) {
   );
   if (audit.length)
     await tx.$executeRawUnsafe(
-      `UPDATE [dbo].[TransaksiGadai] SET [status] = 'gadai_aktif', [tanggal_tebus] = NULL, [metode_tebus] = NULL, [pokok_tebus] = NULL, [bunga_tebus] = NULL, [tanggal_lelang] = NULL, [hasil_lelang] = NULL WHERE [id] IN (${[...new Set(audit.map((a) => a.entitas_id))].join(',')});`,
+      `UPDATE [dbo].[TransaksiGadai] SET [status] = 'gadai_aktif', [tanggal_tebus] = NULL, [metode_tebus] = NULL, [pokok_tebus] = NULL, [bunga_tebus] = NULL, [tanggal_masuk_lelang] = NULL, [tanggal_lelang] = NULL, [hasil_lelang] = NULL WHERE [id] IN (${[...new Set(audit.map((a) => a.entitas_id))].join(',')});`,
     );
   // Jatuh tempo gadai historis yang pernah dibayar sintetis dihitung ulang dari pembayaran tersisa.
   for (let i = 0; i < disentuh.length; i += 1000) {
@@ -508,7 +508,7 @@ async function tulis(tx, hasil, { idSintetis, pengajuanPerId, parameter }) {
       tanggal_gadai: t.tanggal_gadai,
       jatuh_tempo: jatuhTempo(tglGadai(t), terbayar(t, hasil.G)),
       lokasi_barang: c.lokasi_barang,
-      status: tebus ? 'ditebus' : lelang ? 'dilelang' : 'gadai_aktif',
+      status: tebus ? 'ditebus' : lelang ? 'terjual' : 'gadai_aktif',
       tanggal_tebus: tebus?.waktu ?? null,
       metode_tebus: tebus?.metode ?? null,
       pokok_tebus: tebus ? tebus.pokok : null,
@@ -558,7 +558,7 @@ async function tulis(tx, hasil, { idSintetis, pengajuanPerId, parameter }) {
     ubah.push({
       id: t.id,
       jatuh_tempo: jatuhTempo(tglGadai(t), terbayar(t, hasil.G)),
-      status: tebus ? 'ditebus' : lelang ? 'dilelang' : 'gadai_aktif',
+      status: tebus ? 'ditebus' : lelang ? 'terjual' : 'gadai_aktif',
       tanggal_tebus: tebus?.waktu ?? null,
       metode_tebus: tebus?.metode ?? null,
       pokok_tebus: tebus ? tebus.pokok : null,
@@ -581,7 +581,7 @@ async function tulis(tx, hasil, { idSintetis, pengajuanPerId, parameter }) {
               metode: e.metode,
             }
           : {
-              status: 'dilelang',
+              status: 'terjual',
               tanggal_lelang: e.waktu.toISOString(),
               hasil_lelang: e.hasil,
               bulan_tertunggak: e.bulan_tertunggak,

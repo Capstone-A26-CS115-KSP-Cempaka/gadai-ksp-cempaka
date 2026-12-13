@@ -164,6 +164,7 @@ const PILIH = {
   pokok_tebus: true,
   bunga_tebus: true,
   kode_verifikasi: true,
+  tanggal_masuk_lelang: true,
   tanggal_lelang: true,
   hasil_lelang: true,
   jumlah: true,
@@ -208,9 +209,11 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
   const valid = t.pembayaran_bunga.filter((p) => p.status === 'valid');
   const terbayar = Math.max(0, ...valid.map((p) => p.bulan_sampai));
   const aktif = t.status === 'gadai_aktif';
-  const tertunggak = aktif
-    ? bulanTertunggak(tanggalWib(t.tanggal_gadai), terbayar, tanggalWib(sekarang))
-    : 0;
+  // Barang yang sedang dilelang tetap menambah bunga tertunggak sampai terjual.
+  const tertunggak =
+    aktif || t.status === 'dilelang'
+      ? bulanTertunggak(tanggalWib(t.tanggal_gadai), terbayar, tanggalWib(sekarang))
+      : 0;
 
   return {
     kode: t.kode,
@@ -249,10 +252,20 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
             kuitansi: t.penebusan?.[0]?.kode_kuitansi ?? null,
           }
         : null,
+    tanggal_masuk_lelang: t.tanggal_masuk_lelang ? isoWib(t.tanggal_masuk_lelang) : null,
+    // Terjual: rincian per tanggal terjual. Dilelang: kewajiban per hari ini, hasil belum ada.
     lelang:
-      t.status === 'dilelang'
-        ? rincianLelang(t, terbayar, t.tanggal_lelang, Number(t.hasil_lelang))
-        : null,
+      t.status === 'terjual'
+        ? {
+            ...rincianLelang(t, terbayar, t.tanggal_lelang, Number(t.hasil_lelang)),
+            tanggal_masuk_lelang: t.tanggal_masuk_lelang ? isoWib(t.tanggal_masuk_lelang) : null,
+          }
+        : t.status === 'dilelang'
+          ? {
+              ...rincianLelang(t, terbayar, sekarang, null),
+              tanggal_masuk_lelang: isoWib(t.tanggal_masuk_lelang),
+            }
+          : null,
     bukti_menunggu: t.bukti_pembayaran?.[0] ? keJsonBukti(t.bukti_pembayaran[0]) : null,
     ringkasan: {
       bulan_terbayar: terbayar,
@@ -582,50 +595,42 @@ export async function simpanBayar(
 
 /**
  * FR-21: kewajiban saat lelang = pokok + bunga bulan tertunggak (jatuh tempo yang sudah lewat)
- * per tanggal lelang; selisih > 0 = kelebihan untuk anggota, < 0 = kekurangan.
+ * per tanggal lelang; selisih > 0 = kelebihan (keuntungan koperasi), < 0 = kekurangan.
  */
 export function rincianLelang(t, terbayar, waktu, hasil) {
   const pokok = Number(t.pinjaman_disetujui);
   const tertunggak = bulanTertunggak(tanggalWib(t.tanggal_gadai), terbayar, tanggalWib(waktu));
   const bunga = tertunggak * bungaBulanan(pokok, Number(t.bunga_persen));
+  const terjual = hasil != null;
   return {
-    tanggal_lelang: isoWib(waktu),
-    hasil_lelang: hasil,
+    tanggal_lelang: terjual ? isoWib(waktu) : null,
+    hasil_lelang: terjual ? hasil : null,
     pokok,
     bulan_tertunggak: tertunggak,
     bunga_tertunggak: bunga,
     kewajiban: pokok + bunga,
-    selisih: hasil - (pokok + bunga),
+    selisih: terjual ? hasil - (pokok + bunga) : null,
   };
 }
 
 /**
- * Tandai barang dilelang (FR-21, BR-04). Hanya Gadai Aktif yang Siap lelang pada tanggal lelang:
- * tertunggak ≥ batas_lelang_bulan dan tidak ada bukti transfer Menunggu (BR-25).
- * Status, tanggal & hasil lelang, dan jejak audit disimpan dalam satu transaksi basis data.
+ * Langkah 1 lelang (FR-21, BR-04): masukkan barang ke lelang. Hanya Gadai Aktif yang sudah
+ * melewati batas lelang hari ini (tertunggak ≥ batas_lelang_bulan) dan tidak punya bukti transfer
+ * Menunggu (BR-25). Status → 'dilelang'; sejak itu gadai terkunci: tidak bisa dibayar, ditebus,
+ * atau dibatalkan. Status, tanggal masuk lelang, dan jejak audit disimpan dalam satu transaksi.
  * @param {{ id: number, ip: string }} pelaku pengurus
- * @param {{ tanggal_lelang: string, hasil_lelang: number }} body
- * @throws {AppError} 404; 400 tanggal tidak setelah jatuh tempo; 409 belum siap lelang / bukti menunggu / bentrok
+ * @throws {AppError} 404; 409 bukan Gadai Aktif / belum melewati batas / bukti menunggu / bentrok
  */
-export async function lelangTransaksi(pelaku, kode, { tanggal_lelang, hasil_lelang }) {
-  const t = await transaksiAktif(kode, 'tidak bisa dilelang');
-  if (tanggal_lelang <= iso(t.jatuh_tempo)) {
-    throw AppError.badRequest('Data yang dikirim belum sesuai.', [
-      {
-        field: 'tanggal_lelang',
-        message: `Tanggal lelang harus setelah jatuh tempo ${iso(t.jatuh_tempo)}.`,
-      },
-    ]);
-  }
+export async function masukLelang(pelaku, kode, sekarang = new Date()) {
+  const t = await transaksiAktif(kode, 'tidak bisa dimasukkan ke lelang');
   const { batas_lelang_bulan: batas } = await bacaParameter(['batas_lelang_bulan']);
-  const waktu = waktuBayar(tanggal_lelang, new Date());
 
   return prisma.$transaction(async (tx) => {
     await tanpaBuktiMenunggu(tx, t);
-    const rincian = rincianLelang(t, await bulanTerbayar(tx, t.id), waktu, hasil_lelang);
+    const rincian = rincianLelang(t, await bulanTerbayar(tx, t.id), sekarang, null);
     if (rincian.bulan_tertunggak < batas) {
       throw AppError.conflict(
-        `Belum siap lelang: tertunggak ${rincian.bulan_tertunggak} bulan per ${tanggal_lelang}, minimal ${batas} bulan.`,
+        `Belum melewati batas lelang: tertunggak ${rincian.bulan_tertunggak} bulan, minimal ${batas} bulan.`,
       );
     }
     // Syarat status & jatuh tempo lama di WHERE: bayar/tebus/lelang bersamaan → hanya satu lolos.
@@ -636,7 +641,69 @@ export async function lelangTransaksi(pelaku, kode, { tanggal_lelang, hasil_lela
         jatuh_tempo: t.jatuh_tempo,
         pinjaman_disetujui: t.pinjaman_disetujui, // dikoreksi bersamaan → bunga/pokok basi, tolak
       },
-      data: { status: 'dilelang', tanggal_lelang: waktu, hasil_lelang: BigInt(hasil_lelang) },
+      data: { status: 'dilelang', tanggal_masuk_lelang: sekarang },
+    });
+    if (count === 0) throw berubah();
+    const { pokok, bulan_tertunggak, bunga_tertunggak, kewajiban } = rincian;
+    const hasil = {
+      kode: t.kode,
+      status: 'dilelang',
+      tanggal_masuk_lelang: isoWib(sekarang),
+      pokok,
+      bulan_tertunggak,
+      bunga_tertunggak,
+      kewajiban,
+    };
+    await tx.jejakAudit.create({
+      data: {
+        entitas: 'TransaksiGadai',
+        entitas_id: t.id,
+        aksi: 'masuk_lelang',
+        nilai_lama: JSON.stringify({ status: 'gadai_aktif' }),
+        nilai_baru: JSON.stringify(hasil),
+        pelaku_id: pelaku.id,
+        ip: pelaku.ip,
+      },
+    });
+    return hasil;
+  });
+}
+
+/**
+ * Langkah 2 lelang (FR-21): tandai barang yang sedang dilelang sudah terjual. Kewajiban (pokok +
+ * bunga tertunggak) dihitung per tanggal terjual; selisih > 0 = kelebihan (keuntungan koperasi).
+ * Tanggal terjual harus setelah jatuh tempo dan tidak sebelum tanggal masuk lelang.
+ * @param {{ id: number, ip: string }} pelaku pengurus
+ * @param {{ tanggal_lelang: string, hasil_lelang: number }} body tanggal terjual & hasil penjualan
+ * @throws {AppError} 404; 400 tanggal tidak sah; 409 belum dimasukkan ke lelang / sudah terjual / bentrok
+ */
+export async function lelangTransaksi(pelaku, kode, { tanggal_lelang, hasil_lelang }) {
+  const t = await prisma.transaksiGadai.findUnique({
+    where: { kode },
+    select: { ...PILIH_SIMPAN, tanggal_masuk_lelang: true },
+  });
+  if (!t) throw AppError.notFound('Transaksi tidak ditemukan.');
+  if (t.status === 'gadai_aktif')
+    throw AppError.conflict('Barang belum dimasukkan ke lelang. Masukkan ke lelang dulu.');
+  if (t.status !== 'dilelang')
+    throw AppError.conflict(`Transaksi berstatus ${t.status}, tidak bisa ditandai terjual.`);
+
+  const tanggalMasuk = iso(tanggalWib(t.tanggal_masuk_lelang));
+  const salah = (message) =>
+    AppError.badRequest('Data yang dikirim belum sesuai.', [{ field: 'tanggal_lelang', message }]);
+  if (tanggal_lelang <= iso(t.jatuh_tempo))
+    throw salah(`Tanggal terjual harus setelah jatuh tempo ${iso(t.jatuh_tempo)}.`);
+  if (tanggal_lelang < tanggalMasuk)
+    throw salah(`Tanggal terjual tidak boleh sebelum tanggal masuk lelang ${tanggalMasuk}.`);
+  // Terjual di hari yang sama dengan masuk lelang: jangan sampai jamnya lebih awal.
+  const waktuIsian = waktuBayar(tanggal_lelang, new Date());
+  const waktu = waktuIsian < t.tanggal_masuk_lelang ? t.tanggal_masuk_lelang : waktuIsian;
+
+  return prisma.$transaction(async (tx) => {
+    const rincian = rincianLelang(t, await bulanTerbayar(tx, t.id), waktu, hasil_lelang);
+    const { count } = await tx.transaksiGadai.updateMany({
+      where: { id: t.id, status: 'dilelang' }, // ditandai dua kali bersamaan → hanya satu lolos
+      data: { status: 'terjual', tanggal_lelang: waktu, hasil_lelang: BigInt(hasil_lelang) },
     });
     if (count === 0) throw berubah();
     await tx.jejakAudit.create({
@@ -644,13 +711,16 @@ export async function lelangTransaksi(pelaku, kode, { tanggal_lelang, hasil_lela
         entitas: 'TransaksiGadai',
         entitas_id: t.id,
         aksi: 'lelang',
-        nilai_lama: JSON.stringify({ status: 'gadai_aktif' }),
-        nilai_baru: JSON.stringify({ status: 'dilelang', ...rincian }),
+        nilai_lama: JSON.stringify({
+          status: 'dilelang',
+          tanggal_masuk_lelang: isoWib(t.tanggal_masuk_lelang),
+        }),
+        nilai_baru: JSON.stringify({ status: 'terjual', ...rincian }),
         pelaku_id: pelaku.id,
         ip: pelaku.ip,
       },
     });
-    return { kode: t.kode, status: 'dilelang', ...rincian };
+    return { kode: t.kode, status: 'terjual', ...rincian };
   });
 }
 

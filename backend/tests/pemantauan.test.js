@@ -4,7 +4,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
-  transaksiGadai: { findMany: vi.fn(), findUnique: vi.fn() },
+  transaksiGadai: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
@@ -261,5 +261,137 @@ describe('GET /pemantauan/:kode/kontak', () => {
     expect((await kontak('GD-2606-0041', 'anggota')).status).toBe(403);
     expect((await request(app).get('/api/v1/pemantauan/GD-2606-0041/kontak')).status).toBe(401);
     expect(db.transaksiGadai.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /pemantauan/lelang (tab Lelang)', () => {
+  const lelang = (q = '', peran = 'pengurus') =>
+    request(app).get(`/api/v1/pemantauan/lelang${q}`).set('Authorization', token(peran));
+  // Gadai 10 Nov 2026, Rp3.500.000, bunga 2%, belum pernah bayar.
+  const baris = (kode, ubah = {}) => ({
+    kode,
+    jenis_barang_id: 1,
+    nama_barang_snap: 'Emas 10 gram',
+    pinjaman_disetujui: 3_500_000n,
+    bunga_persen: 2,
+    tanggal_gadai: new Date('2026-11-10T03:00:00Z'),
+    tanggal_masuk_lelang: new Date('2027-03-10T03:00:00Z'), // 10 Mar 2027 10.00 WIB
+    tanggal_lelang: null,
+    hasil_lelang: null,
+    anggota: { kode_anggota: 'AG-0001', nama_sesuai_ktp: 'Budi Contoh' },
+    pembayaran_bunga: [],
+    ...ubah,
+  });
+  const anggota = { kode_anggota: 'AG-0001', nama: 'Budi Contoh' };
+
+  it('bawaan: Dilelang, paling lama menunggu dulu, kewajiban per hari ini, jumlah kedua bagian', async () => {
+    db.transaksiGadai.count.mockResolvedValueOnce(23).mockResolvedValueOnce(7);
+    db.transaksiGadai.findMany.mockResolvedValue([baris('GD-2611-0001')]);
+    const res = await lelang('?page=3');
+    expect(res.status).toBe(200);
+    // 11 Mar: jatuh tempo 10 Des, 10 Jan, 10 Feb, 10 Mar lewat → 4 × Rp70.000.
+    expect(res.body).toEqual({
+      data: [
+        {
+          kode: 'GD-2611-0001',
+          status: 'dilelang',
+          jenis_barang_id: 1,
+          nama_barang: 'Emas 10 gram',
+          anggota,
+          pinjaman: 3_500_000,
+          tanggal_masuk_lelang: '2027-03-10',
+          kewajiban: 3_780_000,
+          tanggal_lelang: null,
+          hasil_lelang: null,
+        },
+      ],
+      meta: {
+        page: 3,
+        limit: 10,
+        total: 23,
+        total_halaman: 3,
+        jumlah: { dilelang: 23, terjual: 7 },
+      },
+    });
+    const q = db.transaksiGadai.findMany.mock.calls[0][0];
+    expect(q.where).toEqual({ status: 'dilelang' });
+    expect(q.orderBy).toEqual([{ tanggal_masuk_lelang: 'asc' }, { id: 'asc' }]);
+    expect(q).toMatchObject({ skip: 20, take: 10 });
+    expect(db.transaksiGadai.count.mock.calls.map((c) => c[0].where)).toEqual([
+      { status: 'dilelang' },
+      { status: 'terjual' },
+    ]);
+  });
+
+  it('bulan yang sudah dibayar mengurangi kewajiban', async () => {
+    db.transaksiGadai.count.mockResolvedValue(1);
+    db.transaksiGadai.findMany.mockResolvedValue([
+      baris('GD-2611-0001', { pembayaran_bunga: [{ bulan_sampai: 1 }] }),
+    ]);
+    const res = await lelang();
+    expect(res.body.data[0].kewajiban).toBe(3_710_000);
+  });
+
+  it('status=terjual: terjual terbaru dulu, tanggal & hasil, tanpa kewajiban', async () => {
+    db.transaksiGadai.count.mockResolvedValueOnce(2).mockResolvedValueOnce(5);
+    db.transaksiGadai.findMany.mockResolvedValue([
+      baris('GD-2611-0002', {
+        tanggal_lelang: new Date('2027-03-09T17:30:00Z'), // 10 Mar 2027 00.30 WIB
+        hasil_lelang: 4_200_000n,
+        pembayaran_bunga: undefined,
+      }),
+    ]);
+    const res = await lelang('?status=terjual');
+    expect(res.body.data[0]).toMatchObject({
+      status: 'terjual',
+      kewajiban: null,
+      tanggal_lelang: '2027-03-10',
+      hasil_lelang: 4_200_000,
+    });
+    expect(res.body.meta).toMatchObject({ total: 5, jumlah: { dilelang: 2, terjual: 5 } });
+    const q = db.transaksiGadai.findMany.mock.calls[0][0];
+    expect(q.where).toEqual({ status: 'terjual' });
+    expect(q.orderBy).toEqual([{ tanggal_lelang: 'desc' }, { id: 'desc' }]);
+    expect(q.select.pembayaran_bunga).toBe(false);
+  });
+
+  it('cari & saring jenis barang ikut di query dan di jumlah', async () => {
+    db.transaksiGadai.count.mockResolvedValue(0);
+    db.transaksiGadai.findMany.mockResolvedValue([]);
+    const res = await lelang('?cari=%20emas_%20&jenis_barang_id=2');
+    expect(res.body.meta).toEqual({
+      page: 1,
+      limit: 10,
+      total: 0,
+      total_halaman: 1,
+      jumlah: { dilelang: 0, terjual: 0 },
+    });
+    const saringan = {
+      jenis_barang_id: 2,
+      OR: [
+        { kode: { contains: 'emas[_]' } },
+        { nama_barang_snap: { contains: 'emas[_]' } },
+        { anggota: { nama_sesuai_ktp: { contains: 'emas[_]' } } },
+        { anggota: { kode_anggota: { contains: 'emas[_]' } } },
+        { anggota: { nomor_telepon: { contains: 'emas[_]' } } },
+      ],
+    };
+    expect(db.transaksiGadai.findMany.mock.calls[0][0].where).toEqual({
+      ...saringan,
+      status: 'dilelang',
+    });
+    expect(db.transaksiGadai.count.mock.calls[1][0].where).toEqual({
+      ...saringan,
+      status: 'terjual',
+    });
+  });
+
+  it('hanya pengurus; query salah → 400', async () => {
+    expect((await lelang('', 'pemilik')).status).toBe(403);
+    expect((await lelang('', 'anggota')).status).toBe(403);
+    expect((await request(app).get('/api/v1/pemantauan/lelang')).status).toBe(401);
+    expect((await lelang('?limit=500')).status).toBe(400);
+    expect((await lelang('?status=ditebus')).status).toBe(400);
+    expect(db.transaksiGadai.findMany).not.toHaveBeenCalled();
   });
 });

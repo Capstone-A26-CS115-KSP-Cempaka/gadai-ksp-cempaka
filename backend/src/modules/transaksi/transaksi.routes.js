@@ -18,6 +18,7 @@ import {
   patchBatalPembayaran,
   patchBatalTebus,
   postLelang,
+  postMasukLelang,
   postPembayaran,
   postTebus,
 } from './transaksi.controller.js';
@@ -55,7 +56,9 @@ import { getDaftarTagihan, tagihanDaftarQuery } from './transaksi.tagihan.js';
  *   POST /api/v1/transaksi/:kode/tebus       (pengurus) tandai Ditebus + kuitansi KW (FR-15); 409 bila bukan Gadai Aktif
  *        body { nominal, uang_diterima?, serah_terima: { identitas, barang, kondisi } }
  *   PATCH /api/v1/transaksi/:kode/tebus/batal (pengurus) batalkan tebus tidak valid, hari yang sama + alasan
- *   POST /api/v1/transaksi/:kode/lelang      (pengurus) tandai Dilelang bila Siap lelang + selisih (FR-21)
+ *   POST /api/v1/transaksi/:kode/lelang/masuk (pengurus) masukkan ke lelang bila melewati batas lelang → Dilelang (FR-21)
+ *        sejak itu terkunci: tidak bisa dibayar, ditebus, atau dibatalkan
+ *   POST /api/v1/transaksi/:kode/lelang      (pengurus) tandai Terjual (hanya Dilelang) + tanggal, hasil, selisih (FR-21)
  *   PATCH /api/v1/transaksi/:kode/pembayaran/:id/batal (pengurus) batalkan pembayaran terakhir, hari yang sama + alasan (FR-16)
  *   POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik) unggah bukti transfer (FR-47)
  *   GET  /api/v1/transaksi/:kode/dokumen/:jenis (pengurus, anggota pemilik; anggota lain 404)
@@ -96,10 +99,17 @@ router.post(
 );
 
 router.post(
+  '/:kode/lelang/masuk',
+  requireRole('pengurus'),
+  validate({ params: kodeParams }),
+  postMasukLelang,
+);
+router.post(
   '/:kode/lelang',
   requireRole('pengurus'),
   validate({ params: kodeParams, body: lelangBody }),
   postLelang,
+  postMasukLelang,
 );
 router.patch(
   '/:kode/pembayaran/:id/batal',

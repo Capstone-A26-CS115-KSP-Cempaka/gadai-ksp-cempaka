@@ -450,7 +450,9 @@ async function muatTransaksi(csv, ctx) {
       tanggal_gadai: waktu(r.tanggal_gadai),
       jatuh_tempo: tanggal(r.jatuh_tempo),
       lokasi_barang: r.lokasi_barang,
-      status: r.status,
+      // CSV memakai 'dilelang' untuk barang yang sudah laku; di aplikasi namanya 'terjual'
+      // (migrasi 20261211100000_sumber_data_dan_lelang). 'dilelang' = masih menunggu terjual.
+      status: r.status === 'dilelang' ? 'terjual' : r.status,
       tanggal_tebus: waktu(r.tanggal_tebus),
       metode_tebus: teks(r.metode_tebus),
       pokok_tebus: besar(r.pokok_tebus),
