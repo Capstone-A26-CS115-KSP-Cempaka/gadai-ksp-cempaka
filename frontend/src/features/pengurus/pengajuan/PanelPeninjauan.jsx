@@ -120,7 +120,11 @@ export function PeninjauanBarang({ p, kembali, onSelesai }) {
     />
   );
   const tombolKembali = (
-    <button type="button" onClick={() => setLangkah(langkah - 1)} className={cn(pill, warna.soft)}>
+    <button
+      type="button"
+      onClick={() => setLangkah(langkah - 1)}
+      className={cn(pill, warna.soft, 'max-sm:hidden')}
+    >
       Kembali
     </button>
   );

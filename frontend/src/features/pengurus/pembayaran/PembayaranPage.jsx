@@ -41,7 +41,7 @@ const WARNA_TEMPO = { merah: 'text-[#dc2626]', oranye: 'text-[#b54708]' };
 function BarisTagihan({ t, onPilih }) {
   const [tempo, nada] = teksTempo(t);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#f5f7f6] px-4 py-3 sm:flex-nowrap">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-[#f5f7f6] px-4 py-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-y-3 max-sm:py-4 sm:flex-nowrap">
       <div className="min-w-0 flex-1 basis-full sm:basis-auto">
         <p className="truncate text-sm font-semibold text-[#101828]">{t.anggota.nama}</p>
         <p className="truncate text-xs text-[#667085]">
@@ -65,7 +65,11 @@ function BarisTagihan({ t, onPilih }) {
         <p className="text-sm font-medium text-[#101828]">{formatTanggal(t.jatuh_tempo)}</p>
         <p className={cn('text-xs font-medium', WARNA_TEMPO[nada])}>{tempo}</p>
       </div>
-      <button type="button" onClick={onPilih} className={cn(pill, warna.lime, 'h-10 px-5')}>
+      <button
+        type="button"
+        onClick={onPilih}
+        className={cn(pill, warna.lime, 'h-10 px-5 max-sm:h-11')}
+      >
         Proses
       </button>
     </li>

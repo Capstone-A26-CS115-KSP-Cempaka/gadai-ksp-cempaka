@@ -120,20 +120,32 @@ function KartuRingkasan({ judul, nilai, galat, keterangan, gelap }) {
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col gap-1.5 rounded-3xl px-5 py-4',
+        'flex min-w-0 flex-col gap-1.5 rounded-3xl px-5 py-4 max-sm:gap-1 max-sm:p-3.5',
         gelap ? 'bg-[#0e2a1a] text-white' : 'bg-white',
       )}
     >
-      <p className={cn('text-sm', gelap ? 'text-white/85' : 'text-[#667085]')}>{judul}</p>
       <p
         className={cn(
-          'truncate font-heading text-[28px] leading-9 font-bold tracking-[-0.4px]',
+          'text-sm max-sm:text-xs max-sm:font-medium',
+          gelap ? 'text-white/85' : 'text-[#667085]',
+        )}
+      >
+        {judul}
+      </p>
+      <p
+        className={cn(
+          'truncate font-heading text-[28px] leading-9 font-bold tracking-[-0.4px] max-sm:text-lg max-sm:leading-6',
           gelap ? 'text-[#99ff00]' : 'text-[#101828]',
         )}
       >
         <Angka nilai={nilai} galat={galat} />
       </p>
-      <p className={cn('min-h-4 text-xs', gelap ? 'text-white/85' : 'text-[#667085]')}>
+      <p
+        className={cn(
+          'min-h-4 text-xs max-sm:min-h-3.5 max-sm:text-[11px] max-sm:leading-3.5 max-sm:font-medium',
+          gelap ? 'text-white/85' : 'text-[#667085]',
+        )}
+      >
         {nilai != null ? keterangan : ''}
       </p>
     </div>
@@ -158,15 +170,15 @@ function Tag({ label, gaya }) {
 function GrupTindakan({ grup: [judul, baris], peringatan, ringkasan, galat }) {
   return (
     <div>
-      <h3 className="mb-2 text-xs font-semibold tracking-[0.6px] text-[#667085] uppercase">
+      <h3 className="mb-2 text-xs max-sm:mb-1.5 font-semibold tracking-[0.6px] text-[#667085] uppercase">
         {judul}
       </h3>
-      <ul className="space-y-2">
+      <ul className="space-y-2 max-sm:space-y-1.5">
         {baris.map(([label, Ikon, warnaIkon, ke, ambil, sumber]) => (
           <li key={label}>
             <Link
               to={ke}
-              className="flex min-h-12 items-center gap-3 rounded-2xl bg-[#f5f7f6] py-2 pr-3 pl-2.5 hover:bg-[#eceeed]"
+              className="flex min-h-12 items-center gap-3 rounded-2xl bg-[#f5f7f6] py-2 pr-3 pl-2.5 hover:bg-[#eceeed] max-sm:gap-2.5 max-sm:rounded-[14px] max-sm:px-3"
             >
               <span
                 className={cn(
@@ -176,7 +188,9 @@ function GrupTindakan({ grup: [judul, baris], peringatan, ringkasan, galat }) {
               >
                 <Ikon className="size-4" />
               </span>
-              <span className="min-w-0 flex-1 truncate text-sm text-[#101828]">{label}</span>
+              <span className="min-w-0 flex-1 truncate text-sm text-[#101828] max-sm:font-medium">
+                {label}
+              </span>
               <span className="font-heading font-bold text-[#101828]">
                 <Angka
                   nilai={ambil(peringatan, ringkasan)}
@@ -347,7 +361,7 @@ export function PengurusBeranda() {
         </Alert>
       ))}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Ringkasan">
         <KartuRingkasan
           gelap
           judul="Transaksi aktif"
@@ -396,32 +410,41 @@ export function PengurusBeranda() {
         </section>
 
         <section
-          className={cn(kartu, 'flex shrink-0 flex-col gap-2.5 lg:w-70')}
+          className={cn(kartu, 'flex shrink-0 flex-col gap-2.5 max-sm:gap-3 lg:w-70')}
           aria-labelledby="judul-aksi"
         >
-          <h2 id="judul-aksi" className="mb-1 font-heading text-lg font-bold text-[#101828]">
+          <h2
+            id="judul-aksi"
+            className="mb-1 font-heading max-sm:mb-0 text-lg font-bold text-[#101828]"
+          >
             Aksi cepat
           </h2>
-          <Link to="/pengurus/pengajuan" className={cn(pill, warna.gelap)}>
+          <Link to="/pengurus/pengajuan" className={cn(pill, warna.gelap, 'max-sm:h-12')}>
             Tinjau Pengajuan
           </Link>
-          <Link to="/pengurus/pembayaran" className={cn(pill, warna.soft)}>
+          <Link to="/pengurus/pembayaran" className={cn(pill, warna.soft, 'max-sm:h-12')}>
             Catat Pembayaran Bunga
           </Link>
-          <Link to="/pengurus/pembayaran?tab=verifikasi" className={cn(pill, warna.soft)}>
+          <Link
+            to="/pengurus/pembayaran?tab=verifikasi"
+            className={cn(pill, warna.soft, 'max-sm:h-12')}
+          >
             Verifikasi Bukti Transfer{bukti ? ` (${bukti})` : ''}
           </Link>
         </section>
       </div>
 
       <section
-        className={cn(kartu, 'flex flex-wrap items-center gap-x-8 gap-y-3 py-4')}
+        className={cn(
+          kartu,
+          'flex flex-wrap items-center gap-x-8 gap-y-3 py-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-4',
+        )}
         aria-labelledby="judul-aktivitas"
       >
         <h2 id="judul-aktivitas" className="font-heading font-bold text-[#101828]">
           Aktivitas terbaru
         </h2>
-        <ul className="flex min-w-0 flex-1 flex-wrap gap-x-6 gap-y-2">
+        <ul className="flex min-w-0 flex-1 flex-wrap gap-x-6 gap-y-2 max-sm:flex-col max-sm:gap-4">
           {!terbaru && (
             <li className="text-sm text-[#667085]">
               {galat.pengurus ? 'Aktivitas belum bisa dimuat.' : 'Memuat…'}
@@ -445,7 +468,7 @@ export function PengurusBeranda() {
         </ul>
         <Link
           to="/pengurus/aktivitas"
-          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#0b5d2a]"
+          className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-[#0b5d2a] max-sm:-mt-2"
         >
           Lihat semua aktivitas <ChevronRight className="size-4" aria-hidden />
         </Link>

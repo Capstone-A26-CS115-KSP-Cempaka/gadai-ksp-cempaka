@@ -224,7 +224,7 @@ export function PemantauanPage() {
               onClick={() => ubah('penanda', aktif ? '' : k)}
               aria-pressed={aktif}
               className={cn(
-                'flex min-w-0 items-center gap-3 rounded-3xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md',
+                'flex min-w-0 items-center gap-3 rounded-3xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md max-sm:flex-col max-sm:items-start max-sm:gap-2.5',
                 'bg-white',
                 aktif && 'ring-2 ring-[#b6f24a] ring-offset-2 ring-offset-[#f5f7f6]',
               )}
@@ -425,14 +425,22 @@ export function PemantauanPage() {
                   <button
                     type="button"
                     onClick={() => setLelang(t)}
-                    className={cn(pill, warna.gelap, 'h-10 shrink-0 px-5 lg:w-44')}
+                    className={cn(
+                      pill,
+                      warna.gelap,
+                      'h-10 shrink-0 px-5 max-sm:h-11 max-sm:basis-full lg:w-44',
+                    )}
                   >
                     Tandai dilelang
                   </button>
                 ) : (
                   <Link
                     to={`/pengurus/pembayaran/${t.kode}`}
-                    className={cn(pill, warna.lime, 'h-10 shrink-0 px-5 lg:w-44')}
+                    className={cn(
+                      pill,
+                      warna.lime,
+                      'h-10 shrink-0 px-5 max-sm:h-11 max-sm:basis-full lg:w-44',
+                    )}
                   >
                     {t.bulan_tertunggak > 0 ? 'Catat pembayaran' : 'Lihat detail'}
                   </Link>

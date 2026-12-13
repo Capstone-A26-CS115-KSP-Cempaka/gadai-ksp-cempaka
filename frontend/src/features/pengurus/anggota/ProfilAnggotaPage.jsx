@@ -290,7 +290,7 @@ export function ProfilAnggotaPage() {
 
   const aktif = p.gadai.filter((g) => g.status === 'gadai_aktif');
   const tabs = (
-    <div role="tablist" className="flex gap-1 rounded-full bg-white p-1">
+    <div role="tablist" className="flex gap-1 rounded-full bg-white p-1 max-sm:w-full">
       {HALAMAN.map(([k, label]) => (
         <button
           key={k}

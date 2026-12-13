@@ -62,6 +62,17 @@ export function Panel({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-[#101828]">{judul}</p>
             {sub && <p className="truncate text-xs text-[#667085]">{sub}</p>}
+            {chip && (
+              <span
+                className={cn(
+                  'mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold sm:hidden',
+                  chipMerah ? 'bg-[#fdecec] text-[#dc2626]' : 'bg-[#e8f0fe] text-[#2563eb]',
+                )}
+              >
+                <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                {chip}
+              </span>
+            )}
           </div>
           {chip && (
             <span
@@ -84,7 +95,11 @@ export function Panel({
         )}
       >
         {children}
-        {aksi && <div className="flex flex-wrap items-center justify-end gap-2.5">{aksi}</div>}
+        {aksi && (
+          <div className="flex flex-wrap items-center justify-end gap-2.5 max-sm:flex-col max-sm:items-stretch">
+            {aksi}
+          </div>
+        )}
       </section>
     </div>
   );
@@ -109,7 +124,8 @@ export function TombolAksi({
   return (
     <>
       {kiri && (
-        <button type="button" onClick={onKiri} className={cn(pill, warna.soft)}>
+        // Di HP tombol kiri disembunyikan: tombol kembali sudah ada di strip langkah (Figma MS-19..24).
+        <button type="button" onClick={onKiri} className={cn(pill, warna.soft, 'max-sm:hidden')}>
           {kiri}
         </button>
       )}
@@ -117,7 +133,7 @@ export function TombolAksi({
         type="button"
         onClick={onUtama}
         disabled={nonaktif || proses}
-        className={cn(pill, tipe === 'merah' ? warna.danger : warna.lime)}
+        className={cn(pill, tipe === 'merah' ? warna.danger : warna.lime, 'max-sm:h-12')}
       >
         {proses && <Loader2 className="size-4 animate-spin" aria-hidden />}
         {utama}

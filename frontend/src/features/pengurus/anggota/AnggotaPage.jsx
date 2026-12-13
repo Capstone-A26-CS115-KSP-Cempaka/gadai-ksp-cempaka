@@ -126,6 +126,13 @@ export function AnggotaPage() {
                       <span className="block truncate text-xs text-[#667085]">
                         {a.kode_anggota}, NIK {a.nik_tersamar ?? '–'}
                       </span>
+                      {/* HP (Figma MS-33): status di bawah nama, jumlah gadai di kanan bawah. */}
+                      <span className="mt-1 block sm:hidden">
+                        <Tag warna={warnaAkun}>{labelAkun}</Tag>
+                      </span>
+                      <span className="block text-right text-sm font-medium text-[#101828] sm:hidden">
+                        {a.gadai_aktif} gadai aktif
+                      </span>
                     </span>
                     <span className="hidden text-sm text-[#101828] sm:block">
                       {a.gadai_aktif} gadai aktif

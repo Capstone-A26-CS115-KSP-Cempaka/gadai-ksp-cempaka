@@ -73,8 +73,12 @@ export function AlurLelang({ t, onTutup, onSelesai }) {
               />
             </label>
           </div>
-          <div className="flex justify-end gap-2.5">
-            <button type="button" onClick={onTutup} className={cn(pill, warna.soft)}>
+          <div className="flex justify-end gap-2.5 max-sm:flex-col">
+            <button
+              type="button"
+              onClick={onTutup}
+              className={cn(pill, warna.soft, 'max-sm:hidden')}
+            >
               Batal
             </button>
             <TombolLanjut disabled={!tanggal || !(hasil > 0)} onClick={() => setLangkah(2)} />
@@ -102,12 +106,12 @@ export function AlurLelang({ t, onTutup, onSelesai }) {
           dihitung sistem saat disimpan.
         </p>
         {galat && <Alert variant="error">{galat}</Alert>}
-        <div className="flex justify-end gap-2.5">
+        <div className="flex justify-end gap-2.5 max-sm:flex-col">
           <button
             type="button"
             onClick={() => setLangkah(1)}
             disabled={proses}
-            className={cn(pill, warna.soft)}
+            className={cn(pill, warna.soft, 'max-sm:hidden')}
           >
             Kembali
           </button>
@@ -115,7 +119,7 @@ export function AlurLelang({ t, onTutup, onSelesai }) {
             type="button"
             onClick={simpan}
             disabled={proses}
-            className={cn(pill, warna.gelap)}
+            className={cn(pill, warna.gelap, 'max-sm:h-12')}
           >
             {proses ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />

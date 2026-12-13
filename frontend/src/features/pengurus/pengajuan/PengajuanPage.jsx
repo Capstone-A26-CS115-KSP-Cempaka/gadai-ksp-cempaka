@@ -135,7 +135,8 @@ export function PengajuanPage() {
 
       {!kode && (
         <div className="space-y-4">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          {/* HP (Figma MS-07): cari + urut sebaris, saring jenis di bawahnya. */}
+          <div className="flex flex-col gap-2.5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] sm:flex-row sm:items-center">
             <label className="flex h-11 items-center gap-2 rounded-full bg-white px-4 sm:w-64">
               <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
               <span className="sr-only">Cari pengajuan</span>
@@ -147,7 +148,7 @@ export function PengajuanPage() {
                 className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
               />
             </label>
-            <label className="relative flex h-11 items-center gap-2 rounded-full bg-white pr-4 pl-4 text-sm font-semibold text-[#101828]">
+            <label className="relative flex h-11 items-center gap-2 rounded-full bg-white pr-4 pl-4 text-sm font-semibold text-[#101828] max-sm:col-span-2 max-sm:row-start-2 max-sm:h-9 max-sm:w-fit max-sm:px-3 max-sm:text-xs">
               <Filter className="size-4 shrink-0" aria-hidden />
               <span className="sr-only">Jenis barang</span>
               <select
@@ -166,10 +167,12 @@ export function PengajuanPage() {
             <button
               type="button"
               onClick={() => setTerbaru((t) => !t)}
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#101828] sm:ml-auto"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#101828] max-sm:w-11 max-sm:px-0 sm:ml-auto"
             >
               <ArrowDownUp className="size-4" aria-hidden />
-              {terbaru ? 'Urut terbaru lebih dulu' : 'Urut terlama lebih dulu'}
+              <span className="max-sm:sr-only">
+                {terbaru ? 'Urut terbaru lebih dulu' : 'Urut terlama lebih dulu'}
+              </span>
             </button>
           </div>
 
@@ -235,9 +238,9 @@ export function PengajuanPage() {
                 {daftar.map((p) => (
                   <li
                     key={p.kode}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:flex-nowrap"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 max-sm:flex-col max-sm:items-stretch max-sm:py-4 sm:flex-nowrap"
                   >
-                    <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+                    <div className="min-w-0 flex-1 basis-full max-sm:order-1 max-sm:basis-auto sm:basis-auto">
                       <p className="truncate font-semibold text-[#101828]">
                         {p.anggota?.nama_sesuai_ktp}, {p.kode}
                       </p>
@@ -245,7 +248,7 @@ export function PengajuanPage() {
                         {p.jenis}, {teksBarang(p)}
                       </p>
                     </div>
-                    <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+                    <div className="min-w-0 flex-1 max-sm:order-3 max-sm:pt-1 sm:w-44 sm:flex-none">
                       <p className="text-sm font-medium text-[#101828]">
                         Diminta {formatRupiah(p.pinjaman_diminta)}
                       </p>
@@ -254,7 +257,7 @@ export function PengajuanPage() {
                         {ringkas.format(p.pinjaman_maks)}
                       </p>
                     </div>
-                    <span className="w-28 shrink-0 max-md:hidden">
+                    <span className="w-28 shrink-0 max-md:hidden max-sm:order-2 max-sm:-mt-1 max-sm:block max-sm:w-auto">
                       <span
                         className={cn(
                           'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs font-semibold',
@@ -272,7 +275,7 @@ export function PengajuanPage() {
                       }}
                       onClick={bukaDetail}
                       className={cn(
-                        'inline-flex h-10 shrink-0 items-center rounded-full px-5 text-sm font-semibold',
+                        'inline-flex h-10 shrink-0 items-center rounded-full px-5 text-sm font-semibold max-sm:order-4 max-sm:h-12 max-sm:justify-center',
                         ['diajukan', 'diterima'].includes(p.status) ? warna.lime : warna.soft,
                       )}
                     >
