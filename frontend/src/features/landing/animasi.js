@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 export const kurangiGerak = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -30,4 +30,23 @@ export function useProgresGulir(ref) {
       window.removeEventListener('resize', minta);
     };
   }, [ref]);
+}
+
+/** true setelah elemen pertama kali terlihat di layar (hanya dipantau selama `aktif`). */
+export function useTerlihat(ref, aktif) {
+  const [terlihat, setTerlihat] = useState(false);
+  useEffect(() => {
+    if (!aktif || terlihat) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        setTerlihat(true);
+      },
+      { rootMargin: '0px 0px -8% 0px' },
+    );
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [ref, aktif, terlihat]);
+  return terlihat;
 }
