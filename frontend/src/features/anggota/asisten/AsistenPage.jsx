@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -522,6 +523,7 @@ export function AsistenPage() {
 
   const jamLayanan = pengurus?.jam_layanan ?? '07.00–19.00 WIB';
   const layarTopik = topik && !sesiBuka;
+  const teksKunci = `Pertanyaan yang tidak bisa dijawab asisten bisa diteruskan ke Pengurus pada jam kerja ${jamLayanan}.`;
 
   const formTulis = (
     <form
@@ -611,7 +613,9 @@ export function AsistenPage() {
           />
           <div className="space-y-5 rounded-3xl bg-background p-5 sm:p-6">
             <div>
-              <h2 className="text-xl font-bold">Mau tanya tentang apa?</h2>
+              <h2 className="text-xl font-bold max-sm:text-lg max-sm:leading-6">
+                Mau tanya tentang apa?
+              </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Pilih topik atau langsung tulis pertanyaan. Asisten hanya membaca data milik Anda.
               </p>
@@ -619,7 +623,7 @@ export function AsistenPage() {
             <div className="grid items-start gap-3 md:grid-cols-3">
               {TOPIK.map(([judul, spot, isi]) => (
                 <div key={judul} className="rounded-2xl bg-muted p-3">
-                  <h3 className="flex items-center gap-3 px-1 pb-2 font-sans text-sm font-semibold">
+                  <h3 className="flex items-center gap-3 px-1 pb-2 font-sans text-sm font-semibold max-sm:flex-col max-sm:items-start max-sm:gap-2">
                     <Spot nama={spot} />
                     {judul}
                   </h3>
@@ -630,7 +634,7 @@ export function AsistenPage() {
                           type="button"
                           disabled={menunggu}
                           onClick={() => kirim(tanyaan)}
-                          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-background px-3 text-left text-sm hover:bg-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+                          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-background px-3 text-left text-sm hover:bg-border max-sm:min-h-10 max-sm:font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
                         >
                           {label}
                           <ChevronRight className="size-4 shrink-0" aria-hidden />
@@ -655,8 +659,54 @@ export function AsistenPage() {
           </div>
         </>
       ) : (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        // HP (Figma MSA-51): percakapan layar penuh dengan kepala obrolan sendiri.
+        <div className="space-y-4 max-sm:fixed max-sm:inset-0 max-sm:z-40 max-sm:m-0 max-sm:flex max-sm:flex-col max-sm:space-y-0 max-sm:bg-muted">
+          <div className="flex min-h-16 items-center gap-3 border-b border-border bg-background px-3 sm:hidden">
+            {sesiBuka ? (
+              <Link
+                to="/anggota"
+                aria-label="Kembali ke Beranda"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted"
+              >
+                <ChevronLeft className="size-5" aria-hidden />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTopik(true)}
+                aria-label="Kembali ke topik"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted"
+              >
+                <ChevronLeft className="size-5" aria-hidden />
+              </button>
+            )}
+            <span
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary font-heading text-sm font-bold text-[#99ff00]"
+              aria-hidden
+            >
+              {sesiBuka ? 'P' : 'A'}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">
+                {sesiBuka ? 'Pengurus KSP Cempaka' : 'Asisten KSP Cempaka'}
+              </p>
+              <p className="truncate text-xs font-medium text-success" aria-live="polite">
+                {sesiBuka
+                  ? `${sesiBuka.status === 'menunggu' ? 'Menunggu balasan' : 'Terhubung'}, sisa ${sisaWaktu(sesiBuka.berakhir_pada)}`
+                  : 'Online, menjawab otomatis'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={!!sesiBuka}
+              onClick={() => setFormPengurus(true)}
+              aria-label="Hubungi Pengurus"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted disabled:opacity-60"
+            >
+              <MessageSquareText className="size-5" aria-hidden />
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 max-sm:hidden">
             {sesiBuka ? (
               <p className="flex items-center gap-2 text-sm font-semibold" aria-live="polite">
                 <Headset className="size-4 text-[#0b5d2a]" aria-hidden />
@@ -675,13 +725,13 @@ export function AsistenPage() {
             )}
             {hubungi}
           </div>
-          <div className="flex h-[calc(100dvh-14rem)] min-h-96 flex-col gap-3 rounded-3xl bg-background p-3 sm:p-4">
+          <div className="flex h-[calc(100dvh-14rem)] min-h-96 flex-col gap-3 rounded-3xl bg-background p-3 max-sm:h-auto max-sm:min-h-0 max-sm:flex-1 max-sm:gap-0 max-sm:rounded-none max-sm:p-0 sm:p-4">
             <ul
               ref={layar}
               role="log"
               aria-label="Percakapan"
               aria-busy={menunggu}
-              className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl bg-muted p-3 sm:p-4"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl bg-muted p-3 max-sm:rounded-none sm:p-4"
             >
               <li className="flex justify-center">
                 <span className="rounded-full bg-background px-3 py-1 text-xs text-muted-foreground">
@@ -713,16 +763,17 @@ export function AsistenPage() {
                   })}
               {menunggu && !sesiBuka && <Mengetik />}
             </ul>
-            {draftFoto}
-            {formTulis}
+            <div className="space-y-3 max-sm:border-t max-sm:border-border max-sm:bg-background max-sm:px-3 max-sm:py-2.5 max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+              {draftFoto}
+              {formTulis}
+            </div>
           </div>
-        </>
+        </div>
       )}
 
       <p className="flex gap-2 px-1 text-xs text-muted-foreground">
         <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        Pertanyaan yang tidak bisa dijawab asisten bisa diteruskan ke Pengurus pada jam kerja{' '}
-        {jamLayanan}.
+        {teksKunci}
       </p>
 
       {formPengurus && (

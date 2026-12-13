@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { ambilGadaiSaya } from '@/api/gadai';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { kelasBarTabPonsel } from '../Alur';
 import { potongHalaman } from '../halaman';
 import { Paginasi } from '../Paginasi';
 import { BannerHalaman, IkonGaris, Kosong, ikonJenis } from '../Ilustrasi';
@@ -22,6 +23,8 @@ const TAB = [
   ['dilelang', 'Dilelang'],
 ];
 const PER_HALAMAN = 10;
+const INFO_BAYAR =
+  'Bayar bunga atau tebus tunai di kantor, atau transfer lalu unggah bukti di aplikasi. Pembayaran transfer tercatat setelah diverifikasi Pengurus.';
 
 /** Lencana status dengan titik berwarna. */
 export function LencanaGadai({ gadai, ambang }) {
@@ -45,7 +48,7 @@ export function TombolBayar({ gadai: g }) {
     <Link
       to={`/anggota/gadai/${g.kode}/bayar`}
       className={cn(
-        'inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full px-6 text-sm font-semibold',
+        'inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full px-6 text-center text-sm font-semibold max-sm:px-4',
         g.bukti_menunggu
           ? 'bg-warning/10 text-warning'
           : 'bg-primary text-primary-foreground hover:brightness-95',
@@ -67,7 +70,7 @@ function KartuGadai({ g, ambang }) {
   const ruas = ruasBulan(g);
   const berikutnya = g.bulan_terbayar + g.jatuh_tempo_terlewat + 1;
   return (
-    <article className="flex flex-col gap-4 rounded-3xl bg-background p-5">
+    <article className="flex flex-col gap-4 rounded-3xl bg-background p-5 max-sm:gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <IkonGaris ikon={ikonJenis(g.jenis_barang)} />
         <div className="min-w-0 flex-1 basis-40">
@@ -78,12 +81,14 @@ function KartuGadai({ g, ambang }) {
       </div>
       {g.status === 'gadai_aktif' ? (
         <>
-          <div className="rounded-2xl bg-muted p-4">
-            <p className="text-xs text-muted-foreground">
+          <div className="rounded-2xl bg-muted p-4 max-sm:rounded-[14px]">
+            <p className="text-xs text-muted-foreground max-sm:font-medium">
               {g.jatuh_tempo_terlewat ? 'Tagihan bunga' : 'Bayar bunga bulan ini'}
             </p>
-            <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3">
-              <p className="font-heading text-2xl font-bold">{formatRupiah(g.tagihan_bunga)}</p>
+            <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 max-sm:mt-1.5 max-sm:flex-col max-sm:gap-2">
+              <p className="font-heading text-2xl font-bold max-sm:text-[22px] max-sm:leading-7">
+                {formatRupiah(g.tagihan_bunga)}
+              </p>
               <p
                 className={cn(
                   'text-sm font-semibold',
@@ -98,16 +103,16 @@ function KartuGadai({ g, ambang }) {
                 <span className="whitespace-nowrap">{formatTanggal(g.jatuh_tempo)}</span>
               </p>
             </div>
-            <div className="mt-3 grid grid-cols-4 gap-1.5" aria-hidden>
+            <div className="mt-3 grid grid-cols-4 gap-1.5 max-sm:gap-1" aria-hidden>
               {ruas.map(({ bulan, status }) => (
                 <span key={bulan} className={cn('h-1.5 rounded-full', WARNA_BULAN[status].ruas)} />
               ))}
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground max-sm:mt-1.5 max-sm:font-medium">
               Bulan ke-{berikutnya}, bisa ditebus kapan saja
             </p>
           </div>
-          <div className="mt-auto grid gap-2.5 sm:grid-cols-2">
+          <div className="mt-auto grid grid-cols-2 gap-2.5">
             <Link to={`/anggota/gadai/${g.kode}`} className={kelasAbu}>
               Lihat detail
             </Link>
@@ -154,7 +159,7 @@ export function GadaiSayaPage() {
   const kosongAktif = tab === 'gadai_aktif' && !tampil.length;
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4 max-sm:space-y-5">
       {!kosongAktif && (
         <BannerHalaman
           nada="lime"
@@ -168,7 +173,11 @@ export function GadaiSayaPage() {
       <div
         role="tablist"
         aria-label="Saring status"
-        className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-background p-1"
+        className={cn(
+          'inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-background p-1',
+          kelasBarTabPonsel,
+          'max-sm:rounded-full',
+        )}
       >
         {TAB.map(([k, label]) => (
           <button
@@ -231,8 +240,7 @@ export function GadaiSayaPage() {
 
       <p className="flex items-start gap-2 px-1 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-        Bayar bunga atau tebus tunai di kantor, atau transfer lalu unggah bukti di aplikasi.
-        Pembayaran transfer tercatat setelah diverifikasi Pengurus.
+        {INFO_BAYAR}
       </p>
     </section>
   );

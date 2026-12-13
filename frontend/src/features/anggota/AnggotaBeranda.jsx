@@ -41,44 +41,67 @@ const AKSI = [
   { to: '/anggota/asisten', label: 'Tanya asisten' },
 ];
 
-/** Kartu ringkasan dengan Spot 3D 48 px; `sorot` = kartu pertama berlatar lime. */
+/**
+ * Kartu ringkasan dengan Spot 3D 48 px (HP: 40 px, Figma MSA-10); `sorot` = kartu pertama berlatar lime.
+ */
 function Kartu({ spot, judul, nilai, sub, sorot, kelasNilai }) {
   return (
     <div
       className={cn(
-        'min-w-0 rounded-3xl border p-4 sm:p-5',
-        sorot ? 'border-primary bg-[#f2ffe0]' : 'border-transparent bg-background',
+        'min-w-0 rounded-3xl border p-4 max-sm:min-h-38.5 max-sm:p-3.5 sm:p-5',
+        sorot
+          ? 'border-primary bg-[#f2ffe0] max-sm:border-[1.5px]'
+          : 'border-transparent bg-background',
       )}
     >
-      <Spot nama={spot} />
-      <p className="mt-2 text-sm text-muted-foreground">{judul}</p>
+      <Spot nama={spot} className="max-sm:size-10" />
       <p
         className={cn(
-          'mt-0.5 font-heading text-base font-bold whitespace-nowrap min-[400px]:text-xl',
+          'mt-2 text-sm text-muted-foreground max-sm:text-xs max-sm:font-medium',
+          sorot && 'max-sm:text-foreground',
+        )}
+      >
+        {judul}
+      </p>
+      <p
+        className={cn(
+          'mt-0.5 font-heading text-lg leading-6 font-bold whitespace-nowrap max-sm:mt-1 sm:text-xl sm:leading-normal',
+          sorot && 'max-sm:text-[#0b5d2a]',
           kelasNilai,
         )}
       >
         {nilai}
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
+      <p className="mt-1 text-xs text-muted-foreground max-sm:text-[11px] max-sm:leading-3.5 max-sm:font-medium">
+        {sub}
+      </p>
     </div>
   );
 }
 
-/** Satu baris daftar: ikon garis, judul, keterangan, lalu elemen kanan (tombol/lencana). */
-function Baris({ ikon, judul, sub, children, to }) {
+/**
+ * Satu baris daftar: ikon garis, judul, keterangan, lalu elemen kanan (tombol/lencana).
+ * `tumpuk`: di HP ikon, teks, dan tombol bertumpuk (Figma MSA-10 "Yang perlu Anda lakukan").
+ * `bawah`: isi di bawah keterangan (mis. lencana status versi HP).
+ */
+function Baris({ ikon, judul, sub, children, to, tumpuk, bawah }) {
   const isi = (
     <>
       <IkonGaris ikon={ikon} />
-      <span className="min-w-0 flex-1 basis-40">
+      <span className="min-w-0 flex-1 basis-40 max-sm:basis-auto">
         <span className="block text-sm font-semibold wrap-break-word">{judul}</span>
-        <span className="block text-xs text-muted-foreground">
+        <span className="block text-xs text-muted-foreground max-sm:mt-0.5 max-sm:font-medium">
           <TeksUtuh>{sub}</TeksUtuh>
         </span>
+        {bawah}
       </span>
     </>
   );
-  const kelas = 'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-muted px-3.5 py-3';
+  const kelas = cn(
+    'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-muted px-3.5 py-3',
+    tumpuk && 'max-sm:flex-col max-sm:items-stretch max-sm:gap-3',
+    bawah && 'max-sm:flex-nowrap max-sm:py-2.5',
+  );
   return to ? (
     <Link to={to} className={cn(kelas, 'hover:bg-border/60')}>
       {isi}
@@ -93,7 +116,7 @@ function Baris({ ikon, judul, sub, children, to }) {
 }
 
 const kelasTombolBaris =
-  'ml-auto inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:brightness-95 sm:min-h-9';
+  'ml-auto inline-flex min-h-9 items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:brightness-95 max-sm:w-22 max-sm:self-end max-sm:px-3';
 
 export function AnggotaBeranda() {
   const { belumDibaca } = useNotifikasi();
@@ -129,7 +152,7 @@ export function AnggotaBeranda() {
   const perluBayar = aktif.filter((g) => lencanaGadai(g, data.ambang).label !== 'Lancar');
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-sm:space-y-5">
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Ringkasan gadai">
         <Kartu
           sorot
@@ -171,7 +194,7 @@ export function AnggotaBeranda() {
         />
       </section>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 max-sm:gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="min-w-0 rounded-3xl bg-background p-5" aria-labelledby="judul-tugas">
           <h2 id="judul-tugas" className="font-heading font-bold">
             Yang perlu Anda lakukan
@@ -183,6 +206,7 @@ export function AnggotaBeranda() {
                   ikon={ikonJenis(p.jenis)}
                   judul={`Bawa ${p.nama_barang}, dokumen & KTP ke kantor`}
                   sub={`Diterima, bawa ke kantor sebelum ${pendek(p.batas_kedatangan)}`}
+                  tumpuk
                 >
                   <Link to={`/anggota/pengajuan/${p.kode}`} className={kelasTombolBaris}>
                     Lihat
@@ -196,9 +220,10 @@ export function AnggotaBeranda() {
                   ikon={ikonJenis(g.jenis_barang)}
                   judul={`Bayar bunga ${g.nama_barang}`}
                   sub={`${formatRupiah(g.tagihan_bunga)}, jatuh tempo ${pendek(g.jatuh_tempo)}`}
+                  tumpuk
                 >
                   {g.bukti_menunggu ? (
-                    <span className="ml-auto text-xs font-semibold text-warning">
+                    <span className="ml-auto text-xs font-semibold text-warning max-sm:self-end">
                       Bukti menunggu verifikasi
                     </span>
                   ) : (
@@ -223,6 +248,18 @@ export function AnggotaBeranda() {
             <ul className="mt-2 space-y-2.5">
               {aktif.map((g) => {
                 const l = lencanaGadai(g, data.ambang);
+                const lencana = (kelas) => (
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap',
+                      l.kelas,
+                      kelas,
+                    )}
+                  >
+                    <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                    {l.label}
+                  </span>
+                );
                 return (
                   <li key={g.kode}>
                     <Baris
@@ -230,17 +267,10 @@ export function AnggotaBeranda() {
                       ikon={ikonJenis(g.jenis_barang)}
                       judul={g.nama_barang}
                       sub={`Bayar ${formatRupiah(g.tagihan_bunga)}, jatuh tempo ${pendek(g.jatuh_tempo)}`}
+                      bawah={lencana('mt-1.5 py-1 pr-3 pl-2.5 sm:hidden')}
                     >
                       <span className="ml-auto flex items-center gap-3">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap',
-                            l.kelas,
-                          )}
-                        >
-                          <span className="size-1.5 rounded-full bg-current" aria-hidden />
-                          {l.label}
-                        </span>
+                        {lencana('max-sm:hidden')}
                         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                       </span>
                     </Baris>
@@ -253,7 +283,11 @@ export function AnggotaBeranda() {
           )}
         </section>
 
-        <section className="rounded-3xl bg-background p-5" aria-labelledby="judul-aksi">
+        {/* Figma HP: Aksi cepat di atas "Yang perlu Anda lakukan". */}
+        <section
+          className="rounded-3xl bg-background p-5 max-sm:order-first"
+          aria-labelledby="judul-aksi"
+        >
           <h2 id="judul-aksi" className="font-heading font-bold">
             Aksi cepat
           </h2>
@@ -276,7 +310,7 @@ export function AnggotaBeranda() {
             {belumDibaca > 0 && (
               <Link
                 to="/anggota/notifikasi"
-                className="flex min-h-11 items-center gap-2.5 rounded-2xl bg-[#e8f0fe] px-4 text-sm font-semibold"
+                className="flex min-h-11 items-center gap-2.5 rounded-2xl bg-[#e8f0fe] px-4 text-sm font-semibold max-sm:gap-2 max-sm:rounded-[14px] max-sm:px-3"
               >
                 <Bell className="size-4 text-[#2563eb]" aria-hidden />
                 <span className="flex-1">{belumDibaca} notifikasi baru</span>
