@@ -481,6 +481,8 @@ async function muatPembayaran(csv, ctx) {
       status: r.status,
       alasan_batal: teks(r.alasan_batal),
       dicatat_oleh: cari(ctx.idPengguna, r.dicatat_oleh, 'Pengguna'),
+      // Tercatat pada tanggal bayar: urutan riwayat kuitansi benar dan tidak bisa dibatalkan lagi.
+      dicatat_pada: waktu(r.tanggal_bayar),
     }));
   return sisipkan('PembayaranBunga', baru);
 }
