@@ -5,6 +5,7 @@ import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
 import { Alert } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PilihanBulat } from '@/features/pengurus/PilihanBulat';
 import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Stepper, StripLangkah, kelasAbu, kelasUtama } from './Alur';
@@ -134,18 +135,15 @@ function PanelBarang({ barang, ketentuan }) {
           {pakaiTahun && (
             <div className="space-y-1.5">
               <Label htmlFor="tahun">Tahun pembelian (sesuai nota/dus)</Label>
-              <select
+              <PilihanBulat
                 id="tahun"
+                label="Tahun pembelian"
+                penuh
+                saringan={false}
                 value={tahun ?? ''}
-                onChange={(e) => setTahun(Number(e.target.value))}
-                className="min-h-12 w-full rounded-xl border border-border bg-background px-4 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                {model.tahun_diterima.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setTahun(Number(v))}
+                pilihan={model.tahun_diterima.map((t) => ({ nilai: String(t), label: String(t) }))}
+              />
             </div>
           )}
           {!pakaiTahun && jenis.batas_umur_tahun && (

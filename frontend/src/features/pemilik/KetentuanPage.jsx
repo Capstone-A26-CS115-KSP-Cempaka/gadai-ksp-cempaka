@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
-import { Select } from '@/components/ui/select';
 import { useJudul } from '@/features/anggota/useJudul';
 import { IkonPermata } from '@/features/pengurus/ikon';
 import { Lencana } from '@/features/pengurus/pemantauan/Lencana';
+import { PilihanBulat } from '@/features/pengurus/PilihanBulat';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { rupiahRingkas } from './format';
@@ -69,43 +69,43 @@ function HargaAcuan({ katalog }) {
       </h2>
       <p className="text-xs text-muted-foreground">Hanya baca, diatur oleh Pengurus</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <label className="space-y-1 text-xs font-semibold text-muted-foreground">
-          Jenis barang
-          <Select
+        <div className="space-y-1 text-xs font-semibold text-muted-foreground">
+          <p>Jenis barang</p>
+          <PilihanBulat
+            label="Jenis barang"
+            penuh
+            saringan={false}
             value={jenisId}
-            onChange={(e) => {
-              setJenisId(e.target.value);
+            onChange={(v) => {
+              setJenisId(v);
               setMerekId('');
               setModel(null);
             }}
-          >
-            <option value="">Pilih jenis</option>
-            {katalog.map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.nama}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="space-y-1 text-xs font-semibold text-muted-foreground">
-          Merek
-          <Select
-            value={merekId}
+            pilihan={[
+              { nilai: '', label: 'Pilih jenis' },
+              ...katalog.map((j) => ({ nilai: String(j.id), label: j.nama })),
+            ]}
+          />
+        </div>
+        <div className="space-y-1 text-xs font-semibold text-muted-foreground">
+          <p>Merek</p>
+          <PilihanBulat
+            label="Merek"
+            penuh
+            saringan={false}
             disabled={!jenis}
-            onChange={(e) => {
-              setMerekId(e.target.value);
+            value={merekId}
+            onChange={(v) => {
+              setMerekId(v);
               setModel(null);
               setGalat('');
             }}
-          >
-            <option value="">Pilih merek</option>
-            {jenis?.merek.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nama}
-              </option>
-            ))}
-          </Select>
-        </label>
+            pilihan={[
+              { nilai: '', label: 'Pilih merek' },
+              ...(jenis?.merek ?? []).map((m) => ({ nilai: String(m.id), label: m.nama })),
+            ]}
+          />
+        </div>
       </div>
       {merek && (
         <p className="mt-3 text-sm text-[#101828]">

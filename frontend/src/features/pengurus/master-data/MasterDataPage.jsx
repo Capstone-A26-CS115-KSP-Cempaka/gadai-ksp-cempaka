@@ -7,6 +7,7 @@ import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kartu } from '../verifikasi/gaya';
 import { daftar } from './api';
+import { PilihanBulat } from '../PilihanBulat';
 import { ModalForm, ModalJenis, ModalRiwayat } from './ModalMasterData';
 import { RekeningTujuan } from './RekeningTujuan';
 import { STATUS } from './status';
@@ -150,21 +151,20 @@ function Katalog() {
             />
           </label>
           <div className="flex gap-1.5">
-            <label className="min-w-0 flex-1">
-              <span className="sr-only">Jenis barang</span>
-              <select
+            <div className="min-w-0 flex-1">
+              <PilihanBulat
+                label="Jenis barang"
+                penuh
+                saringan={false}
+                kelas="border border-[#e4e7ec] text-xs font-semibold text-[#101828]"
                 value={jenisId}
-                onChange={(e) => setJenisId(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-[#e4e7ec] bg-white px-3 text-xs font-semibold text-[#101828]"
-              >
-                {jenis?.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.nama}, {formatPersen(j.persen_pinjaman_maks)}
-                    {!j.aktif && ', nonaktif'}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={setJenisId}
+                pilihan={(jenis ?? []).map((j) => ({
+                  nilai: String(j.id),
+                  label: `${j.nama}, ${formatPersen(j.persen_pinjaman_maks)}${j.aktif ? '' : ', nonaktif'}`,
+                }))}
+              />
+            </div>
             <button
               onClick={() => setModal({ jenis: 'jenis-barang', data: jenisDipilih })}
               disabled={!jenisDipilih || !rentangPersen}

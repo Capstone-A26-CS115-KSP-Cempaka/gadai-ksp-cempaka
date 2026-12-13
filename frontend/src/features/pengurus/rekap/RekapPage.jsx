@@ -3,9 +3,9 @@ import { Download } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/select';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatRupiah, formatTanggal } from '@/lib/format';
+import { PilihanBulat } from '../PilihanBulat';
 import { kartu } from '../verifikasi/gaya';
 
 /**
@@ -102,16 +102,17 @@ export function RekapPage() {
   return (
     <div className="space-y-4">
       <section className={`${kartu} flex flex-wrap items-end gap-3`}>
-        <label className="min-w-48 flex-1 space-y-1 text-xs font-semibold text-muted-foreground sm:max-w-64">
-          Bulan
-          <Select value={bulan} onChange={(e) => setBulan(e.target.value)}>
-            {pilihan.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <div className="min-w-48 flex-1 space-y-1 text-xs font-semibold text-muted-foreground sm:max-w-64">
+          <p>Bulan</p>
+          <PilihanBulat
+            label="Bulan"
+            penuh
+            saringan={false}
+            value={bulan}
+            onChange={setBulan}
+            pilihan={pilihan.map(([nilai, label]) => ({ nilai, label }))}
+          />
+        </div>
         <Button onClick={ekspor} loading={unduh} disabled={!data} className="rounded-full">
           <Download className="size-4" aria-hidden /> Unduh CSV
         </Button>

@@ -15,9 +15,9 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
 import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
 import { ambilPengajuanSaya, kirimPengajuan } from '@/api/pengajuan';
+import { PilihanBulat } from '@/features/pengurus/PilihanBulat';
 import { formatPersen, formatRupiah, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
@@ -534,22 +534,25 @@ export function AjukanGadaiPage() {
 
             <div className="grid gap-5 sm:grid-cols-2">
               <Kolom id="merek_id" label="Merek" wajib galat={errors.merek_id}>
-                <Select
+                {/* Nilai disimpan di input tersembunyi (validasi react-hook-form), dipilih lewat dropdown bulat. */}
+                <input type="hidden" {...register('merek_id', { required: 'Pilih merek.' })} />
+                <PilihanBulat
                   id="merek_id"
+                  label="Merek"
+                  penuh
+                  saringan={false}
                   disabled={!jenis}
                   invalid={!!errors.merek_id}
-                  {...register('merek_id', {
-                    required: 'Pilih merek.',
-                    onChange: () => kosongkan('model_id', 'tahun'),
-                  })}
-                >
-                  <option value="">Pilih merek</option>
-                  {jenis?.merek.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.nama}
-                    </option>
-                  ))}
-                </Select>
+                  value={merekId}
+                  onChange={(v) => {
+                    setValue('merek_id', v, { shouldValidate: true });
+                    kosongkan('model_id', 'tahun');
+                  }}
+                  pilihan={[
+                    { nilai: '', label: 'Pilih merek' },
+                    ...(jenis?.merek ?? []).map((m) => ({ nilai: String(m.id), label: m.nama })),
+                  ]}
+                />
               </Kolom>
               <Kolom
                 id="model_id"
@@ -562,25 +565,33 @@ export function AjukanGadaiPage() {
                     : undefined
                 }
               >
-                <Select
-                  id="model_id"
-                  disabled={!punyaModel}
-                  invalid={!!errors.model_id}
+                <input
+                  type="hidden"
                   {...register('model_id', {
                     validate: (v) =>
                       !punyaModel || daftarModel.some((m) => String(m.id) === v) || 'Pilih model.',
-                    onChange: () => kosongkan('tahun'),
                   })}
-                >
-                  <option value="">
-                    {merek && !punyaModel ? 'Tidak perlu model' : 'Pilih model'}
-                  </option>
-                  {daftarModel.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.nama}
-                    </option>
-                  ))}
-                </Select>
+                />
+                <PilihanBulat
+                  id="model_id"
+                  label="Model"
+                  penuh
+                  saringan={false}
+                  disabled={!punyaModel}
+                  invalid={!!errors.model_id}
+                  value={modelId}
+                  onChange={(v) => {
+                    setValue('model_id', v, { shouldValidate: true });
+                    kosongkan('tahun');
+                  }}
+                  pilihan={[
+                    {
+                      nilai: '',
+                      label: merek && !punyaModel ? 'Tidak perlu model' : 'Pilih model',
+                    },
+                    ...daftarModel.map((m) => ({ nilai: String(m.id), label: m.nama })),
+                  ]}
+                />
               </Kolom>
             </div>
 
@@ -609,19 +620,15 @@ export function AjukanGadaiPage() {
                       ))}
                       {tahunSisa.length > 0 &&
                         (tahunLain || tahunDiSisa ? (
-                          <Select
-                            aria-label="Tahun lebih lama"
+                          <PilihanBulat
+                            label="Tahun lebih lama"
                             value={tahunDiSisa ? tahun : ''}
-                            onChange={(e) => e.target.value && pilihTahun(e.target.value)}
-                            className="min-h-11 w-auto rounded-full"
-                          >
-                            <option value="">Lebih lama</option>
-                            {tahunSisa.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
-                              </option>
-                            ))}
-                          </Select>
+                            onChange={(v) => v && pilihTahun(v)}
+                            pilihan={[
+                              { nilai: '', label: 'Lebih lama' },
+                              ...tahunSisa.map((t) => ({ nilai: String(t), label: String(t) })),
+                            ]}
+                          />
                         ) : (
                           <Chip aktif={false} onClick={() => setTahunLain(true)}>
                             Lebih lama

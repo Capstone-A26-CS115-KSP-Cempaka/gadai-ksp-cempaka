@@ -5,6 +5,7 @@ import { formatRupiah, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { pill, warna } from '../verifikasi/gaya';
 import { hapus, riwayatHarga, simpan } from './api';
+import { PilihanBulat } from '../PilihanBulat';
 import { STATUS } from './status';
 
 export const kolom =
@@ -178,13 +179,14 @@ export function ModalForm({ entitas, data, induk, sub, onTutup, onSelesai }) {
         {entitas === 'nilai-acuan' && (
           <>
             <Isian label="Status penerimaan">
-              <select className={kolom} value={isi.status_terima} onChange={ubah('status_terima')}>
-                {Object.entries(STATUS).map(([k, [l]]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </select>
+              <PilihanBulat
+                label="Status penerimaan"
+                penuh
+                saringan={false}
+                value={isi.status_terima}
+                onChange={(v) => setIsi((s) => ({ ...s, status_terima: v }))}
+                pilihan={Object.entries(STATUS).map(([nilai, [label]]) => ({ nilai, label }))}
+              />
             </Isian>
             <Isian label="Sumber harga (opsional)">
               <input
@@ -399,10 +401,17 @@ export function ModalJenis({ data, rentang, onTutup, onSelesai }) {
           />
         </Isian>
         <Isian label="Satuan">
-          <select className={kolom} value={isi.satuan} onChange={ubah('satuan')}>
-            <option value="unit">unit</option>
-            <option value="gram">gram (harga acuan per gram)</option>
-          </select>
+          <PilihanBulat
+            label="Satuan"
+            penuh
+            saringan={false}
+            value={isi.satuan}
+            onChange={(v) => setIsi((s) => ({ ...s, satuan: v }))}
+            pilihan={[
+              { nilai: 'unit', label: 'unit' },
+              { nilai: 'gram', label: 'gram (harga acuan per gram)' },
+            ]}
+          />
         </Isian>
         <Isian label={`Pinjaman maksimal dari taksiran, % (${rentang.min}–${rentang.maks})`}>
           <input
