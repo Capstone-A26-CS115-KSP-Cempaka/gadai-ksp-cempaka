@@ -53,7 +53,7 @@ function Langkah({ l, garis }) {
       {garis && (
         <span
           className={cn(
-            'absolute top-5 bottom-1 left-[5px]',
+            'absolute top-5 bottom-1 left-1.25',
             garis === 'putus' ? 'border-l-2 border-dashed border-[#d0d5dd]' : 'w-0.5 bg-[#e4e7ec]',
           )}
           aria-hidden
@@ -86,7 +86,7 @@ function Langkah({ l, garis }) {
             </p>
           )}
         </div>
-        {keterangan && <p className="mt-0.5 text-xs leading-[18px] text-[#667085]">{keterangan}</p>}
+        {keterangan && <p className="mt-0.5 text-xs leading-4.5 text-[#667085]">{keterangan}</p>}
       </div>
     </li>
   );
@@ -120,7 +120,7 @@ function Proses({ hasil, batas, sisa }) {
             {i === 0 && tersembunyi > 0 && (
               <li className="relative flex gap-3.5 pb-5">
                 <span
-                  className="absolute top-0 bottom-0 left-[5px] w-0.5 bg-[#e4e7ec]"
+                  className="absolute top-0 bottom-0 left-1.25 w-0.5 bg-[#e4e7ec]"
                   aria-hidden
                 />
                 <span className="size-3 shrink-0" aria-hidden />
@@ -401,7 +401,7 @@ export function ModalDetail({ t, onTutup, onHubungi, onMasukLelang, onTerjual })
         </header>
 
         {/* Isi: satu-satunya bagian yang bisa digulir */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 [scrollbar-width:thin]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 scrollbar-thin">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-5">
             <div className="space-y-4">
               {/* Ringkasan uang: patokan (dilelang), hasil penjualan (terjual), atau biaya tebus */}
@@ -422,7 +422,7 @@ export function ModalDetail({ t, onTutup, onHubungi, onMasukLelang, onTerjual })
                   </div>
                   {r ? (
                     <>
-                      <p className="mt-2 text-[15px] leading-[22px] font-semibold text-[#101828]">
+                      <p className="mt-2 text-[15px] leading-5.5 font-semibold text-[#101828]">
                         {r.kesimpulan}
                       </p>
                       {r.alasan && <p className="mt-0.5 text-sm text-[#667085]">{r.alasan}</p>}

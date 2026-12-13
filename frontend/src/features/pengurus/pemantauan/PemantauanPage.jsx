@@ -57,7 +57,7 @@ function SelPrediksi({ prediksi, nama, onHubungi }) {
       {/* Latar lencana digeser ke kiri sebesar padding-nya, supaya teks "Tinggi" lurus dengan
           kalimat di bawahnya. */}
       <LencanaRisiko label={prediksi.label_risiko} kelas="-ml-2.5 px-2.5" />
-      <p className="text-xs leading-[18px] text-[#667085]">
+      <p className="text-xs leading-4.5 text-[#667085]">
         <span className="font-semibold text-[#101828]">
           {r.kesimpulan}
           {r.alasan && '.'}

@@ -50,7 +50,7 @@ export function TandaPenanda({ penanda, keterangan }) {
   return (
     <div className="min-w-0">
       <p className={cn('text-sm font-semibold', warna)}>{label}</p>
-      {keterangan && <p className="mt-0.5 text-xs leading-[18px] text-[#667085]">{keterangan}</p>}
+      {keterangan && <p className="mt-0.5 text-xs leading-4.5 text-[#667085]">{keterangan}</p>}
     </div>
   );
 }
