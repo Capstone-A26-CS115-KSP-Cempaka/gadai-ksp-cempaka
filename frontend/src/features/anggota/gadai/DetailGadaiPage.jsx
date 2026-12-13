@@ -6,6 +6,7 @@ import { ambilBuktiSaya, ambilDetailGadai } from '@/api/gadai';
 import { Merek } from '@/components/layout/Merek';
 import { formatPersen, formatRupiah, formatTanggal } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { KembaliPonsel, kelasBarTabPonsel, kelasTabPonsel } from '../Alur';
 import { TombolDokumen } from '../TombolDokumen';
 import { useJudul } from '../useJudul';
 import { LencanaGadai, TombolBayar } from './GadaiSayaPage';
@@ -315,17 +316,21 @@ export function DetailGadaiPage() {
 
   return (
     <section className="space-y-4">
+      <KembaliPonsel kembali="/anggota/gadai" label="Kembali ke Gadai Saya" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/anggota/gadai"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70 max-sm:hidden"
         >
           <ChevronLeft className="size-4" aria-hidden /> Gadai Saya
         </Link>
         <div
           role="tablist"
           aria-label="Bagian detail gadai"
-          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-background p-1"
+          className={cn(
+            'flex max-w-full gap-1 overflow-x-auto rounded-full bg-background p-1',
+            kelasBarTabPonsel,
+          )}
         >
           {TAB.map((t, i) => (
             <button
@@ -336,6 +341,7 @@ export function DetailGadaiPage() {
               onClick={() => setTab(i)}
               className={cn(
                 'min-h-10 shrink-0 rounded-full px-4 text-sm whitespace-nowrap',
+                kelasTabPonsel,
                 tab === i
                   ? 'bg-secondary font-semibold text-white'
                   : 'text-muted-foreground hover:text-foreground',

@@ -69,18 +69,19 @@ const NADA = {
 
 /**
  * Banner kepala halaman fitur (Cek Barang, Pengajuan Saya, Gadai Saya, Bayar & Tebus, Asisten).
- * Jangan dipakai bersama Hero halaman kosong. Dekorasi disembunyikan di bawah 768 px.
+ * Jangan dipakai bersama Hero halaman kosong. Dekorasi besar mulai 768 px; di HP (< 640 px) diorama
+ * kecil di kanan (Figma mobile "Banner halaman"); di antaranya tanpa dekorasi.
  * @param {{ nada?: keyof NADA, label: string, judul: string, deskripsi: string, diorama: string,
  *   tombol?: { label: string, to?: string, onClick?: () => void } }} props
  *   diorama: berkas banner-*, mis. 'banner-gadai'.
  */
 export function BannerHalaman({ nada = 'hijau', label, judul, deskripsi, diorama, tombol }) {
   const kelasTombol =
-    'mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-background pr-3.5 pl-4 text-sm font-semibold hover:bg-background/80 md:min-h-9';
+    'mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-background pr-3.5 pl-4 text-sm font-semibold hover:bg-background/80 max-sm:mt-2 max-sm:min-h-0 max-sm:py-1.5 max-sm:pr-2.5 max-sm:pl-3 max-sm:text-xs md:min-h-9';
   return (
     <section
       className={cn(
-        'relative overflow-hidden rounded-[28px] px-5 py-6 md:min-h-38 md:py-8 md:pr-9 md:pl-10',
+        'relative overflow-hidden rounded-[28px] px-5 py-6 max-sm:flex max-sm:min-h-44 max-sm:items-center max-sm:gap-1 max-sm:rounded-[20px] max-sm:py-4 max-sm:pr-0 max-sm:pl-4 md:min-h-38 md:py-8 md:pr-9 md:pl-10',
         NADA[nada],
       )}
     >
@@ -94,14 +95,20 @@ export function BannerHalaman({ nada = 'hijau', label, judul, deskripsi, diorama
           className="absolute top-0 left-33 h-43 w-70 object-contain"
         />
       </div>
-      <div className="relative flex max-w-130 flex-col gap-1.5 md:max-w-[min(520px,calc(100%-22rem))]">
-        <p className="text-xs font-semibold tracking-[0.6px] text-(--label) uppercase">{label}</p>
-        <h2 className="text-xl leading-7 font-bold tracking-[-0.2px]">{judul}</h2>
-        <p className="text-sm text-muted-foreground">{deskripsi}</p>
+      <div className="relative flex max-w-130 flex-col gap-1.5 max-sm:min-w-0 max-sm:flex-1 max-sm:gap-1 md:max-w-[min(520px,calc(100%-22rem))]">
+        <p className="text-xs font-semibold tracking-[0.6px] text-(--label) uppercase max-sm:text-[10px] max-sm:leading-3.5">
+          {label}
+        </p>
+        <h2 className="text-xl leading-7 font-bold tracking-[-0.2px] max-sm:text-base max-sm:leading-5.5 max-sm:tracking-normal">
+          {judul}
+        </h2>
+        <p className="text-sm text-muted-foreground max-sm:text-xs max-sm:leading-4 max-sm:font-medium">
+          {deskripsi}
+        </p>
         {tombol &&
           (tombol.to ? (
             <Link to={tombol.to} className={cn(kelasTombol, 'self-start')}>
-              {tombol.label} <ArrowRight className="size-4" aria-hidden />
+              {tombol.label} <ArrowRight className="size-4 max-sm:size-3.5" aria-hidden />
             </Link>
           ) : (
             <button
@@ -109,9 +116,18 @@ export function BannerHalaman({ nada = 'hijau', label, judul, deskripsi, diorama
               onClick={tombol.onClick}
               className={cn(kelasTombol, 'self-start')}
             >
-              {tombol.label} <ArrowRight className="size-4" aria-hidden />
+              {tombol.label} <ArrowRight className="size-4 max-sm:size-3.5" aria-hidden />
             </button>
           ))}
+      </div>
+      <div aria-hidden className="relative -my-4 w-37.5 shrink-0 self-stretch sm:hidden">
+        <span className="absolute top-6 left-2 size-37.5 rounded-full bg-white/60" />
+        <img
+          src={srcIlustrasi(diorama)}
+          alt=""
+          loading="lazy"
+          className="absolute -right-1.5 bottom-0 h-28 w-40 object-contain"
+        />
       </div>
     </section>
   );

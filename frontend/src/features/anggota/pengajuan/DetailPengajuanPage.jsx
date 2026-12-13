@@ -6,7 +6,7 @@ import { ambilDetailPengajuan } from '@/api/pengajuan';
 import { formatPersen, formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
-import { kelasAbu, kelasUtama } from '../Alur';
+import { KembaliPonsel, kelasAbu, kelasUtama } from '../Alur';
 import { useJudul } from '../useJudul';
 import { BerkasBarang } from './BerkasBarang';
 import { ModalBatalkan } from './ModalBatalkan';
@@ -144,9 +144,10 @@ export function DetailPengajuanPage() {
 
   return (
     <section className="space-y-4">
+      <KembaliPonsel kembali="/anggota/pengajuan" label="Kembali ke Pengajuan Saya" />
       <Link
         to="/anggota/pengajuan"
-        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70"
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70 max-sm:hidden"
       >
         <ChevronLeft className="size-4" aria-hidden /> Pengajuan Saya
       </Link>

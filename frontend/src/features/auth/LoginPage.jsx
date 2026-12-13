@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
+import { InfoLipat } from '@/components/ui/info-lipat';
 import { KembaliKeLanding } from '@/components/layout/KembaliKeLanding';
 import logo from '@/assets/logo-ksp-cempaka.png';
 import gambarLogin from '@/assets/ilustrasi/login.webp';
@@ -20,19 +21,22 @@ import { berandaPeran } from '@/routes/paths';
 const kelasIsian =
   'h-11 rounded-xl border-[#e4e7ec] bg-white text-sm focus-visible:border-[1.5px] focus-visible:border-[#059638] focus-visible:ring-0';
 
+const TEKS_INFO =
+  'Belum diverifikasi? Anda tetap bisa masuk untuk melihat status pendaftaran. Lupa kata sandi? Minta reset ke Pengurus di kantor.';
+
 /** Logo dalam pil putih di atas ilustrasi; sekaligus tautan kembali ke landing. */
 function PilMerek() {
   return (
     <Link
       to="/"
       aria-label="KSP Cempaka, kembali ke beranda"
-      className="flex w-fit items-center gap-3.5 rounded-full bg-white/92 py-1.5 pr-5 pl-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex w-fit items-center gap-3.5 rounded-full bg-white/92 py-1.5 pr-5 pl-1.5 max-sm:py-2.5 max-sm:pl-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
-      <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white p-1.5">
+      <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white p-1.5 max-sm:size-12.5 max-sm:p-1">
         <img src={logo} alt="" className="size-full object-contain" />
       </span>
       <span>
-        <span className="block font-heading text-xl leading-7 font-bold tracking-[-0.2px] text-[#101828]">
+        <span className="block font-heading text-xl leading-7 font-bold tracking-[-0.2px] text-[#101828] max-sm:text-lg max-sm:leading-6 max-sm:tracking-normal">
           KSP Cempaka
         </span>
         <span className="block text-sm font-medium text-[#0b5d2a]">Charta Sejahtera</span>
@@ -82,11 +86,11 @@ export function LoginPage() {
         </div>
       </section>
 
-      <div className="flex min-h-full flex-1 flex-col items-center justify-center py-6 md:min-w-90">
-        <div className="mb-4 w-full max-w-100">
+      <div className="flex min-h-full flex-1 flex-col items-center justify-center py-6 max-sm:justify-start max-sm:pt-0 md:min-w-90">
+        <div className="mb-4 w-full max-w-100 max-sm:hidden">
           <KembaliKeLanding />
         </div>
-        <div className="relative isolate mb-8 h-40 w-full max-w-100 overflow-hidden rounded-3xl p-4 md:hidden">
+        <div className="relative isolate mb-8 h-40 w-full max-w-100 overflow-hidden rounded-3xl p-4 max-sm:mb-4 max-sm:h-57.5 max-sm:rounded-4xl max-sm:py-5 md:hidden">
           <img
             src={gambarLogin}
             alt=""
@@ -97,7 +101,7 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-100 space-y-5" noValidate>
           <div className="space-y-1.5">
-            <h1 className="font-heading text-[32px] leading-10 font-bold tracking-[-0.8px] text-[#101828]">
+            <h1 className="font-heading text-[32px] leading-10 font-bold tracking-[-0.8px] text-[#101828] max-sm:text-[26px] max-sm:leading-8 max-sm:tracking-normal">
               Masuk
             </h1>
             <p className="text-sm text-[#667085]">
@@ -167,13 +171,13 @@ export function LoginPage() {
             {isSubmitting ? 'Memproses…' : 'Masuk'}
           </Button>
 
-          <p className="flex items-center gap-2.5 rounded-xl bg-[#e7f6ec] px-3.5 py-3 text-xs font-medium text-[#101828]">
+          <p className="flex items-center gap-2.5 rounded-xl bg-[#e7f6ec] px-3.5 py-3 text-xs font-medium text-[#101828] max-sm:hidden">
             <CircleAlert className="size-4.5 shrink-0 fill-[#059638] text-white" aria-hidden />
-            Belum diverifikasi? Anda tetap bisa masuk untuk melihat status pendaftaran. Lupa kata
-            sandi? Minta reset ke Pengurus di kantor.
+            {TEKS_INFO}
           </p>
+          <InfoLipat>{TEKS_INFO}</InfoLipat>
 
-          <p className="text-center text-sm text-[#667085]">
+          <p className="text-center text-sm text-[#667085] max-sm:flex max-sm:justify-between max-sm:gap-2">
             Belum jadi anggota?{' '}
             <Link to="/daftar" className="font-semibold text-[#0b5d2a] hover:underline">
               Daftar dengan KTP
