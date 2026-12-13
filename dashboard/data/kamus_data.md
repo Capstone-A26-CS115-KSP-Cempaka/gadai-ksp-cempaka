@@ -43,7 +43,7 @@ Kolom `sumber_data` ada di tabel **Anggota**, **PengajuanGadai**, dan **Transaks
 
 **Data sintetis tidak dipakai notebook maupun pelatihan model.** Notebook dashboard membaca `dashboard/data/raw`, sedangkan notebook dan pelatihan model di `ai-service` membaca `dashboard/data/processed`. Data sintetis hanya ada di basis data, jadi hanya terbaca oleh aplikasi dan prediksi harian.
 
-**Riwayat nama.** Dulu data historis berlabel `sintetis`. Label itu diganti menjadi `historis` lewat migrasi `20261211100000_sumber_data_historis`. Sejak migrasi `20261211120000_sumber_data_sintetis`, label `sintetis` hanya dipakai untuk data buatan seeder.
+**Riwayat nama.** Dulu data historis berlabel `sintetis`. Label itu diganti menjadi `historis` lewat migrasi `20261211100000_sumber_data_dan_lelang`. Sejak migrasi itu juga, label `sintetis` hanya dipakai untuk data buatan seeder.
 
 ## Gambaran tabel
 
@@ -152,9 +152,10 @@ Berisi gadai yang sudah dicairkan. Satu pengajuan berstatus `selesai` menghasilk
 | `tanggal_gadai`, `jatuh_tempo` | waktu, tanggal | Jatuh tempo bertambah 1 bulan setiap kali bunga dibayar |
 | `lokasi_barang` | teks | Tempat barang disimpan, misalnya `Rak A-03`, `Gudang G-07`, `Brankas B-12` |
 | `grade_kondisi` | `A` / `B` / `C`, boleh kosong | Kondisi barang saat ditinjau. Kosong pada data historis |
-| `status` | status | `gadai_aktif`, `ditebus`, `dilelang` |
+| `status` | status | `gadai_aktif`, `ditebus`, `dilelang` (sudah masuk lelang, menunggu terjual), `terjual` (barang lelang sudah laku). Di CSV, barang yang sudah laku masih bernilai `dilelang`; seeder mengubahnya jadi `terjual` |
 | `tanggal_tebus`, `metode_tebus`, `pokok_tebus`, `bunga_tebus` | boleh kosong | **Wajib lengkap bila ditebus**, wajib kosong bila tidak |
-| `tanggal_lelang`, `hasil_lelang` | boleh kosong | **Wajib terisi bila dilelang**. Tanggal lelang harus setelah jatuh tempo |
+| `tanggal_masuk_lelang` | waktu, boleh kosong | Saat barang dimasukkan ke lelang. **Wajib terisi bila dilelang**. Kosong pada data historis yang terjual |
+| `tanggal_lelang`, `hasil_lelang` | boleh kosong | Tanggal terjual dan hasil penjualan. **Wajib terisi bila terjual**, wajib kosong bila belum. Tanggal terjual harus setelah jatuh tempo |
 | `sumber_data` | `asli` / `historis` / `sintetis` | Asal baris (lihat [Asal data](#asal-data-sumber_data)) |
 
 ### PembayaranBunga
@@ -217,7 +218,7 @@ Urutan menjalankannya: `npm run db:seed`, lalu `npm run db:seed:data-science`, l
 |---|---|---|
 | Anggota | 365: 362 anggota historis dan 3 anggota contoh | Tetap 365 |
 | PengajuanGadai | 7.163: 6.395 selesai, 531 ditolak, 237 dibatalkan | 7.332: ditambah 152 selesai, 14 ditolak, 3 dibatalkan |
-| TransaksiGadai | 6.395: 5.376 ditebus, 403 dilelang, 616 masih aktif | 6.547: 5.531 ditebus, 415 dilelang, 601 masih aktif (152 gadai sintetis, 137 di antaranya masih aktif) |
+| TransaksiGadai | 6.395: 5.376 ditebus, 403 terjual, 616 masih aktif | 6.547: 5.531 ditebus, 415 terjual, 601 masih aktif (152 gadai sintetis, 137 di antaranya masih aktif) |
 | PembayaranBunga | 21.744: 21.621 valid, 123 batal | 22.555: ditambah 811 pembayaran valid |
 | JejakAudit | 0 | 152: 140 tebus dan 12 lelang atas gadai historis |
 
