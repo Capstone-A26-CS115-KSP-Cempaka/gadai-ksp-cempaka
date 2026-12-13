@@ -165,7 +165,7 @@ export function PemantauanPage() {
   const adaFilter = modeLelang ? Boolean(cari || jenis) : Boolean(tab || risiko || cari || jenis);
   const ringkasan = kini?.d?.ringkasan ?? hasil?.d?.ringkasan;
   const semua = kini?.d?.data ?? [];
-  const { isiGrup, daftar, jumlah: jumlahSub } = saringGrup(semua, tab, sub);
+  const { isiGrup, daftar } = saringGrup(semua, tab, sub);
   // Halaman ada di URL (?hal=) supaya tombol kembali dari halaman pembayaran tetap di halaman yang sama.
   const halaman = modeLelang
     ? halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER)
@@ -349,12 +349,8 @@ export function PemantauanPage() {
                 nilai={sub}
                 onPilih={(v) => ubah('penanda', v || tab)}
                 pilihan={[
-                  { nilai: '', label: 'Semua', jumlah: kini?.d ? isiGrup.length : null },
-                  ...GRUP[tab].map(([nilai, label]) => ({
-                    nilai,
-                    label,
-                    jumlah: kini?.d ? jumlahSub[nilai] : null,
-                  })),
+                  { nilai: '', label: 'Semua' },
+                  ...GRUP[tab].map(([nilai, label]) => ({ nilai, label })),
                 ]}
               />
             </div>
@@ -365,11 +361,7 @@ export function PemantauanPage() {
                 label="Bagian lelang"
                 nilai={bagian}
                 onPilih={(b) => ubah('bagian', b === 'terjual' ? b : '')}
-                pilihan={BAGIAN_LELANG.map(([nilai, label]) => ({
-                  nilai,
-                  label,
-                  jumlah: jumlahLelang?.[nilai],
-                }))}
+                pilihan={BAGIAN_LELANG.map(([nilai, label]) => ({ nilai, label }))}
               />
             </div>
           )}

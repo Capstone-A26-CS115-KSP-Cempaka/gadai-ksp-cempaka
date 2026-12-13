@@ -45,13 +45,12 @@ const data = [
   { kode: 'E', penanda: null },
 ];
 
-test('saring grup Jatuh tempo: mendekati + melewati, dengan jumlah per filter', () => {
+test('saring grup Jatuh tempo: mendekati + melewati, lalu filter kecil', () => {
   const semua = saringGrup(data, 'jatuh_tempo', '');
   assert.deepEqual(
     semua.daftar.map((t) => t.kode),
     ['B', 'C', 'D'],
   );
-  assert.deepEqual(semua.jumlah, { mendekati_jatuh_tempo: 1, menunggak: 2 });
   const lewat = saringGrup(data, 'jatuh_tempo', 'menunggak');
   assert.deepEqual(
     lewat.daftar.map((t) => t.kode),
@@ -61,10 +60,11 @@ test('saring grup Jatuh tempo: mendekati + melewati, dengan jumlah per filter', 
 });
 
 test('saring grup Batas lelang dan tab tanpa grup', () => {
-  assert.deepEqual(saringGrup(data, 'batas_lelang', '').jumlah, {
-    mendekati_lelang: 0,
-    siap_lelang: 1,
-  });
+  assert.deepEqual(
+    saringGrup(data, 'batas_lelang', '').daftar.map((t) => t.kode),
+    ['A'],
+  );
+  assert.equal(saringGrup(data, 'batas_lelang', 'mendekati_lelang').daftar.length, 0);
   assert.equal(saringGrup(data, '', '').daftar.length, 5);
 });
 

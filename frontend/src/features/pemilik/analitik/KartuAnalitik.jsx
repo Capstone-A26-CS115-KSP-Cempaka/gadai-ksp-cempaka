@@ -66,11 +66,14 @@ export function KartuAnalitik({
   );
 }
 
-/** Tombol pilihan bersebelahan (mis. Per jenis / Per pinjaman, 3/6/12 bln). */
+/**
+ * Tombol pilihan bersebelahan (mis. Per jenis / Per pinjaman, 3/6/12 bln). Tombol tekan
+ * (aria-pressed), bukan radio: cukup Tab tanpa tombol panah. Gaya sama dengan PilBagian Pemantauan.
+ */
 export function Pilihan({ nilai, opsi, onUbah, label, className }) {
   return (
     <div
-      role="radiogroup"
+      role="group"
       aria-label={label}
       className={cn('flex gap-0.5 rounded-lg bg-[#E9EDEB] p-0.5', className)}
     >
@@ -78,12 +81,12 @@ export function Pilihan({ nilai, opsi, onUbah, label, className }) {
         <button
           key={kunci}
           type="button"
-          role="radio"
-          aria-checked={nilai === kunci}
+          aria-pressed={nilai === kunci}
           onClick={() => onUbah(kunci)}
           className={cn(
             'min-h-11 rounded-lg px-3 text-xs font-semibold sm:min-h-6',
-            nilai === kunci ? 'bg-[#99FF00] text-secondary' : 'text-muted-foreground',
+            // Teks tidak aktif #475467: kontras 6,5:1 di atas #E9EDEB (WCAG AA ≥ 4,5).
+            nilai === kunci ? 'bg-[#99FF00] text-secondary' : 'text-[#475467]',
           )}
         >
           {teks}

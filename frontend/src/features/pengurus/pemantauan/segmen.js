@@ -57,17 +57,14 @@ export function bacaPenanda(penanda) {
 
 /**
  * Saring daftar untuk tab grup. Tab lain dikembalikan apa adanya.
- * @returns {{ isiGrup: object[], daftar: object[], jumlah: Record<string, number> }}
- *   isiGrup = semua gadai di tab ini, daftar = setelah filter kecil, jumlah = per penanda.
+ * @returns {{ isiGrup: object[], daftar: object[] }}
+ *   isiGrup = semua gadai di tab ini, daftar = setelah filter kecil.
  */
 export function saringGrup(data, tab, sub) {
   const pilihan = GRUP[tab];
-  if (!pilihan) return { isiGrup: data, daftar: data, jumlah: {} };
+  if (!pilihan) return { isiGrup: data, daftar: data };
   const isiGrup = data.filter((t) => pilihan.some(([n]) => n === t.penanda));
-  const jumlah = Object.fromEntries(
-    pilihan.map(([n]) => [n, isiGrup.filter((t) => t.penanda === n).length]),
-  );
-  return { isiGrup, daftar: sub ? isiGrup.filter((t) => t.penanda === sub) : isiGrup, jumlah };
+  return { isiGrup, daftar: sub ? isiGrup.filter((t) => t.penanda === sub) : isiGrup };
 }
 
 /** Nama filter penanda untuk kalimat, mis. "Melewati jatuh tempo" atau "Batas lelang". */
