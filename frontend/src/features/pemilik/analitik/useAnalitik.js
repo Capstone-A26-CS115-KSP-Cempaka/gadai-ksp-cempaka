@@ -49,15 +49,31 @@ function useMuat(kunci, ambil, versi = 0, aktifkan = true) {
     setPercobaan((n) => n + 1);
   }, [kunci]);
 
-  if (!aktifkan) return { data: null, galat: '', memuat: false, muatUlang };
-  if (isi) return { data: isi.data, galat: '', memuat: false, muatUlang };
+  // `kunci` ikut dikembalikan: bila memuat false, data yang tampil adalah data kunci ini
+  // (dipakai useKunciTampil untuk memutar ulang animasi grafik saat periode berganti).
+  if (!aktifkan) return { data: null, galat: '', memuat: false, muatUlang, kunci };
+  if (isi) return { data: isi.data, galat: '', memuat: false, muatUlang, kunci };
   // Hanya versi yang naik: tampilkan data lama (simpanan versi lama atau hasil terakhir) tanpa
   // status memuat sambil data baru diambil di latar.
   const lama = simpanan.terakhir(kunci);
-  if (lama) return { data: lama.data, galat: '', memuat: false, muatUlang };
+  if (lama) return { data: lama.data, galat: '', memuat: false, muatUlang, kunci };
   if (hasil.kunci === kunciPenuh && hasil.data)
-    return { data: hasil.data, galat: '', memuat: false, muatUlang };
-  return { data: hasil.data, galat: hasil.galat, memuat: hasil.kunci !== kunciPenuh, muatUlang };
+    return { data: hasil.data, galat: '', memuat: false, muatUlang, kunci };
+  const memuat = hasil.kunci !== kunciPenuh;
+  return { data: hasil.data, galat: hasil.galat, memuat, muatUlang, kunci };
+}
+
+/**
+ * Kunci data yang sedang tampil di grafik. Pindah ke kunci baru hanya setelah data kunci itu
+ * selesai dimuat; selama memuat, data lama yang diredupkan tetap memakai kunci lama. Dipakai
+ * sebagai `key` isi grafik, jadi grafik dibuat ulang (dan beranimasi lagi) saat periode berganti,
+ * tetapi tidak saat pembaruan latar 60 detik (kunci sama).
+ * @param {{ data: any, memuat: boolean, kunci?: string }} hasil hasil useAnalitik
+ */
+export function useKunciTampil({ data, memuat, kunci }) {
+  const [tampil, setTampil] = useState(kunci);
+  if (data && !memuat && kunci !== tampil) setTampil(kunci);
+  return data && !memuat ? kunci : tampil;
 }
 
 /** Data satu grafik dari API. `aktifkan` false = tidak diambil (data null). */

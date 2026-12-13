@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -46,7 +46,7 @@ const legendaRata = (rata) =>
  * Per jenis barang: batang 100% dilelang (merah) lalu ditebus (hijau). Angka di kanan = persen
  * dilelang (berjudul kolom "Dilelang"), tebal bila di atas rata-rata.
  */
-function PerJenis({ d }) {
+const PerJenis = memo(function PerJenis({ d }) {
   const animasi = useAnimasi(d.per_jenis.length);
   const rata = d.persen_dilelang;
   const data = d.per_jenis.map((j) => ({
@@ -97,7 +97,7 @@ function PerJenis({ d }) {
             fill={WARNA.jelek}
             stroke="#fff"
             strokeWidth={1}
-            {...animasi(0, false)}
+            {...animasi(false)}
           />
           <Bar
             dataKey="ditebus_persen"
@@ -106,7 +106,7 @@ function PerJenis({ d }) {
             radius={UJUNG_KANAN}
             stroke="#fff"
             strokeWidth={1}
-            {...animasi(1, true)}
+            {...animasi()}
           >
             <LabelList
               dataKey="nama"
@@ -139,10 +139,10 @@ function PerJenis({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /** Persen dilelang per besar pinjaman; di atas rata-rata merah, sisanya netral. */
-function PerPinjaman({ d }) {
+const PerPinjaman = memo(function PerPinjaman({ d }) {
   const animasi = useAnimasi(d.per_kelompok.length);
   const rata = d.persen_dilelang;
   const data = d.per_kelompok.map((k) => ({
@@ -198,7 +198,7 @@ function PerPinjaman({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /**
  * BQ-05, isi grafik mengikuti notebook "Gadai Selesai: Ditebus vs Dilelang": per jenis barang

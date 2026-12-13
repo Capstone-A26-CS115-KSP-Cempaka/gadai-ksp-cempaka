@@ -1,8 +1,8 @@
+import { memo } from 'react';
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   LabelList,
   ReferenceLine,
   ResponsiveContainer,
@@ -75,10 +75,10 @@ function TickBulan({ x, y, payload, data, ukuran }) {
 
 /**
  * Batang bertumpuk per bulan (juta rupiah). Angka hanya di bulan tertinggi dan terendah; bulan
- * berjalan (belum lengkap) ditandai "*" dan dipudarkan. Tertinggi/terendah/rata-rata dari API
+ * berjalan (belum lengkap) ditandai "*" (warnanya tetap). Tertinggi/terendah/rata-rata dari API
  * sudah tanpa bulan itu.
  */
-function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d }) {
   const animasi = useAnimasi(d.per_bulan.length);
   const [lebar, ukur] = useLebar();
   const jatah = lebar > 0 ? lebar / Math.max(d.per_bulan.length, 1) : 40;
@@ -96,7 +96,6 @@ function Grafik({ d }) {
       juta_bayar: b.bayar_bunga / 1e6,
       juta_tebus: b.bunga_tebus / 1e6,
       total: b.total,
-      belum,
       tanda: sorot && (b.bulan === d.tertinggi.bulan || b.bulan === d.terendah.bulan),
     };
   });
@@ -148,11 +147,8 @@ function Grafik({ d }) {
                 fill={s.warna}
                 radius={terakhir ? UJUNG_ATAS : 0}
                 {...CELAH}
-                {...animasi(i, terakhir)}
+                {...animasi(terakhir)}
               >
-                {data.map((b) => (
-                  <Cell key={b.nama} fill={s.warna} fillOpacity={b.belum ? 0.4 : 1} />
-                ))}
                 {terakhir && (
                   <LabelList
                     dataKey="nama"
@@ -174,7 +170,7 @@ function Grafik({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /**
  * BQ-03, isi grafik mengikuti notebook: pendapatan bunga per bulan, batang bertumpuk bayar

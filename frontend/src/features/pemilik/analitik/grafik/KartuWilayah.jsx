@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Bar,
   BarChart,
@@ -44,7 +45,7 @@ function TickKecamatan({ x, y, payload, data }) {
  * urut jumlah transaksi terbanyak (dari backend), batang menunggak amber dan dilelang merah,
  * rata-rata ditandai garis putus-putus berwarna sama. Angka di atas rata-rata ditebalkan.
  */
-function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d }) {
   const animasi = useAnimasi(d.kecamatan.length);
   const data = d.kecamatan.map((k) => ({
     nama: k.kecamatan,
@@ -115,7 +116,7 @@ function Grafik({ d }) {
               dataKey={s.kunci}
               fill={s.warna}
               radius={UJUNG_KANAN}
-              {...animasi(i, i === SERI.length - 1)}
+              {...animasi(i === SERI.length - 1)}
             >
               <LabelList
                 dataKey="nama"
@@ -142,7 +143,7 @@ function Grafik({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 export function KartuWilayah({ hasil, className }) {
   return (

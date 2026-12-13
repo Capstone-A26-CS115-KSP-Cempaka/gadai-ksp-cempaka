@@ -1,4 +1,4 @@
-// Tes penyusunan baris kartu Barang yang Sedang Tersimpan. Jalankan: npm test.
+// Tes penyusunan baris kartu Barang yang Tersimpan. Jalankan: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { barisBarang } from './barang.js';

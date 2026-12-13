@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Bar,
   BarChart,
@@ -55,7 +56,7 @@ function TickSegmen({ x, y, payload, data, sempit }) {
   );
 }
 
-function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d }) {
   const animasi = useAnimasi(d.segmen.length);
   const [lebar, ukur] = useLebar();
   const jatah = lebar > 0 ? lebar / Math.max(d.segmen.length, 1) : 200;
@@ -116,7 +117,7 @@ function Grafik({ d }) {
                 dataKey={s.kunci}
                 fill={s.warna}
                 radius={UJUNG_ATAS}
-                {...animasi(i, i === SERI.length - 1)}
+                {...animasi(i === SERI.length - 1)}
               >
                 {(pinjaman || !rapat) && (
                   <LabelList
@@ -140,7 +141,7 @@ function Grafik({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /**
  * Segmen anggota RFM, isi grafik mengikuti notebook: porsi anggota (netral) dan porsi total

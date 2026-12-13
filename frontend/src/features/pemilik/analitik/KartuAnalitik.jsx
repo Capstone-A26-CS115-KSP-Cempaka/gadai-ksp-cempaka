@@ -1,10 +1,16 @@
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { Fragment } from 'react';
+import { AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useKunciTampil } from './useAnalitik';
 
 /**
  * Kartu untuk satu grafik, lengkap dengan kerangka saat memuat dan tombol coba lagi saat gagal
- * (NFR-01).
+ * (NFR-01). Isi grafik dibuat ulang setiap data periode baru selesai dimuat (useKunciTampil),
+ * supaya animasi masuk diputar lagi.
+ * Kartu memakai subgrid tiga baris (judul, grafik, insight) dari grid induknya, jadi judul dan
+ * insight kartu-kartu yang bersebelahan tetap sejajar walau tinggi grafik/teksnya berbeda.
+ * Grid induk cukup `grid` biasa (lihat TabRingkasan dan TabSegmen).
  * @param {{ judul: string | ((data: any|null) => string), hasil: object,
  *   children: (data: any) => any,
  *   keterangan?: (data: any) => string, saran?: (data: any) => string,
@@ -25,15 +31,19 @@ export function KartuAnalitik({
 }) {
   const { data, memuat, galat, muatUlang } = hasil;
   const teksJudul = typeof judul === 'function' ? judul(data ?? null) : judul;
+  const kunciTampil = useKunciTampil(hasil);
 
   let isi;
   if (galat) isi = <Gagal pesan={galat} memuat={memuat} onCobaLagi={muatUlang} />;
   else if (!data) isi = <div className="h-48 animate-pulse rounded-xl bg-muted" />;
-  else isi = children(data);
+  else isi = <Fragment key={kunciTampil}>{children(data)}</Fragment>;
 
   return (
     <section
-      className={cn('flex min-w-0 flex-col rounded-2xl bg-white p-4', className)}
+      className={cn(
+        'row-span-3 grid min-w-0 grid-rows-subgrid gap-y-3 rounded-2xl bg-white p-4',
+        className,
+      )}
       aria-busy={memuat}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -45,10 +55,10 @@ export function KartuAnalitik({
         </div>
         {pilihan && <Pilihan {...pilihan} label={`Tampilan ${teksJudul}`} />}
       </div>
-      <div className={cn('mt-3 flex-1', memuat && data && 'opacity-60')}>{isi}</div>
+      <div className={cn('min-w-0', memuat && data && 'opacity-60')}>{isi}</div>
       {data && !galat && (saran || aksi) && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          {saran && <Artinya isi={saran(data)} />}
+        <div className="flex flex-wrap content-start items-start gap-x-3 gap-y-2">
+          {saran && <Insight isi={saran(data)} />}
           {aksi?.(data)}
         </div>
       )}
@@ -83,13 +93,15 @@ export function Pilihan({ nilai, opsi, onUbah, label, className }) {
   );
 }
 
-/** Kotak saran di bawah grafik. */
-function Artinya({ isi }) {
+/** Saran di bawah grafik: anak panah, label Insight, lalu keterangannya, berwarna hijau tua. */
+function Insight({ isi }) {
   return (
-    <div className="min-w-0 flex-1 rounded-xl bg-[#F2FFE0] px-3 py-2.5 text-xs">
-      <p className="font-semibold text-[#0B5D2A]">Artinya</p>
-      <p className="mt-1 font-medium">{/[.!?]$/.test(isi) ? isi : `${isi}.`}</p>
-    </div>
+    <p className="flex min-w-0 flex-1 gap-1.5 text-xs font-medium text-secondary">
+      <ArrowRight className="mt-px size-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0">
+        <span className="font-bold">Insight:</span> {/[.!?]$/.test(isi) ? isi : `${isi}.`}
+      </span>
+    </p>
   );
 }
 

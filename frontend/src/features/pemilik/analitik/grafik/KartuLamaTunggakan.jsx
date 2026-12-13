@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Bar,
   BarChart,
@@ -20,7 +21,7 @@ import { skalaLabel } from './notebook.js';
 const WARNA_TELAT = [WARNA.waspada, WARNA.jelek, WARNA.jelek];
 
 /** Jumlah gadai menunggak menurut lama telat. */
-function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d }) {
   const animasi = useAnimasi(d.lama_telat.length);
   const data = d.lama_telat.map((k, i) => ({ nama: k.kelompok, nilai: k.gadai, i }));
   const { atas, ticks } = skalaLabel(Math.max(...data.map((b) => b.nilai ?? 0), 1), 4, 0.1);
@@ -64,7 +65,7 @@ function Grafik({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /**
  * Lama keterlambatan gadai yang menunggak, isi grafik mengikuti panel kanan gambar notebook

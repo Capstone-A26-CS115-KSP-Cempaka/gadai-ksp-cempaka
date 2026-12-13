@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -45,7 +45,7 @@ const legendaRata = (rata) =>
   rata != null ? [{ label: `Rata-rata ${persen(rata)}`, warna: WARNA.muted, putus: true }] : [];
 
 /** Garis persen menunggak per akhir bulan; bulan puncak berlatar merah tipis. */
-function PerBulan({ d }) {
+const PerBulan = memo(function PerBulan({ d }) {
   const animasi = useAnimasi(d.per_bulan.length);
   const [lebar, ukur] = useLebar();
   // Sempit (mis. 12 bulan di kartu kecil): angka hanya di bulan puncak dan bulan terakhir.
@@ -135,10 +135,10 @@ function PerBulan({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /** Persen menunggak per jenis barang dengan garis rata-rata. */
-function PerJenis({ d }) {
+const PerJenis = memo(function PerJenis({ d }) {
   const animasi = useAnimasi(d.per_jenis.length);
   const rata = d.rata_rata_persen;
   const data = d.per_jenis.map((j, i) => ({
@@ -217,7 +217,7 @@ function PerJenis({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /**
  * BQ-01, isi grafik mengikuti notebook: per jenis barang (tiga teratas merah bila di atas

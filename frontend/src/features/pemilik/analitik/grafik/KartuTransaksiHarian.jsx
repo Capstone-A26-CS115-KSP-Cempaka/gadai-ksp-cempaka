@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Bar,
   BarChart,
@@ -27,7 +28,7 @@ const SERI_TOOLTIP = [
 // Celah putih tipis antar-bagian batang bertumpuk.
 const CELAH = { stroke: '#fff', strokeWidth: 1 };
 
-function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d }) {
   const animasi = useAnimasi(d.per_hari.length);
   const [lebar, ukur] = useLebar();
   // Jatah per hari sempit: nama hari disingkat (Sen, Sel, ...).
@@ -73,7 +74,7 @@ function Grafik({ d }) {
                 fill={s.warna}
                 radius={terakhir ? UJUNG_ATAS : 0}
                 {...CELAH}
-                {...animasi(i, terakhir)}
+                {...animasi(terakhir)}
               >
                 {terakhir && (
                   <LabelList
@@ -96,7 +97,7 @@ function Grafik({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /**
  * BQ-02, isi grafik mengikuti notebook: batang bertumpuk bayar bunga, gadai baru, dan tebus per

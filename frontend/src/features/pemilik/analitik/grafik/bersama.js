@@ -48,14 +48,17 @@ export const tooltip = (seri, detail) =>
   });
 
 /**
- * Animasi masuk untuk satu grafik: `animasi(urutan, terakhir)` → props Bar/Line.
+ * Animasi masuk untuk satu grafik: `animasi(terakhir)` → props Bar/Line. `terakhir` = seri yang
+ * menandai animasi selesai (cukup satu; semua seri mulai dan selesai bersamaan).
  * `kunci` = bentuk grafik (mis. jumlah batang); lihat useAnimasiMasuk dan opsiAnimasi.
+ * Grafik juga beranimasi lagi saat periode baru selesai dimuat, karena KartuAnalitik membuat
+ * ulang isinya (lihat useKunciTampil).
  */
 export function useAnimasi(kunci) {
   const kurangiGerak = useKurangiGerak();
   const { selesai, tandaiSelesai } = useAnimasiMasuk(kunci);
-  return (urutan = 0, terakhir = true) => ({
-    ...opsiAnimasi(kurangiGerak, urutan, selesai),
+  return (terakhir = true) => ({
+    ...opsiAnimasi(kurangiGerak, selesai),
     onAnimationEnd: terakhir ? tandaiSelesai : undefined,
   });
 }

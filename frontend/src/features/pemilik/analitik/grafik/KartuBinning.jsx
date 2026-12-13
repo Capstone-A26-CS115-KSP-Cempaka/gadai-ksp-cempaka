@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Bar,
   BarChart,
@@ -30,7 +31,7 @@ const SERI = [
 ];
 
 /** Persen transaksi dan persen total pinjaman per kelompok besar pinjaman. */
-function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d }) {
   const animasi = useAnimasi(d.kelompok.length);
   const [lebar, ukur] = useLebar();
   // Jatah per kelompok sempit: angka hanya di batang pinjaman (yang jadi pokok cerita).
@@ -79,7 +80,7 @@ function Grafik({ d }) {
                 dataKey={s.kunci}
                 fill={s.warna}
                 radius={UJUNG_ATAS}
-                {...animasi(i, i === SERI.length - 1)}
+                {...animasi(i === SERI.length - 1)}
               >
                 {(pinjaman || !rapat) && (
                   <LabelList
@@ -103,7 +104,7 @@ function Grafik({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /**
  * Kelompok besar pinjaman, isi grafik mengikuti panel kiri gambar notebook "Kelompok Pinjaman

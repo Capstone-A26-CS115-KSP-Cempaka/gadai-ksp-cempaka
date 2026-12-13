@@ -10,8 +10,10 @@ import { useAnalitik } from './useAnalitik';
  * Tab Ringkasan: empat angka utama dan grafik BQ-01 sampai BQ-05. Isi grafik meniru gambar
  * notebook (explanatory-analysis.ipynb); tata letak kartu tetap grid ringkas.
  * api.berperiode dipakai tunggakan, transaksi harian, lelang, dan pendapatan bunga.
- * Barang yang sedang tersimpan (jenis-barang) = isi gudang per akhir periode (api.snapshot), juga
- * untuk kotak "Gadai aktif". `versi` naik = pembaruan latar.
+ * Barang yang tersimpan (jenis-barang) = isi gudang per akhir periode (api.snapshot), juga
+ * untuk kotak "Gadai aktif". Isinya sama untuk periode yang berakhir di bulan yang sama (mis. 3/6/12
+ * bln terakhir), tetapi grafiknya tetap beranimasi lagi bersama grafik lain saat periode diganti.
+ * `versi` naik = pembaruan latar.
  */
 export function TabRingkasan({ mode, api, versi }) {
   const { berperiode, snapshot } = api;
@@ -51,7 +53,12 @@ export function TabRingkasan({ mode, api, versi }) {
         <KartuPendapatanBunga hasil={pendapatan} className="md:col-span-2 xl:col-span-1" />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <KartuJenisBarang hasil={jenisBarang} />
+        <KartuJenisBarang
+          hasil={{
+            ...jenisBarang,
+            kunci: `${jenisBarang.kunci}|${berperiode.jumlah_bulan}`,
+          }}
+        />
         <KartuPenyelesaian hasil={penyelesaian} />
       </div>
     </>

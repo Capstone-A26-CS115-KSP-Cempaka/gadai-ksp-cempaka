@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   Bar,
   BarChart,
@@ -23,7 +24,7 @@ const SERI_TOOLTIP = [
   { kunci: 'pinjaman', judul: 'Total pinjaman', format: rupiah },
 ];
 
-function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d }) {
   const animasi = useAnimasi(d.per_jenis.length);
   const data = barisBarang(d.per_jenis).map((b, i) => ({
     ...b,
@@ -86,16 +87,16 @@ function Grafik({ d }) {
       </ResponsiveContainer>
     </>
   );
-}
+});
 
 /**
- * BQ-04, isi grafik mengikuti notebook: jumlah barang yang sedang tersimpan (gadai aktif) per
- * jenis, lima teratas hijau gelap. Porsi dan total pinjaman per jenis ada di tooltip.
+ * BQ-04, isi grafik mengikuti notebook: jumlah barang yang tersimpan (gadai aktif) per akhir
+ * periode per jenis, lima teratas hijau gelap. Porsi dan total pinjaman per jenis ada di tooltip.
  */
 export function KartuJenisBarang({ hasil, className }) {
   return (
     <KartuAnalitik
-      judul="Barang yang Sedang Tersimpan"
+      judul="Barang yang Tersimpan"
       keterangan={keterangan.jenisBarang}
       saran={catatan.jenisBarang}
       hasil={hasil}
