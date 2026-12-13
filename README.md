@@ -112,4 +112,4 @@ Baca [CONTRIBUTING.md](CONTRIBUTING.md) sebelum mulai. Ringkasnya:
 
 ## Data dan privasi
 
-Repo ini tidak berisi data pribadi asli. KTP, dokumen, dan transaksi yang dipakai untuk pengembangan dan demo adalah contoh fiktif atau data sintetis berlabel **CONTOH**.
+Repo ini tidak berisi data pribadi asli. Data historis koperasi di `dashboard/data/` adalah data asli KSP Cempaka yang telah disesuaikan untuk menjaga kerahasiaan anggota dan keuangan koperasi, dan di basis data berlabel `sumber_data = 'historis'` (lihat [kamus data](dashboard/data/kamus_data.md#asal-data-sumber_data)). KTP, dokumen, dan akun yang dipakai untuk demo adalah contoh fiktif berlabel **CONTOH**.
