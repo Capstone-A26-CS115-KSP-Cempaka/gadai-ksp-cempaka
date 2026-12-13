@@ -19,8 +19,8 @@ export const WARNA_BULAN = {
  */
 export function lencanaGadai(g, ambang) {
   if (g.status === 'ditebus') return { label: 'Ditebus', kelas: 'bg-blue-50 text-blue-600' };
-  if (g.status === 'dilelang')
-    return { label: 'Dilelang', kelas: 'bg-muted text-muted-foreground' };
+  if (g.status === 'dilelang') return { label: 'Dilelang', kelas: 'bg-warning/10 text-warning' };
+  if (g.status === 'terjual') return { label: 'Terjual', kelas: 'bg-muted text-muted-foreground' };
   if (g.jatuh_tempo_terlewat > 0)
     return {
       label: `Lewat ${g.jatuh_tempo_terlewat} jatuh tempo`,

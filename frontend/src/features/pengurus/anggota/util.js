@@ -54,7 +54,8 @@ export const AKUN = {
 /** Status gadai; gadai aktif yang lewat jatuh tempo ditandai merah. */
 export function statusGadai(g, hariIni) {
   if (g.status === 'ditebus') return ['Ditebus', 'hijau'];
-  if (g.status === 'dilelang') return ['Dilelang', 'gelap'];
+  if (g.status === 'dilelang') return ['Dilelang', 'merah'];
+  if (g.status === 'terjual') return ['Terjual', 'gelap'];
   if (g.status === 'gadai_aktif')
     return g.jatuh_tempo < hariIni ? ['Menunggak', 'merah'] : ['Gadai aktif', 'biru'];
   return [g.status, 'abu'];

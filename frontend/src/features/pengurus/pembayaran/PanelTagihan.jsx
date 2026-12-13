@@ -371,7 +371,9 @@ export function PanelTagihan({ kode, onTutup, onTersimpan, onBerikutnya, adaBeri
     return panel({
       children: (
         <Alert variant="info">
-          Transaksi berstatus {d.status === 'ditebus' ? 'Ditebus' : 'Dilelang'}; tidak ada tagihan.
+          Transaksi berstatus{' '}
+          {{ ditebus: 'Ditebus', dilelang: 'Dilelang', terjual: 'Terjual' }[d.status] ?? d.status};
+          tidak ada tagihan.
         </Alert>
       ),
     });

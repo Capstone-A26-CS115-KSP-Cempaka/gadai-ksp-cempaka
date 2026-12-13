@@ -22,7 +22,7 @@ const BOBOT = { mendekati_jatuh_tempo: 1, menunggak: 2, mendekati_lelang: 3, sia
 
 const th = 'text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase';
 const kolom =
-  'grid grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:grid-cols-[96px_minmax(0,1fr)_64px_130px_130px]';
+  'grid grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:grid-cols-[96px_minmax(0,1fr)_64px_130px_140px]';
 
 /** Gadai aktif per kode anggota dari /pemantauan → { jumlah, pokok, penanda }. */
 function ringkasPerAnggota(data) {
@@ -174,7 +174,7 @@ export function AnggotaPemilikPage() {
                 <span>Nama</span>
                 <span>Barang</span>
                 <span>Pokok aktif</span>
-                <span>Penanda</span>
+                <span>Status pembayaran</span>
               </div>
               <ul>
                 {tampil.map((a) => {

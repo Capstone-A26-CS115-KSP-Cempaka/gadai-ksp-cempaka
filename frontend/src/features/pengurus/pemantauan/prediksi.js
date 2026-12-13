@@ -6,26 +6,31 @@
 // di layar ditampilkan dengan koma.
 // Label (model v2): tinggi = peluang ≥ 75%, sedang = 16% sampai < 75%, rendah = < 16%.
 // Peluang (persen) sengaja tidak ditampilkan: Pengurus cukup melihat label dan alasannya.
+// `kesimpulan` = kalimat tegas sebelum alasan, mis. "Kemungkinan besar akan telat bayar. Telat 8 dari 9".
+// Fakta "Tunggakan N bulan" dibuang dari alasan karena sudah tampil di kolom Status pembayaran.
 
 export const RISIKO = {
   tinggi: {
     label: 'Tinggi',
-    titik: 'bg-[#b42318]', // ditulis utuh agar terbaca Tailwind
+    kesimpulan: 'Kemungkinan besar akan telat bayar',
     gaya: 'bg-[#fef3f2] text-[#b42318]',
   },
   sedang: {
     label: 'Sedang',
-    titik: 'bg-[#b54708]', // ditulis utuh agar terbaca Tailwind
+    kesimpulan: 'Kemungkinan akan telat bayar',
     gaya: 'bg-[#fffaeb] text-[#b54708]',
   },
   rendah: {
     label: 'Rendah',
-    titik: 'bg-[#067647]', // ditulis utuh agar terbaca Tailwind
+    kesimpulan: 'Kemungkinan besar akan bayar tepat waktu',
     gaya: 'bg-[#ecfdf3] text-[#067647]',
   },
 };
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+const TUNGGAKAN_BULAN = /^tunggakan \d+ bulan$/i;
+const awalBesar = (teks) => teks.charAt(0).toUpperCase() + teks.slice(1);
 
 /** 'YYYY-MM-DD' → "29 Nov" (tanggal saja, tanpa zona waktu). */
 export function tanggalPendek(iso) {
@@ -37,7 +42,8 @@ export function tanggalPendek(iso) {
  * Isi kolom Prediksi satu gadai, atau null bila belum ada prediksi.
  * `aksi` = rekomendasi tindakan, hanya untuk risiko tinggi: "Hubungi anggota sebelum 29 Des"
  * (tanggal = jatuh tempo yang diprediksi). Di halaman Pemantauan teks ini membuka pop up kontak.
- * @returns {{ label: string, gaya: string, alasan: string, aksi: string | null } | null}
+ * @returns {{ label: string, kesimpulan: string, gaya: string, alasan: string,
+ *   aksi: string | null } | null}
  */
 export function ringkasPrediksi(prediksi) {
   const r = prediksi && RISIKO[prediksi.label_risiko];
@@ -45,12 +51,16 @@ export function ringkasPrediksi(prediksi) {
   const tanggal = tanggalPendek(prediksi.jatuh_tempo_target);
   return {
     label: r.label,
+    kesimpulan: r.kesimpulan,
     gaya: r.gaya,
-    alasan: String(prediksi.alasan ?? '')
-      .split(' · ')
-      .map((a) => a.trim())
-      .filter(Boolean)
-      .join(', '),
+    alasan: awalBesar(
+      String(prediksi.alasan ?? '')
+        .split(' · ')
+        .map((a) => a.trim())
+        // "Tunggakan N bulan" sudah terlihat di kolom Status pembayaran, jadi tidak diulang.
+        .filter((a) => a && !TUNGGAKAN_BULAN.test(a))
+        .join(', '),
+    ),
     aksi:
       prediksi.label_risiko !== 'tinggi'
         ? null

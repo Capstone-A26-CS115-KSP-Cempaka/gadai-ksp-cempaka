@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Filter } from 'lucide-react';
 import { api } from '@/api/axios';
+import { cn } from '@/lib/utils';
+import { PilihanBulat } from './PilihanBulat';
 import { PILIHAN_TEMPO } from './tempo';
 
 /**
- * Saringan jenis barang & jatuh tempo (FR-11) untuk Pemantauan pengurus dan Transaksi pemilik.
- * Jatuh tempo memakai pilihan siap pakai (bukan kalender bawaan peramban yang berbahasa Inggris);
- * saringan ini hanya tampil bila `onTempo` diberikan (Pemantauan tidak memakainya).
+ * Saringan jenis barang (FR-11) untuk Pemantauan pengurus, plus jatuh tempo untuk Transaksi
+ * pemilik (`pil`). Jatuh tempo memakai pilihan siap pakai (bukan kalender bawaan peramban yang
+ * berbahasa Inggris) dan hanya tampil bila `onTempo` diberikan.
  */
 
 let janjiJenis = null;
@@ -26,9 +28,7 @@ export function PilSaring({ children }) {
 export const kelasPil =
   'min-h-11 appearance-none rounded-full border border-border bg-white pr-4 pl-9 text-sm font-semibold text-[#101828]';
 
-const Polos = ({ children }) => children;
-
-export function SaringanGadai({ jenis, tempo = '', onJenis, onTempo, kelas = '', pil = false }) {
+export function SaringanGadai({ jenis, tempo = '', onJenis, onTempo, kelas, pil = false }) {
   const [daftarJenis, setDaftarJenis] = useState([]);
   useEffect(() => {
     let usang = false;
@@ -45,13 +45,27 @@ export function SaringanGadai({ jenis, tempo = '', onJenis, onTempo, kelas = '',
     };
   }, []);
 
-  const gaya = pil
-    ? `${kelasPil} ${kelas}`
-    : `min-h-11 rounded-full border border-border bg-white px-4 text-sm font-medium ${kelas}`;
-  const Bungkus = pil ? PilSaring : Polos;
+  // Pemantauan: dropdown bulat kustom berpanah (PilihanBulat), jenis barang saja.
+  if (!pil) {
+    return (
+      <PilihanBulat
+        label="Jenis barang"
+        value={String(jenis ?? '')}
+        onChange={onJenis}
+        kelas={kelas}
+        pilihan={[
+          { nilai: '', label: 'Semua jenis' },
+          ...daftarJenis.map((j) => ({ nilai: String(j.id), label: j.nama })),
+        ]}
+      />
+    );
+  }
+
+  // Transaksi pemilik: pil berikon corong (Figma P04).
+  const gaya = cn(kelasPil, kelas);
   return (
     <>
-      <Bungkus>
+      <PilSaring>
         <select
           aria-label="Jenis barang"
           value={jenis}
@@ -65,9 +79,9 @@ export function SaringanGadai({ jenis, tempo = '', onJenis, onTempo, kelas = '',
             </option>
           ))}
         </select>
-      </Bungkus>
+      </PilSaring>
       {onTempo && (
-        <Bungkus>
+        <PilSaring>
           <select
             aria-label="Jatuh tempo"
             value={tempo}
@@ -80,7 +94,7 @@ export function SaringanGadai({ jenis, tempo = '', onJenis, onTempo, kelas = '',
               </option>
             ))}
           </select>
-        </Bungkus>
+        </PilSaring>
       )}
     </>
   );

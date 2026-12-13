@@ -129,7 +129,7 @@ export function ModalKontak({ t, onTutup }) {
       <dl className="mt-5 space-y-2.5 text-left text-sm">
         {kontak && <Baris label="Alamat">{kontak.alamat}</Baris>}
         <Baris label="Barang">{t.nama_barang}</Baris>
-        <Baris label="Penanda">
+        <Baris label="Status pembayaran">
           <Lencana penanda={t.penanda} />
         </Baris>
         <Baris label={t.bulan_tertunggak > 0 ? 'Belum dibayar' : 'Jatuh tempo'}>
@@ -144,9 +144,13 @@ export function ModalKontak({ t, onTutup }) {
           {prediksi ? (
             <span className="flex flex-col items-end gap-1">
               <LencanaRisiko label={t.prediksi.label_risiko} />
-              {prediksi.alasan && (
-                <span className="text-xs font-normal text-[#667085]">{prediksi.alasan}</span>
-              )}
+              <span className="text-xs font-normal text-[#667085]">
+                <span className="font-semibold text-[#101828]">
+                  {prediksi.kesimpulan}
+                  {prediksi.alasan && '.'}
+                </span>
+                {prediksi.alasan && ` ${prediksi.alasan}`}
+              </span>
             </span>
           ) : (
             <span className="font-normal text-[#667085]">Belum ada prediksi</span>

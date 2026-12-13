@@ -30,7 +30,8 @@ const LABEL_AKSI = {
   koreksi: 'Koreksi data transaksi',
   terima: 'Menerima bukti transfer',
   tolak: 'Menolak bukti transfer',
-  lelang: 'Menandai siap lelang',
+  masuk_lelang: 'Memasukkan barang ke lelang',
+  lelang: 'Menandai barang lelang terjual',
   pinjaman_di_atas_maks: 'Pinjaman di atas maksimal',
   hapus: 'Menghapus',
 };

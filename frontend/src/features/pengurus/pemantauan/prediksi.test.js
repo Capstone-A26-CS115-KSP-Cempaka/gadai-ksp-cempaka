@@ -16,11 +16,35 @@ test('tinggi: label, warna, dan alasan apa adanya; tanpa persen', () => {
   const r = ringkasPrediksi(prediksi('tinggi', 0.923, 'Tunggakan 2 bulan · telat 8 dari 9'));
   assert.deepEqual(r, {
     label: 'Tinggi',
+    kesimpulan: 'Kemungkinan besar akan telat bayar',
     gaya: 'bg-[#fef3f2] text-[#b42318]',
-    alasan: 'Tunggakan 2 bulan, telat 8 dari 9',
+    alasan: 'Telat 8 dari 9',
     aksi: 'Hubungi anggota sebelum 29 Nov',
   });
   assert.equal('persen' in r, false);
+});
+
+test('alasan tanpa "Tunggakan N bulan" (sudah ada di Penanda), "Tanpa tunggakan" tetap', () => {
+  assert.equal(ringkasPrediksi(prediksi('tinggi', 0.9, 'Tunggakan 3 bulan')).alasan, '');
+  assert.equal(
+    ringkasPrediksi(prediksi('sedang', 0.4, 'Telat 2 dari 6 terakhir · tunggakan 1 bulan')).alasan,
+    'Telat 2 dari 6 terakhir',
+  );
+  assert.equal(
+    ringkasPrediksi(prediksi('rendah', 0.05, 'Tanpa tunggakan · tidak pernah telat')).alasan,
+    'Tanpa tunggakan, tidak pernah telat',
+  );
+});
+
+test('kesimpulan diawali "Kemungkinan" sesuai label', () => {
+  assert.equal(
+    ringkasPrediksi(prediksi('sedang', 0.4, 'x')).kesimpulan,
+    'Kemungkinan akan telat bayar',
+  );
+  assert.equal(
+    ringkasPrediksi(prediksi('rendah', 0.05, 'x')).kesimpulan,
+    'Kemungkinan besar akan bayar tepat waktu',
+  );
 });
 
 test('aksi "Hubungi anggota" hanya untuk risiko tinggi', () => {

@@ -15,7 +15,7 @@ import { useAmbangHari } from '@/features/pengurus/useParameter';
 const RISIKO = [
   [
     'mendekati_jatuh_tempo',
-    'Jatuh tempo dekat',
+    'Mendekati jatuh tempo',
     'dalam {n} hari',
     IkonJam,
     'bg-[#fef4e2] text-[#d97706]',
@@ -23,14 +23,14 @@ const RISIKO = [
   ['menunggak', 'Menunggak', '1–2 jatuh tempo', IkonPeringatan, 'bg-[#fdecec] text-[#dc2626]'],
   [
     'mendekati_lelang',
-    'Batas lelang',
+    'Mendekati batas lelang',
     '3 jatuh tempo',
     IkonPeringatan,
     'bg-[#fdecec] text-[#dc2626]',
   ],
   [
     'siap_lelang',
-    'Siap lelang',
+    'Melewati batas lelang',
     '4 jatuh tempo atau lebih',
     IkonPermata,
     'bg-white/12 text-[#99ff00]',
