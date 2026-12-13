@@ -1,3 +1,4 @@
+import logging
 import os
 from collections import Counter
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Header, File, Form, Request, UploadFile
@@ -5,9 +6,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from app.chatbot import KSPAssistant
 
+logger = logging.getLogger(__name__)
+
 try:
     from app.ds_prediksi_tunggakan.api import router as prediksi_tunggakan_router
 except Exception:
+    logger.exception("Gagal memuat router ds_prediksi_tunggakan; endpoint /prediction/next-action tidak aktif.")
     prediksi_tunggakan_router = APIRouter()
 
 app = FastAPI(
@@ -64,7 +68,7 @@ def detect_real_image_mime(data: bytes) -> str | None:
         return "image/jpeg"
     if len(data) >= 8 and data[:8] == b"\x89PNG\r\n\x1a\n":
         return "image/png"
-    if len(data) >= 12 and data[:4] == b"RIFF" and data == b"WEBP":
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
     return None
 
