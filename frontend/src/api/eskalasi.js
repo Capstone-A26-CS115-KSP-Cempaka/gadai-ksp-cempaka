@@ -8,6 +8,12 @@ export async function ambilEskalasi(status) {
   return data.data;
 }
 
+/** GET /api/v1/eskalasi?status=&page=&limit= → { data, meta } (tab Selesai, 20 per halaman). */
+export async function ambilEskalasiHalaman(status, page, limit) {
+  const { data } = await api.get('/eskalasi', { params: { status, page, limit } });
+  return data;
+}
+
 /** GET /api/v1/eskalasi/:id → sesi + semua pesan */
 export async function ambilSesiEskalasi(id) {
   const { data } = await api.get(`/eskalasi/${id}`);

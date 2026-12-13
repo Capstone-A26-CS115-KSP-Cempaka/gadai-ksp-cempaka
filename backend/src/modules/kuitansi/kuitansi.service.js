@@ -10,13 +10,15 @@ import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
  */
 
 export const JENIS = ['semua', 'surat', 'bayar', 'tebus'];
-const MAKS = 100;
 
+// 20 per halaman, sama dengan Pemantauan.
 export const daftarQuery = Joi.object({
   jenis: Joi.string()
     .valid(...JENIS)
     .default('semua'),
   cari: Joi.string().trim().max(50).allow(''),
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
 });
 
 const JAM_WIB = 7 * 3600_000;
@@ -31,8 +33,15 @@ const PILIH_T = {
   anggota: { select: { nama_sesuai_ktp: true, kode_anggota: true } },
 };
 
-/** @param {{ jenis: string, cari?: string }} q */
-export async function daftarKuitansi({ jenis, cari }, sekarang = new Date()) {
+/**
+ * Dokumen dari empat sumber (surat, bayar, tebus, tebus lama) digabung terbaru dulu, per halaman.
+ * Tiap sumber cukup mengambil `page × limit` baris teratasnya: baris halaman itu pasti ada di
+ * antaranya. Urutan gabungan (waktu, sumber, id) sama dengan urutan tiap kueri, jadi halaman
+ * tidak saling tumpang tindih.
+ * @param {{ jenis: string, cari?: string, page?: number, limit?: number }} q
+ * @returns {Promise<{ data: object[], meta: { page, limit, total, total_halaman } }>}
+ */
+export async function daftarKuitansi({ jenis, cari, page = 1, limit = 20 }, sekarang = new Date()) {
   const kata = cari?.trim().replace(/[%_[]/g, '[$&]');
   const cariT = kata && {
     OR: [{ kode: { contains: kata } }, { anggota: { nama_sesuai_ktp: { contains: kata } } }],
@@ -41,21 +50,26 @@ export async function daftarKuitansi({ jenis, cari }, sekarang = new Date()) {
     (kata && { OR: [{ kode_kuitansi: { contains: kata } }, { transaksi: cariT }] }) || {};
   const ambil = (j) => jenis === 'semua' || jenis === j;
   const hariIni = hari(sekarang);
+  const take = page * limit;
+  const urut = (kolom) => [{ [kolom]: 'desc' }, { id: 'desc' }];
+  const whereSurat = cariT || {};
+  const whereLama = { status: 'ditebus', penebusan: { none: {} }, ...(cariT || {}) };
+  const hitung = (model, where, j) => (ambil(j) ? prisma[model].count({ where }) : 0);
 
-  const [surat, bayar, tebus, tebusLama] = await Promise.all([
+  const [surat, bayar, tebus, tebusLama, ...jumlah] = await Promise.all([
     ambil('surat')
       ? prisma.transaksiGadai.findMany({
-          where: cariT || {},
-          orderBy: { tanggal_gadai: 'desc' },
-          take: MAKS,
-          select: { ...PILIH_T, tanggal_gadai: true, pinjaman_disetujui: true },
+          where: whereSurat,
+          orderBy: urut('tanggal_gadai'),
+          take,
+          select: { ...PILIH_T, id: true, tanggal_gadai: true, pinjaman_disetujui: true },
         })
       : [],
     ambil('bayar')
       ? prisma.pembayaranBunga.findMany({
           where: cariKw,
-          orderBy: { dicatat_pada: 'desc' },
-          take: MAKS,
+          orderBy: urut('dicatat_pada'),
+          take,
           select: {
             id: true,
             kode_kuitansi: true,
@@ -74,8 +88,8 @@ export async function daftarKuitansi({ jenis, cari }, sekarang = new Date()) {
     ambil('tebus')
       ? prisma.penebusan.findMany({
           where: cariKw,
-          orderBy: { dicatat_pada: 'desc' },
-          take: MAKS,
+          orderBy: urut('dicatat_pada'),
+          take,
           select: {
             id: true,
             kode_kuitansi: true,
@@ -93,11 +107,12 @@ export async function daftarKuitansi({ jenis, cari }, sekarang = new Date()) {
     // Penebusan sebelum tabel Penebusan ada (data seed/lama): tanpa nomor KW, tidak bisa dibatalkan.
     ambil('tebus')
       ? prisma.transaksiGadai.findMany({
-          where: { status: 'ditebus', penebusan: { none: {} }, ...(cariT || {}) },
-          orderBy: { tanggal_tebus: 'desc' },
-          take: MAKS,
+          where: whereLama,
+          orderBy: urut('tanggal_tebus'),
+          take,
           select: {
             ...PILIH_T,
+            id: true,
             tanggal_tebus: true,
             pokok_tebus: true,
             bunga_tebus: true,
@@ -105,86 +120,108 @@ export async function daftarKuitansi({ jenis, cari }, sekarang = new Date()) {
           },
         })
       : [],
+    hitung('transaksiGadai', whereSurat, 'surat'),
+    hitung('pembayaranBunga', cariKw, 'bayar'),
+    hitung('penebusan', cariKw, 'tebus'),
+    hitung('transaksiGadai', whereLama, 'tebus'),
   ]);
 
+  // Kunci urut [waktu ms, sumber, id] disimpan terpisah (tidak ikut dikirim), hanya untuk menggabung.
+  const kunci = new WeakMap();
+  const beri = (urut, k) => (kunci.set(k, urut), k);
   const data = [
-    ...surat.map((t) => ({
-      jenis: 'surat',
-      nomor: t.kode,
-      transaksi: t.kode,
-      kode_verifikasi: t.kode_verifikasi,
-      nama_barang: t.nama_barang_snap,
-      anggota: anggotaDari(t),
-      nominal: Number(t.pinjaman_disetujui),
-      waktu: isoWib(t.tanggal_gadai),
-      status: 'aktif',
-      bisa_batal: false,
-    })),
-    ...bayar.map((p) => ({
-      jenis: 'bayar',
-      id: p.id,
-      nomor: p.kode_kuitansi,
-      transaksi: p.transaksi.kode,
-      kode_verifikasi: p.transaksi.kode_verifikasi,
-      nama_barang: p.transaksi.nama_barang_snap,
-      anggota: anggotaDari(p.transaksi),
-      nominal: Number(p.nominal),
-      bulan_dari: p.bulan_dari,
-      bulan_sampai: p.bulan_sampai,
-      metode: p.metode,
-      waktu: isoWib(p.dicatat_pada),
-      tanggal_bayar: isoWib(p.tanggal_bayar),
-      status: p.status === 'batal' ? 'batal' : 'aktif',
-      alasan_batal: p.alasan_batal,
-      bisa_batal:
-        p.status === 'valid' &&
-        p.transaksi.status === 'gadai_aktif' &&
-        hari(p.dicatat_pada) === hariIni,
-    })),
-    ...tebus.map((p) => ({
-      jenis: 'tebus',
-      id: p.id,
-      nomor: p.kode_kuitansi,
-      transaksi: p.transaksi.kode,
-      kode_verifikasi: p.transaksi.kode_verifikasi,
-      nama_barang: p.transaksi.nama_barang_snap,
-      anggota: anggotaDari(p.transaksi),
-      nominal: Number(p.pokok) + Number(p.bunga),
-      pokok: Number(p.pokok),
-      bunga: Number(p.bunga),
-      metode: p.metode,
-      waktu: isoWib(p.dicatat_pada),
-      tanggal_tebus: isoWib(p.tanggal_tebus),
-      status: p.status === 'batal' ? 'batal' : 'aktif',
-      alasan_batal: p.alasan_batal,
-      bisa_batal: p.status === 'valid' && hari(p.dicatat_pada) === hariIni,
-    })),
-    ...tebusLama.map((t) => ({
-      jenis: 'tebus',
-      nomor: null,
-      transaksi: t.kode,
-      kode_verifikasi: t.kode_verifikasi,
-      nama_barang: t.nama_barang_snap,
-      anggota: anggotaDari(t),
-      nominal: Number(t.pokok_tebus) + Number(t.bunga_tebus),
-      pokok: Number(t.pokok_tebus),
-      bunga: Number(t.bunga_tebus),
-      metode: t.metode_tebus,
-      waktu: isoWib(t.tanggal_tebus),
-      tanggal_tebus: isoWib(t.tanggal_tebus),
-      status: 'aktif',
-      bisa_batal: false,
-    })),
+    ...surat.map((t) =>
+      beri([t.tanggal_gadai.getTime(), 0, t.id], {
+        jenis: 'surat',
+        nomor: t.kode,
+        transaksi: t.kode,
+        kode_verifikasi: t.kode_verifikasi,
+        nama_barang: t.nama_barang_snap,
+        anggota: anggotaDari(t),
+        nominal: Number(t.pinjaman_disetujui),
+        waktu: isoWib(t.tanggal_gadai),
+        status: 'aktif',
+        bisa_batal: false,
+      }),
+    ),
+    ...bayar.map((p) =>
+      beri([p.dicatat_pada.getTime(), 1, p.id], {
+        jenis: 'bayar',
+        id: p.id,
+        nomor: p.kode_kuitansi,
+        transaksi: p.transaksi.kode,
+        kode_verifikasi: p.transaksi.kode_verifikasi,
+        nama_barang: p.transaksi.nama_barang_snap,
+        anggota: anggotaDari(p.transaksi),
+        nominal: Number(p.nominal),
+        bulan_dari: p.bulan_dari,
+        bulan_sampai: p.bulan_sampai,
+        metode: p.metode,
+        waktu: isoWib(p.dicatat_pada),
+        tanggal_bayar: isoWib(p.tanggal_bayar),
+        status: p.status === 'batal' ? 'batal' : 'aktif',
+        alasan_batal: p.alasan_batal,
+        bisa_batal:
+          p.status === 'valid' &&
+          p.transaksi.status === 'gadai_aktif' &&
+          hari(p.dicatat_pada) === hariIni,
+      }),
+    ),
+    ...tebus.map((p) =>
+      beri([p.dicatat_pada.getTime(), 2, p.id], {
+        jenis: 'tebus',
+        id: p.id,
+        nomor: p.kode_kuitansi,
+        transaksi: p.transaksi.kode,
+        kode_verifikasi: p.transaksi.kode_verifikasi,
+        nama_barang: p.transaksi.nama_barang_snap,
+        anggota: anggotaDari(p.transaksi),
+        nominal: Number(p.pokok) + Number(p.bunga),
+        pokok: Number(p.pokok),
+        bunga: Number(p.bunga),
+        metode: p.metode,
+        waktu: isoWib(p.dicatat_pada),
+        tanggal_tebus: isoWib(p.tanggal_tebus),
+        status: p.status === 'batal' ? 'batal' : 'aktif',
+        alasan_batal: p.alasan_batal,
+        bisa_batal: p.status === 'valid' && hari(p.dicatat_pada) === hariIni,
+      }),
+    ),
+    ...tebusLama.map((t) =>
+      beri([t.tanggal_tebus.getTime(), 3, t.id], {
+        jenis: 'tebus',
+        nomor: null,
+        transaksi: t.kode,
+        kode_verifikasi: t.kode_verifikasi,
+        nama_barang: t.nama_barang_snap,
+        anggota: anggotaDari(t),
+        nominal: Number(t.pokok_tebus) + Number(t.bunga_tebus),
+        pokok: Number(t.pokok_tebus),
+        bunga: Number(t.bunga_tebus),
+        metode: t.metode_tebus,
+        waktu: isoWib(t.tanggal_tebus),
+        tanggal_tebus: isoWib(t.tanggal_tebus),
+        status: 'aktif',
+        bisa_batal: false,
+      }),
+    ),
   ]
-    .sort((a, b) => b.waktu.localeCompare(a.waktu))
-    .slice(0, MAKS);
-  return data;
+    .sort((x, y) => {
+      const [a, b] = [kunci.get(x), kunci.get(y)];
+      return b[0] - a[0] || a[1] - b[1] || b[2] - a[2];
+    })
+    .slice((page - 1) * limit, take);
+  const total = jumlah.reduce((n, j) => n + j, 0);
+  return {
+    data,
+    meta: { page, limit, total, total_halaman: Math.max(1, Math.ceil(total / limit)) },
+  };
 }
 
 /** GET /api/v1/kuitansi (pengurus) */
 export async function getDaftar(req, res, next) {
   try {
-    res.json({ data: await daftarKuitansi(req.validated.query) });
+    res.json(await daftarKuitansi(req.validated.query));
   } catch (err) {
     next(err);
   }

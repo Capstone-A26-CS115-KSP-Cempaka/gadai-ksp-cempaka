@@ -20,12 +20,23 @@ import {
 
 const rupiah = (n) => `Rp${n.toLocaleString('id-ID')}`;
 
+// selesai_hari_ini = diterima/ditolak yang diverifikasi hari ini (WIB), untuk "Selesai hari ini".
 export const daftarQuery = Joi.object({
   status: Joi.string()
-    .valid('menunggu', 'diterima', 'ditolak')
+    .valid('menunggu', 'diterima', 'ditolak', 'selesai_hari_ini')
     .default('menunggu')
-    .messages({ '*': 'Status menunggu, diterima, atau ditolak.' }),
+    .messages({ '*': 'Status menunggu, diterima, ditolak, atau selesai_hari_ini.' }),
+  // Per halaman seperti Pemantauan; tanpa page = daftar lama (maks. 100 baris).
+  page: Joi.number().integer().min(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
 });
+
+const WIB = 7 * 3600_000;
+/** Pukul 00.00 WIB hari ini, dalam UTC. */
+function awalHariIniWib() {
+  const wib = new Date(Date.now() + WIB);
+  return new Date(Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate()) - WIB);
+}
 
 export const idParams = Joi.object({
   id: Joi.number().integer().positive().required().messages({ '*': 'Bukti tidak valid.' }),
@@ -58,25 +69,37 @@ export const verifikasiBody = Joi.object({
 
 /**
  * Daftar bukti per status (bawaan Menunggu, terlama dulu) untuk penanda "Bukti menunggu".
- * @param {{ status: string }} query
+ * selesai_hari_ini disaring di sini, bukan di browser, supaya tidak terpotong batas 100 baris.
+ * Dengan page → { data, meta } (meta.total = jumlah seluruhnya, dipakai juga untuk lencana).
+ * @param {{ status: string, page?: number, limit?: number }} query
  */
-export async function daftarBukti({ status }) {
-  const baris = await prisma.buktiPembayaran.findMany({
-    where: { status },
-    orderBy: { dibuat_pada: status === 'menunggu' ? 'asc' : 'desc' },
-    take: 100,
-    select: {
-      ...PILIH_BUKTI,
-      transaksi: {
-        select: {
-          kode: true,
-          nama_barang_snap: true,
-          anggota: { select: { nama_sesuai_ktp: true, kode_anggota: true } },
+export async function daftarBukti({ status, page, limit = 20 }) {
+  const hariIni = status === 'selesai_hari_ini';
+  const where = hariIni
+    ? { status: { in: ['diterima', 'ditolak'] }, diverifikasi_pada: { gte: awalHariIniWib() } }
+    : { status };
+  const arah = hariIni || status !== 'menunggu' ? 'desc' : 'asc';
+  const kolom = hariIni ? 'diverifikasi_pada' : 'dibuat_pada';
+  const [baris, total] = await Promise.all([
+    prisma.buktiPembayaran.findMany({
+      where,
+      // id sebagai pemutus seri supaya batas halaman stabil.
+      orderBy: [{ [kolom]: arah }, { id: arah }],
+      ...(page ? { skip: (page - 1) * limit, take: limit } : { take: 100 }),
+      select: {
+        ...PILIH_BUKTI,
+        transaksi: {
+          select: {
+            kode: true,
+            nama_barang_snap: true,
+            anggota: { select: { nama_sesuai_ktp: true, kode_anggota: true } },
+          },
         },
       },
-    },
-  });
-  return baris.map((b) => ({
+    }),
+    page ? prisma.buktiPembayaran.count({ where }) : null,
+  ]);
+  const data = baris.map((b) => ({
     ...keJsonBukti(b),
     transaksi: {
       kode: b.transaksi.kode,
@@ -85,6 +108,11 @@ export async function daftarBukti({ status }) {
       kode_anggota: b.transaksi.anggota.kode_anggota,
     },
   }));
+  if (!page) return data;
+  return {
+    data,
+    meta: { page, limit, total, total_halaman: Math.max(1, Math.ceil(total / limit)) },
+  };
 }
 
 /**
@@ -279,7 +307,8 @@ export async function verifikasiBukti(pelaku, id, body) {
 /** GET /api/v1/bukti-bayar */
 export async function getDaftarBukti(req, res, next) {
   try {
-    res.json({ data: await daftarBukti(req.validated.query) });
+    const hasil = await daftarBukti(req.validated.query);
+    res.json(Array.isArray(hasil) ? { data: hasil } : hasil);
   } catch (err) {
     next(err);
   }

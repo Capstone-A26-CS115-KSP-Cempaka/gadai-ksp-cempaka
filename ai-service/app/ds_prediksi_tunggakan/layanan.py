@@ -28,12 +28,8 @@ from .skema import HasilPrediksi, JawabanPrediksi, PermintaanPrediksi
 WIB = ZoneInfo(config.ZONA)
 # Kosong di .env (DS_MODEL_PREDIKSI=) dianggap tidak diisi; jalur relatif dihitung dari folder ai-service.
 _berkas = Path(os.getenv("DS_MODEL_PREDIKSI", "").strip()
-               or config.AI_SERVICE / "models" / "ds_prediksi_tunggakan_v1_produksi.joblib")
+               or config.AI_SERVICE / "models" / "ds_prediksi_tunggakan_v2_produksi.joblib")
 BERKAS_MODEL = _berkas if _berkas.is_absolute() else config.AI_SERVICE / _berkas
-
-
-class PermintaanTidakValid(ValueError):
-    """Data masuk lolos skema tetapi tidak masuk akal untuk diprediksi (→ 422)."""
 
 
 class ModelTidakTersedia(RuntimeError):
@@ -70,7 +66,8 @@ def _tabel(p: PermintaanPrediksi):
         "jenis_barang": [g.jenis_barang for g in p.gadai],
         "pinjaman_diminta": [float(g.pinjaman_diminta) for g in p.gadai],
         "pinjaman_disetujui": [float(g.pinjaman_disetujui) for g in p.gadai],
-        "pinjaman_maks_acuan": [float(g.pinjaman_maks_acuan) for g in p.gadai],
+        # Tidak dipakai model (hanya fitur notebook); boleh kosong.
+        "pinjaman_maks_acuan": [float(g.pinjaman_maks_acuan or "nan") for g in p.gadai],
         "tanggal_gadai": pd.to_datetime([ke_wib(g.tanggal_gadai) for g in p.gadai]),
         "tanggal_tebus": pd.to_datetime([ke_wib(g.tanggal_tebus) for g in p.gadai]),
         "tanggal_lelang": pd.to_datetime([ke_wib(g.tanggal_lelang) for g in p.gadai]),
@@ -85,7 +82,6 @@ def _tabel(p: PermintaanPrediksi):
     anggota = pd.DataFrame({
         "kode_anggota": [kode_anggota],
         "tanggal_daftar": pd.to_datetime([ke_wib(p.anggota.tanggal_daftar)]),
-        "kecamatan": [p.anggota.kecamatan or None],
     })
     return transaksi, pembayaran, anggota
 
@@ -108,20 +104,14 @@ def _unit(transaksi, pembayaran, kode_target, waktu) -> pd.DataFrame:
 
 
 def _pilih_target(p: PermintaanPrediksi, transaksi, waktu) -> list[str]:
-    """Gadai aktif pada `waktu`: sudah dimulai dan belum ditebus/dilelang. Target lain → 422."""
+    """Gadai aktif pada `waktu`: sudah dimulai dan belum ditebus/dilelang.
+    Target yang belum dimulai atau sudah selesai dilewati (tanpa hasil), supaya gadai lain milik
+    anggota yang sama tetap diprediksi."""
     t = transaksi.set_index("kode")
-    mulai = t.tanggal_gadai <= waktu
-    selesai = (t.tanggal_tebus.fillna(t.tanggal_lelang) <= waktu)  # NaT → False
+    aktif = (t.tanggal_gadai <= waktu) & ~(t.tanggal_tebus.fillna(t.tanggal_lelang) <= waktu)  # NaT → False
     if p.target is None:
-        return t.index[mulai & ~selesai].tolist()
-    target = list(dict.fromkeys(p.target))
-    belum = [k for k in target if not mulai[k]]
-    if belum:
-        raise PermintaanTidakValid(f"gadai belum dimulai pada waktu prediksi: {', '.join(belum[:5])}")
-    tutup = [k for k in target if selesai[k]]
-    if tutup:
-        raise PermintaanTidakValid(f"gadai sudah ditebus/dilelang: {', '.join(tutup[:5])}")
-    return target
+        return t.index[aktif].tolist()
+    return [k for k in dict.fromkeys(p.target) if aktif[k]]
 
 
 def prediksi(p: PermintaanPrediksi, berkas=None, sekarang: datetime | None = None) -> JawabanPrediksi:
@@ -135,10 +125,9 @@ def prediksi(p: PermintaanPrediksi, berkas=None, sekarang: datetime | None = Non
         return JawabanPrediksi(**keluaran, prediksi=[])
 
     unit = _unit(transaksi, pembayaran, kode_target, waktu)
-    fitur = hitung_fitur(unit, transaksi, pembayaran, anggota,
-                         kecamatan_dipakai=bundel["kategori"]["kecamatan"])
+    fitur = hitung_fitur(unit, transaksi, pembayaran, anggota)
     hasil = model.prediksi(bundel, fitur)
-    alasan = model.alasan(bundel, fitur)
+    alasan = model.alasan(bundel, fitur, label=hasil.label_risiko)
     return JawabanPrediksi(**keluaran, prediksi=[
         HasilPrediksi(
             kode=unit.kode_gadai[i], bulan_ke=int(unit.bulan_ke[i]),

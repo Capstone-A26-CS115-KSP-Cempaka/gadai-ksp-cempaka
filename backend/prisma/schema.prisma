@@ -54,7 +54,7 @@ model Anggota {
   alasan_tolak      String?   @db.NVarChar(200)
   diverifikasi_oleh Int?
   diverifikasi_pada DateTime? @db.DateTime2
-  sumber_data       String    @default("sintetis") @db.VarChar(10)
+  sumber_data       String    @default("historis") @db.VarChar(10)
   dibuat_pada       DateTime  @default(now()) @db.DateTime2
 
   pengguna    Pengguna?           @relation("AkunAnggota", fields: [pengguna_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -240,7 +240,7 @@ model PengajuanGadai {
   ditinjau_pada        DateTime? @db.DateTime2
   alasan_tolak         String?   @db.NVarChar(200)
   tahap_tolak          String?   @db.VarChar(12)
-  sumber_data          String    @default("sintetis") @db.VarChar(10)
+  sumber_data          String    @default("historis") @db.VarChar(10)
 
   anggota           Anggota          @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   jenis_barang      JenisBarang      @relation(fields: [jenis_barang_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -255,40 +255,41 @@ model PengajuanGadai {
 }
 
 model TransaksiGadai {
-  id                  Int       @id @default(autoincrement())
-  kode                String    @unique @db.VarChar(20)
-  pengajuan_id        Int       @unique
-  anggota_id          Int
-  jenis_barang_id     Int
-  merek_id            Int
-  jumlah              Decimal   @db.Decimal(9, 1)
-  deskripsi           String    @db.NVarChar(500)
-  nama_barang_snap    String    @db.NVarChar(100)
-  nilai_acuan_snap    BigInt
-  persen_snap         Decimal   @db.Decimal(5, 2)
-  sumber_acuan        String    @db.VarChar(16)
-  estimasi_taksiran   BigInt
-  pinjaman_maks_acuan BigInt
-  pinjaman_diminta    BigInt
-  grade_kondisi       String?   @db.Char(1)
-  faktor_grade_snap   Decimal?  @db.Decimal(5, 2)
-  pinjaman_disarankan BigInt?
-  pinjaman_disetujui  BigInt
-  bunga_persen        Decimal   @db.Decimal(4, 2)
-  bunga_per_bulan     BigInt
-  tanggal_gadai       DateTime  @db.DateTime2
-  jatuh_tempo         DateTime  @db.Date
-  lokasi_barang       String    @db.NVarChar(30)
-  status              String    @db.VarChar(12)
-  kode_verifikasi     String?   @db.Char(6)
-  tanggal_tebus       DateTime? @db.DateTime2
-  metode_tebus        String?   @db.VarChar(8)
-  pokok_tebus         BigInt?
-  bunga_tebus         BigInt?
-  tanggal_lelang      DateTime? @db.DateTime2
-  hasil_lelang        BigInt?
-  dibuat_oleh         Int
-  sumber_data         String    @default("sintetis") @db.VarChar(10)
+  id                   Int       @id @default(autoincrement())
+  kode                 String    @unique @db.VarChar(20)
+  pengajuan_id         Int       @unique
+  anggota_id           Int
+  jenis_barang_id      Int
+  merek_id             Int
+  jumlah               Decimal   @db.Decimal(9, 1)
+  deskripsi            String    @db.NVarChar(500)
+  nama_barang_snap     String    @db.NVarChar(100)
+  nilai_acuan_snap     BigInt
+  persen_snap          Decimal   @db.Decimal(5, 2)
+  sumber_acuan         String    @db.VarChar(16)
+  estimasi_taksiran    BigInt
+  pinjaman_maks_acuan  BigInt
+  pinjaman_diminta     BigInt
+  grade_kondisi        String?   @db.Char(1)
+  faktor_grade_snap    Decimal?  @db.Decimal(5, 2)
+  pinjaman_disarankan  BigInt?
+  pinjaman_disetujui   BigInt
+  bunga_persen         Decimal   @db.Decimal(4, 2)
+  bunga_per_bulan      BigInt
+  tanggal_gadai        DateTime  @db.DateTime2
+  jatuh_tempo          DateTime  @db.Date
+  lokasi_barang        String    @db.NVarChar(30)
+  status               String    @db.VarChar(12)
+  kode_verifikasi      String?   @db.Char(6)
+  tanggal_tebus        DateTime? @db.DateTime2
+  metode_tebus         String?   @db.VarChar(8)
+  pokok_tebus          BigInt?
+  bunga_tebus          BigInt?
+  tanggal_masuk_lelang DateTime? @db.DateTime2
+  tanggal_lelang       DateTime? @db.DateTime2
+  hasil_lelang         BigInt?
+  dibuat_oleh          Int
+  sumber_data          String    @default("historis") @db.VarChar(10)
 
   pengajuan          PengajuanGadai      @relation(fields: [pengajuan_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   anggota            Anggota             @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

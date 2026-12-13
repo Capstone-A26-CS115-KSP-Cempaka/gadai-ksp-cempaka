@@ -5,7 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Select } from '@/components/ui/select';
 import { useJudul } from '@/features/anggota/useJudul';
 import { IkonPermata } from '@/features/pengurus/ikon';
-import { Lencana } from '@/features/pengurus/pemantauan/PemantauanPage';
+import { Lencana } from '@/features/pengurus/pemantauan/Lencana';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
 import { formatRupiah, formatTanggal } from '@/lib/format';
 import { rupiahRingkas } from './format';

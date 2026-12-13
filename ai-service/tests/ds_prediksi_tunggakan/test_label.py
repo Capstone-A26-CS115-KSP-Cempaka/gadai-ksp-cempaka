@@ -199,7 +199,7 @@ def test_kolom_terlarang_dibuang():
         "tanggal_gadai": "2024-01-10T09:00:00+07:00", "jatuh_tempo": "2024-05-10", "lokasi_barang": "Rak A-01",
         "status": "dilelang", "tanggal_tebus": None, "metode_tebus": None, "pokok_tebus": None, "bunga_tebus": None,
         "tanggal_lelang": "2024-06-12T10:00:00+07:00", "hasil_lelang": 1_700_000, "dibuat_oleh": "wahyu",
-        "sumber_data": "sintetis",
+        "sumber_data": "historis",
     }])
     rapi = rapikan_transaksi(mentah)
     assert not set(KOLOM_TERLARANG) & set(rapi.columns)
@@ -210,7 +210,7 @@ def test_kolom_terlarang_dibuang():
 def test_anggota_tanpa_data_pribadi():
     mentah = pd.DataFrame([{
         "kode_anggota": "AG-0001", "nama_sesuai_ktp": "Ayu", "alamat": "RT 02 RW 03, Desa Morang, Kec. Kare, Kab. Madiun",
-        "nomor_telepon": "0812", "status_akun": "aktif", "sumber_data": "sintetis",
+        "nomor_telepon": "0812", "status_akun": "aktif", "sumber_data": "historis",
         "dibuat_pada": "2016-01-05T00:00:00+07:00",
     }])
     rapi = rapikan_anggota(mentah)

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
@@ -6,12 +7,17 @@ import { Select } from '@/components/ui/select';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { kartu } from '../verifikasi/gaya';
+import { halamanDariUrl } from '../pemantauan/halaman';
+import { Paginasi } from '../pemantauan/Paginasi';
+import { kartu, pill, warna } from '../verifikasi/gaya';
 
 /**
  * Riwayat percakapan asisten (FR-30) untuk pengurus: satu baris per pesan anggota.
  * NIK di pertanyaan sudah disamarkan saat disimpan; tanpa KTP/foto.
  */
+
+// Batas halaman dari server (GET /asisten/riwayat: halaman maks. 10000).
+const MAKS_HALAMAN = 10000;
 
 const STATUS = {
   ok: ['Terjawab', 'bg-[#e7f6ec] text-[#059638]'],
@@ -21,63 +27,90 @@ const STATUS = {
 
 export function RiwayatAsistenPage() {
   useJudul('Riwayat Asisten', 'Pertanyaan anggota ke asisten virtual');
-  const [cari, setCari] = useState('');
-  const [kata, setKata] = useState('');
-  const [status, setStatus] = useState('');
-  const [halaman, setHalaman] = useState(1);
-  const [data, setData] = useState(null);
-  const [galat, setGalat] = useState('');
+  // Aturan Pemantauan: cari, status, halaman di URL (?cari=&status=&hal=); 20 per halaman (server).
+  const [params, setParams] = useSearchParams();
+  const cari = params.get('cari') ?? '';
+  const status = STATUS[params.get('status')] ? params.get('status') : '';
+  const halaman = halamanDariUrl(params.get('hal'), MAKS_HALAMAN);
+  const [kata, setKata] = useState(cari);
+  const refDaftar = useRef(null);
 
-  // Pencarian dikirim 400 ms setelah berhenti mengetik.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setKata(cari.trim());
-      setHalaman(1);
-    }, 400);
-    return () => clearTimeout(t);
-  }, [cari]);
-
+  const kunci = `${cari}|${status}|${halaman}`;
+  const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
   useEffect(() => {
     let usang = false;
-    const params = { halaman };
-    if (kata) params.cari = kata;
-    if (status) params.status = status;
-    api.get('/asisten/riwayat', { params }).then(
-      (r) => {
-        if (usang) return;
-        setGalat('');
-        setData(r.data.data);
-      },
-      (e) => !usang && setGalat(e.message),
+    const k = `${cari}|${status}|${halaman}`;
+    const q = { halaman };
+    if (cari) q.cari = cari;
+    if (status) q.status = status;
+    api.get('/asisten/riwayat', { params: q }).then(
+      (r) => !usang && setHasil({ kunci: k, d: r.data.data }),
+      (e) => !usang && setHasil({ kunci: k, galat: e.message }),
     );
     return () => {
       usang = true;
     };
-  }, [kata, status, halaman]);
+  }, [cari, status, halaman]);
+  const kini = hasil?.kunci === kunci ? hasil : null;
+  const data = kini?.d;
+  const halamanTerakhir = data ? Math.max(1, Math.ceil(data.total / data.per_halaman)) : null;
 
-  const jumlahHalaman = data ? Math.max(1, Math.ceil(data.total / data.per_halaman)) : 1;
+  // Mengubah saringan selalu kembali ke halaman 1 (?hal= dihapus).
+  const ubah = (k, v) => {
+    const p = new URLSearchParams(params);
+    if (v) p.set(k, v);
+    else p.delete(k);
+    if (k !== 'hal') p.delete('hal');
+    setParams(p, { replace: true });
+  };
+  const gantiHalaman = (n) => {
+    ubah('hal', n > 1 ? String(n) : '');
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+  // ?hal= melewati halaman terakhir → halaman terakhir.
+  useEffect(() => {
+    if (halamanTerakhir && halaman > halamanTerakhir) {
+      const p = new URLSearchParams(params);
+      if (halamanTerakhir > 1) p.set('hal', String(halamanTerakhir));
+      else p.delete('hal');
+      setParams(p, { replace: true });
+    }
+  }, [halaman, halamanTerakhir, params, setParams]);
 
   return (
-    <section className={`${kartu} space-y-3`} aria-label="Riwayat percakapan asisten">
+    <section
+      ref={refDaftar}
+      className={`${kartu} scroll-mt-4 space-y-3`}
+      aria-label="Riwayat percakapan asisten"
+    >
       <div className="grid gap-2 sm:grid-cols-[1fr_200px]">
-        <label className="flex min-h-11 items-center gap-2 rounded-full bg-muted px-3.5">
-          <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
-          <span className="sr-only">Cari</span>
-          <input
-            type="search"
-            value={cari}
-            onChange={(e) => setCari(e.target.value)}
-            placeholder="Cari kode/nama anggota atau isi pertanyaan"
-            className="w-full bg-transparent text-base outline-none sm:text-sm"
-          />
-        </label>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            ubah('cari', kata.trim());
+          }}
+          className="flex min-w-0 gap-2"
+        >
+          <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-muted px-3.5">
+            <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
+            <span className="sr-only">Cari</span>
+            <input
+              type="search"
+              value={kata}
+              onChange={(e) => setKata(e.target.value)}
+              maxLength={60}
+              placeholder="Cari kode/nama anggota atau isi pertanyaan"
+              className="w-full bg-transparent text-base outline-none sm:text-sm"
+            />
+          </label>
+          <button type="submit" className={cn(pill, warna.gelap, 'h-11 shrink-0 px-5')}>
+            Cari
+          </button>
+        </form>
         <Select
           aria-label="Status jawaban"
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setHalaman(1);
-          }}
+          onChange={(e) => ubah('status', e.target.value)}
         >
           <option value="">Semua status</option>
           {Object.entries(STATUS).map(([k, [l]]) => (
@@ -88,10 +121,12 @@ export function RiwayatAsistenPage() {
         </Select>
       </div>
 
-      {galat && <Alert variant="error">{galat}</Alert>}
-      {!data && !galat && <p className="text-sm text-muted-foreground">Memuat riwayat…</p>}
-      {data?.percakapan.length === 0 && (
-        <p className="text-sm text-muted-foreground">Belum ada percakapan.</p>
+      {kini?.galat && <Alert variant="error">{kini.galat}</Alert>}
+      {!kini && <p className="text-sm text-muted-foreground">Memuat riwayat…</p>}
+      {data?.percakapan.length === 0 && halaman <= halamanTerakhir && (
+        <p className="text-sm text-muted-foreground">
+          {cari || status ? 'Tidak ada percakapan yang cocok.' : 'Belum ada percakapan.'}
+        </p>
       )}
       {data?.percakapan.length > 0 && (
         <ul className="space-y-2">
@@ -124,28 +159,15 @@ export function RiwayatAsistenPage() {
           })}
         </ul>
       )}
-      {data && data.total > data.per_halaman && (
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <button
-            type="button"
-            disabled={halaman <= 1}
-            onClick={() => setHalaman((h) => h - 1)}
-            className="min-h-11 rounded-full border border-border px-4 font-semibold disabled:opacity-50"
-          >
-            Sebelumnya
-          </button>
-          <span className="text-muted-foreground">
-            Halaman {halaman} dari {jumlahHalaman}
-          </span>
-          <button
-            type="button"
-            disabled={halaman >= jumlahHalaman}
-            onClick={() => setHalaman((h) => h + 1)}
-            className="min-h-11 rounded-full border border-border px-4 font-semibold disabled:opacity-50"
-          >
-            Berikutnya
-          </button>
-        </div>
+      {data?.percakapan.length > 0 && (
+        <Paginasi
+          halaman={Math.min(halaman, halamanTerakhir)}
+          jumlah={data.total}
+          onGanti={gantiHalaman}
+          satuan="percakapan"
+          label="Halaman riwayat asisten"
+          perHalaman={data.per_halaman}
+        />
       )}
     </section>
   );

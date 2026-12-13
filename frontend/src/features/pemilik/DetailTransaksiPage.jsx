@@ -15,7 +15,8 @@ import { tanggalSingkat } from './format';
 const STATUS = {
   gadai_aktif: ['Aktif', 'bg-[#eff4ff] text-[#1d4ed8]'],
   ditebus: ['Ditebus', 'bg-[#e7f6ec] text-[#059638]'],
-  dilelang: ['Dilelang', 'bg-[#f2f4f7] text-[#344054]'],
+  dilelang: ['Dilelang', 'bg-[#fef0c7] text-[#b54708]'],
+  terjual: ['Terjual', 'bg-[#f2f4f7] text-[#344054]'],
 };
 const RUAS = ['Lancar', 'Tunggak', 'Batas', 'Lelang'];
 const METODE = { tunai: 'tunai', transfer: 'transfer' };
@@ -69,12 +70,18 @@ function riwayat(d) {
       kegiatan: `Ditebus (${METODE[d.tebus.metode] ?? d.tebus.metode})`,
       nominal: d.tebus.biaya_tebus,
     },
-    d.lelang && {
-      kunci: 'lelang',
-      tanggal: d.lelang.tanggal_lelang,
-      kegiatan: 'Barang dilelang',
-      nominal: d.lelang.hasil_lelang,
+    d.tanggal_masuk_lelang && {
+      kunci: 'masuk_lelang',
+      tanggal: d.tanggal_masuk_lelang,
+      kegiatan: 'Masuk lelang',
     },
+    d.status === 'terjual' &&
+      d.lelang && {
+        kunci: 'lelang',
+        tanggal: d.lelang.tanggal_lelang,
+        kegiatan: 'Barang terjual',
+        nominal: d.lelang.hasil_lelang,
+      },
     {
       kunci: 'buat',
       tanggal: d.tanggal_gadai,
@@ -323,7 +330,9 @@ export function DetailTransaksiPage() {
             <p className="text-sm text-muted-foreground">
               {d.tebus
                 ? `Ditebus ${tanggalSingkat(d.tebus.tanggal_tebus)} sebesar ${formatRupiah(d.tebus.biaya_tebus)}.`
-                : `Dilelang ${tanggalSingkat(d.lelang?.tanggal_lelang)}, hasil ${formatRupiah(d.lelang?.hasil_lelang ?? 0)}.`}
+                : d.status === 'dilelang'
+                  ? `Masuk lelang ${tanggalSingkat(d.tanggal_masuk_lelang)}, menunggu terjual. Patokan harga hari ini ${formatRupiah(d.lelang?.kewajiban ?? 0)} (pinjaman + bunga).`
+                  : `Terjual ${tanggalSingkat(d.lelang?.tanggal_lelang)}, hasil ${formatRupiah(d.lelang?.hasil_lelang ?? 0)}.`}
             </p>
           )}
         </section>

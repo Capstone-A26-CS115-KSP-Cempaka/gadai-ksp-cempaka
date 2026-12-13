@@ -31,6 +31,8 @@ import { peninjauanBody, postPeninjauan } from './pengajuan.peninjauan.js';
  *     -> 400 VALIDASI_GAGAL, 400/415 BERKAS_TIDAK_VALID, 403 AKSES_DITOLAK (akun belum Aktif),
  *        409 KONFLIK (sudah 3 pengajuan aktif, BR-13), 422 (tahun tidak diterima)
  *   GET   /api/v1/pengajuan              (anggota: miliknya; pengurus & pemilik: semua, tanpa berkas)
+ *         pengurus & pemilik: ?status&cari&jenis_barang_id&urut; dengan ?page → 20 per halaman
+ *         + meta { page, limit, total, total_halaman, jumlah per status } (Pengajuan Masuk)
  *   GET   /api/v1/pengajuan/:kode        (anggota pemilik; selain itu 404)
  *   GET   /api/v1/pengajuan/:kode/berkas/:id  (anggota pemilik: foto & dokumen barang; selain itu 404)
  *                                       (pengurus: berkas barang pengajuan mana pun, untuk review)

@@ -1,11 +1,25 @@
-import { daftarNotifikasi, tandaiDibaca, tandaiSemuaDibaca } from './notifikasi.service.js';
+import {
+  daftarNotifikasi,
+  jumlahBelumDibaca,
+  tandaiDibaca,
+  tandaiSemuaDibaca,
+} from './notifikasi.service.js';
 
 /** Controller notifikasi (FR-38). Penanggung jawab: Hafizh. */
 
 /** GET /api/v1/notifikasi */
 export async function getDaftar(req, res, next) {
   try {
-    res.json(await daftarNotifikasi(req.user));
+    res.json(await daftarNotifikasi(req.user, req.validated.query));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /api/v1/notifikasi/jumlah */
+export async function getJumlah(req, res, next) {
+  try {
+    res.json(await jumlahBelumDibaca(req.user));
   } catch (err) {
     next(err);
   }

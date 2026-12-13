@@ -4,6 +4,7 @@ import {
   batalkanTebus,
   catatPembayaran,
   lelangTransaksi,
+  masukLelang,
   detailTransaksi,
   tagihanTebus,
   tebusTransaksi,
@@ -63,7 +64,17 @@ export async function postTebus(req, res, next) {
   }
 }
 
-/** POST /api/v1/transaksi/:kode/lelang (pengurus, FR-21) */
+/** POST /api/v1/transaksi/:kode/lelang/masuk (pengurus, FR-21) masukkan barang ke lelang */
+export async function postMasukLelang(req, res, next) {
+  try {
+    const pelaku = { id: req.user.id, ip: req.ip ?? '' };
+    res.json({ data: await masukLelang(pelaku, req.validated.params.kode) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /api/v1/transaksi/:kode/lelang (pengurus, FR-21) tandai barang yang dilelang sudah terjual */
 export async function postLelang(req, res, next) {
   try {
     const pelaku = { id: req.user.id, ip: req.ip ?? '' };

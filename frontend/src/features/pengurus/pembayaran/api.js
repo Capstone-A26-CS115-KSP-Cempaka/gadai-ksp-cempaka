@@ -14,7 +14,10 @@ export const kunciBaru = () =>
   ).join('');
 const denganKunci = (kunci) => ({ headers: { 'Idempotency-Key': kunci } });
 
-/** @param {{ filter?: 'semua'|'menunggak'|'tujuh_hari', cari?: string }} params */
+/**
+ * Daftar Tagihan → { jumlah, data } (+ meta bila page dikirim).
+ * @param {{ filter?: 'semua'|'menunggak'|'tujuh_hari', cari?: string, page?: number, limit?: number }} params
+ */
 export async function ambilTagihan(params) {
   const { data } = await api.get('/transaksi', { params });
   return data;
@@ -60,10 +63,24 @@ export async function bayarTransfer(kode, formData, kunci) {
   return data.data;
 }
 
-/** Bukti transfer per status (FR-48). @param {'menunggu'|'diterima'|'ditolak'} status */
+/**
+ * Bukti transfer per status (FR-48); selesai_hari_ini = diterima/ditolak yang diverifikasi hari ini.
+ * @param {'menunggu'|'diterima'|'ditolak'|'selesai_hari_ini'} status
+ */
 export async function ambilBukti(status) {
   const { data } = await api.get('/bukti-bayar', { params: { status } });
   return data.data;
+}
+
+/** Bukti per halaman → { data, meta: { page, limit, total, total_halaman } }. */
+export async function ambilBuktiHalaman(status, page, limit) {
+  const { data } = await api.get('/bukti-bayar', { params: { status, page, limit } });
+  return data;
+}
+
+/** Jumlah seluruh bukti Menunggu (lencana), tidak terpotong batas daftar. */
+export async function ambilJumlahBukti() {
+  return (await ambilBuktiHalaman('menunggu', 1, 1)).meta.total;
 }
 
 /** @param {{ aksi: 'terima', mutasi_dikonfirmasi: true, jam_mutasi: string } | { aksi: 'tolak', alasan: string }} body */
@@ -72,10 +89,13 @@ export async function verifikasiBukti(id, body, kunci) {
   return data.data;
 }
 
-/** @param {{ jenis?: 'semua'|'surat'|'bayar'|'tebus', cari?: string }} params */
+/**
+ * Riwayat & kuitansi per halaman → { data, meta: { page, limit, total, total_halaman } }.
+ * @param {{ jenis?: 'semua'|'surat'|'bayar'|'tebus', cari?: string, page?: number, limit?: number }} params
+ */
 export async function ambilKuitansi(params) {
   const { data } = await api.get('/kuitansi', { params });
-  return data.data;
+  return data;
 }
 
 /** Batalkan kuitansi (hari yang sama, alasan wajib): bayar bunga atau penebusan. */

@@ -1,8 +1,14 @@
 import { api } from '@/api/axios';
 
-export async function getPendaftaran(status_akun = 'menunggu') {
-  const { data } = await api.get('/anggota', { params: { status_akun } });
-  return data.data;
+/**
+ * Daftar anggota per halaman (aturan sama dengan Pemantauan): GET /anggota?page=&limit=&cari=.
+ * @returns {Promise<{ data: object[], meta: { page, limit, total, total_halaman } }>}
+ */
+export async function getDaftarAnggota({ status_akun, cari, urut, page, limit }) {
+  const { data } = await api.get('/anggota', {
+    params: { status_akun, cari: cari || undefined, urut, page, limit },
+  });
+  return data;
 }
 
 export async function getAnggota(id) {

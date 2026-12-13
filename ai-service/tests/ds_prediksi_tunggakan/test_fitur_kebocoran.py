@@ -126,6 +126,11 @@ def test_kecamatan_digabung_bila_tidak_dalam_daftar():
     unit = buat_label(t, b, T("2024-02-29 23:59:59"))
     assert hitung_fitur(unit, t, b, ANGGOTA).kecamatan.iloc[0] == "Kare"
     assert hitung_fitur(unit, t, b, ANGGOTA, kecamatan_dipakai=["Mejayan"]).kecamatan.iloc[0] == "gabungan"
+    # data dari API tidak membawa kecamatan (model tidak memakainya sejak v2)
+    tanpa = hitung_fitur(unit, t, b, ANGGOTA.drop(columns=["kecamatan", "kabupaten"]))
+    assert tanpa.kecamatan.iloc[0] == "tidak diketahui"
+    lengkap = hitung_fitur(unit, t, b, ANGGOTA)
+    pd.testing.assert_frame_equal(tanpa.drop(columns="kecamatan"), lengkap.drop(columns="kecamatan"))
 
 
 def test_daftar_fitur_tanpa_kolom_terlarang():

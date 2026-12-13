@@ -22,7 +22,8 @@ FITUR_KALENDER = ["bulan_jatuh_tempo", "tanggal_jatuh_tempo"]
 DAFTAR_FITUR = FITUR_GADAI + FITUR_RIWAYAT + FITUR_ANGGOTA + FITUR_PINJAMAN + FITUR_KALENDER
 FITUR_KATEGORI = ["kecamatan", "jenis_barang"]
 
-# Fitur yang dipakai model, hasil pemilihan pada data latih (notebooks/ds_prediksi_tunggakan/02_fitur.ipynb).
+# Kandidat fitur model, hasil pemilihan pada data latih (notebooks/ds_prediksi_tunggakan/02_fitur.ipynb).
+# Model final (`model.FITUR`) membuang lagi pernah_dilelang dan kecamatan di 03_model.ipynb (MD-04).
 # Dibuang: menunggak_bulan_lalu (sama dengan tertunggak_saat_prediksi > 0), jatuh_tempo_pertama (sama dengan
 # bulan_ke = 1), jumlah_jt_riwayat (terus bertambah sejak 2021, bergeser jauh di data uji), gadai_aktif_lain dan
 # lama_anggota_th (tidak membedakan), rasio_maks (tumpang tindih dengan rasio_disetujui), tanggal_jatuh_tempo (lemah).
@@ -71,7 +72,7 @@ def _jumlah_jt_lewat(tanggal_gadai: pd.Series, waktu: pd.Series) -> np.ndarray:
 
 
 def pilih_kecamatan(kecamatan_latih: pd.Series, minimal: int = MIN_BARIS_KECAMATAN) -> list:
-    """Kecamatan yang cukup sering muncul di data latih (disimpan bersama model)."""
+    """Kecamatan yang cukup sering muncul di data latih (untuk analisis per wilayah; model v2 tidak memakainya)."""
     jumlah = kecamatan_latih.value_counts()
     return sorted(jumlah[jumlah >= minimal].index.tolist())
 
@@ -94,8 +95,9 @@ def hitung_fitur(unit, transaksi, pembayaran, anggota, kecamatan_dipakai=None, r
     """Fitur untuk setiap baris `unit` (kode_gadai, kode_anggota, bulan_ke, jatuh_tempo, waktu_prediksi).
 
     transaksi, pembayaran (valid), anggota: keluaran `data.rapikan_*`. kecamatan_dipakai: kecamatan yang
-    dikenal model (dari data latih); kecamatan lain menjadi "gabungan". riwayat: hasil `riwayat_label`
-    bila sudah dihitung.
+    cukup sering muncul di data latih; kecamatan lain menjadi "gabungan". riwayat: hasil `riwayat_label`
+    bila sudah dihitung. Kecamatan hanya untuk analisis di notebook (model tidak memakainya sejak v2), jadi
+    `anggota` boleh tanpa kolom kecamatan, seperti data dari API.
     """
     u = unit[["kode_gadai", "kode_anggota", "bulan_ke", "jatuh_tempo", "waktu_prediksi"]].copy()
     u["waktu_prediksi"] = u.waktu_prediksi.astype(NS)
@@ -152,7 +154,8 @@ def hitung_fitur(unit, transaksi, pembayaran, anggota, kecamatan_dipakai=None, r
 
     # ---- anggota ----
     data_anggota = anggota.set_index("kode_anggota")
-    kecamatan = u.kode_anggota.map(data_anggota.kecamatan).fillna("tidak diketahui")
+    kecamatan = (u.kode_anggota.map(data_anggota.kecamatan) if "kecamatan" in data_anggota
+                 else pd.Series(np.nan, index=u.index, dtype=object)).fillna("tidak diketahui")
     if kecamatan_dipakai is not None:
         kecamatan = kecamatan.where(kecamatan.isin(kecamatan_dipakai), "gabungan")
     f["kecamatan"] = kecamatan.astype(object)

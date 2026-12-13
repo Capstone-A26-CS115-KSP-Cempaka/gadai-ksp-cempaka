@@ -48,15 +48,13 @@ export const menuPemilik = [
   },
 ];
 
-const TANPA_BADGE = {};
-
 export const rutePemilik = {
   path: '/pemilik',
   element: (
     <PengurusLayout
       menu={menuPemilik}
       panel="Pemilik"
-      hitung={TANPA_BADGE}
+      hitung={null}
       akun="/pemilik/akun"
       subAkun="Pemilik, hanya baca"
     />

@@ -10,7 +10,8 @@ const AKSI = {
   hapus: 'Menghapus',
   ubah_status: 'Mengubah status anggota',
   koreksi: 'Koreksi data transaksi',
-  lelang: 'Menandai siap lelang',
+  masuk_lelang: 'Memasukkan barang ke lelang',
+  lelang: 'Menandai barang lelang terjual',
   batal: 'Membatalkan pembayaran',
   pinjaman_di_atas_maks: 'Pinjaman di atas maksimal',
   akses_berkas: 'Membuka berkas',
@@ -27,6 +28,7 @@ const AKSI_ENTITAS = {
   'Penebusan:batal': 'Membatalkan penebusan',
   'PembayaranBunga:simpan': 'Mencatat pembayaran bunga',
   'TransaksiGadai:tambah': 'Membuat transaksi gadai',
+  'TransaksiGadai:tebus': 'Menebus barang (data sintetis)',
 };
 
 const ENTITAS = {

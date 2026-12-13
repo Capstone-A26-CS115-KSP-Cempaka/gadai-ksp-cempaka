@@ -20,7 +20,5 @@ router = APIRouter(tags=["Prediksi Tunggakan"])
 def prediksi_tunggakan(permintaan: PermintaanPrediksi) -> JawabanPrediksi:
     try:
         return layanan.prediksi(permintaan)
-    except layanan.PermintaanTidakValid as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
     except layanan.ModelTidakTersedia as e:
         raise HTTPException(status_code=503, detail=str(e)) from e

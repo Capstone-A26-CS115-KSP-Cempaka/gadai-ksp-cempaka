@@ -450,7 +450,9 @@ async function muatTransaksi(csv, ctx) {
       tanggal_gadai: waktu(r.tanggal_gadai),
       jatuh_tempo: tanggal(r.jatuh_tempo),
       lokasi_barang: r.lokasi_barang,
-      status: r.status,
+      // CSV memakai 'dilelang' untuk barang yang sudah laku; di aplikasi namanya 'terjual'
+      // (migrasi 20261211100000_sumber_data_dan_lelang). 'dilelang' = masih menunggu terjual.
+      status: r.status === 'dilelang' ? 'terjual' : r.status,
       tanggal_tebus: waktu(r.tanggal_tebus),
       metode_tebus: teks(r.metode_tebus),
       pokok_tebus: besar(r.pokok_tebus),
@@ -479,13 +481,15 @@ async function muatPembayaran(csv, ctx) {
       status: r.status,
       alasan_batal: teks(r.alasan_batal),
       dicatat_oleh: cari(ctx.idPengguna, r.dicatat_oleh, 'Pengguna'),
+      // Tercatat pada tanggal bayar: urutan riwayat kuitansi benar dan tidak bisa dibatalkan lagi.
+      dicatat_pada: waktu(r.tanggal_bayar),
     }));
   return sisipkan('PembayaranBunga', baru);
 }
 
 /**
  * Login untuk anggota historis dengan transaksi terbanyak (username = kode anggota huruf kecil).
- * Anggota historis dikenali lewat kode di CSV, karena anggota demo juga berlabel sintetis.
+ * Anggota historis dikenali lewat kode di CSV, karena anggota demo juga berlabel historis (nilai bawaan kolom).
  * Target dihitung total, jadi menjalankan ulang dengan angka sama tidak menambah akun.
  */
 async function buatAkunAnggota(target, passwordHash, kodeHistoris) {
@@ -515,17 +519,17 @@ async function buatAkunAnggota(target, passwordHash, kodeHistoris) {
 
 /**
  * Ringkasan isi basis data untuk data historis, dibandingkan dengan CSV. Anggota dihitung lewat
- * kode di CSV (anggota demo juga sintetis); pengajuan dari aplikasi berlabel asli, jadi tidak ikut.
+ * kode di CSV (anggota demo juga berlabel historis); pengajuan dari aplikasi berlabel asli, jadi tidak ikut.
  */
 async function ringkasan(csv, kodeHistoris) {
-  const sintetis = { sumber_data: 'sintetis' };
+  const historis = { sumber_data: 'historis' };
   const [anggota, pengajuan, transaksi, pembayaran, pinjaman, nominal] = await Promise.all([
     prisma.anggota.count({ where: { kode_anggota: { in: kodeHistoris } } }),
-    prisma.pengajuanGadai.count({ where: sintetis }),
-    prisma.transaksiGadai.count({ where: sintetis }),
-    prisma.pembayaranBunga.count({ where: { transaksi: sintetis } }),
-    prisma.transaksiGadai.aggregate({ where: sintetis, _sum: { pinjaman_disetujui: true } }),
-    prisma.pembayaranBunga.aggregate({ where: { transaksi: sintetis }, _sum: { nominal: true } }),
+    prisma.pengajuanGadai.count({ where: historis }),
+    prisma.transaksiGadai.count({ where: historis }),
+    prisma.pembayaranBunga.count({ where: { transaksi: historis } }),
+    prisma.transaksiGadai.aggregate({ where: historis, _sum: { pinjaman_disetujui: true } }),
+    prisma.pembayaranBunga.aggregate({ where: { transaksi: historis }, _sum: { nominal: true } }),
   ]);
   const jumlah = (rows, kolom) => rows.reduce((s, r) => s + BigInt(r[kolom]), 0n);
   return [

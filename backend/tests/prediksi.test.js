@@ -66,12 +66,12 @@ const HASIL = {
   bulan_ke: 3,
   periode: '2026-11-16',
   jatuh_tempo_target: '2026-12-15',
-  probabilitas_menunggak: 0.734,
+  probabilitas_menunggak: 0.784,
   label_risiko: 'tinggi',
-  alasan: '1 bulan bunga belum dibayar · telat 42% dari jatuh tempo sebelumnya',
+  alasan: 'Tunggakan 1 bulan · telat 5 dari 12',
 };
 const JAWAB = {
-  versi_model: 'lgbm-1.0',
+  versi_model: 'lgbm-2.0',
   waktu_prediksi: '2026-11-29T10:15:00+07:00',
   prediksi: [HASIL],
 };
@@ -92,11 +92,11 @@ afterEach(() => {
 });
 
 describe('dataAnggota: isi permintaan ke ai-service', () => {
-  it('semua gadai, pembayaran valid, kecamatan; target hanya Gadai Aktif; tanpa data pribadi', async () => {
+  it('semua gadai, pembayaran valid; target hanya Gadai Aktif; tanpa data pribadi maupun alamat', async () => {
     const d = await svc.dataAnggota(12, SEKARANG);
     expect(d.permintaan).toEqual({
       waktu_prediksi: '2026-11-29T03:15:00.000Z',
-      anggota: { kode: 'AG-0012', tanggal_daftar: '2023-02-01T02:00:00.000Z', kecamatan: 'Kare' },
+      anggota: { kode: 'AG-0012', tanggal_daftar: '2023-02-01T02:00:00.000Z' },
       gadai: [
         {
           kode: 'GD-2609-0456',
@@ -127,13 +127,8 @@ describe('dataAnggota: isi permintaan ke ai-service', () => {
     const pilih = db.anggota.findUnique.mock.calls[0][0].select;
     expect(pilih.transaksi.select.pembayaran_bunga.where).toEqual({ status: 'valid' });
     expect(pilih).not.toHaveProperty('nama_sesuai_ktp');
-    expect(JSON.stringify(d.permintaan)).not.toMatch(/Morang|RT 02/);
-  });
-
-  it('kecamatan dari alamat, pola sama dengan data latih', () => {
-    expect(svc.kecamatanDari('Desa X, Kec. Pilang Kenceng, Kab. Madiun')).toBe('Pilang Kenceng');
-    expect(svc.kecamatanDari('Jl. Mawar 3, Madiun')).toBeNull();
-    expect(svc.kecamatanDari(null)).toBeNull();
+    expect(pilih).not.toHaveProperty('alamat'); // model v2 tidak memakai kecamatan
+    expect(JSON.stringify(d.permintaan)).not.toMatch(/Morang|RT 02|Kare/);
   });
 });
 
@@ -146,10 +141,10 @@ describe('prediksiAnggota: simpan hasil', () => {
     );
     const isi = {
       jatuh_tempo_target: tgl('2026-12-15'),
-      probabilitas_menunggak: 0.734,
+      probabilitas_menunggak: 0.784,
       label_risiko: 'tinggi',
       alasan: HASIL.alasan,
-      versi_model: 'lgbm-1.0',
+      versi_model: 'lgbm-2.0',
     };
     const kunci = { transaksi_id: 101, periode: tgl('2026-11-16') };
     expect(db.prediksiTunggakan.upsert).toHaveBeenCalledWith({

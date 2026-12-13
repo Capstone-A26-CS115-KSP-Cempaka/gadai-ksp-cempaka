@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDownUp, Clock, Filter, Inbox, Loader2, Search } from 'lucide-react';
+import { ArrowDownUp, Clock, Inbox, Loader2, Search } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
@@ -8,26 +8,26 @@ import { formatRupiah, formatTanggal, formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { kelasBarTabPonsel, kelasTabPonsel } from '@/features/anggota/Alur';
 import { STATUS } from '@/features/anggota/pengajuan/status';
-import { kartu, warna } from '../verifikasi/gaya';
+import { kartu, pill, warna } from '../verifikasi/gaya';
+import { halamanDariUrl, PER_HALAMAN } from '../pemantauan/halaman';
+import { Paginasi } from '../pemantauan/Paginasi';
+import { SaringanGadai } from '../SaringanGadai';
 import { DetailPengajuan } from './DetailPengajuan';
 import { useParameter } from '../useParameter';
 import { teksBarang } from './teks';
 
-const HARI = 86_400_000;
-// Diterima yang batas kedatangannya ≤ 1 hari lagi (sama dengan saringan backend, FR-20).
-const akanKedaluwarsa = (p) =>
-  p.status === 'diterima' && new Date(p.batas_kedatangan) <= new Date(Date.now() + HARI);
-
-// Figma "04 Pengajuan Masuk": [kunci, label, cocok?, tampilkan jumlah?]
+// Figma "04 Pengajuan Masuk": [kunci di URL, label, status di server, tampilkan jumlah?].
+// Angkanya dari meta.jumlah server (tidak ikut tersaring cari/jenis).
 const TAB = [
-  ['diajukan', 'Diajukan', (p) => p.status === 'diajukan', true],
-  ['diterima', 'Diterima', (p) => p.status === 'diterima', true],
-  ['selesai', 'Selesai', (p) => p.status === 'selesai', true],
-  ['ditolak', 'Ditolak / Dibatalkan', (p) => ['ditolak', 'dibatalkan'].includes(p.status)],
-  ['kedaluwarsa', 'Kedaluwarsa', (p) => p.status === 'kedaluwarsa'],
+  ['diajukan', 'Diajukan', 'diajukan', true],
+  ['diterima', 'Diterima', 'diterima', true],
+  ['selesai', 'Selesai', 'selesai', true],
+  ['ditolak', 'Ditolak / Dibatalkan', 'ditolak_dibatalkan'],
+  ['kedaluwarsa', 'Kedaluwarsa', 'kedaluwarsa'],
 ];
-// Dari ubin Beranda; hanya muncul sebagai tab bila sedang dipilih.
-const TAB_AKAN = ['akan_kedaluwarsa', 'Akan kedaluwarsa', akanKedaluwarsa, true];
+// Dari ubin Beranda: Diterima yang batas kedatangannya ≤ 1 hari lagi (FR-20); hanya muncul
+// sebagai tab bila sedang dipilih.
+const TAB_AKAN = ['akan_kedaluwarsa', 'Akan kedaluwarsa', 'akan_kedaluwarsa', true];
 
 // "Rp 2,27 jt" seperti kolom MIN – MAKS di Figma.
 const ringkas = new Intl.NumberFormat('id-ID', {
@@ -35,9 +35,7 @@ const ringkas = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 2,
 });
 
-// shortcut: semua pengajuan diambil sekali lalu disaring di browser (angka tab, cari, jenis);
-// pindah ke saringan + paginasi backend bila datanya sudah ribuan.
-const ambilSemua = () => api.get('/pengajuan').then((r) => r.data);
+const ambilDaftar = (params) => api.get('/pengajuan', { params }).then((r) => r.data);
 const ambilDetail = (kode) => api.get(`/pengajuan/${kode}`).then((r) => r.data);
 const kirimReview = (kode, body) =>
   api.patch(`/pengajuan/${kode}/review`, body).then((r) => r.data);
@@ -57,52 +55,81 @@ function judulHalaman(kode, d) {
 /**
  * FR-35/36 sisi pengurus: daftar pengajuan (Figma 04), lalu detail sebagai layar sendiri:
  * review terima/tolak (Figma 16) dan peninjauan barang di kantor (Figma 05).
+ * Daftar per halaman dari server, aturannya sama dengan Pemantauan: 20 per halaman, tab/cari/
+ * jenis/urutan/halaman di URL (?status=, ?cari=, ?jenis=, ?urut=, ?hal=) supaya kembali dari
+ * detail tetap di halaman yang sama, dan mengubah saringan kembali ke halaman 1.
  */
 export function PengajuanPage() {
   const param = useParameter();
   const { kode } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const status = params.get('status') ?? 'diajukan';
-  const [cari, setCari] = useState('');
-  const [jenis, setJenis] = useState('');
-  const [terbaru, setTerbaru] = useState(false);
+  const tabTampil = params.get('status') === TAB_AKAN[0] ? [...TAB, TAB_AKAN] : TAB;
+  const [status, labelTab, statusServer] =
+    tabTampil.find(([k]) => k === params.get('status')) ?? TAB[0];
+  const cari = params.get('cari') ?? '';
+  const jenis = params.get('jenis') ?? '';
+  const terbaru = params.get('urut') === 'terbaru';
+  // Batas atas dari server (meta.total_halaman) baru diketahui setelah dimuat.
+  const halaman = halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER);
+  const [kata, setKata] = useState(cari);
+  const refDaftar = useRef(null);
 
-  const [semua, setSemua] = useState(null);
-  const [galatDaftar, setGalatDaftar] = useState('');
+  const [hasil, setHasil] = useState(null); // { kunci, d } | { kunci, galat }
+  const [muatUlang, setMuatUlang] = useState(0);
   const [detail, setDetail] = useState(null);
   const [galatDetail, setGalatDetail] = useState('');
   const [pesan, setPesan] = useState('');
   useJudul(...judulHalaman(kode, detail));
 
-  const muatDaftar = useCallback(() => {
-    ambilSemua().then(
-      (d) => {
-        setGalatDaftar('');
-        setSemua(d.pengajuan);
-      },
-      (e) => setGalatDaftar(e.message),
+  const kunci = `${statusServer}|${cari}|${jenis}|${terbaru}|${halaman}`;
+  useEffect(() => {
+    let usang = false;
+    const k = `${statusServer}|${cari}|${jenis}|${terbaru}|${halaman}`;
+    ambilDaftar({
+      status: statusServer,
+      cari: cari || undefined,
+      jenis_barang_id: jenis || undefined,
+      urut: terbaru ? 'terbaru' : 'terlama',
+      page: halaman,
+      limit: PER_HALAMAN,
+    }).then(
+      (d) => !usang && setHasil({ kunci: k, d }),
+      (e) => !usang && setHasil({ kunci: k, galat: e.message }),
     );
-  }, []);
-  useEffect(muatDaftar, [muatDaftar]);
+    return () => {
+      usang = true;
+    };
+  }, [statusServer, cari, jenis, terbaru, halaman, muatUlang]);
+  const muatDaftar = useCallback(() => setMuatUlang((n) => n + 1), []);
+  // Hasil saringan lama tidak ditampilkan saat saringan baru dimuat; saat dimuat ulang setelah
+  // review, daftar lama tetap tampil sampai yang baru datang.
+  const kini = hasil?.kunci === kunci ? hasil : null;
+  const daftar = kini?.d?.pengajuan;
+  const meta = kini?.d?.meta;
+  const halamanTerakhir = meta?.total_halaman;
 
-  const tabTampil = status === TAB_AKAN[0] ? [...TAB, TAB_AKAN] : TAB;
-  const [, labelTab, cocokTab] = tabTampil.find(([k]) => k === status) ?? TAB[0];
-  const daftarJenis = [...new Set((semua ?? []).map((p) => p.jenis))].sort();
-  const kata = cari.trim().toLowerCase();
-  const daftar =
-    semua &&
-    semua
-      .filter(cocokTab)
-      .filter((p) => !jenis || p.jenis === jenis)
-      .filter(
-        (p) =>
-          !kata ||
-          [p.kode, p.nama_barang, p.anggota?.nama_sesuai_ktp, p.anggota?.kode_anggota].some((t) =>
-            t?.toLowerCase().includes(kata),
-          ),
-      )
-      .sort((a, b) => (new Date(a.diajukan_pada) - new Date(b.diajukan_pada)) * (terbaru ? -1 : 1));
+  // Mengubah saringan selalu kembali ke halaman 1 (?hal= dihapus).
+  const ubah = (k, v) => {
+    const p = new URLSearchParams(params);
+    if (v) p.set(k, v);
+    else p.delete(k);
+    if (k !== 'hal') p.delete('hal');
+    setParams(p, { replace: true });
+  };
+  const gantiHalaman = (n) => {
+    ubah('hal', n > 1 ? String(n) : '');
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
+  // ?hal= melewati halaman terakhir (mis. daftar menyusut setelah review) → halaman terakhir.
+  useEffect(() => {
+    if (!kode && halamanTerakhir && halaman > halamanTerakhir) {
+      const p = new URLSearchParams(params);
+      if (halamanTerakhir > 1) p.set('hal', String(halamanTerakhir));
+      else p.delete('hal');
+      setParams(p, { replace: true });
+    }
+  }, [kode, halaman, halamanTerakhir, params, setParams]);
 
   useEffect(() => {
     if (!kode) return;
@@ -137,37 +164,40 @@ export function PengajuanPage() {
       {!kode && (
         <div className="space-y-4">
           {/* HP (Figma MS-07): cari + urut sebaris, saring jenis di bawahnya. */}
-          <div className="flex flex-col gap-2.5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] sm:flex-row sm:items-center">
-            <label className="flex h-11 items-center gap-2 rounded-full bg-white px-4 sm:w-64">
-              <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
-              <span className="sr-only">Cari pengajuan</span>
-              <input
-                type="search"
-                value={cari}
-                onChange={(e) => setCari(e.target.value)}
-                placeholder="Cari nomor PG / nama"
-                className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
+          <div className="flex flex-col gap-2.5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] sm:flex-row sm:flex-wrap sm:items-center">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                ubah('cari', kata.trim());
+              }}
+              className="flex min-w-0 gap-2 sm:w-80"
+            >
+              <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4">
+                <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
+                <span className="sr-only">Cari nomor PG, barang, nama, atau kode anggota</span>
+                <input
+                  type="search"
+                  value={kata}
+                  onChange={(e) => setKata(e.target.value)}
+                  maxLength={100}
+                  placeholder="Cari nomor PG / nama"
+                  className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#667085] sm:text-sm"
+                />
+              </label>
+              <button type="submit" className={cn(pill, warna.gelap, 'h-11 px-5')}>
+                Cari
+              </button>
+            </form>
+            <div className="max-sm:col-span-2 max-sm:row-start-2">
+              <SaringanGadai
+                jenis={jenis}
+                onJenis={(v) => ubah('jenis', v)}
+                kelas="min-h-11 text-sm font-semibold text-[#101828] max-sm:min-h-9 max-sm:text-xs"
               />
-            </label>
-            <label className="relative flex h-11 items-center gap-2 rounded-full bg-white pr-4 pl-4 text-sm font-semibold text-[#101828] max-sm:col-span-2 max-sm:row-start-2 max-sm:h-9 max-sm:w-fit max-sm:px-3 max-sm:text-xs">
-              <Filter className="size-4 shrink-0" aria-hidden />
-              <span className="sr-only">Jenis barang</span>
-              <select
-                value={jenis}
-                onChange={(e) => setJenis(e.target.value)}
-                className="appearance-none bg-transparent outline-none"
-              >
-                <option value="">Semua jenis barang</option>
-                {daftarJenis.map((j) => (
-                  <option key={j} value={j}>
-                    {j}
-                  </option>
-                ))}
-              </select>
-            </label>
+            </div>
             <button
               type="button"
-              onClick={() => setTerbaru((t) => !t)}
+              onClick={() => ubah('urut', terbaru ? '' : 'terbaru')}
               className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#101828] max-sm:w-11 max-sm:px-0 sm:ml-auto"
             >
               <ArrowDownUp className="size-4" aria-hidden />
@@ -184,13 +214,15 @@ export function PengajuanPage() {
               kelasBarTabPonsel,
             )}
           >
-            {tabTampil.map(([nilai, label, cocok, angka]) => (
+            {tabTampil.map(([nilai, label, server, angka]) => (
               <button
                 key={nilai}
                 type="button"
                 role="tab"
                 aria-selected={status === nilai}
-                onClick={() => setParams(nilai === 'diajukan' ? {} : { status: nilai })}
+                onClick={() =>
+                  status !== nilai && ubah('status', nilai === 'diajukan' ? '' : nilai)
+                }
                 className={cn(
                   'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap',
                   kelasTabPonsel,
@@ -198,41 +230,45 @@ export function PengajuanPage() {
                 )}
               >
                 {label}
-                {angka && semua && (
+                {angka && meta && (
                   <span
                     className={cn(
                       'rounded-full px-1.5 text-xs',
                       status === nilai ? 'bg-[#b6f24a] text-[#0e2a1a]' : 'bg-[#f5f7f6]',
                     )}
                   >
-                    {semua.filter(cocok).length}
+                    {meta.jumlah[server]}
                   </span>
                 )}
               </button>
             ))}
           </div>
 
-          <section className={cn(kartu, 'py-2')} aria-label={`Pengajuan ${labelTab}`}>
-            {galatDaftar && (
+          <section
+            ref={refDaftar}
+            className={cn(kartu, 'scroll-mt-4 py-2')}
+            aria-label={`Pengajuan ${labelTab}`}
+          >
+            {kini?.galat && (
               <div className="py-3">
-                <Alert variant="error">{galatDaftar}</Alert>
+                <Alert variant="error">{kini.galat}</Alert>
               </div>
             )}
-            {!daftar && !galatDaftar && <div className="py-6">{muat}</div>}
-            {daftar?.length === 0 && (
+            {!kini && <div className="py-6">{muat}</div>}
+            {daftar?.length === 0 && halaman <= halamanTerakhir && (
               <div className="flex flex-col items-center px-4 py-16 text-center">
                 <span className="flex size-14 items-center justify-center rounded-full border border-[#e4e7ec] text-[#0b5d2a]">
                   <Inbox className="size-6" aria-hidden />
                 </span>
                 <p className="mt-4 font-heading font-bold text-[#101828]">
-                  {kata || jenis
+                  {cari || jenis
                     ? 'Tidak ada pengajuan yang cocok'
                     : status === 'diajukan'
                       ? 'Belum ada pengajuan masuk'
                       : `Belum ada pengajuan ${labelTab.toLowerCase()}`}
                 </p>
                 <p className="mt-1 max-w-sm text-sm text-[#667085]">
-                  {kata || jenis
+                  {cari || jenis
                     ? 'Coba kata kunci atau jenis barang lain.'
                     : 'Pengajuan gadai dari anggota akan muncul di sini, diurutkan dari yang terlama.'}
                 </p>
@@ -289,6 +325,17 @@ export function PengajuanPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {daftar?.length > 0 && (
+              <div className="pt-1 pb-2">
+                <Paginasi
+                  halaman={Math.min(halaman, halamanTerakhir)}
+                  jumlah={meta.total}
+                  onGanti={gantiHalaman}
+                  satuan="pengajuan"
+                  label="Halaman daftar pengajuan"
+                />
+              </div>
             )}
           </section>
 

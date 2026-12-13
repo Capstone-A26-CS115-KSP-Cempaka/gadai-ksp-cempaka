@@ -45,7 +45,12 @@ const aman = (nilai) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 
-const STATUS = { gadai_aktif: 'GADAI AKTIF', ditebus: 'DITEBUS', dilelang: 'DILELANG' };
+const STATUS = {
+  gadai_aktif: 'GADAI AKTIF',
+  ditebus: 'DITEBUS',
+  dilelang: 'DILELANG',
+  terjual: 'TERJUAL',
+};
 
 const pemilik = (t) => `${t.anggota.nama}, ${t.anggota.kode_anggota ?? '-'}`;
 const verifikasi = (t) => ['Kode verifikasi', t.kode_verifikasi ?? '-', true];

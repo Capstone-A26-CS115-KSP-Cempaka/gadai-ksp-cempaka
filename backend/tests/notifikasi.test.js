@@ -187,9 +187,48 @@ describe('GET /notifikasi', () => {
     db.notifikasi.count.mockResolvedValue(2);
     const res = await panggil('get', '/notifikasi?pengguna_id=99');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ data: [], belum_dibaca: 2 });
+    expect(res.body).toEqual({
+      data: [],
+      belum_dibaca: 2,
+      meta: { page: 1, limit: 20, total: 2, total_halaman: 1 },
+    });
     expect(db.notifikasi.findMany.mock.calls[0][0].where).toEqual({ pengguna_id: 3 });
     expect((await request(app).get('/api/v1/notifikasi')).status).toBe(401);
+  });
+
+  it('per halaman (20, sama dengan Pemantauan) dan per tab jenis', async () => {
+    db.notifikasi.count.mockResolvedValue(45);
+    const res = await panggil('get', '/notifikasi?tab=pengajuan&page=3');
+    expect(res.body.meta).toEqual({ page: 3, limit: 20, total: 45, total_halaman: 3 });
+    const arg = db.notifikasi.findMany.mock.calls[0][0];
+    expect(arg).toMatchObject({ skip: 40, take: 20 });
+    expect(arg.where).toEqual({
+      pengguna_id: 3,
+      jenis: { in: ['pengajuan_diterima', 'pengajuan_ditolak', 'pengajuan_kedaluwarsa'] },
+    });
+    // Belum dibaca tetap dihitung untuk semua jenis.
+    expect(db.notifikasi.count).toHaveBeenCalledWith({ where: { pengguna_id: 3, dibaca: false } });
+
+    db.notifikasi.findMany.mockClear();
+    await panggil('get', '/notifikasi?tab=gadai');
+    expect(db.notifikasi.findMany.mock.calls[0][0].where.jenis.notIn).toEqual([
+      'pengajuan_diterima',
+      'pengajuan_ditolak',
+      'pengajuan_kedaluwarsa',
+      'pendaftaran_diterima',
+      'pendaftaran_ditolak',
+    ]);
+    expect((await panggil('get', '/notifikasi?tab=lain')).status).toBe(400);
+    expect((await panggil('get', '/notifikasi?limit=101')).status).toBe(400);
+  });
+
+  it('/jumlah: hanya hitungan belum dibaca, pengingat & kedaluwarsa tetap disiapkan', async () => {
+    db.notifikasi.count.mockResolvedValue(4);
+    const res = await panggil('get', '/notifikasi/jumlah');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ belum_dibaca: 4 });
+    expect(db.notifikasi.findMany).not.toHaveBeenCalled();
+    expect(tandaiKedaluwarsa).toHaveBeenCalledWith({ anggota: { pengguna_id: 3 } });
   });
 
   it('jatuh tempo dekat → pengingat dibuat sekali, ambang dari parameter', async () => {

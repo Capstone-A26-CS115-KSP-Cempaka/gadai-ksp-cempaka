@@ -27,6 +27,7 @@ const PILIH = {
   tanggal_tebus: true,
   pokok_tebus: true,
   bunga_tebus: true,
+  tanggal_masuk_lelang: true,
   tanggal_lelang: true,
   jenis_barang: { select: { nama: true, satuan: true } },
   _count: { select: { bukti_pembayaran: { where: { status: 'menunggu' } } } },
@@ -86,6 +87,7 @@ export function ringkasGadai(t, hari) {
     biaya_tebus: tagihan?.biaya ?? null,
     tanggal_tebus: t.tanggal_tebus,
     total_tebus: t.tanggal_tebus ? Number(t.pokok_tebus) + Number(t.bunga_tebus) : null,
+    tanggal_masuk_lelang: t.tanggal_masuk_lelang,
     tanggal_lelang: t.tanggal_lelang,
     bukti_menunggu: t._count.bukti_pembayaran > 0, // satu bukti menunggu per gadai (BR-24)
   };

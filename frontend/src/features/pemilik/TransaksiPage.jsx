@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { kelasBarTabPonsel, kelasTabPonsel } from '@/features/anggota/Alur';
 import { useJudul } from '@/features/anggota/useJudul';
 import { IkonPeringatan, IkonPermata } from '@/features/pengurus/ikon';
-import { Lencana } from '@/features/pengurus/pemantauan/PemantauanPage';
+import { Lencana } from '@/features/pengurus/pemantauan/Lencana';
 import { PilSaring, SaringanGadai, kelasPil } from '@/features/pengurus/SaringanGadai';
 import { rentangTempo } from '@/features/pengurus/tempo';
 import { ringkasPrediksi } from '@/features/pengurus/pemantauan/prediksi';
@@ -21,7 +21,8 @@ const STATUS = {
   gadai_aktif: ['Aktif', 'bg-[#eff4ff] text-[#1d4ed8]'],
   menunggak: ['Menunggak', 'bg-[#fdecec] text-[#dc2626]'],
   ditebus: ['Ditebus', 'bg-[#e7f6ec] text-[#059638]'],
-  dilelang: ['Dilelang', 'bg-[#f2f4f7] text-[#344054]'],
+  dilelang: ['Dilelang', 'bg-[#fef0c7] text-[#b54708]'],
+  terjual: ['Terjual', 'bg-[#f2f4f7] text-[#344054]'],
 };
 const FILTER_STATUS = [
   ['semua', 'Status'],
@@ -29,12 +30,13 @@ const FILTER_STATUS = [
   ['menunggak', 'Menunggak'],
   ['ditebus', 'Ditebus'],
   ['dilelang', 'Dilelang'],
+  ['terjual', 'Terjual'],
 ];
 // Kartu Pemantauan (Figma P06): [penanda, judul, keterangan, ikon, gelap]
 const KARTU = [
   ['menunggak', 'Menunggak', '1–2 jatuh tempo lewat', IkonPeringatan, false],
   ['mendekati_lelang', 'Mendekati batas lelang', '3 jatuh tempo lewat', IkonPeringatan, false],
-  ['siap_lelang', 'Siap lelang', '4 jatuh tempo lewat', IkonPermata, true],
+  ['siap_lelang', 'Melewati batas lelang', '4 jatuh tempo lewat', IkonPermata, true],
 ];
 const BERISIKO = KARTU.map(([p]) => p);
 const PER_HALAMAN = 20;
@@ -43,7 +45,7 @@ const th = 'text-xs font-semibold tracking-[0.6px] text-muted-foreground upperca
 const kolomDaftar =
   'lg:grid lg:grid-cols-[130px_minmax(0,1fr)_minmax(0,1fr)_120px_110px_150px_90px_16px] lg:items-center lg:gap-3';
 const kolomPantau =
-  'lg:grid lg:grid-cols-[130px_minmax(0,1fr)_minmax(0,1fr)_100px_120px_160px] lg:items-center lg:gap-3';
+  'lg:grid lg:grid-cols-[130px_minmax(0,1fr)_minmax(0,1fr)_100px_120px_190px] lg:items-center lg:gap-3';
 
 function Chip({ isi: [label, gaya] }) {
   return (
@@ -140,7 +142,7 @@ function DaftarTransaksi({ status, saringan, onTotal }) {
           <span>Barang</span>
           <span>Pokok</span>
           <span>Jatuh tempo</span>
-          <span>Penanda</span>
+          <span>Status pembayaran</span>
           <span>Status</span>
           <span />
         </div>
@@ -285,7 +287,7 @@ function Pemantauan({ data, galat }) {
                 <span>Barang</span>
                 <span>Belum dibayar</span>
                 <span>Pokok</span>
-                <span>Penanda, risiko</span>
+                <span>Status pembayaran, risiko</span>
               </div>
               <ul>
                 {tampil.map((t) => {
@@ -346,15 +348,20 @@ function Pemantauan({ data, galat }) {
                         <span className="flex flex-col items-start gap-0.5 max-sm:hidden">
                           <Lencana penanda={t.penanda} />
                           <span
-                            className={cn('text-xs', p ? p.gaya.split(' ')[1] : 'text-[#6941c6]')}
+                            className={cn(
+                              'text-xs',
+                              p ? cn('font-semibold', p.gaya.split(' ')[1]) : 'text-[#667085]',
+                            )}
                           >
-                            {p
-                              ? `Prediksi: risiko ${p.label.toLowerCase()}, ${p.persen}`
-                              : 'Prediksi belum tersedia'}
+                            {p ? `Prediksi ${p.label.toLowerCase()}` : 'Belum ada prediksi'}
                           </span>
-                          {p?.alasan.length > 0 && (
+                          {p && (
                             <span className="text-xs text-[#667085]">
-                              Alasan: {p.alasan.join(', ')}
+                              <span className="font-semibold text-[#101828]">
+                                {p.kesimpulan}
+                                {p.alasan && '.'}
+                              </span>
+                              {p.alasan && ` ${p.alasan}`}
                             </span>
                           )}
                         </span>

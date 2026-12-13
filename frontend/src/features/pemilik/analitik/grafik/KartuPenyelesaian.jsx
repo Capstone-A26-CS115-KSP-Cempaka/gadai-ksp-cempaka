@@ -1,90 +1,231 @@
-import { useState } from 'react';
-import { KartuAnalitik } from '../KartuAnalitik';
+import { memo, useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  LabelList,
+  ReferenceLine,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { KartuAnalitik, Legenda } from '../KartuAnalitik';
 import { catatan } from '../catatan';
 import { angka, persen } from '../format';
-import { BatangH } from './Batang';
+import { Angka, TickNama } from './dasar';
+import {
+  cari,
+  GARIS_RATA,
+  GRID,
+  SUMBU,
+  sumbuPersen,
+  tooltip,
+  UJUNG_ATAS,
+  UJUNG_KANAN,
+  useAnimasi,
+} from './bersama.js';
 import { WARNA } from './gaya';
-
-const SERI_LELANG = { judul: 'Dilelang', format: (v) => persen(v, 2) };
-const detailLelang = (b) => `${angka(b.dilelang)} dari ${angka(b.selesai)} gadai selesai`;
+import { keterangan, skalaLabel } from './notebook.js';
 
 const OPSI = [
   ['jenis', 'Per jenis'],
   ['pinjaman', 'Per pinjaman'],
 ];
+const SERI_TOOLTIP = [
+  { kunci: 'dilelang_persen', judul: 'Dilelang', format: (v) => persen(v, 2) },
+  { kunci: 'ditebus_persen', judul: 'Ditebus', format: (v) => persen(v, 2) },
+];
+const detail = (b) => `${angka(b.dilelang)} dari ${angka(b.selesai)} gadai selesai dilelang`;
+const legendaRata = (rata) =>
+  rata != null
+    ? [{ label: `Rata-rata dilelang ${persen(rata)}`, warna: WARNA.muted, putus: true }]
+    : [];
 
-/** Per jenis: semua di atas rata-rata lelang merah, yang terendah hijau. */
-function PerJenis({ d }) {
-  const akhir = d.per_jenis.length - 1;
-  const warna = (b) => {
-    if (b.nilai > d.persen_dilelang) return WARNA.jelek;
-    if (b.i === akhir && b.nilai < d.persen_dilelang) return WARNA.baik;
-    return WARNA.abu;
-  };
-  const data = d.per_jenis.map((j, i) => ({
+/**
+ * Per jenis barang: batang 100% dilelang (merah) lalu ditebus (hijau). Angka di kanan = persen
+ * dilelang (berjudul kolom "Dilelang"), tebal bila di atas rata-rata.
+ */
+const PerJenis = memo(function PerJenis({ d }) {
+  const animasi = useAnimasi(d.per_jenis.length);
+  const rata = d.persen_dilelang;
+  const data = d.per_jenis.map((j) => ({
     nama: j.jenis_barang,
-    nilai: j.persen_dilelang,
+    dilelang_persen: j.persen_dilelang ?? 0,
+    ditebus_persen: 100 - (j.persen_dilelang ?? 0),
     dilelang: j.dilelang,
     selesai: j.selesai,
-    i,
+    diAtas: rata != null && (j.persen_dilelang ?? 0) > rata,
   }));
-  return (
-    <BatangH
-      data={data}
-      seri={[{ kunci: 'nilai', ...SERI_LELANG, warna, label: (b) => persen(b.nilai) }]}
-      detail={detailLelang}
-    />
-  );
-}
-
-/** Per besar pinjaman: semua kelompok di atas rata-rata lelang merah. */
-function PerPinjaman({ d }) {
-  const data = d.per_kelompok.map((k) => ({
-    nama: k.kelompok.replace(' juta', ' jt'),
-    judulTooltip: `Pinjaman ${k.kelompok}`,
-    nilai: k.persen_dilelang,
-    dilelang: k.dilelang,
-    selesai: k.selesai,
-    diAtas: d.persen_dilelang != null && k.persen_dilelang > d.persen_dilelang,
-  }));
+  const pertama = data[0]?.nama;
   return (
     <>
-      <BatangH
-        data={data}
-        jarak={20}
-        seri={[
-          {
-            kunci: 'nilai',
-            ...SERI_LELANG,
-            warna: (b) => (b.diAtas ? WARNA.jelek : WARNA.abu),
-            label: (b) => persen(b.nilai),
-          },
+      <Legenda
+        className="mb-3"
+        butir={[
+          { label: 'Dilelang', warna: WARNA.jelek },
+          { label: 'Ditebus', warna: WARNA.baik },
         ]}
-        detail={detailLelang}
       />
-      <p className="mt-2 text-xs text-muted-foreground">
-        Gadai selesai per kelompok: {data.map((b) => `${b.nama} ${angka(b.selesai)}`).join(', ')}
-      </p>
+      <ResponsiveContainer width="100%" height={data.length * 24 + 44}>
+        <BarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 16, right: 48, bottom: 0, left: 0 }}
+          barCategoryGap="22%"
+        >
+          <XAxis
+            type="number"
+            domain={[0, 100]}
+            ticks={[0, 50, 100]}
+            tickFormatter={sumbuPersen}
+            {...SUMBU}
+          />
+          <YAxis
+            type="category"
+            dataKey="nama"
+            width={112}
+            interval={0}
+            axisLine={false}
+            tickLine={false}
+            tick={<TickNama />}
+          />
+          {tooltip(SERI_TOOLTIP, detail)}
+          <Bar
+            dataKey="dilelang_persen"
+            stackId="jenis"
+            fill={WARNA.jelek}
+            stroke="#fff"
+            strokeWidth={1}
+            {...animasi(false)}
+          />
+          <Bar
+            dataKey="ditebus_persen"
+            stackId="jenis"
+            fill={WARNA.baik}
+            radius={UJUNG_KANAN}
+            stroke="#fff"
+            strokeWidth={1}
+            {...animasi()}
+          >
+            <LabelList
+              dataKey="nama"
+              content={({ x, y, width, height, value }) => {
+                const b = cari(data, value);
+                if (!b) return null;
+                const kiri = x + width + 8;
+                return (
+                  <g>
+                    {value === pertama && (
+                      <text x={kiri} y={y - 8} fontSize={10} fill={WARNA.muted}>
+                        Dilelang
+                      </text>
+                    )}
+                    <Angka
+                      x={kiri}
+                      y={y + height / 2}
+                      anchor="start"
+                      baseline="central"
+                      sorot={b.diAtas}
+                    >
+                      {persen(b.dilelang_persen)}
+                    </Angka>
+                  </g>
+                );
+              }}
+            />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
     </>
   );
-}
+});
 
-/** BQ-05: persentase gadai selesai yang berakhir lelang, per jenis barang atau besar pinjaman. */
+/** Persen dilelang per besar pinjaman; di atas rata-rata merah, sisanya netral. */
+const PerPinjaman = memo(function PerPinjaman({ d }) {
+  const animasi = useAnimasi(d.per_kelompok.length);
+  const rata = d.persen_dilelang;
+  const data = d.per_kelompok.map((k) => ({
+    nama: k.kelompok,
+    judulTooltip: `Pinjaman ${k.kelompok}`,
+    dilelang_persen: k.persen_dilelang,
+    dilelang: k.dilelang,
+    selesai: k.selesai,
+    diAtas: rata != null && (k.persen_dilelang ?? 0) > rata,
+  }));
+  const { atas, ticks } = skalaLabel(Math.max(...data.map((b) => b.dilelang_persen ?? 0)), 4, 0.12);
+  return (
+    <>
+      <Legenda
+        className="mb-3"
+        butir={[{ label: 'Di atas rata-rata', warna: WARNA.jelek }, ...legendaRata(rata)]}
+      />
+      <ResponsiveContainer width="100%" height={data.length ? 220 : 0}>
+        <BarChart
+          data={data}
+          margin={{ top: 16, right: 0, bottom: 0, left: 0 }}
+          barCategoryGap="28%"
+        >
+          <CartesianGrid vertical={false} {...GRID} />
+          <XAxis dataKey="nama" interval={0} {...SUMBU} axisLine={{ stroke: WARNA.garis }} />
+          <YAxis
+            domain={[0, atas]}
+            ticks={ticks}
+            tickFormatter={sumbuPersen}
+            width={36}
+            {...SUMBU}
+          />
+          {tooltip([SERI_TOOLTIP[0]], detail)}
+          {rata != null && <ReferenceLine y={rata} {...GARIS_RATA} />}
+          <Bar dataKey="dilelang_persen" radius={UJUNG_ATAS} {...animasi()}>
+            {data.map((b) => (
+              <Cell key={b.nama} fill={b.diAtas ? WARNA.jelek : WARNA.netral} />
+            ))}
+            <LabelList
+              dataKey="nama"
+              content={({ x, y, width, value }) => {
+                const b = cari(data, value);
+                if (!b || b.dilelang_persen == null) return null;
+                return (
+                  <Angka x={x + width / 2} y={y - 6} sorot={b.diAtas}>
+                    {persen(b.dilelang_persen)}
+                  </Angka>
+                );
+              }}
+            />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </>
+  );
+});
+
+/**
+ * BQ-05, isi grafik mengikuti notebook "Gadai Selesai: Ditebus vs Dilelang": per jenis barang
+ * (batang 100%) atau persen dilelang per besar pinjaman (dengan garis rata-rata).
+ */
 export function KartuPenyelesaian({ hasil, className }) {
   const [tampilan, setTampilan] = useState('jenis');
   return (
     <KartuAnalitik
-      judul="Gadai Selesai Dilelang"
-      keterangan={(d) =>
-        `${angka(d.selesai)} gadai selesai` +
-        (d.persen_dilelang != null ? `, rata-rata lelang ${persen(d.persen_dilelang)}` : '')
-      }
+      judul="Gadai Selesai: Ditebus vs Dilelang"
+      keterangan={keterangan.penyelesaian}
       pilihan={{ nilai: tampilan, opsi: OPSI, onUbah: setTampilan }}
-      saran={(d) => catatan.penyelesaian(d, tampilan)}
+      saran={catatan.penyelesaian}
       hasil={hasil}
       className={className}
     >
-      {(d) => (tampilan === 'jenis' ? <PerJenis d={d} /> : <PerPinjaman d={d} />)}
+      {(d) =>
+        !d.selesai ? (
+          <p className="rounded-xl bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
+            Belum ada gadai yang selesai pada periode ini.
+          </p>
+        ) : tampilan === 'jenis' ? (
+          <PerJenis d={d} />
+        ) : (
+          <PerPinjaman d={d} />
+        )
+      }
     </KartuAnalitik>
   );
 }

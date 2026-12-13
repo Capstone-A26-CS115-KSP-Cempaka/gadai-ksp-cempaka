@@ -13,7 +13,7 @@ import {
   statusGadai,
   useProfil,
 } from '@/features/pengurus/anggota/util';
-import { Lencana } from '@/features/pengurus/pemantauan/PemantauanPage';
+import { Lencana } from '@/features/pengurus/pemantauan/Lencana';
 import { kartu } from '@/features/pengurus/verifikasi/gaya';
 import { formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';

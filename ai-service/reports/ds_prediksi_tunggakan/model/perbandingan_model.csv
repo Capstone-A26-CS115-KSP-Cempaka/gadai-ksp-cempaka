@@ -1,7 +1,7 @@
-model,pr_auc,roc_auc,brier,capture_20,recall_tinggi,presisi_tinggi,f1_tinggi,porsi_tinggi,porsi_rendah,menunggak_di_rendah
-Aturan A: bulan tertunggak,0.5854,0.791,,0.6429,0.6266,0.7518,0.6835,0.1665,0.8335,0.0895
-Aturan B: + rasio telat,0.6459,0.8475,,0.6738,0.7562,0.5285,0.6222,0.2858,0.6025,0.0606
-Regresi logistik,0.6478,0.8475,0.1027,0.6541,0.7785,0.4796,0.5936,0.3242,0.4225,0.0524
-LightGBM bawaan,0.6958,0.849,0.0959,0.667,0.7519,0.5093,0.6073,0.2949,0.5717,0.0603
-LightGBM disetel (11 fitur),0.7192,0.856,0.0921,0.673,0.7536,0.5289,0.6216,0.2846,0.5655,0.0546
-LightGBM final (10 fitur),0.7179,0.8553,0.092,0.6747,0.7545,0.5449,0.6328,0.2766,0.5725,0.0566
+model,pr_auc,roc_auc,brier,capture_20,recall_tinggi,presisi_tinggi,f1_tinggi,recall_tinggi_sedang,presisi_tinggi_sedang,porsi_tinggi,porsi_rendah,menunggak_di_rendah
+Aturan A: bulan tertunggak,0.5854,0.791,,0.6429,0.6266,0.7518,0.6835,0.6266,0.7518,0.1665,0.8335,0.0895
+Aturan B: + rasio telat,0.6459,0.8475,,0.6738,0.6266,0.7518,0.6835,0.7648,0.5168,0.1665,0.7044,0.0667
+Regresi logistik,0.6478,0.8475,0.1027,0.6541,0.2833,0.8108,0.4198,0.7914,0.4661,0.0698,0.6608,0.0631
+LightGBM bawaan,0.6958,0.849,0.0959,0.667,0.4052,0.8429,0.5472,0.7588,0.4966,0.096,0.6948,0.0693
+LightGBM disetel (11 fitur),0.7192,0.856,0.0921,0.673,0.4052,0.8708,0.553,0.7682,0.5188,0.0929,0.7042,0.0657
+LightGBM final (9 fitur),0.719,0.857,0.0921,0.6824,0.3966,0.8717,0.5451,0.7588,0.5293,0.0909,0.7136,0.0675

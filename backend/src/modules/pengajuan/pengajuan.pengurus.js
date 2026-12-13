@@ -22,20 +22,43 @@ const PILIH_PENGURUS = {
 const keJsonPengurus = (p) => ({ ...keJson(p), anggota: p.anggota });
 
 // akan_kedaluwarsa bukan status tersimpan: Diterima yang batas kedatangannya ≤ 1 hari lagi (FR-20).
+// ditolak_dibatalkan = tab "Ditolak / Dibatalkan" di Pengajuan Masuk.
+// Tanpa `page` → semua baris (anggota & pemanggil lama); dengan `page` → per halaman + meta.
 export const daftarQuery = Joi.object({
-  status: Joi.string().valid(...STATUS, 'akan_kedaluwarsa'),
+  status: Joi.string().valid(...STATUS, 'akan_kedaluwarsa', 'ditolak_dibatalkan'),
+  cari: Joi.string().trim().max(100).allow(''),
+  jenis_barang_id: Joi.number().integer().min(1),
+  urut: Joi.string().valid('terbaru', 'terlama').default('terbaru'),
+  page: Joi.number().integer().min(1),
+  limit: Joi.number().integer().min(1).max(100).default(20),
 });
 
 /**
  * Syarat daftar pengajuan per status; dipakai juga oleh peringatan beranda supaya angkanya sama.
- * @param {string} [status] salah satu STATUS atau 'akan_kedaluwarsa'; kosong = semua
+ * @param {string} [status] salah satu STATUS, 'akan_kedaluwarsa', atau 'ditolak_dibatalkan';
+ *   kosong = semua
  */
 export function saringanDaftar(status) {
   if (status === 'akan_kedaluwarsa') {
     const besok = new Date(Date.now() + 86_400_000);
     return { status: 'diterima', batas_kedatangan: { lte: besok } };
   }
+  if (status === 'ditolak_dibatalkan') return { status: { in: ['ditolak', 'dibatalkan'] } };
   return status ? { status } : {};
+}
+
+/** Cari di kode PG, nama barang, nama/kode anggota (% _ [ dicari apa adanya). */
+function saringCari(cari) {
+  const kata = cari?.trim().replace(/[%_[]/g, '[$&]');
+  if (!kata) return {};
+  return {
+    OR: [
+      { kode: { contains: kata } },
+      { nama_barang_snap: { contains: kata } },
+      { anggota: { nama_sesuai_ktp: { contains: kata } } },
+      { anggota: { kode_anggota: { contains: kata } } },
+    ],
+  };
 }
 
 export const reviewBody = Joi.object({
@@ -58,14 +81,57 @@ export function batasKedatangan(diterima, hari) {
   );
 }
 
-export async function daftarPengajuan({ status }) {
+/** Banyaknya semua pengajuan per status (plus akan_kedaluwarsa & ditolak_dibatalkan). */
+async function jumlahPerStatus() {
+  const [perStatus, akan] = await Promise.all([
+    prisma.pengajuanGadai.groupBy({ by: ['status'], _count: { _all: true } }),
+    prisma.pengajuanGadai.count({ where: saringanDaftar('akan_kedaluwarsa') }),
+  ]);
+  const jumlah = Object.fromEntries(STATUS.map((s) => [s, 0]));
+  for (const g of perStatus) jumlah[g.status] = g._count._all;
+  jumlah.akan_kedaluwarsa = akan;
+  jumlah.ditolak_dibatalkan = jumlah.ditolak + jumlah.dibatalkan;
+  return jumlah;
+}
+
+/**
+ * Daftar pengajuan untuk pengurus & pemilik. Dengan `page` (Pengajuan Masuk pengurus): 20 per
+ * halaman seperti Pemantauan, plus `meta.jumlah` = banyaknya per status (tidak ikut tersaring
+ * status/cari/jenis) untuk angka di tab. Tanpa `page`: semua baris (anggota & pemilik).
+ */
+export async function daftarPengajuan({
+  status,
+  cari,
+  jenis_barang_id,
+  urut = 'terbaru',
+  page,
+  limit = 20,
+}) {
   await tandaiKedaluwarsa();
-  const baris = await prisma.pengajuanGadai.findMany({
-    where: saringanDaftar(status),
-    orderBy: { diajukan_pada: 'desc' },
-    select: PILIH_PENGURUS,
-  });
-  return { pengajuan: baris.map(keJsonPengurus) };
+  const where = {
+    ...saringanDaftar(status),
+    ...saringCari(cari),
+    ...(jenis_barang_id && { jenis_barang_id }),
+  };
+  const arah = urut === 'terlama' ? 'asc' : 'desc';
+  const cariBaris = (lain) =>
+    prisma.pengajuanGadai.findMany({
+      where,
+      orderBy: [{ diajukan_pada: arah }, { id: arah }],
+      select: PILIH_PENGURUS,
+      ...lain,
+    });
+  if (!page) return { pengajuan: (await cariBaris()).map(keJsonPengurus) };
+
+  const [total, baris, jumlah] = await Promise.all([
+    prisma.pengajuanGadai.count({ where }),
+    cariBaris({ skip: (page - 1) * limit, take: limit }),
+    jumlahPerStatus(),
+  ]);
+  return {
+    pengajuan: baris.map(keJsonPengurus),
+    meta: { page, limit, total, total_halaman: Math.max(1, Math.ceil(total / limit)), jumlah },
+  };
 }
 
 export async function detailPengajuan(kode) {

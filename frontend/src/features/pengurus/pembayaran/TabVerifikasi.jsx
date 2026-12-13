@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
-import { formatRupiah, hariIniWib } from '@/lib/format';
+import { formatRupiah } from '@/lib/format';
 import { ImageIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { halamanDariUrl, PER_HALAMAN } from '../pemantauan/halaman';
+import { Paginasi } from '../pemantauan/Paginasi';
 import { pill, warna } from '../verifikasi/gaya';
-import { ambilBukti, ambilTransaksi, kunciBaru, verifikasiBukti } from './api';
+import { ambilBukti, ambilBuktiHalaman, ambilTransaksi, kunciBaru, verifikasiBukti } from './api';
 import { ModalAlasan, muat, Panel, PanelBerhasil } from './bagian';
 import { CekBukti } from './CekBukti';
 import { teksBulan } from './hitung';
 
 /**
  * Tab Verifikasi transfer (Figma S-26, FR-48): antrean bukti dari aplikasi anggota (terlama
- * dulu) + yang selesai hari ini; Cek bukti membuka layar penuh (S-27) yang sama dengan S-20t.
+ * dulu, 20 per halaman, ?hal= di URL) + yang selesai hari ini; Cek bukti membuka layar penuh
+ * (S-27) yang sama dengan S-20t.
  * Penanggung jawab: Daniel.
  */
 
@@ -183,31 +186,58 @@ function PanelBukti({ b, onTutup, onSelesai }) {
 /** @param {{ onBerubah: () => void }} props dipanggil setelah verifikasi (badge tab) */
 export function TabVerifikasi({ onBerubah }) {
   const [params, setParams] = useSearchParams();
-  const [menunggu, setMenunggu] = useState(null);
-  const [selesai, setSelesai] = useState([]);
-  const [galat, setGalat] = useState('');
+  // Antrean Menunggu per halaman dari server (aturan Pemantauan: 20 per halaman, ?hal= di URL).
+  const halaman = halamanDariUrl(params.get('hal'), Number.MAX_SAFE_INTEGER);
+  const [hasil, setHasil] = useState(null); // { kunci, menunggu: { data, meta }, selesai } | { kunci, galat }
+  const [muatUlang, setMuatUlang] = useState(0);
+  const refDaftar = useRef(null);
   const pilihId = Number(params.get('bukti')) || null;
 
-  const muatUlang = useCallback(() => {
-    const hari = hariIniWib();
-    const hariIni = (b) => b.diverifikasi_pada?.slice(0, 10) === hari;
-    Promise.all([ambilBukti('menunggu'), ambilBukti('diterima'), ambilBukti('ditolak')]).then(
-      ([m, d, t]) => {
-        setMenunggu([...m].sort((a, b) => a.diunggah_pada.localeCompare(b.diunggah_pada)));
-        setSelesai(
-          [...d, ...t]
-            .filter(hariIni)
-            .sort((a, b) => b.diverifikasi_pada.localeCompare(a.diverifikasi_pada)),
-        );
-        setGalat('');
-      },
-      (e) => setGalat(e.message),
+  useEffect(() => {
+    let usang = false;
+    // "Selesai hari ini" disaring & diurutkan server (diverifikasi sejak 00.00 WIB, terbaru dulu).
+    Promise.all([
+      ambilBuktiHalaman('menunggu', halaman, PER_HALAMAN),
+      ambilBukti('selesai_hari_ini'),
+    ]).then(
+      ([menunggu, selesai]) => !usang && setHasil({ kunci: halaman, menunggu, selesai }),
+      (e) => !usang && setHasil({ kunci: halaman, galat: e.message }),
     );
-  }, []);
-  useEffect(muatUlang, [muatUlang]);
+    return () => {
+      usang = true;
+    };
+  }, [halaman, muatUlang]);
+  const kini = hasil?.kunci === halaman ? hasil : null;
+  const menunggu = kini?.menunggu?.data;
+  const meta = kini?.menunggu?.meta;
+  const selesai = kini?.selesai ?? [];
+  const halamanTerakhir = meta?.total_halaman;
 
-  const pilih = (id) =>
-    setParams(id ? { tab: 'verifikasi', bukti: String(id) } : { tab: 'verifikasi' });
+  // ?hal= melewati halaman terakhir (mis. bukti terakhir di halaman itu baru diverifikasi).
+  useEffect(() => {
+    if (!pilihId && halamanTerakhir && halaman > halamanTerakhir) {
+      const p = new URLSearchParams(params);
+      if (halamanTerakhir > 1) p.set('hal', String(halamanTerakhir));
+      else p.delete('hal');
+      setParams(p, { replace: true });
+    }
+  }, [pilihId, halaman, halamanTerakhir, params, setParams]);
+
+  // Membuka/menutup bukti mempertahankan halaman daftar.
+  const pilih = (id) => {
+    const p = new URLSearchParams(params);
+    p.set('tab', 'verifikasi');
+    if (id) p.set('bukti', String(id));
+    else p.delete('bukti');
+    setParams(p);
+  };
+  const gantiHalaman = (n) => {
+    const p = new URLSearchParams(params);
+    if (n > 1) p.set('hal', String(n));
+    else p.delete('hal');
+    setParams(p, { replace: true });
+    refDaftar.current?.scrollIntoView({ block: 'start' });
+  };
   // Setelah diterima, bukti pindah ke "selesai"; tetap dicari di sana agar layar berhasil tampil.
   const dipilih = pilihId && [...(menunggu ?? []), ...selesai].find((b) => b.id === pilihId);
 
@@ -218,7 +248,7 @@ export function TabVerifikasi({ onBerubah }) {
         b={dipilih}
         onTutup={() => pilih(null)}
         onSelesai={() => {
-          muatUlang();
+          setMuatUlang((n) => n + 1);
           onBerubah();
         }}
       />
@@ -226,16 +256,17 @@ export function TabVerifikasi({ onBerubah }) {
 
   return (
     <section
+      ref={refDaftar}
       aria-label="Bukti menunggu verifikasi"
-      className="space-y-3 rounded-3xl bg-white p-4 sm:p-5"
+      className="scroll-mt-4 space-y-3 rounded-3xl bg-white p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-heading text-lg font-bold text-[#101828]">Bukti menunggu verifikasi</h2>
         <p className="text-xs text-[#667085]">Dari aplikasi anggota, urut terlama</p>
       </div>
-      {galat && <Alert variant="error">{galat}</Alert>}
-      {!menunggu && !galat && <div className="py-6">{muat}</div>}
-      {menunggu?.length === 0 && (
+      {kini?.galat && <Alert variant="error">{kini.galat}</Alert>}
+      {!kini && <div className="py-6">{muat}</div>}
+      {menunggu?.length === 0 && halaman <= halamanTerakhir && (
         <div className="flex flex-col items-center px-4 py-14 text-center">
           <span className="flex size-14 items-center justify-center rounded-full border border-[#e4e7ec] text-[#0b5d2a]">
             <ImageIcon className="size-6" aria-hidden />
@@ -247,11 +278,20 @@ export function TabVerifikasi({ onBerubah }) {
         </div>
       )}
       {menunggu?.length > 0 && (
-        <ul className="space-y-2">
-          {menunggu.map((b) => (
-            <BarisBukti key={b.id} b={b} onPilih={() => pilih(b.id)} />
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-2">
+            {menunggu.map((b) => (
+              <BarisBukti key={b.id} b={b} onPilih={() => pilih(b.id)} />
+            ))}
+          </ul>
+          <Paginasi
+            halaman={Math.min(halaman, halamanTerakhir)}
+            jumlah={meta.total}
+            onGanti={gantiHalaman}
+            satuan="bukti"
+            label="Halaman bukti menunggu"
+          />
+        </>
       )}
       {selesai.length > 0 && (
         <>

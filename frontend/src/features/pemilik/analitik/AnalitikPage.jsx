@@ -28,7 +28,7 @@ const TAB = [
 
 export function AnalitikPage() {
   // Judul di topbar seperti halaman Pemilik lain (Figma P03).
-  useJudul('Analitik Usaha', 'Grafik dan tren usaha, data dari tim DS');
+  useJudul('Analitik Usaha', 'Grafik dan tren usaha');
   const infoHasil = useInfoAnalitik();
   const info = infoHasil.data;
   const periode = usePeriode(info);
@@ -98,11 +98,7 @@ export function AnalitikPage() {
       {tab === 'ringkasan' ? (
         <TabRingkasan mode={mode} api={api} versi={versi} />
       ) : (
-        <TabSegmen
-          api={{ snapshot: paramsSegmen(bulanBerjalan) }}
-          versi={versi}
-          bulanPertama={info?.bulan_pertama}
-        />
+        <TabSegmen api={{ snapshot: paramsSegmen(bulanBerjalan) }} versi={versi} />
       )}
     </div>
   );

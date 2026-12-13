@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { Line, LineChart, Tooltip, YAxis } from 'recharts';
 import { cn } from '@/lib/utils';
 import {
@@ -16,17 +17,20 @@ import { TooltipGrafik } from './grafik/TooltipGrafik';
 import { useAnimasiMasuk } from './grafik/useAnimasiMasuk';
 import { useKurangiGerak } from './grafik/useKurangiGerak';
 import { WARNA } from './grafik/gaya';
+import { useKunciTampil } from './useAnalitik';
 
 /**
  * Tren ringkas (maks. 6 bulan terakhir).
  * Disorot → tooltip bulan + angka persis (`format`).
  * @param {{ baris: Array<{ bulan: string, v: number }>, format: (v: number) => string,
- *   warna?: string }} props
+ *   warna?: string, kunci?: string }} props
+ *   kunci = data periode yang tampil (useKunciTampil): periode baru → animasi diputar lagi.
+ *   memo + props stabil: render ulang di tengah animasi membuat Recharts mengulang animasinya.
  */
-function Sparkline({ baris, format, warna = WARNA.baik }) {
+const Sparkline = memo(function Sparkline({ baris, format, warna = WARNA.baik, kunci }) {
   const kurangiGerak = useKurangiGerak();
   const data = baris.slice(-6).map((b) => ({ ...b, judulTooltip: namaBulan(b.bulan) }));
-  const { selesai, tandaiSelesai } = useAnimasiMasuk(data.length);
+  const { selesai, tandaiSelesai } = useAnimasiMasuk(`${kunci}|${data.length}`);
   return (
     <LineChart width={64} height={28} data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
       <YAxis hide domain={['dataMin', 'dataMax']} />
@@ -41,14 +45,24 @@ function Sparkline({ baris, format, warna = WARNA.baik }) {
         stroke={warna}
         strokeWidth={1.5}
         dot={false}
-        {...opsiAnimasi(kurangiGerak, 0, selesai)}
+        {...opsiAnimasi(kurangiGerak, selesai)}
         onAnimationEnd={tandaiSelesai}
       />
     </LineChart>
   );
-}
+});
 
-function Kotak({ judul, nilai, keterangan, spark, formatSpark, warnaSpark, gagal, nada }) {
+function Kotak({
+  judul,
+  nilai,
+  keterangan,
+  spark,
+  formatSpark,
+  warnaSpark,
+  kunciSpark,
+  gagal,
+  nada,
+}) {
   const sorot = nada === 'sorot';
   return (
     <div className={cn('min-w-0 rounded-2xl p-4', sorot ? 'bg-secondary' : 'bg-white')}>
@@ -77,7 +91,7 @@ function Kotak({ judul, nilai, keterangan, spark, formatSpark, warnaSpark, gagal
         {/* Grafik garis kecil disembunyikan di hp karena kotaknya sempit. */}
         {spark && (
           <div className="hidden shrink-0 sm:block">
-            <Sparkline baris={spark} format={formatSpark} warna={warnaSpark} />
+            <Sparkline baris={spark} format={formatSpark} warna={warnaSpark} kunci={kunciSpark} />
           </div>
         )}
       </div>
@@ -93,6 +107,8 @@ function Kotak({ judul, nilai, keterangan, spark, formatSpark, warnaSpark, gagal
     </div>
   );
 }
+
+const formatSparkTunggakan = (v) => persen(v, 2);
 
 const dengan = (judul, waktu) => (waktu ? `${judul}, ${waktu}` : judul);
 
@@ -125,13 +141,24 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding
   const jb = jenisBarang.data;
   const ps = penyelesaian.data;
   const batasTunggakan = tunggakan.data && tanggalTanpaTahun(tunggakan.data.periode.batas);
+  const kunciTunggakan = useKunciTampil(tunggakan);
+  const kunciBunga = useKunciTampil(pendapatan);
 
   const rentangLelang = ps && rentangBulan(ps.periode.dari, ps.periode.sampai);
-  // Garis kecil bunga tanpa bulan berjalan yang belum lengkap.
-  const pbLengkap = pd?.periode.sementara ? pb.slice(0, -1) : pb;
+  // useMemo: baris garis kecil tetap sama selama datanya sama (lihat Sparkline). Garis kecil
+  // bunga tanpa bulan berjalan yang belum lengkap.
+  const tbData = tunggakan.data;
+  const sparkTunggakan = useMemo(() => {
+    const baris = tbData?.per_bulan ?? [];
+    return baris.length > 1 ? baris.map((b) => ({ bulan: b.bulan, v: b.persen })) : null;
+  }, [tbData]);
+  const sparkBunga = useMemo(() => {
+    const baris = pd ? (pd.periode.sementara ? pd.per_bulan.slice(0, -1) : pd.per_bulan) : [];
+    return baris.length > 1 ? baris.map((b) => ({ bulan: b.bulan, v: b.total })) : null;
+  }, [pd]);
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Kotak
         judul={dengan('Menunggak', batasTunggakan)}
         nilai={t1 && persen(t1.persen)}
@@ -142,9 +169,10 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding
             : `${angka(t1.menunggak)} dari ${angka(t1.gadai_aktif)} gadai aktif`)
         }
         nada={nadaPersen(t1?.persen)}
-        spark={tb.length > 1 ? tb.map((b) => ({ bulan: b.bulan, v: b.persen })) : null}
-        formatSpark={(v) => persen(v, 2)}
+        spark={sparkTunggakan}
+        formatSpark={formatSparkTunggakan}
         warnaSpark={WARNA.abuTua}
+        kunciSpark={kunciTunggakan}
         gagal={!!tunggakan.galat}
       />
       <Kotak
@@ -165,8 +193,9 @@ export function BarisKpi({ tunggakan, jenisBarang, pendapatan, pendapatanBanding
               ? selisihBunga(pendapatanBanding?.data?.per_bulan)
               : pd.rata_rata != null && `Rata-rata ${juta(pd.rata_rata, 1)} / bulan`)
         }
-        spark={pbLengkap.length > 1 ? pbLengkap.map((b) => ({ bulan: b.bulan, v: b.total })) : null}
+        spark={sparkBunga}
         formatSpark={rupiah}
+        kunciSpark={kunciBunga}
         gagal={!!pendapatan.galat}
       />
       <Kotak

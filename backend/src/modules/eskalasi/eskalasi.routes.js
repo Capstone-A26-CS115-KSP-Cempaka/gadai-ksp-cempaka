@@ -6,7 +6,8 @@ import { daftarQuery, idParams, pesanBody, statusBody } from './eskalasi.validat
 
 /**
  * Modul: eskalasi ("Pesan Anggota") · Penanggung jawab: Hafizh (sesi obrolan: Daniel) · FR-29
- *   GET   /api/v1/eskalasi?status=terbuka|selesai  (pengurus) daftar sesi + pesan terakhir
+ *   GET   /api/v1/eskalasi?status=terbuka|selesai  (pengurus) daftar sesi + pesan terakhir;
+ *         dengan ?page= → 20 per halaman + meta { page, limit, total, total_halaman }
  *   GET   /api/v1/eskalasi/:id                      (pengurus) sesi + semua pesan
  *   POST  /api/v1/eskalasi/:id/pesan  { isi }       (pengurus) balas; 409 bila sesi sudah tertutup
  *   PATCH /api/v1/eskalasi/:id  { status: 'selesai' } (pengurus) tandai terjawab; 409 bila sudah tertutup

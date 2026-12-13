@@ -4,7 +4,13 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
-  pengajuanGadai: { findMany: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
+  pengajuanGadai: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    updateMany: vi.fn(),
+    count: vi.fn(),
+    groupBy: vi.fn(),
+  },
   parameterGadai: { findMany: vi.fn() },
   jejakAudit: { create: vi.fn() },
 }));
@@ -145,6 +151,83 @@ describe('GET /pengajuan (pengurus)', () => {
     expect(res.body.pengajuan[0].pinjaman_diminta).toBe(4_000_000);
     expect(db.pengajuanGadai.findMany.mock.calls[0][0].where).toEqual({ status: 'diajukan' });
   });
+});
+
+describe('GET /pengajuan per halaman (sama dengan Pemantauan)', () => {
+  const ambil = (q, peran = 'pengurus') =>
+    request(app).get(`/api/v1/pengajuan${q}`).set('Authorization', token(peran));
+
+  it('halaman 2: skip/take, urut terlama, meta + jumlah per tab', async () => {
+    db.pengajuanGadai.count.mockImplementation(async ({ where }) =>
+      where.batas_kedatangan ? 2 : 45,
+    );
+    db.pengajuanGadai.findMany.mockResolvedValue([baris]);
+    db.pengajuanGadai.groupBy.mockResolvedValue([
+      { status: 'diajukan', _count: { _all: 45 } },
+      { status: 'ditolak', _count: { _all: 3 } },
+      { status: 'dibatalkan', _count: { _all: 1 } },
+    ]);
+    const res = await ambil('?status=diajukan&urut=terlama&page=2');
+    expect(res.status).toBe(200);
+    const arg = db.pengajuanGadai.findMany.mock.calls[0][0];
+    expect(arg).toMatchObject({
+      where: { status: 'diajukan' },
+      orderBy: [{ diajukan_pada: 'asc' }, { id: 'asc' }],
+      skip: 20,
+      take: 20,
+    });
+    expect(res.body.pengajuan).toHaveLength(1);
+    expect(res.body.meta).toEqual({
+      page: 2,
+      limit: 20,
+      total: 45,
+      total_halaman: 3,
+      jumlah: {
+        diajukan: 45,
+        diterima: 0,
+        ditolak: 3,
+        dibatalkan: 1,
+        kedaluwarsa: 0,
+        selesai: 0,
+        akan_kedaluwarsa: 2,
+        ditolak_dibatalkan: 4,
+      },
+    });
+    // Angka tab tidak ikut tersaring status/cari.
+    expect(db.pengajuanGadai.groupBy.mock.calls[0][0].where).toBeUndefined();
+  });
+
+  it('cari (% _ [ apa adanya), jenis, dan tab Ditolak / Dibatalkan', async () => {
+    db.pengajuanGadai.count.mockResolvedValue(0);
+    db.pengajuanGadai.findMany.mockResolvedValue([]);
+    db.pengajuanGadai.groupBy.mockResolvedValue([]);
+    const res = await ambil('?status=ditolak_dibatalkan&cari=50%25&jenis_barang_id=3&page=1');
+    expect(res.status).toBe(200);
+    expect(res.body.meta.total_halaman).toBe(1);
+    const kata = { contains: '50[%]' };
+    expect(db.pengajuanGadai.findMany.mock.calls[0][0].where).toEqual({
+      status: { in: ['ditolak', 'dibatalkan'] },
+      jenis_barang_id: 3,
+      OR: [
+        { kode: kata },
+        { nama_barang_snap: kata },
+        { anggota: { nama_sesuai_ktp: kata } },
+        { anggota: { kode_anggota: kata } },
+      ],
+    });
+  });
+
+  it('tanpa page tetap semua baris tanpa meta (pemanggil lama)', async () => {
+    db.pengajuanGadai.findMany.mockResolvedValue([baris]);
+    const res = await ambil('');
+    expect(res.body.meta).toBeUndefined();
+    expect(db.pengajuanGadai.findMany.mock.calls[0][0].take).toBeUndefined();
+    expect(db.pengajuanGadai.count).not.toHaveBeenCalled();
+  });
+
+  it.each(['?page=0', '?limit=101', '?urut=acak', '?status=semua'])('%s → 400', async (q) =>
+    expect((await ambil(q)).status).toBe(400),
+  );
 });
 
 describe('BR-13 batas kedatangan', () => {

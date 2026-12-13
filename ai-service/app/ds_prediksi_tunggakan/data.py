@@ -17,7 +17,7 @@ KOLOM_TERLARANG = (
     "lokasi_barang", "dibuat_oleh", "sumber_data", "deskripsi", "nama_barang_snap",
     "status_akun",       # status akun saat ini, bukan saat gadai
     "nama_sesuai_ktp", "alamat", "nomor_telepon",  # data pribadi
-    "tipe_anggota_tersembunyi",  # tipe asli pembuat data sintetis: jawaban, dilarang
+    "tipe_anggota_tersembunyi",  # tipe anggota tersembunyi (kunci jawaban pola data): dilarang
     "alasan_batal", "dicatat_oleh",
 )
 

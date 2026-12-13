@@ -8,6 +8,7 @@ const db = vi.hoisted(() => ({
     findUnique: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn(),
+    count: vi.fn(),
     updateMany: vi.fn(),
   },
   penebusan: { findFirst: vi.fn(), create: vi.fn() },
@@ -327,6 +328,56 @@ describe('GET /bukti-bayar', () => {
       rekening_tujuan: { bank: 'Bank Contoh', nomor: '1234567890' },
       transaksi: { kode: 'GD-2611-0005', anggota: 'Budi Contoh' },
     });
+  });
+
+  it('selesai_hari_ini disaring di server: diterima/ditolak sejak 00.00 WIB, terbaru dulu', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-12T18:30:00Z'), toFake: ['Date'] }); // 13 Des 01.30 WIB
+    db.buktiPembayaran.findMany.mockResolvedValue([]);
+    const res = await request(app)
+      .get('/api/v1/bukti-bayar?status=selesai_hari_ini')
+      .set('Authorization', token('pengurus'));
+    vi.useRealTimers();
+    expect(res.status).toBe(200);
+    const arg = db.buktiPembayaran.findMany.mock.calls[0][0];
+    expect(arg.where).toEqual({
+      status: { in: ['diterima', 'ditolak'] },
+      diverifikasi_pada: { gte: new Date('2026-12-12T17:00:00Z') },
+    });
+    expect(arg.orderBy).toEqual([{ diverifikasi_pada: 'desc' }, { id: 'desc' }]);
+  });
+
+  it('page → { data, meta } dengan skip/take & total; tanpa page tetap maks. 100', async () => {
+    db.buktiPembayaran.findMany.mockResolvedValue([]);
+    db.buktiPembayaran.count.mockResolvedValue(45);
+    const res = await request(app)
+      .get('/api/v1/bukti-bayar?status=menunggu&page=3')
+      .set('Authorization', token('pengurus'));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      data: [],
+      meta: { page: 3, limit: 20, total: 45, total_halaman: 3 },
+    });
+    const arg = db.buktiPembayaran.findMany.mock.calls[0][0];
+    expect(arg).toMatchObject({ skip: 40, take: 20 });
+    expect(arg.orderBy).toEqual([{ dibuat_pada: 'asc' }, { id: 'asc' }]);
+    expect(db.buktiPembayaran.count).toHaveBeenCalledWith({ where: { status: 'menunggu' } });
+
+    db.buktiPembayaran.findMany.mockClear();
+    db.buktiPembayaran.count.mockClear();
+    const lama = await request(app)
+      .get('/api/v1/bukti-bayar')
+      .set('Authorization', token('pengurus'));
+    expect(lama.body).toEqual({ data: [] });
+    expect(db.buktiPembayaran.findMany.mock.calls[0][0]).toMatchObject({ take: 100 });
+    expect(db.buktiPembayaran.findMany.mock.calls[0][0].skip).toBeUndefined();
+    expect(db.buktiPembayaran.count).not.toHaveBeenCalled();
+  });
+
+  it('limit di atas 100 → 400', async () => {
+    const res = await request(app)
+      .get('/api/v1/bukti-bayar?page=1&limit=101')
+      .set('Authorization', token('pengurus'));
+    expect(res.status).toBe(400);
   });
 
   it('status tidak dikenal → 400; pemilik → 403', async () => {

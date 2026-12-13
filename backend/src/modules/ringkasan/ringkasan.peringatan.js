@@ -1,5 +1,6 @@
 import { prisma } from '../../lib/prisma.js';
 import { daftarPemantauan, PENANDA } from '../pemantauan/pemantauan.service.js';
+import { tutupKedaluwarsa } from '../eskalasi/eskalasi.service.js';
 import { tandaiKedaluwarsa } from '../pengajuan/pengajuan.kedaluwarsa.js';
 import { saringanDaftar } from '../pengajuan/pengajuan.pengurus.js';
 
@@ -36,6 +37,31 @@ export async function peringatan() {
     akan_kedaluwarsa: segera,
     berisiko: Object.fromEntries(PENANDA.map((p) => [p, pemantauan.ringkasan[p]])),
   };
+}
+
+/**
+ * Angka badge di menu samping Pengurus: hanya hitungan, tanpa memuat baris datanya.
+ * Pengajuan berstatus Diajukan tidak bisa kedaluwarsa, jadi tidak perlu tandaiKedaluwarsa.
+ * @returns {Promise<{ pendaftaran: number, pengajuan: number, eskalasi: number }>}
+ */
+export async function lencana() {
+  await tutupKedaluwarsa();
+  const [pendaftaran, pengajuan, eskalasi] = await Promise.all([
+    prisma.anggota.count({ where: { status_akun: 'menunggu' } }),
+    prisma.pengajuanGadai.count({ where: saringanDaftar('diajukan') }),
+    // Sesi yang belum dibalas pengurus.
+    prisma.eskalasi.count({ where: { status: 'menunggu' } }),
+  ]);
+  return { pendaftaran, pengajuan, eskalasi };
+}
+
+/** GET /api/v1/ringkasan/lencana (pengurus) */
+export async function getLencana(_req, res, next) {
+  try {
+    res.json({ data: await lencana() });
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** GET /api/v1/ringkasan (pengurus, pemilik) */
