@@ -80,7 +80,7 @@ export function PengajuanTab({ daftar, galat, bulan }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <section className={kartu} aria-labelledby="judul-terima-tolak">
           <h2 id="judul-terima-tolak" className="font-heading font-bold text-[#101828]">
             Diterima vs ditolak, {labelBulan(bulan)}
@@ -174,16 +174,43 @@ export function PengajuanTab({ daftar, galat, bulan }) {
                     key={p.kode}
                     className={cn(
                       kolom,
-                      'grid gap-1 border-b border-border px-4 py-3 text-sm last:border-0',
+                      'grid gap-1 border-b border-border px-4 py-3 text-sm last:border-0 max-sm:grid-cols-[minmax(0,1fr)]',
                     )}
                   >
-                    <span className="font-semibold text-[#0b5d2a]">{p.kode}</span>
-                    <span className="min-w-0 truncate text-[#101828]">
+                    {/* HP (Figma MP07): kode + status, nama/barang/catatan, nominal diminta. */}
+                    <span className="min-w-0 sm:hidden">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0b5d2a]">{p.kode}</span>
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs font-semibold',
+                            gaya,
+                          )}
+                        >
+                          <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                          {label}
+                        </span>
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {[p.anggota?.nama_sesuai_ktp, p.nama_barang, catatan(p)]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </span>
+                      <span className="block font-semibold text-[#101828]">
+                        {formatRupiah(p.pinjaman_diminta)}
+                      </span>
+                    </span>
+                    <span className="font-semibold text-[#0b5d2a] max-sm:hidden">{p.kode}</span>
+                    <span className="min-w-0 truncate text-[#101828] max-sm:hidden">
                       {p.anggota?.nama_sesuai_ktp}
                     </span>
-                    <span className="min-w-0 truncate text-[#101828]">{p.nama_barang}</span>
-                    <span className="text-[#101828]">{formatRupiah(p.pinjaman_diminta)}</span>
-                    <span>
+                    <span className="min-w-0 truncate text-[#101828] max-sm:hidden">
+                      {p.nama_barang}
+                    </span>
+                    <span className="text-[#101828] max-sm:hidden">
+                      {formatRupiah(p.pinjaman_diminta)}
+                    </span>
+                    <span className="max-sm:hidden">
                       <span
                         className={cn(
                           'inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-2.5 text-xs font-semibold',
@@ -194,7 +221,9 @@ export function PengajuanTab({ daftar, galat, bulan }) {
                         {label}
                       </span>
                     </span>
-                    <span className="min-w-0 text-muted-foreground lg:truncate">{catatan(p)}</span>
+                    <span className="min-w-0 text-muted-foreground max-sm:hidden lg:truncate">
+                      {catatan(p)}
+                    </span>
                   </li>
                 );
               })}

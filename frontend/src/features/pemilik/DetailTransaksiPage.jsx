@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ChevronLeft, CircleAlert, Package } from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
+import { KembaliPonsel } from '@/features/anggota/Alur';
 import { useJudul } from '@/features/anggota/useJudul';
 import { Memuat } from '@/features/pengurus/anggota/bagian';
 import { IkonPermata, IkonTransaksi } from '@/features/pengurus/ikon';
@@ -228,10 +229,11 @@ export function DetailTransaksiPage() {
 
   return (
     <div className="space-y-4">
-      <section className={cn(kartu, 'flex flex-wrap items-center gap-3')}>
+      <KembaliPonsel kembali="/pemilik/transaksi" label="Kembali ke transaksi" />
+      <section className={cn(kartu, 'flex flex-wrap items-center gap-3 max-sm:items-start')}>
         <Link
           to="/pemilik/transaksi"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-[#101828] hover:bg-[#eceeed]"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold text-[#101828] hover:bg-[#eceeed] max-sm:hidden"
         >
           <ChevronLeft className="size-4" aria-hidden /> Kembali
         </Link>
