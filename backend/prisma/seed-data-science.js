@@ -485,7 +485,7 @@ async function muatPembayaran(csv, ctx) {
 
 /**
  * Login untuk anggota historis dengan transaksi terbanyak (username = kode anggota huruf kecil).
- * Anggota historis dikenali lewat kode di CSV, karena anggota demo juga berlabel sintetis.
+ * Anggota historis dikenali lewat kode di CSV, karena anggota demo juga berlabel historis (nilai bawaan kolom).
  * Target dihitung total, jadi menjalankan ulang dengan angka sama tidak menambah akun.
  */
 async function buatAkunAnggota(target, passwordHash, kodeHistoris) {
@@ -515,17 +515,17 @@ async function buatAkunAnggota(target, passwordHash, kodeHistoris) {
 
 /**
  * Ringkasan isi basis data untuk data historis, dibandingkan dengan CSV. Anggota dihitung lewat
- * kode di CSV (anggota demo juga sintetis); pengajuan dari aplikasi berlabel asli, jadi tidak ikut.
+ * kode di CSV (anggota demo juga berlabel historis); pengajuan dari aplikasi berlabel asli, jadi tidak ikut.
  */
 async function ringkasan(csv, kodeHistoris) {
-  const sintetis = { sumber_data: 'sintetis' };
+  const historis = { sumber_data: 'historis' };
   const [anggota, pengajuan, transaksi, pembayaran, pinjaman, nominal] = await Promise.all([
     prisma.anggota.count({ where: { kode_anggota: { in: kodeHistoris } } }),
-    prisma.pengajuanGadai.count({ where: sintetis }),
-    prisma.transaksiGadai.count({ where: sintetis }),
-    prisma.pembayaranBunga.count({ where: { transaksi: sintetis } }),
-    prisma.transaksiGadai.aggregate({ where: sintetis, _sum: { pinjaman_disetujui: true } }),
-    prisma.pembayaranBunga.aggregate({ where: { transaksi: sintetis }, _sum: { nominal: true } }),
+    prisma.pengajuanGadai.count({ where: historis }),
+    prisma.transaksiGadai.count({ where: historis }),
+    prisma.pembayaranBunga.count({ where: { transaksi: historis } }),
+    prisma.transaksiGadai.aggregate({ where: historis, _sum: { pinjaman_disetujui: true } }),
+    prisma.pembayaranBunga.aggregate({ where: { transaksi: historis }, _sum: { nominal: true } }),
   ]);
   const jumlah = (rows, kolom) => rows.reduce((s, r) => s + BigInt(r[kolom]), 0n);
   return [

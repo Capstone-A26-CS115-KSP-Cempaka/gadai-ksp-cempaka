@@ -1,5 +1,6 @@
 import Joi from 'joi';
 import { prisma } from '../../lib/prisma.js';
+import { AppError } from '../../utils/AppError.js';
 import { bulanTertunggak } from '../../utils/hitung.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { tanggalWib } from '../pengajuan/pengajuan.peninjauan.js';
@@ -166,5 +167,42 @@ function keJsonPrediksi(p) {
     alasan: p.alasan,
     jatuh_tempo_target: p.jatuh_tempo_target.toISOString().slice(0, 10),
     diperbarui_pada: p.dibuat_pada.toISOString(),
+  };
+}
+
+/**
+ * Kontak anggota pemilik gadai untuk tombol "Hubungi" di Pemantauan (FR-18). Hanya pengurus:
+ * pemilik tidak boleh melihat alamat & nomor HP (PRD 2.1). Diambil saat pop up dibuka supaya
+ * nomor HP tidak ikut terkirim di daftar semua gadai aktif.
+ * @param {string} kode kode transaksi, mis. GD-2606-0041
+ * @throws {AppError} 404 bila gadai tidak ada
+ */
+export async function kontakGadai(kode) {
+  const t = await prisma.transaksiGadai.findUnique({
+    where: { kode },
+    select: {
+      kode: true,
+      anggota: {
+        select: {
+          id: true,
+          kode_anggota: true,
+          nama_sesuai_ktp: true,
+          nomor_telepon: true,
+          alamat: true,
+        },
+      },
+    },
+  });
+  if (!t) throw AppError.notFound('Gadai tidak ditemukan.');
+  const a = t.anggota;
+  return {
+    kode: t.kode,
+    anggota: {
+      id: a.id,
+      kode_anggota: a.kode_anggota,
+      nama: a.nama_sesuai_ktp,
+      nomor_telepon: a.nomor_telepon,
+      alamat: a.alamat,
+    },
   };
 }

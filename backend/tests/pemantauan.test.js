@@ -4,7 +4,7 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
 const db = vi.hoisted(() => ({
-  transaksiGadai: { findMany: vi.fn() },
+  transaksiGadai: { findMany: vi.fn(), findUnique: vi.fn() },
   parameterGadai: { findMany: vi.fn() },
 }));
 vi.mock('../src/lib/prisma.js', () => ({ prisma: db }));
@@ -162,7 +162,7 @@ describe('GET /pemantauan', () => {
       {
         label_risiko: label,
         probabilitas_menunggak: { toString: () => String(p), valueOf: () => p }, // Prisma Decimal
-        alasan: '1 bulan bunga belum dibayar · telat 42% dari jatuh tempo sebelumnya',
+        alasan: 'Tunggakan 1 bulan · telat 5 dari 12',
         jatuh_tempo_target: new Date(`${jt}T00:00:00Z`),
         dibuat_pada: new Date('2027-03-10T17:30:05Z'),
       },
@@ -182,7 +182,7 @@ describe('GET /pemantauan', () => {
     expect(per['GD-C-TUNGGAK']).toEqual({
       label_risiko: 'tinggi',
       probabilitas_menunggak: 0.734,
-      alasan: '1 bulan bunga belum dibayar · telat 42% dari jatuh tempo sebelumnya',
+      alasan: 'Tunggakan 1 bulan · telat 5 dari 12',
       jatuh_tempo_target: '2027-03-10',
       diperbarui_pada: '2027-03-10T17:30:05.000Z',
     });
@@ -207,5 +207,59 @@ describe('GET /pemantauan', () => {
     expect((await ambil('', 'pemilik')).status).toBe(200);
     expect((await ambil('', 'anggota')).status).toBe(403);
     expect((await request(app).get('/api/v1/pemantauan')).status).toBe(401);
+  });
+});
+
+describe('GET /pemantauan/:kode/kontak', () => {
+  const kontak = (kode, peran = 'pengurus') =>
+    request(app).get(`/api/v1/pemantauan/${kode}/kontak`).set('Authorization', token(peran));
+
+  it('pengurus: nama, kode, nomor HP, alamat anggota pemilik gadai; tidak di-cache', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue({
+      kode: 'GD-2606-0041',
+      anggota: {
+        id: 87,
+        kode_anggota: 'AG-0087',
+        nama_sesuai_ktp: 'Siti Rahayu',
+        nomor_telepon: '081234567890',
+        alamat: 'Jl. Melati No. 12, Sukamaju',
+      },
+    });
+    const res = await kontak('GD-2606-0041');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      data: {
+        kode: 'GD-2606-0041',
+        anggota: {
+          id: 87,
+          kode_anggota: 'AG-0087',
+          nama: 'Siti Rahayu',
+          nomor_telepon: '081234567890',
+          alamat: 'Jl. Melati No. 12, Sukamaju',
+        },
+      },
+    });
+    expect(res.headers['cache-control']).toBe('no-store, private');
+    const q = db.transaksiGadai.findUnique.mock.calls[0][0];
+    expect(q.where).toEqual({ kode: 'GD-2606-0041' });
+    // NIK (hmac/tersamar) dan berkas KTP tidak pernah diambil
+    expect(Object.keys(q.select.anggota.select).sort()).toEqual(
+      ['alamat', 'id', 'kode_anggota', 'nama_sesuai_ktp', 'nomor_telepon'].sort(),
+    );
+  });
+
+  it('gadai tidak ada → 404; kode salah → 400 tanpa query', async () => {
+    db.transaksiGadai.findUnique.mockResolvedValue(null);
+    expect((await kontak('GD-2606-9999')).status).toBe(404);
+    const salah = await kontak('GD-ABC');
+    expect(salah.status).toBe(400);
+    expect(db.transaksiGadai.findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it('PRD 2.1: pemilik & anggota → 403, tanpa token → 401, data tidak dibaca', async () => {
+    expect((await kontak('GD-2606-0041', 'pemilik')).status).toBe(403);
+    expect((await kontak('GD-2606-0041', 'anggota')).status).toBe(403);
+    expect((await request(app).get('/api/v1/pemantauan/GD-2606-0041/kontak')).status).toBe(401);
+    expect(db.transaksiGadai.findUnique).not.toHaveBeenCalled();
   });
 });

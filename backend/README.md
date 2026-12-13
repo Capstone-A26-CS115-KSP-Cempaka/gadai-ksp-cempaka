@@ -112,10 +112,11 @@ npm start            # mode produksi
 | `npm run prisma:migrate` | membuat atau memperbarui tabel setelah mengubah `schema.prisma` |
 | `npm run db:seed`        | mengisi katalog, parameter gadai, dan akun demo                 |
 | `npm run db:seed:data-science` | mengisi data historis koperasi dari CSV data science |
+| `npm run db:seed:sintetis` | mengisi kekosongan 1 Nov–10 Des 2026 dengan data sintetis |
 
 ### Seed data historis (data science)
 
-Data historis koperasi (sintetis) hasil notebook `dashboard/notebooks/explaratory-analysis.ipynb`
+Data historis koperasi (data asli yang telah disesuaikan untuk menjaga kerahasiaan, berlabel `sumber_data = 'historis'`) hasil notebook `dashboard/notebooks/explaratory-analysis.ipynb`
 disimpan sebagai CSV di `dashboard/data/processed/` dan dimuat oleh `prisma/seed-data-science.js`:
 
 ```bash
@@ -133,6 +134,36 @@ Skrip langsung memuat data dan menampilkan jumlah baris serta lama setiap tahap.
   mis. `ag-0145`) sama dengan `SEED_DEMO_PASSWORD`.
 - Hanya menambah yang belum ada, jadi aman dijalankan ulang. Di akhir, isi basis data dibandingkan dengan CSV.
 - Folder CSV lain bisa dipakai lewat `SEED_DATA_DIR`.
+
+### Seed data sintetis (pengisi kekosongan)
+
+Data historis berhenti 31 Oktober 2026. Tanpa data sesudahnya, semua gadai terlihat menunggak dan grafik
+bulan baru kosong. `prisma/seed-sintetis.js` meneruskan kegiatan tiap gadai dari riwayat anggotanya
+sendiri sampai **10 Desember 2026** (bayar bunga, tebus, lelang, gadai baru, pengajuan
+ditolak/dibatalkan). Hasilnya **100% sama kapan pun dijalankan**, jadi seluruh tim mendapat isi yang sama:
+
+```bash
+npm run db:seed:sintetis -- --uji   # simulasi + peta hasil saja, tanpa menulis
+npm run db:seed:sintetis            # menulis (butuh basis data yang hanya berisi data historis)
+npm run prediksi:harian             # hitung ulang label risiko
+```
+
+- Tanggal acuan tetap 11 Desember 2026 (`TANGGAL_ACUAN`) dengan benih 20261211, bukan tanggal
+  menjalankan. Seeder menolak bila tanggal acuan belum tiba, jadi tidak ada tanggal masa depan.
+- Bunga yang jatuh tempo 11–24 Desember dicatat sebagai bayar di muka (BR-03) pada 28 hari terakhir,
+  supaya tampilan tetap wajar sampai sekitar **25 Desember 2026**. Sesudah itu gadai makin banyak
+  terlihat menunggak karena tidak ada data baru (sekitar 33% pada 1 Januari, 72% pada 15 Januari).
+- Hari bayar dan hari tebus mengikuti pola hari historis (Senin paling ramai, Minggu tutup). Peta hasil
+  menampilkan rata-rata transaksi per hari buka (historis 6 bulan vs sintetis) untuk memeriksanya.
+- Berlabel `sumber_data = 'sintetis'` (pengajuan & gadai baru) dan dicatat oleh akun `data_sintetis`
+  (pembayaran, jejak audit tebus/lelang gadai historis). Akun ini tidak bisa dipakai masuk.
+- Hasil diperiksa dulu: gadai bermasalah pada tanggal acuan 8–18% dan hari ke-14 ≤ 20%; bila tidak
+  lolos, dicoba benih berikutnya (urutannya tetap, jadi hasilnya tetap sama untuk semua orang).
+- Basis data berisi data lain setelah 31 Oktober (mis. catatan lewat aplikasi) tidak ditimpa: seeder
+  berhenti. `-- --ulang` menghapus data sintetis lama beserta semua prediksi tunggakan, lalu mengisi
+  lagi. Jalankan `npm run prediksi:harian` sesudahnya.
+- Pilihan lain: `-- --peta=berkas.json` (simpan peta hasil). `-- --hari=N` dan `-- --benih=N` membuat
+  hasil berbeda dari anggota tim lain, jadi hanya untuk percobaan.
 
 ### Skema v2 (baseline baru, 23 November 2026)
 

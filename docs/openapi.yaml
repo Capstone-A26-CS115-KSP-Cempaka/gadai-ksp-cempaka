@@ -1194,9 +1194,27 @@ paths:
         - { in: query, name: jatuh_tempo_dari, schema: { type: string, format: date }, description: 'Jatuh tempo ≥ tanggal ini (FR-11)' }
         - { in: query, name: jatuh_tempo_sampai, schema: { type: string, format: date }, description: 'Jatuh tempo ≤ tanggal ini (FR-11). Saringan hanya untuk data; ringkasan tetap semua gadai aktif.' }
       responses:
-        '200': { description: OK, content: { application/json: { example: { ringkasan: { siap_lelang: 1, mendekati_lelang: 0, menunggak: 2, mendekati_jatuh_tempo: 3, total_aktif: 12, risiko: { tinggi: 4, sedang: 3, rendah: 4, belum_ada: 1 } }, data: [{ kode: GD-2611-0005, nama_barang: Laptop Asus VivoBook 14, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_per_bulan: 70000, jatuh_tempo: '2026-12-10', sisa_hari: -91, bulan_tertunggak: 4, penanda: siap_lelang, ada_bukti_menunggu: false, prediksi: { label_risiko: tinggi, probabilitas_menunggak: 0.973, alasan: '4 bulan bunga belum dibayar · telat 78% dari jatuh tempo sebelumnya', jatuh_tempo_target: '2027-03-10', diperbarui_pada: '2027-03-10T17:30:05.000Z' } }] } } } }
+        '200': { description: OK, content: { application/json: { example: { ringkasan: { siap_lelang: 1, mendekati_lelang: 0, menunggak: 2, mendekati_jatuh_tempo: 3, total_aktif: 12, risiko: { tinggi: 4, sedang: 3, rendah: 4, belum_ada: 1 } }, data: [{ kode: GD-2611-0005, nama_barang: Laptop Asus VivoBook 14, anggota: { kode_anggota: AG-0001, nama: Budi Contoh }, pinjaman: 3500000, bunga_per_bulan: 70000, jatuh_tempo: '2026-12-10', sisa_hari: -91, bulan_tertunggak: 4, penanda: siap_lelang, ada_bukti_menunggu: false, prediksi: { label_risiko: tinggi, probabilitas_menunggak: 0.973, alasan: 'Tunggakan 4 bulan · telat 7 dari 9', jatuh_tempo_target: '2027-03-10', diperbarui_pada: '2027-03-10T17:30:05.000Z' } }] } } } }
         '400': { description: Penanda atau risiko tidak dikenal, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pengurus/pemilik, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /pemantauan/{kode}/kontak:
+    get:
+      summary: Kontak anggota pemilik gadai untuk tombol Hubungi di Pemantauan (pengurus; FR-18)
+      tags: [Pemantauan]
+      security: [{ bearerAuth: [] }]
+      description: |
+        Nama, kode anggota, nomor HP, dan alamat anggota pemilik gadai. Diambil saat pop up "Hubungi"
+        dibuka, tidak ikut daftar /pemantauan. Hanya pengurus: pemilik tidak boleh melihat alamat &
+        nomor HP (PRD 2.1). Balasan diberi Cache-Control no-store, private. `anggota.id` untuk tautan
+        profil anggota (/anggota/{id}/profil).
+      parameters:
+        - { in: path, name: kode, required: true, schema: { type: string, pattern: '^GD-\d{4}-\d{4}$' }, example: GD-2606-0041 }
+      responses:
+        '200': { description: OK, content: { application/json: { example: { data: { kode: GD-2606-0041, anggota: { id: 87, kode_anggota: AG-0087, nama: Siti Rahayu, nomor_telepon: '081234567890', alamat: 'Jl. Melati No. 12, Sukamaju' } } } } } }
+        '400': { description: Kode transaksi tidak valid, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: Belum login, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pengurus (pemilik & anggota ditolak), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Gadai tidak ditemukan, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /asisten/chat:
     post:
       summary: Tanya asisten (anggota aktif, FR-26, FR-27)

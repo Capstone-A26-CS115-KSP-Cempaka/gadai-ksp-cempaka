@@ -34,6 +34,8 @@ const CHECKS = [
   ['Pengguna', 'peran', `[peran] IN ('anggota', 'pengurus', 'pemilik')`],
 
   ['Anggota', 'status_akun', `[status_akun] IN ('menunggu', 'aktif', 'ditolak', 'nonaktif')`],
+  // sumber_data: daftar ini sama dengan migrasi aturan_tambahan yang sudah ada. Nilai 'sintetis'
+  // diganti 'historis' oleh migrasi 20261211100000_sumber_data_historis (lihat dashboard/data/kamus_data.md).
   ['Anggota', 'sumber_data', `[sumber_data] IN ('asli', 'sintetis')`],
 
   ['Berkas', 'entitas', `[entitas] IN ('ktp', 'foto_barang', 'dokumen_pendukung', 'bukti_transfer')`],

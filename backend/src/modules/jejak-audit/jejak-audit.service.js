@@ -27,6 +27,7 @@ const AKSI_ENTITAS = {
   'Penebusan:batal': 'Membatalkan penebusan',
   'PembayaranBunga:simpan': 'Mencatat pembayaran bunga',
   'TransaksiGadai:tambah': 'Membuat transaksi gadai',
+  'TransaksiGadai:tebus': 'Menebus barang (data sintetis)',
 };
 
 const ENTITAS = {

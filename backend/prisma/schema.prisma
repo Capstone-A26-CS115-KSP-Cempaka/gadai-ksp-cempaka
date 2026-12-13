@@ -54,7 +54,7 @@ model Anggota {
   alasan_tolak      String?   @db.NVarChar(200)
   diverifikasi_oleh Int?
   diverifikasi_pada DateTime? @db.DateTime2
-  sumber_data       String    @default("sintetis") @db.VarChar(10)
+  sumber_data       String    @default("historis") @db.VarChar(10)
   dibuat_pada       DateTime  @default(now()) @db.DateTime2
 
   pengguna    Pengguna?           @relation("AkunAnggota", fields: [pengguna_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -240,7 +240,7 @@ model PengajuanGadai {
   ditinjau_pada        DateTime? @db.DateTime2
   alasan_tolak         String?   @db.NVarChar(200)
   tahap_tolak          String?   @db.VarChar(12)
-  sumber_data          String    @default("sintetis") @db.VarChar(10)
+  sumber_data          String    @default("historis") @db.VarChar(10)
 
   anggota           Anggota          @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   jenis_barang      JenisBarang      @relation(fields: [jenis_barang_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -288,7 +288,7 @@ model TransaksiGadai {
   tanggal_lelang      DateTime? @db.DateTime2
   hasil_lelang        BigInt?
   dibuat_oleh         Int
-  sumber_data         String    @default("sintetis") @db.VarChar(10)
+  sumber_data         String    @default("historis") @db.VarChar(10)
 
   pengajuan          PengajuanGadai      @relation(fields: [pengajuan_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   anggota            Anggota             @relation(fields: [anggota_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

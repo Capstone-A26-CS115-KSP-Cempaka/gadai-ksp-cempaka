@@ -13,7 +13,7 @@ import { tambahBulan } from '../../utils/hitung.js';
  * - Jadwal harian (prediksi.jadwal.js): isi hasil_aktual, lalu prediksi ulang semua gadai aktif
  *   (membuat periode baru dan mengulang yang kemarin gagal).
  * Front-end tidak pernah memanggil ai-service langsung (NFR-14); data pribadi tidak dikirim, hanya
- * kode anggota, tanggal daftar, dan kecamatan.
+ * kode anggota dan tanggal daftar (alamat tidak dikirim; model v2 tidak memakai kecamatan).
  */
 
 export const LABEL_RISIKO = ['tinggi', 'sedang', 'rendah'];
@@ -30,12 +30,6 @@ export const hariWib = (waktu) => {
 const keTanggal = (teks) => new Date(`${teks}T00:00:00Z`);
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 
-/** Kecamatan dari alamat, pola sama dengan data latih (ai-service data.rapikan_anggota). */
-export function kecamatanDari(alamat) {
-  const m = /Kec\. ([^,]+), Kab\. /.exec(alamat ?? '');
-  return m ? m[1].trim() : null;
-}
-
 /** Data mentah satu anggota sesuai kontrak ai-service; `target` = gadai berstatus Gadai Aktif. */
 export async function dataAnggota(anggotaId, sekarang = new Date()) {
   const a = await prisma.anggota.findUnique({
@@ -43,7 +37,6 @@ export async function dataAnggota(anggotaId, sekarang = new Date()) {
     select: {
       id: true,
       kode_anggota: true,
-      alamat: true,
       dibuat_pada: true,
       transaksi: {
         select: {
@@ -74,7 +67,6 @@ export async function dataAnggota(anggotaId, sekarang = new Date()) {
       anggota: {
         kode: a.kode_anggota ?? `ID-${a.id}`,
         tanggal_daftar: iso(a.dibuat_pada),
-        kecamatan: kecamatanDari(a.alamat),
       },
       gadai: a.transaksi.map((t) => ({
         kode: t.kode,
