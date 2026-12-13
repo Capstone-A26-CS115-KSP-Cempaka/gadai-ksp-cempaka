@@ -25,6 +25,7 @@ const LABEL_AKSI = {
   peninjauan_tolak: 'Menolak saat peninjauan',
   tambah: 'Menambah / membuat transaksi',
   ubah: 'Mengubah',
+  ubah_status: 'Mengubah status anggota',
   simpan: 'Menyimpan pembayaran / tebus',
   batal: 'Membatalkan pembayaran / tebus',
   koreksi: 'Koreksi data transaksi',
