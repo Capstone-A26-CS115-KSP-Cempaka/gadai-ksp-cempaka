@@ -195,7 +195,11 @@ function ReviewPengajuan({ p, kembali, onReview }) {
     />
   );
   const tombolKembali = (label = 'Kembali') => (
-    <button type="button" onClick={() => setLangkah(mundur)} className={cn(pill, warna.soft)}>
+    <button
+      type="button"
+      onClick={() => setLangkah(mundur)}
+      className={cn(pill, warna.soft, 'max-sm:hidden')}
+    >
       {label}
     </button>
   );

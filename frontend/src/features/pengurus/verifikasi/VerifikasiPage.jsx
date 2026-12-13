@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { useJudul } from '@/features/anggota/useJudul';
 import { formatTanggalJam } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { kelasBarTabPonsel, kelasTabPonsel } from '@/features/anggota/Alur';
 import { halamanDariUrl, PER_HALAMAN } from '../pemantauan/halaman';
 import { Paginasi } from '../pemantauan/Paginasi';
 import { getDaftarAnggota } from './api';
@@ -132,7 +133,10 @@ function DaftarPendaftaran({ status }) {
       <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
         <div
           role="tablist"
-          className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1"
+          className={cn(
+            'flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1',
+            kelasBarTabPonsel,
+          )}
         >
           {TAB.map(([nilai, label]) => (
             <button
@@ -146,6 +150,7 @@ function DaftarPendaftaran({ status }) {
               }}
               className={cn(
                 'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold',
+                kelasTabPonsel,
                 status === nilai ? 'bg-[#0e2a1a] text-white' : 'text-[#667085]',
               )}
             >
@@ -185,10 +190,10 @@ function DaftarPendaftaran({ status }) {
           <button
             type="button"
             onClick={() => ubah('urut', terbaru ? 'terlama' : '')}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#101828]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-[#101828] max-sm:w-11 max-sm:justify-center max-sm:px-0"
           >
             <ArrowDownUp className="size-4" aria-hidden />
-            {terbaru ? 'Urut terbaru' : 'Urut terlama'}
+            <span className="max-sm:sr-only">{terbaru ? 'Urut terbaru' : 'Urut terlama'}</span>
           </button>
         </div>
       </div>
@@ -224,8 +229,11 @@ function DaftarPendaftaran({ status }) {
         {daftar?.length > 0 && (
           <ul className="divide-y divide-[#e4e7ec]">
             {daftar.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 py-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e8f0fe] text-[#2563eb]">
+              <li
+                key={a.id}
+                className="flex items-center gap-3 py-3 max-sm:flex-col max-sm:items-stretch max-sm:py-4"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e8f0fe] text-[#2563eb] max-sm:self-start">
                   <IdCard className="size-4" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -233,11 +241,8 @@ function DaftarPendaftaran({ status }) {
                   <p className="truncate text-xs text-[#667085]">
                     {a.kode_pendaftaran}, NIK {a.nik_tersamar}
                   </p>
-                  <p className="text-xs text-[#667085] sm:hidden">
-                    {formatTanggalJam(a.dibuat_pada)}
-                  </p>
                 </div>
-                <div className="hidden w-40 sm:block">
+                <div className="sm:w-40">
                   <p className="text-xs text-[#667085]">Diajukan</p>
                   <p className="text-sm font-medium whitespace-nowrap text-[#101828]">
                     {formatTanggalJam(a.dibuat_pada)}
@@ -248,7 +253,7 @@ function DaftarPendaftaran({ status }) {
                   className={cn(
                     pill,
                     status === 'menunggu' ? warna.lime : warna.soft,
-                    'h-10 shrink-0 px-4',
+                    'h-10 shrink-0 px-4 max-sm:h-11',
                   )}
                 >
                   {status === 'menunggu' ? 'Periksa' : 'Lihat'}

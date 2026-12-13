@@ -30,6 +30,7 @@ import {
   Ringkasan,
   SetelahIni,
   Stepper,
+  StripLangkah,
   kelasAbu,
   kelasUtama,
 } from '../Alur';
@@ -105,7 +106,7 @@ function Kartu({ children, lebar }) {
   return (
     <div
       className={cn(
-        'mx-auto w-full space-y-5 rounded-3xl bg-background p-5 sm:p-6',
+        'mx-auto w-full space-y-5 rounded-3xl bg-background p-5 max-sm:px-4 sm:p-6',
         lebar ? 'max-w-none' : 'max-w-140',
       )}
     >
@@ -114,13 +115,15 @@ function Kartu({ children, lebar }) {
   );
 }
 
-const Judul = ({ children }) => <h2 className="text-xl font-bold">{children}</h2>;
+const Judul = ({ children }) => (
+  <h2 className="text-xl font-bold max-sm:text-lg max-sm:leading-6">{children}</h2>
+);
 
 function Tombol({ onKembali, labelKembali = 'Kembali', children }) {
   return (
-    <div className="flex flex-wrap justify-end gap-3">
+    <div className="flex flex-wrap justify-end gap-3 max-sm:flex-col">
       {onKembali && (
-        <button type="button" onClick={onKembali} className={kelasAbu}>
+        <button type="button" onClick={onKembali} className={cn(kelasAbu, 'max-sm:hidden')}>
           {labelKembali}
         </button>
       )}
@@ -761,7 +764,16 @@ export function BayarTransferPage() {
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <StripLangkah
+        langkah={LANGKAH}
+        aktif={nomor}
+        kembali={
+          nomor > 1 && urutan.includes(langkah)
+            ? () => ke(urutan[nomor - 2])
+            : `/anggota/gadai/${kode}`
+        }
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 max-sm:hidden">
         {nomor > 1 && urutan.includes(langkah) ? (
           <button
             type="button"

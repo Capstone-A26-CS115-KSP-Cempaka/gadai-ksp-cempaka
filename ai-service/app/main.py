@@ -1,10 +1,18 @@
+import logging
 import os
 from collections import Counter
-from fastapi import Depends, FastAPI, HTTPException, Header, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Header, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from app.chatbot import KSPAssistant
-from app.ds_prediksi_tunggakan.api import router as prediksi_tunggakan_router
+
+logger = logging.getLogger(__name__)
+
+try:
+    from app.ds_prediksi_tunggakan.api import router as prediksi_tunggakan_router
+except Exception:
+    logger.exception("Gagal memuat router ds_prediksi_tunggakan; endpoint /prediction/next-action tidak aktif.")
+    prediksi_tunggakan_router = APIRouter()
 
 app = FastAPI(
     title="KSP Cempaka Charta Sejahtera — AI Service API",
@@ -15,7 +23,6 @@ app = FastAPI(
     version="2.10.2",
 )
 
-# Layanan ini dipanggil backend Node.js (server-to-server), sehingga tidak membuka CORS wildcard (*).
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "").strip()
 if allowed_origins_env:
     origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
@@ -160,7 +167,6 @@ def cek_kunci_api(x_api_key: str | None = Header(default=None)):
     verify_api_key(x_api_key)
 
 
-# Prediksi risiko tunggakan (tim DS, Patrich): POST /api/v1/prediction/next-action
 app.include_router(prediksi_tunggakan_router, dependencies=[Depends(cek_kunci_api)])
 
 
@@ -220,7 +226,7 @@ async def chat_image_endpoint(
         default=None,
         description="Opsional: JSON string override tarif dari Parameter Gadai backend.",
     ),
-    file: UploadFile = File(..., description="Foto barang utama (wajib — JPG, PNG, WEBP, maks 5 MB)."),
+    file: UploadFile | None = File(default=None, description="Foto barang utama (wajib — JPG, PNG, WEBP, maks 5 MB)."),
     file_2: UploadFile | None = File(default=None, description="Foto barang ke-2 (opsional)."),
     file_3: UploadFile | None = File(default=None, description="Foto barang ke-3 (opsional)."),
     file_4: UploadFile | None = File(default=None, description="Foto barang ke-4 (opsional)."),
@@ -232,7 +238,6 @@ async def chat_image_endpoint(
     if not cleaned_user_id:
         raise HTTPException(status_code=400, detail="user_id tidak boleh kosong.")
 
-    # Parse & validasi rates_override jika dikirim via form-data
     rates_dict: dict | None = None
     if rates_override and rates_override.strip():
         try:
@@ -241,7 +246,6 @@ async def chat_image_endpoint(
         except ValidationError as ve:
             raise HTTPException(status_code=422, detail=ve.errors())
 
-    # Tolak field tidak dikenal maupun field duplikat (misal field 'file' dikirim 2x)
     form_data = await request.form()
     allowed_form_fields = {"user_id", "message", "rates_override"} | ALLOWED_IMAGE_FIELD_NAMES
     field_counts = Counter(field_name for field_name, _ in form_data.multi_items())

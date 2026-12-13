@@ -206,7 +206,7 @@ export function TabRiwayat() {
             e.preventDefault();
             ubah('cari', kata.trim());
           }}
-          className="flex gap-2 sm:ml-auto sm:w-80"
+          className="flex gap-2 max-sm:order-first sm:ml-auto sm:w-80"
         >
           <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4">
             <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
@@ -266,8 +266,18 @@ export function TabRiwayat() {
                     <span className="block truncate text-xs text-[#667085]">
                       {LABEL[x.jenis][0]}, {x.anggota.nama}
                     </span>
+                    {/* HP (Figma MS-29): label jenis di bawah nama, nominal di kanan bawah. */}
+                    <span
+                      className={cn(
+                        'mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold sm:hidden',
+                        batalX ? 'bg-[#fdecec] text-[#dc2626]' : 'bg-[#e8f0fe] text-[#2563eb]',
+                      )}
+                    >
+                      <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                      {batalX ? 'Batal' : LABEL[x.jenis][1]}
+                    </span>
                   </span>
-                  <span className="text-sm font-semibold text-[#101828]">
+                  <span className="text-sm font-semibold text-[#101828] max-sm:self-end">
                     {formatRupiah(x.nominal)}
                   </span>
                   <span

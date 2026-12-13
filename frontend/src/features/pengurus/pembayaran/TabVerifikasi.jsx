@@ -33,8 +33,8 @@ const keterangan = (b) =>
 
 function BarisBukti({ b, onPilih, selesai }) {
   return (
-    <li className="flex items-center gap-3 rounded-2xl bg-[#f5f7f6] px-3.5 py-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e8f0fe] text-[#2563eb]">
+    <li className="flex items-center gap-3 rounded-2xl bg-[#f5f7f6] px-3.5 py-3 max-sm:flex-col max-sm:items-stretch max-sm:py-4">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#e8f0fe] text-[#2563eb] max-sm:self-start">
         <ImageIcon className="size-4" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
@@ -44,7 +44,7 @@ function BarisBukti({ b, onPilih, selesai }) {
           {selesai && b.status === 'ditolak' ? b.alasan_tolak : keterangan(b)}
         </p>
       </div>
-      <div className="shrink-0 text-right sm:w-28 sm:text-left">
+      <div className="shrink-0 text-right max-sm:text-left sm:w-28 sm:text-left">
         <p className="text-sm font-semibold text-[#101828]">{formatRupiah(b.nominal_transfer)}</p>
         {selesai ? (
           <span
@@ -63,7 +63,11 @@ function BarisBukti({ b, onPilih, selesai }) {
       </div>
       {/* Yang sudah selesai hanya ditampilkan; tidak bisa dibuka lagi. */}
       {!selesai && (
-        <button type="button" onClick={onPilih} className={cn(pill, warna.lime, 'h-10 px-4')}>
+        <button
+          type="button"
+          onClick={onPilih}
+          className={cn(pill, warna.lime, 'h-10 px-4 max-sm:h-11')}
+        >
           Cek bukti
         </button>
       )}

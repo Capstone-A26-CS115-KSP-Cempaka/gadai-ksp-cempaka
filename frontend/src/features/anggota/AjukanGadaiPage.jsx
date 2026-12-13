@@ -27,6 +27,7 @@ import {
   Ringkasan,
   SetelahIni,
   Stepper,
+  StripLangkah,
   kelasAbu,
   kelasUtama,
 } from './Alur';
@@ -91,7 +92,7 @@ function Chip({ aktif, onClick, children }) {
       onClick={onClick}
       aria-pressed={aktif}
       className={cn(
-        'min-h-11 rounded-full border px-4 text-sm font-medium',
+        'min-h-11 rounded-full border px-4 text-sm font-medium max-sm:min-h-10 max-sm:px-3.5',
         aktif
           ? 'border-success bg-[#e7f6ec] font-semibold text-[#0b5d2a]'
           : 'border-border hover:bg-muted',
@@ -119,11 +120,14 @@ function PanelKisaran({ estimasi, galat, masa }) {
     );
   }
   return (
-    <div className="rounded-3xl bg-secondary p-6 text-white" aria-live="polite">
-      <p className="text-xs font-semibold tracking-[0.6px] text-primary uppercase">
+    <div
+      className="rounded-3xl bg-secondary p-6 text-white max-sm:px-4 max-sm:py-6"
+      aria-live="polite"
+    >
+      <p className="text-xs font-semibold tracking-[0.6px] text-primary uppercase max-sm:text-[#99ff00]">
         Kisaran pinjaman
       </p>
-      <p className="mt-2 font-heading text-2xl font-bold wrap-break-word text-primary">
+      <p className="mt-2 font-heading text-2xl font-bold wrap-break-word text-primary max-sm:text-[22px] max-sm:leading-7 max-sm:text-[#99ff00]">
         {formatRupiah(estimasi.pinjaman_min)} – {formatRupiah(estimasi.pinjaman_maks)}
       </p>
       <dl className="mt-4 space-y-2 border-t border-white/15 pt-4 text-sm">
@@ -168,7 +172,7 @@ function cekBerkas(berkas, tipe) {
 function SlotFoto({ label, isi, onPilih, onHapus }) {
   if (isi) {
     return (
-      <div className="relative h-28 overflow-hidden rounded-2xl bg-muted">
+      <div className="relative h-28 overflow-hidden rounded-2xl bg-muted max-sm:h-21">
         <GambarBerkas berkas={isi} alt={label} className="size-full" />
         <button
           type="button"
@@ -182,7 +186,7 @@ function SlotFoto({ label, isi, onPilih, onHapus }) {
     );
   }
   return (
-    <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-[#e8f0fe] px-2 text-center text-xs font-semibold text-[#2563eb] focus-within:ring-2 focus-within:ring-ring hover:brightness-97">
+    <label className="flex h-28 cursor-pointer flex-col max-sm:h-21 items-center justify-center gap-2 rounded-2xl bg-[#e8f0fe] px-2 text-center text-xs font-semibold text-[#2563eb] focus-within:ring-2 focus-within:ring-ring hover:brightness-97">
       <IkonGambar className="size-5" aria-hidden />
       {label}
       <input
@@ -201,7 +205,7 @@ function SlotFoto({ label, isi, onPilih, onHapus }) {
 /** Kartu putih satu langkah. */
 function Kartu({ children, className }) {
   return (
-    <div className={cn('space-y-5 rounded-3xl bg-background p-5 sm:p-8', className)}>
+    <div className={cn('space-y-5 rounded-3xl bg-background p-5 max-sm:px-4 sm:p-8', className)}>
       {children}
     </div>
   );
@@ -225,7 +229,11 @@ export function AjukanGadaiPage() {
   const [galatKirim, setGalatKirim] = useState(null);
   const [terkirim, setTerkirim] = useState(null);
   const [kuota, setKuota] = useState(null);
-  useJudul('Ajukan Gadai', `Langkah ${langkah} dari 4: ${LANGKAH[langkah - 1].toLowerCase()}`);
+  useJudul(
+    'Ajukan Gadai',
+    `Langkah ${langkah} dari 4: ${LANGKAH[langkah - 1].toLowerCase()}`,
+    false,
+  );
 
   const {
     register,
@@ -452,19 +460,24 @@ export function AjukanGadaiPage() {
   const isianLengkap = siapHitung && !!kondisi && !!estimasi;
 
   const tombolKembali = (
-    <button type="button" onClick={() => ke(langkah - 1)} className={kelasAbu}>
+    <button type="button" onClick={() => ke(langkah - 1)} className={cn(kelasAbu, 'max-sm:hidden')}>
       Kembali
     </button>
   );
   const tombolLanjut = (
-    <button type="button" onClick={lanjut} className={kelasUtama}>
+    <button type="button" onClick={lanjut} className={cn(kelasUtama, 'max-sm:w-full')}>
       Lanjut <ChevronRight className="size-4" aria-hidden />
     </button>
   );
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <StripLangkah
+        langkah={LANGKAH}
+        aktif={langkah}
+        kembali={langkah > 1 ? () => ke(langkah - 1) : undefined}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 max-sm:hidden">
         {langkah > 1 ? (
           <button
             type="button"
@@ -493,7 +506,9 @@ export function AjukanGadaiPage() {
           )}
         >
           <Kartu>
-            <h2 className="text-xl font-bold">Barang apa yang mau digadaikan?</h2>
+            <h2 className="text-xl font-bold max-sm:text-lg max-sm:leading-6">
+              Barang apa yang mau digadaikan?
+            </h2>
             <Kolom label="Jenis barang" wajib galat={errors.jenis_id}>
               <input type="hidden" {...register('jenis_id', { required: 'Pilih jenis barang.' })} />
               <div className="grid grid-cols-2 gap-3 min-[480px]:grid-cols-3 sm:grid-cols-5">
@@ -506,7 +521,7 @@ export function AjukanGadaiPage() {
                     className={cn(
                       'flex min-h-23 flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-3 text-center text-sm font-medium',
                       String(j.id) === jenisId
-                        ? 'border-success bg-[#e7f6ec] font-semibold ring-1 ring-success'
+                        ? 'border-success bg-[#e7f6ec] font-semibold ring-1 ring-success max-sm:text-[#0b5d2a]'
                         : 'border-border hover:bg-muted',
                     )}
                   >
@@ -569,7 +584,7 @@ export function AjukanGadaiPage() {
               </Kolom>
             </div>
 
-            <div className="flex flex-wrap items-start justify-between gap-5">
+            <div className="flex flex-wrap items-start justify-between gap-5 max-sm:flex-col max-sm:gap-3.5">
               {jenis?.pakai_tahun !== false && (
                 <Kolom label="Tahun beli" wajib galat={errors.tahun} className="min-w-0 flex-1">
                   <input
@@ -636,12 +651,12 @@ export function AjukanGadaiPage() {
                     })}
                   />
                 ) : (
-                  <div className="flex w-fit items-center gap-1 rounded-full bg-muted p-1">
+                  <div className="flex w-fit items-center gap-1 rounded-full bg-muted p-1 max-sm:p-0.5">
                     <button
                       type="button"
                       aria-label="Kurangi jumlah"
                       onClick={() => ubahJumlah(-1)}
-                      className="inline-flex size-10 items-center justify-center rounded-full bg-background"
+                      className="inline-flex size-10 items-center justify-center rounded-full bg-background max-sm:size-9"
                     >
                       <Minus className="size-4" />
                     </button>
@@ -659,7 +674,7 @@ export function AjukanGadaiPage() {
                       type="button"
                       aria-label="Tambah jumlah"
                       onClick={() => ubahJumlah(1)}
-                      className="inline-flex size-10 items-center justify-center rounded-full bg-background"
+                      className="inline-flex size-10 items-center justify-center rounded-full bg-background max-sm:size-9"
                     >
                       <Plus className="size-4" />
                     </button>
@@ -729,7 +744,7 @@ export function AjukanGadaiPage() {
               disabled={!isianLengkap}
               className={cn(
                 kelasUtama,
-                'w-full disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground',
+                'w-full max-sm:min-h-13 disabled:cursor-not-allowed disabled:bg-border disabled:text-muted-foreground',
               )}
             >
               Lanjut ke foto barang <ChevronRight className="size-4" aria-hidden />
@@ -740,18 +755,18 @@ export function AjukanGadaiPage() {
         {langkah === 2 && (
           <Kartu className="mx-auto max-w-180">
             <div>
-              <h2 className="font-sans text-base font-semibold">
+              <h2 className="font-sans text-base font-semibold max-sm:font-heading max-sm:font-bold">
                 Dokumen pendukung<span className="text-destructive"> *</span>
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 {jenis?.dokumen_wajib ? `${jenis.nama}: ${jenis.dokumen_wajib}. ` : ''}JPG, PNG,
                 atau PDF, maks. 2 MB per berkas, paling banyak {MAKS_DOKUMEN}.
               </p>
-              <ul className="mt-3 flex flex-wrap items-center gap-2">
+              <ul className="mt-3 flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
                 {dokumen.map((d, i) => (
                   <li
                     key={`${d.name}-${i}`}
-                    className="flex min-h-10 items-center gap-2 rounded-xl bg-muted pr-1 pl-3 text-sm font-medium"
+                    className="flex min-h-10 items-center gap-2 rounded-xl bg-muted pr-1 pl-3 text-sm font-medium max-sm:justify-center"
                   >
                     {d.type === 'application/pdf' ? (
                       <FileText className="size-4 shrink-0 text-success" aria-hidden />
@@ -771,7 +786,7 @@ export function AjukanGadaiPage() {
                 ))}
                 {dokumen.length < MAKS_DOKUMEN && (
                   <li>
-                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border px-3 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border px-3 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-muted max-sm:w-full max-sm:justify-center max-sm:border-transparent">
                       <Plus className="size-4" aria-hidden /> Unggah
                       <input
                         type="file"
@@ -789,7 +804,7 @@ export function AjukanGadaiPage() {
               </ul>
             </div>
             <div>
-              <h2 className="font-sans text-base font-semibold">
+              <h2 className="font-sans text-base font-semibold max-sm:font-heading max-sm:font-bold">
                 Foto barang, tepat 3 foto<span className="text-destructive"> *</span>
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -812,7 +827,7 @@ export function AjukanGadaiPage() {
               Foto hanya barang. Jangan sertakan wajah, KTP, atau dokumen lain.
             </p>
             {galatBerkas && <Alert variant="error">{galatBerkas}</Alert>}
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-end gap-3 max-sm:flex-col">
               {tombolKembali}
               {tombolLanjut}
             </div>
@@ -821,7 +836,9 @@ export function AjukanGadaiPage() {
 
         {langkah === 3 && estimasi && (
           <Kartu className="mx-auto max-w-180">
-            <h2 className="text-xl font-bold">Berapa yang ingin Anda pinjam?</h2>
+            <h2 className="text-xl font-bold max-sm:text-lg max-sm:leading-6">
+              Berapa yang ingin Anda pinjam?
+            </h2>
             <div className="rounded-2xl border border-success bg-[#e7f6ec] p-4">
               <p className="text-xs text-muted-foreground">Kisaran yang bisa Anda pinjam</p>
               <p className="mt-1 font-heading text-lg font-bold text-[#0b5d2a]">
@@ -884,7 +901,7 @@ export function AjukanGadaiPage() {
                 <dd className="text-right">1 bulan setelah gadai dicatat</dd>
               </div>
             </dl>
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-end gap-3 max-sm:flex-col">
               {tombolKembali}
               {tombolLanjut}
             </div>
@@ -930,7 +947,7 @@ export function AjukanGadaiPage() {
               ]}
             />
             {galatKirim && <Alert variant="error">{galatKirim}</Alert>}
-            <div className="flex flex-wrap justify-between gap-3">
+            <div className="flex flex-wrap justify-between gap-3 max-sm:flex-col max-sm:gap-2.5">
               <button type="button" onClick={() => ke(1)} className={kelasAbu}>
                 Kembali periksa
               </button>

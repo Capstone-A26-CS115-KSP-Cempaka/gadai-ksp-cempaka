@@ -2,6 +2,7 @@ import { Check, Clock, Info, LogOut, X } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Merek } from '@/components/layout/Merek';
+import { NavbarMobile, PilBantuan } from '@/components/layout/NavbarMobile';
 import { formatTanggalJam } from '@/lib/format';
 import { ALAMAT_KANTOR, JAM_KANTOR } from '@/lib/kantor';
 import { clearSession } from '@/lib/session';
@@ -121,8 +122,19 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
   };
 
   return (
-    <div className="min-h-dvh bg-muted px-4 py-4 sm:px-10 sm:py-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-4xl bg-background py-2 pr-3 pl-4 sm:pl-6">
+    <div className="min-h-dvh bg-muted sm:px-10 sm:py-6">
+      <NavbarMobile sub="Calon anggota" className="sm:hidden">
+        <PilBantuan />
+        <button
+          type="button"
+          onClick={onKeluar}
+          aria-label="Keluar"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-border"
+        >
+          <LogOut className="size-4" aria-hidden />
+        </button>
+      </NavbarMobile>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-4xl bg-background py-2 pr-3 pl-4 max-sm:hidden sm:pl-6">
         <Merek subjudul="Portal Anggota" terang />
         <div className="flex items-center gap-3">
           <span className="hidden truncate text-sm font-semibold sm:block">
@@ -134,7 +146,7 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
         </div>
       </header>
 
-      <main className="mx-auto mt-6 flex max-w-140 flex-col gap-4 rounded-3xl bg-background p-5 sm:p-7">
+      <main className="mx-auto mt-6 flex max-w-140 flex-col gap-4 rounded-3xl bg-background p-5 max-sm:mx-4 max-sm:mt-5 max-sm:mb-7 max-sm:px-4 max-sm:py-6 sm:p-7">
         <Hero nama={hero} className="max-w-full object-contain" />
         <span
           className={cn(
@@ -146,7 +158,7 @@ export function StatusPendaftaran({ status, profil, memuat, pesan, galat, onMuat
           {lencana[0]}
         </span>
         <div>
-          <h1 className="text-xl font-bold">{judul}</h1>
+          <h1 className="text-xl font-bold max-sm:text-lg max-sm:leading-6">{judul}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{teks}</p>
         </div>
         {status !== 'nonaktif' && anggota?.kode_pendaftaran && (

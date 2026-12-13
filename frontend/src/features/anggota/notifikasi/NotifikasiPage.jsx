@@ -7,6 +7,7 @@ import { ambilNotifikasi, tandaiDibaca, tandaiSemuaDibaca } from '@/api/notifika
 import { halamanDariUrl, PER_HALAMAN } from '@/features/pengurus/pemantauan/halaman';
 import { Paginasi } from '@/features/pengurus/pemantauan/Paginasi';
 import { cn } from '@/lib/utils';
+import { kelasBarTabPonsel, kelasTabPonsel } from '../Alur';
 import { Kosong } from '../Ilustrasi';
 import { TeksUtuh } from '../TeksUtuh';
 import { useJudul } from '../useJudul';
@@ -55,7 +56,7 @@ function Baris({ n, onBuka }) {
         type="button"
         onClick={() => onBuka(n)}
         className={cn(
-          'flex w-full items-start gap-3 rounded-2xl p-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:items-center sm:p-4',
+          'flex w-full items-center gap-4 rounded-2xl px-3.5 py-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:gap-3 sm:p-4',
           n.dibaca ? 'bg-muted hover:bg-border/60' : 'bg-[#e8f0fe] hover:bg-[#dbe7fd]',
         )}
       >
@@ -63,32 +64,29 @@ function Baris({ n, onBuka }) {
           <Ikon className={cn('size-5', warna)} aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold wrap-break-word">{n.judul}</span>
-          <span className="block text-xs wrap-break-word text-muted-foreground sm:text-sm">
+          <span className="block text-sm leading-5 font-semibold wrap-break-word sm:text-base sm:leading-normal">
+            {n.judul}
+          </span>
+          <span className="mt-0.5 block text-xs leading-4 font-medium wrap-break-word text-muted-foreground sm:mt-0 sm:text-sm sm:leading-normal sm:font-normal">
             <TeksUtuh>{n.pesan}</TeksUtuh>
           </span>
-          <time
-            dateTime={n.dibuat_pada}
-            title={`${LENGKAP.format(waktu)} WIB`}
-            className="mt-1 block text-xs text-muted-foreground sm:hidden"
-          >
-            {baru ? `${JAM.format(waktu)} WIB` : TANGGAL.format(waktu)}
-          </time>
         </span>
         <span className="flex shrink-0 items-center gap-2 self-center text-xs text-muted-foreground">
           <time
             dateTime={n.dibuat_pada}
             title={`${LENGKAP.format(waktu)} WIB`}
-            className="hidden whitespace-nowrap sm:inline"
+            className="font-medium whitespace-nowrap sm:font-normal"
           >
-            {baru ? `${JAM.format(waktu)} WIB` : TANGGAL.format(waktu)}
+            {/* Figma HP: jam tanpa "WIB" supaya muat di kanan. */}
+            {baru ? JAM.format(waktu) : TANGGAL.format(waktu)}
+            <span className="max-sm:hidden">{baru && ' WIB'}</span>
           </time>
           {!n.dibaca && (
-            <span className="size-2 rounded-full bg-destructive">
+            <span className="size-2 rounded-full bg-destructive max-sm:sr-only">
               <span className="sr-only">Belum dibaca</span>
             </span>
           )}
-          <ChevronRight className="size-4" aria-hidden />
+          <ChevronRight className="size-4 max-sm:hidden" aria-hidden />
         </span>
       </button>
     </li>
@@ -181,9 +179,44 @@ export function NotifikasiPage() {
   if (!kini) return <p className="text-muted-foreground">Memuat notifikasi…</p>;
   if (kini.galat) return <Alert variant="error">{kini.galat}</Alert>;
 
+  const barTab = (
+    <div
+      role="tablist"
+      aria-label="Saring notifikasi"
+      className={cn(
+        'flex max-w-full gap-1 overflow-x-auto rounded-full bg-background p-1',
+        kelasBarTabPonsel,
+      )}
+    >
+      {TAB.map(([k, label]) => (
+        <button
+          key={k}
+          type="button"
+          role="tab"
+          aria-selected={tab === k}
+          onClick={() => tab !== k && ke(k, 1)}
+          className={cn(
+            'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
+            kelasTabPonsel,
+            tab === k ? 'bg-secondary text-white' : 'hover:bg-muted max-sm:text-muted-foreground',
+          )}
+        >
+          {label}
+          {k === 'semua' && belumDibaca > 0 && (
+            <span className="rounded-full bg-primary px-1.5 text-xs text-secondary">
+              {belumDibaca}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+
   if (tab === 'semua' && meta.total === 0) {
     return (
-      <section className="space-y-4">
+      <section className="space-y-4 max-sm:space-y-5">
+        {/* Figma MSA-11e: tab tetap tampil walau kosong. */}
+        <div className="sm:hidden">{barTab}</div>
         <div className="rounded-3xl bg-background">
           <Kosong
             hero="hero-kosong-notifikasi"
@@ -213,35 +246,10 @@ export function NotifikasiPage() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div
-          role="tablist"
-          aria-label="Saring notifikasi"
-          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-background p-1"
-        >
-          {TAB.map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => tab !== k && ke(k, 1)}
-              className={cn(
-                'inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-medium',
-                tab === k ? 'bg-secondary text-white' : 'hover:bg-muted',
-              )}
-            >
-              {label}
-              {k === 'semua' && belumDibaca > 0 && (
-                <span className="rounded-full bg-primary px-1.5 text-xs text-secondary">
-                  {belumDibaca}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        {barTab}
         <Button
           variant="outline"
-          className="ml-auto rounded-full"
+          className="ml-auto rounded-full max-sm:px-3 max-sm:text-xs"
           onClick={semuaDibaca}
           disabled={!belumDibaca}
         >
@@ -251,7 +259,7 @@ export function NotifikasiPage() {
 
       {galatAksi && <Alert variant="error">{galatAksi}</Alert>}
 
-      <div ref={refDaftar} className="scroll-mt-20 space-y-4 rounded-3xl bg-background p-3 sm:p-5">
+      <div ref={refDaftar} className="scroll-mt-20 space-y-4 rounded-3xl bg-background p-4 sm:p-5">
         {!data.length && halaman <= halamanTerakhir && (
           <p className="py-14 text-center text-sm text-muted-foreground">
             Tidak ada notifikasi jenis ini.

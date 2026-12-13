@@ -1,7 +1,10 @@
 import { forwardRef } from 'react';
-import { Check } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
+import { Check, ChevronLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Hero, Spot } from './Ilustrasi';
+import { useSlotAtas } from './useJudul';
 
 /**
  * Potongan alur bertahap anggota (Figma SA-01..05, SA-20..24, SA-40..44, SA-52..53):
@@ -63,6 +66,68 @@ export function Stepper({ langkah, aktif }) {
       })}
     </ol>
   );
+}
+
+/**
+ * Tombol kembali bulat 40 px (Figma mobile "Btn Kembali ikon").
+ * @param {{ kembali: import('react-router-dom').To | (() => void), label?: string }} props
+ *   kembali: tujuan tautan (teks atau objek lokasi) atau fungsi klik
+ */
+export function TombolKembaliBulat({ kembali, label = 'Kembali' }) {
+  const kelas =
+    'inline-flex size-10 shrink-0 items-center justify-center rounded-[20px] border border-border bg-background hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+  const ikon = <ChevronLeft className="size-4.5" aria-hidden />;
+  return typeof kembali !== 'function' ? (
+    <Link to={kembali} aria-label={label} className={kelas}>
+      {ikon}
+    </Link>
+  ) : (
+    <button type="button" onClick={kembali} aria-label={label} className={kelas}>
+      {ikon}
+    </button>
+  );
+}
+
+/**
+ * Kepala alur versi HP (Figma "Kepala ringkas"): tombol kembali bulat + "Langkah n dari m" + garis progres.
+ * Hanya tampil di bawah 640 px; di layar lebar tetap Stepper pil. Di AnggotaLayout dipindah ke atas judul.
+ * @param {{ langkah: string[], aktif: number, kembali?: string | (() => void) }} props
+ */
+export function StripLangkah({ langkah, aktif, kembali }) {
+  const slot = useSlotAtas();
+  const isi = (
+    <div className="flex items-center gap-3 sm:hidden">
+      {kembali && <TombolKembaliBulat kembali={kembali} />}
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="text-xs font-semibold">
+          Langkah {aktif} dari {langkah.length}: {langkah[aktif - 1]}
+        </p>
+        <div className="flex gap-1" aria-hidden>
+          {langkah.map((l, i) => (
+            <span
+              key={l}
+              className={cn('h-1 flex-1 rounded-xs', i < aktif ? 'bg-[#0b5d2a]' : 'bg-border')}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+  return slot ? createPortal(isi, slot) : isi;
+}
+
+/**
+ * Tombol kembali bulat di atas judul HP (halaman detail). Di layar lebar tidak tampil.
+ * @param {{ kembali: string | (() => void), label?: string }} props
+ */
+export function KembaliPonsel(props) {
+  const slot = useSlotAtas();
+  const isi = (
+    <div className="sm:hidden">
+      <TombolKembaliBulat {...props} />
+    </div>
+  );
+  return slot ? createPortal(isi, slot) : isi;
 }
 
 /**
@@ -198,6 +263,12 @@ export function Nota({ hero, judul, sub, baris, catatan, aksi, children }) {
     </div>
   );
 }
+
+/** Tambahan kelas baris tab di HP (Figma: kotak putih 16 px selebar layar, tanpa scrollbar). */
+export const kelasBarTabPonsel =
+  'max-sm:w-full max-sm:rounded-2xl max-sm:px-3 max-sm:py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+/** Tambahan kelas tombol tab di HP (Figma: tinggi 40, teks 12 tebal). */
+export const kelasTabPonsel = 'max-sm:min-h-10 max-sm:px-2.5 max-sm:text-xs max-sm:font-semibold';
 
 /** Kelas tombol lime besar (aksi utama alur). */
 export const kelasUtama =

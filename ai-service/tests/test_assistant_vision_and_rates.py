@@ -17,6 +17,13 @@ def _make_sample_jpeg_bytes() -> bytes:
     return buf.getvalue()
 
 
+def _make_sample_webp_bytes() -> bytes:
+    img = Image.new("RGB", (64, 64), color=(180, 190, 200))
+    buf = io.BytesIO()
+    img.save(buf, format="WEBP")
+    return buf.getvalue()
+
+
 def test_health_and_endpoints_with_real_ksp_assistant():
     """Memastikan kontrak antarmuka antara app/main.py dan KSPAssistant asli berjalan 200 OK."""
     client = TestClient(app)
@@ -225,3 +232,55 @@ def test_rates_override_and_2_percent_default_math():
     )
     assert "1.5%" in math_custom
     assert "Rp60.000" in math_custom
+
+
+def test_webp_image_upload_and_word_boundary_guardrail():
+    """Verifikasi magic bytes WEBP (data[8:12]) diterima 200 OK dan word boundary mencegah substring match."""
+    a = KSPAssistant()
+
+    # Kasus uji langsung yang sebelumnya gagal tanpa \b...\b:
+    # "kalau" memicu has_conditional, sedangkan "memasak" mengandung "emas" & "terpercaya" mengandung "rp"
+    tricky_oot_queries = [
+        "Bagaimana cara memasak nasi goreng spesial?",
+        "Kalau cara memasak rendang yang terpercaya gimana?",
+        "Jika restoran terpercaya itu buka jam berapa?",
+    ]
+    for q in tricky_oot_queries:
+        assert a.classify_intent(q) == "di_luar_konteks", f"Query seharusnya di_luar_konteks: {q}"
+
+    res_oot = a.reply("Kalau cara memasak rendang yang terpercaya gimana?", user_id="qa_memasak")
+    assert res_oot["source"] == "guardrail_out_of_context"
+
+    webp_bytes = _make_sample_webp_bytes()
+    assert main_module.detect_real_image_mime(webp_bytes) == "image/webp"
+
+    real_assistant = main_module.assistant
+    original_client = real_assistant.gemini_client
+    try:
+        mock_client = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.text = json.dumps({
+            "items": [
+                {
+                    "item_name": "Laptop Asus",
+                    "category_key": "elektronik_gadget",
+                    "visual_condition": "Kondisi fisik tampak mulus.",
+                    "estimated_price_min": 4000000,
+                    "estimated_price_max": 5000000,
+                    "follow_up_fields": ["Merek & Tipe lengkap", "Spesifikasi", "Kelengkapan"],
+                }
+            ]
+        })
+        mock_client.models.generate_content.return_value = mock_resp
+        real_assistant.gemini_client = mock_client
+
+        client = TestClient(app)
+        res = client.post(
+            "/api/v1/assistant/chat/image",
+            data={"user_id": "qa_webp"},
+            files={"file": ("laptop.webp", webp_bytes, "image/webp")},
+        )
+        assert res.status_code == 200
+        assert res.json()["items"][0]["category_key"] == "elektronik_gadget"
+    finally:
+        real_assistant.gemini_client = original_client

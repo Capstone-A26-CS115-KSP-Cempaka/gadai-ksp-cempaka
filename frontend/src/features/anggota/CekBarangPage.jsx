@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatPersen, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { Stepper, kelasAbu, kelasUtama } from './Alur';
+import { Stepper, StripLangkah, kelasAbu, kelasUtama } from './Alur';
 import { BannerHalaman, IkonGaris, ikonJenis } from './Ilustrasi';
 import { useJudul } from './useJudul';
 
@@ -103,13 +103,16 @@ function PanelBarang({ barang, ketentuan }) {
 
   return (
     <section
-      className="mx-auto flex max-w-180 flex-col gap-4 rounded-3xl bg-background p-5 sm:p-6"
+      className="mx-auto flex max-w-180 flex-col gap-4 rounded-3xl bg-background p-5 max-sm:gap-3.5 max-sm:px-4 max-sm:py-6 sm:p-6"
       aria-labelledby="judul-barang"
     >
       <div className="flex flex-wrap items-center gap-3">
         <IkonGaris ikon={ikonJenis(jenis.nama)} />
         <div className="min-w-0 flex-1 basis-40">
-          <h2 id="judul-barang" className="text-lg font-bold wrap-break-word">
+          <h2
+            id="judul-barang"
+            className="text-lg font-bold wrap-break-word max-sm:text-base max-sm:leading-5.5"
+          >
             {namaLengkap(merek, model)}
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -170,14 +173,30 @@ function PanelBarang({ barang, ketentuan }) {
             </div>
           )}
 
-          <div className="rounded-2xl bg-secondary p-5 text-white" aria-live="polite">
+          <div
+            className="rounded-2xl bg-secondary p-5 text-white max-sm:rounded-[18px]"
+            aria-live="polite"
+          >
             <p className="text-xs text-white/80">Perkiraan pinjaman yang bisa Anda ajukan</p>
             {hasil ? (
               <>
-                <p className="mt-1 font-heading text-2xl font-bold wrap-break-word text-primary sm:text-[28px]">
+                <p className="mt-1 font-heading text-2xl font-bold wrap-break-word text-primary max-sm:text-[22px] max-sm:leading-7 max-sm:text-[#99ff00] sm:text-[28px]">
                   {formatRupiah(hasil.pinjaman_min)} – {formatRupiah(hasil.pinjaman_maks)}
                 </p>
-                <p className="mt-1 text-xs text-white/80">
+                <dl className="mt-1.5 text-xs font-medium sm:hidden">
+                  <div className="flex items-center justify-between gap-3 py-2">
+                    <dt>Bunga per bulan</dt>
+                    <dd className="text-sm font-semibold">
+                      ± {formatRupiah(hasil.estimasi_bunga)} ({formatPersen(ketentuan.bunga_persen)}
+                      )
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 border-t border-white/15 py-2">
+                    <dt>Masa gadai</dt>
+                    <dd className="text-sm font-semibold">{ketentuan.masa_gadai_bulan} bulan</dd>
+                  </div>
+                </dl>
+                <p className="mt-1 text-xs text-white/80 max-sm:hidden">
                   Bunga sekitar {formatRupiah(hasil.estimasi_bunga)} per bulan (
                   {formatPersen(ketentuan.bunga_persen)}), masa gadai {ketentuan.masa_gadai_bulan}{' '}
                   bulan
@@ -197,7 +216,7 @@ function PanelBarang({ barang, ketentuan }) {
         </>
       )}
 
-      <div className="rounded-2xl bg-muted p-4">
+      <div className="rounded-2xl bg-muted p-4 max-sm:rounded-2xl">
         <p className="text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase">
           Yang perlu dibawa
         </p>
@@ -215,10 +234,9 @@ function PanelBarang({ barang, ketentuan }) {
 
       <p className="flex gap-3 rounded-2xl bg-[#e8f0fe] p-4 text-sm">
         <Info className="mt-0.5 size-4 shrink-0 text-[#2563eb]" aria-hidden />
-        Ini perkiraan, bukan janji pinjaman. Nilai akhir ditentukan setelah barang diperiksa di
-        kantor.
+        {TEKS_PERKIRAAN}
       </p>
-      <div className="flex flex-wrap justify-end gap-3">
+      <div className="flex flex-wrap justify-end gap-3 max-sm:flex-col max-sm:gap-2.5">
         <Link to="/anggota/asisten" className={kelasAbu}>
           <MessageSquareText className="size-4" aria-hidden /> Tanya asisten
         </Link>
@@ -235,6 +253,9 @@ function PanelBarang({ barang, ketentuan }) {
     </section>
   );
 }
+
+const TEKS_PERKIRAAN =
+  'Ini perkiraan, bukan janji pinjaman. Nilai akhir ditentukan setelah barang diperiksa di kantor.';
 
 const kelasKembali =
   'inline-flex min-h-11 items-center gap-2 rounded-full bg-background px-5 text-sm font-semibold hover:bg-background/70';
@@ -284,7 +305,7 @@ export function CekBarangPage() {
   if (!katalog) return <p className="text-sm text-muted-foreground">Memuat daftar barang…</p>;
 
   const kepala = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 max-sm:hidden">
       {langkah > 1 ? (
         <button type="button" onClick={() => ke(langkah - 1)} className={kelasKembali}>
           <ChevronLeft className="size-4" aria-hidden /> Kembali
@@ -296,10 +317,19 @@ export function CekBarangPage() {
     </div>
   );
 
+  const strip = (
+    <StripLangkah
+      langkah={LANGKAH}
+      aktif={langkah}
+      kembali={langkah > 1 ? () => ke(langkah - 1) : undefined}
+    />
+  );
+
   if (langkah === 1) {
     return (
       <div className="space-y-5">
         {kepala}
+        {strip}
         <BannerHalaman
           label="Cek barang"
           judul="Tahu kisaran pinjaman sebelum ke kantor"
@@ -322,13 +352,13 @@ export function CekBarangPage() {
                   setPilihId(null);
                 }}
                 className={cn(
-                  'flex h-full min-h-31 w-full flex-col items-start justify-between gap-4 rounded-3xl border-2 p-5 text-left font-semibold',
+                  'flex h-full min-h-31 w-full flex-col items-start justify-between gap-4 rounded-3xl border-2 p-5 text-left font-semibold max-sm:min-h-0 max-sm:justify-start max-sm:gap-3.5 max-sm:rounded-[20px] max-sm:text-sm',
                   j.id === jenisId
                     ? 'border-success bg-[#e7f6ec]'
                     : 'border-transparent bg-background hover:bg-background/70',
                 )}
               >
-                <IkonGaris ikon={ikonJenis(j.nama)} />
+                <IkonGaris ikon={ikonJenis(j.nama)} className="max-sm:size-12" />
                 {j.nama}
               </button>
             </li>
@@ -354,6 +384,7 @@ export function CekBarangPage() {
     return (
       <div className="space-y-5">
         {kepala}
+        {strip}
         <Input
           type="search"
           ikon={Search}
@@ -361,7 +392,7 @@ export function CekBarangPage() {
           onChange={(e) => setCari(e.target.value)}
           placeholder='Cari merek atau model, mis. "Asus VivoBook"'
           aria-label="Cari merek atau model"
-          className="max-w-105 rounded-full border-transparent"
+          className="max-w-105 rounded-full border-transparent max-sm:max-w-none"
         />
         <div
           className={cn(
@@ -398,8 +429,14 @@ export function CekBarangPage() {
               ))}
             </ul>
           )}
-          <section className="rounded-3xl bg-background p-5" aria-labelledby="judul-model">
-            <h2 id="judul-model" className="font-sans text-base font-semibold">
+          <section
+            className="rounded-3xl bg-background p-5 max-sm:px-5 max-sm:py-4"
+            aria-labelledby="judul-model"
+          >
+            <h2
+              id="judul-model"
+              className="font-sans text-base font-semibold max-sm:font-heading max-sm:leading-5.5 max-sm:font-bold"
+            >
               {kata
                 ? 'Hasil pencarian'
                 : tanpaModel
@@ -415,7 +452,7 @@ export function CekBarangPage() {
                       aria-pressed={b.id === pilihId}
                       onClick={() => setPilihId(b.id)}
                       className={cn(
-                        'flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border px-3.5 py-2 text-left text-sm font-semibold',
+                        'flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border px-3.5 py-2 text-left text-sm font-semibold max-sm:min-h-11',
                         b.id === pilihId
                           ? 'border-success bg-[#e7f6ec]'
                           : 'border-transparent bg-muted hover:bg-border/60',
@@ -454,6 +491,7 @@ export function CekBarangPage() {
   return (
     <div className="space-y-5">
       {kepala}
+      {strip}
       {pilih && <PanelBarang key={pilih.id} barang={pilih} ketentuan={katalog.ketentuan} />}
     </div>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Check, History, Loader2, MessageSquare, SendHorizontal } from 'lucide-react';
+import { Check, ChevronLeft, History, Loader2, MessageSquare, SendHorizontal } from 'lucide-react';
 import {
   ambilEskalasi,
   ambilEskalasiHalaman,
@@ -51,6 +51,14 @@ function useBerkala(fn, jeda) {
     return () => clearInterval(t);
   }, [fn, jeda]);
 }
+
+const inisial = (nama) =>
+  nama
+    .split(/\s+/)
+    .map((k) => k[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
 function Status({ status }) {
   const [label, gaya] = STATUS[status] ?? [status, ''];
@@ -179,8 +187,12 @@ function Daftar({ status }) {
             {kini.d.map((e) => (
               <li
                 key={e.id}
-                className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-[#f5f7f6] px-3.5 py-2.5"
+                className="relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-[#f5f7f6] px-3.5 py-2.5 max-sm:flex-nowrap max-sm:items-start max-sm:py-3"
               >
+                {/* HP (Figma MS-36): avatar inisial, jam di kanan atas, seluruh baris bisa diklik. */}
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0e2a1a] text-sm font-semibold text-[#99ff00] sm:hidden">
+                  {inisial(e.anggota.nama)}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="truncate text-sm font-semibold text-[#101828]">
@@ -193,14 +205,19 @@ function Daftar({ status }) {
                     {e.pesan_terakhir?.isi ?? e.ringkasan}
                   </span>
                 </span>
-                <span className="text-xs text-[#667085]">
+                <span className="text-xs text-[#667085] max-sm:shrink-0 max-sm:pt-0.5">
                   {terbuka(e.status)
                     ? `Sisa ${sisaWaktu(e.berakhir_pada)}`
                     : waktuAktivitas(e.ditangani_pada ?? e.berakhir_pada)}
                 </span>
                 <Link
                   to={`/pengurus/pesan-anggota/${e.id}${params.toString() ? `?${params}` : ''}`}
-                  className={cn(pill, terbuka(e.status) ? warna.lime : warna.soft, 'px-5')}
+                  aria-label={`${terbuka(e.status) ? 'Balas' : 'Lihat'} pesan ${e.anggota.nama}`}
+                  className={cn(
+                    pill,
+                    terbuka(e.status) ? warna.lime : warna.soft,
+                    'px-5 max-sm:absolute max-sm:inset-0 max-sm:h-auto max-sm:rounded-2xl max-sm:bg-transparent max-sm:text-transparent max-sm:hover:bg-transparent',
+                  )}
                 >
                   {terbuka(e.status) ? 'Balas' : 'Lihat'}
                 </Link>
@@ -300,14 +317,57 @@ function Obrolan({ id }) {
   }
 
   const bisa = terbuka(sesi.status);
+  const tombolSelesai = (kelas) =>
+    bisa && (
+      <button
+        type="button"
+        onClick={selesai}
+        disabled={!!proses}
+        aria-label="Tandai selesai"
+        className={kelas}
+      >
+        {proses === 'selesai' ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+        ) : (
+          <Check className="size-4" aria-hidden />
+        )}
+        <span className="max-sm:sr-only">Tandai selesai</span>
+      </button>
+    );
   return (
-    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-9rem)] lg:min-h-120">
+    // HP (Figma MS-37): obrolan layar penuh dengan kepala sendiri.
+    <div className="flex flex-col gap-4 max-sm:fixed max-sm:inset-0 max-sm:z-40 max-sm:m-0 max-sm:gap-0 max-sm:bg-[#f5f7f6] lg:h-[calc(100dvh-9rem)] lg:min-h-120">
       {kepala}
+      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-[#e4e7ec] bg-white px-3 sm:hidden">
+        <button
+          type="button"
+          onClick={kembali}
+          aria-label="Kembali ke daftar pesan"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-[#f5f7f6]"
+        >
+          <ChevronLeft className="size-5" aria-hidden />
+        </button>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#0e2a1a] text-sm font-semibold text-[#99ff00]">
+          {inisial(sesi.anggota.nama)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-[#101828]">{sesi.anggota.nama}</p>
+          <p className="truncate text-xs text-[#667085]">
+            {sesi.anggota.kode_anggota ?? '-'}, {(STATUS[sesi.status] ?? [sesi.status])[0]}
+          </p>
+        </div>
+        {tombolSelesai(
+          'inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[#101828] hover:bg-[#f5f7f6] disabled:opacity-60',
+        )}
+      </div>
       <section
-        className={cn(kartu, 'flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-5')}
+        className={cn(
+          kartu,
+          'flex min-h-0 flex-1 flex-col gap-3 p-4 max-sm:rounded-none max-sm:bg-transparent max-sm:p-0 sm:p-5',
+        )}
         aria-label="Obrolan"
       >
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-2 max-sm:hidden">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 font-heading font-bold text-[#101828]">
               {sesi.anggota.nama} <Status status={sesi.status} />
@@ -319,25 +379,11 @@ function Obrolan({ id }) {
                 : sesi.ditangani_oleh && `, ditangani ${sesi.ditangani_oleh}`}
             </p>
           </div>
-          {bisa && (
-            <button
-              type="button"
-              onClick={selesai}
-              disabled={!!proses}
-              className={cn(pill, warna.lime, 'shrink-0 px-4')}
-            >
-              {proses === 'selesai' ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-              ) : (
-                <Check className="size-4" aria-hidden />
-              )}
-              <span className="max-sm:sr-only">Tandai selesai</span>
-            </button>
-          )}
+          {tombolSelesai(cn(pill, warna.lime, 'shrink-0 px-4'))}
         </div>
 
         {sesi.asisten && (
-          <details className="rounded-2xl bg-[#f5f7f6] px-3 text-sm">
+          <details className="rounded-2xl bg-[#f5f7f6] px-3 text-sm max-sm:mx-3 max-sm:mt-2 max-sm:bg-white">
             <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-[#101828]">
               Jawaban asisten sebelumnya
             </summary>
@@ -358,14 +404,22 @@ function Obrolan({ id }) {
           </details>
         )}
 
-        {info && <Alert variant="success">{info}</Alert>}
-        {galat && <Alert variant="error">{galat}</Alert>}
+        {info && (
+          <div className="max-sm:mx-3">
+            <Alert variant="success">{info}</Alert>
+          </div>
+        )}
+        {galat && (
+          <div className="max-sm:mx-3">
+            <Alert variant="error">{galat}</Alert>
+          </div>
+        )}
 
         <ul
           ref={layar}
           role="log"
           aria-label="Pesan"
-          className="min-h-60 flex-1 space-y-2 overflow-y-auto rounded-2xl bg-[#f5f7f6] p-3"
+          className="min-h-60 flex-1 space-y-2 overflow-y-auto rounded-2xl bg-[#f5f7f6] p-3 max-sm:min-h-0 max-sm:rounded-none"
         >
           {sesi.pesan.map((p) => {
             const saya = p.dari === 'pengurus';
@@ -389,7 +443,10 @@ function Obrolan({ id }) {
         </ul>
 
         {bisa ? (
-          <form onSubmit={kirim} className="flex items-end gap-2">
+          <form
+            onSubmit={kirim}
+            className="flex items-end gap-2 max-sm:border-t max-sm:border-[#e4e7ec] max-sm:bg-white max-sm:p-2"
+          >
             <label htmlFor="balasan" className="sr-only">
               Tulis balasan
             </label>
@@ -419,7 +476,7 @@ function Obrolan({ id }) {
             </button>
           </form>
         ) : (
-          <p className="rounded-2xl bg-[#f5f7f6] p-3 text-center text-xs text-[#667085]">
+          <p className="rounded-2xl bg-[#f5f7f6] p-3 text-center text-xs text-[#667085] max-sm:rounded-none max-sm:bg-white">
             Sesi sudah {sesi.status === 'selesai' ? 'selesai' : 'berakhir karena waktunya habis'}.
             Anggota kembali dilayani asisten.
           </p>

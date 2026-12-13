@@ -4,6 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Download, Lock, Search } from 
 import { api } from '@/api/axios';
 import { ambilTransaksiPemantauan } from '@/api/ringkasan';
 import { Alert } from '@/components/ui/alert';
+import { kelasBarTabPonsel, kelasTabPonsel } from '@/features/anggota/Alur';
 import { useJudul } from '@/features/anggota/useJudul';
 import { IkonPeringatan, IkonPermata } from '@/features/pengurus/ikon';
 import { Lencana } from '@/features/pengurus/pemantauan/Lencana';
@@ -152,17 +153,48 @@ function DaftarTransaksi({ status, saringan, onTotal }) {
               <li key={t.id} className="border-b border-border last:border-0">
                 <Link
                   to={`/pemilik/transaksi/${t.kode}`}
-                  className={cn(kolomDaftar, 'grid gap-1 px-4 py-3 text-sm hover:bg-muted/60')}
+                  className={cn(
+                    kolomDaftar,
+                    'grid gap-1 px-4 py-3 text-sm hover:bg-muted/60 max-sm:grid-cols-[minmax(0,1fr)]',
+                  )}
                 >
-                  <span className="font-semibold text-[#0b5d2a]">{t.kode}</span>
-                  <Anggota nama={t.anggota.nama_sesuai_ktp} kode={t.anggota.kode_anggota} />
-                  <span className="min-w-0 truncate text-[#101828]">{t.nama_barang_snap}</span>
-                  <span className="text-[#101828]">{formatRupiah(t.pinjaman_disetujui)}</span>
-                  <span className="text-muted-foreground">
+                  {/* HP (Figma MP04): kode + lencana, nama & barang, pokok, chevron. */}
+                  <span className="flex items-center gap-2 sm:hidden">
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#0b5d2a]">{t.kode}</span>
+                        {aktif ? (
+                          <Lencana penanda={t.penanda_pemantauan} />
+                        ) : (
+                          <Chip isi={STATUS[t.status] ?? [t.status, 'bg-muted']} />
+                        )}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {t.anggota.nama_sesuai_ktp}, {t.nama_barang_snap}
+                      </span>
+                      <span className="block font-semibold text-[#101828]">
+                        {formatRupiah(t.pinjaman_disetujui)}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  </span>
+                  <span className="font-semibold text-[#0b5d2a] max-sm:hidden">{t.kode}</span>
+                  <span className="min-w-0 max-sm:hidden">
+                    <Anggota nama={t.anggota.nama_sesuai_ktp} kode={t.anggota.kode_anggota} />
+                  </span>
+                  <span className="min-w-0 truncate text-[#101828] max-sm:hidden">
+                    {t.nama_barang_snap}
+                  </span>
+                  <span className="text-[#101828] max-sm:hidden">
+                    {formatRupiah(t.pinjaman_disetujui)}
+                  </span>
+                  <span className="text-muted-foreground max-sm:hidden">
                     {aktif ? tanggalSingkat(t.jatuh_tempo) : '—'}
                   </span>
-                  <span>{aktif ? <Lencana penanda={t.penanda_pemantauan} /> : '—'}</span>
-                  <span>
+                  <span className="max-sm:hidden">
+                    {aktif ? <Lencana penanda={t.penanda_pemantauan} /> : '—'}
+                  </span>
+                  <span className="max-sm:hidden">
                     <Chip isi={STATUS[t.status] ?? [t.status, 'bg-muted']} />
                   </span>
                   <ChevronRight
@@ -237,7 +269,7 @@ function Pemantauan({ data, galat }) {
           <h2 id="judul-mendesak" className="font-heading font-bold text-[#101828]">
             Urut paling mendesak
           </h2>
-          <p className="inline-flex items-center gap-1.5 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+          <p className="inline-flex items-center gap-1.5 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground max-sm:w-full">
             <Lock className="size-3.5" aria-hidden /> Tindak lanjut & penandaan lelang dilakukan
             Pengurus
           </p>
@@ -266,17 +298,54 @@ function Pemantauan({ data, galat }) {
                         to={`/pemilik/transaksi/${t.kode}`}
                         className={cn(
                           kolomPantau,
-                          'grid gap-1 px-4 py-3 text-sm hover:bg-muted/60',
+                          'grid gap-1 px-4 py-3 text-sm hover:bg-muted/60 max-sm:grid-cols-[minmax(0,1fr)]',
                         )}
                       >
-                        <span className="font-semibold text-[#0b5d2a]">{t.kode}</span>
-                        <Anggota nama={t.anggota.nama} kode={t.anggota.kode_anggota} />
-                        <span className="min-w-0 truncate text-[#101828]">{t.nama_barang}</span>
-                        <span className="font-semibold text-[#dc2626]">
+                        {/* HP (Figma MP06): kode + lencana & risiko, nama/barang/bulan, pokok. */}
+                        <span className="flex items-center gap-2 sm:hidden">
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-start justify-between gap-2">
+                              <span className="font-semibold text-[#0b5d2a]">{t.kode}</span>
+                              <span className="flex flex-col items-end gap-0.5">
+                                <Lencana penanda={t.penanda} />
+                                <span
+                                  className={cn(
+                                    'text-xs',
+                                    p ? p.gaya.split(' ')[1] : 'text-[#6941c6]',
+                                  )}
+                                >
+                                  {p
+                                    ? `Risiko ${p.label.toLowerCase()}, ${p.persen}`
+                                    : 'Prediksi belum tersedia'}
+                                </span>
+                              </span>
+                            </span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {t.anggota.nama}, {t.nama_barang}, {t.bulan_tertunggak} bulan
+                            </span>
+                            <span className="block font-semibold text-[#101828]">
+                              {formatRupiah(t.pinjaman)}
+                            </span>
+                          </span>
+                          <ChevronRight
+                            className="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden
+                          />
+                        </span>
+                        <span className="font-semibold text-[#0b5d2a] max-sm:hidden">{t.kode}</span>
+                        <span className="min-w-0 max-sm:hidden">
+                          <Anggota nama={t.anggota.nama} kode={t.anggota.kode_anggota} />
+                        </span>
+                        <span className="min-w-0 truncate text-[#101828] max-sm:hidden">
+                          {t.nama_barang}
+                        </span>
+                        <span className="font-semibold text-[#dc2626] max-sm:hidden">
                           {t.bulan_tertunggak} bulan
                         </span>
-                        <span className="text-[#101828]">{formatRupiah(t.pinjaman)}</span>
-                        <span className="flex flex-col items-start gap-0.5">
+                        <span className="text-[#101828] max-sm:hidden">
+                          {formatRupiah(t.pinjaman)}
+                        </span>
+                        <span className="flex flex-col items-start gap-0.5 max-sm:hidden">
                           <Lencana penanda={t.penanda} />
                           <span
                             className={cn(
@@ -371,7 +440,10 @@ export function TransaksiPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
-          className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1"
+          className={cn(
+            'flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1',
+            kelasBarTabPonsel,
+          )}
         >
           {TAB.map(([nilai, label, n]) => (
             <button
@@ -382,6 +454,7 @@ export function TransaksiPage() {
               onClick={() => setParam(nilai === 'daftar' ? {} : { tab: nilai })}
               className={cn(
                 'inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium sm:gap-2 sm:px-4',
+                kelasTabPonsel,
                 tab === nilai ? 'bg-secondary text-white' : 'hover:bg-muted',
               )}
             >
@@ -407,7 +480,7 @@ export function TransaksiPage() {
                 e.preventDefault();
                 setCari(kata.trim());
               }}
-              className="min-w-0 flex-1 sm:w-52 sm:flex-none"
+              className="min-w-0 flex-1 max-sm:basis-full sm:w-52 sm:flex-none"
             >
               <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-full bg-white px-4">
                 <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
@@ -445,7 +518,7 @@ export function TransaksiPage() {
         {tab === 'pengajuan' && (
           <label className="relative inline-flex">
             <CalendarDays
-              className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#101828]"
+              className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#101828] max-sm:left-3 max-sm:size-3.5"
               aria-hidden
             />
             <span className="sr-only">Bulan</span>

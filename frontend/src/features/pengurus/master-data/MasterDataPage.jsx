@@ -187,7 +187,8 @@ function Katalog() {
             <Loader2 className="size-4 animate-spin text-[#667085]" aria-label="Memuat" />
           )}
           {merek?.length === 0 && <p className="text-sm text-[#667085]">Belum ada merek.</p>}
-          <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+          {/* HP (Figma MS-38): daftar merek ke bawah, bukan digeser. */}
+          <ul className="flex gap-1 overflow-x-auto max-sm:flex-col max-sm:overflow-visible lg:flex-col lg:overflow-visible">
             {merekTampil?.map((m) => {
               const pilih = m.id === merekId;
               return (
@@ -240,7 +241,7 @@ function Katalog() {
         {merekDipilih && (
           <section className={cn(kartu, 'min-w-0 flex-1 space-y-3')}>
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 max-sm:basis-full">
                 <h2 className="font-heading text-xl font-bold tracking-tight text-[#101828]">
                   {merekDipilih.nama}
                 </h2>
@@ -251,13 +252,13 @@ function Katalog() {
               </div>
               <button
                 onClick={() => bukaForm('merek', merekDipilih, null, jenisDipilih?.nama)}
-                className={cn(tombolKecil, 'bg-[#f5f7f6]')}
+                className={cn(tombolKecil, 'bg-[#f5f7f6] max-sm:min-h-11 max-sm:w-full')}
               >
                 <Settings className="size-3.5" aria-hidden /> Ubah merek
               </button>
               <button
                 onClick={() => bukaForm('model', null, { merek_id: merekId }, merekDipilih.nama)}
-                className={cn(tombolKecil, 'bg-[#b6f24a]')}
+                className={cn(tombolKecil, 'bg-[#b6f24a] max-sm:min-h-11 max-sm:w-full')}
               >
                 <Plus className="size-3.5" aria-hidden /> Tambah model
               </button>
