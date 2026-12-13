@@ -36,13 +36,15 @@ const HITUNG = {
  * Halaman tanpa useJudul memakai label menunya sebagai judul topbar, kecuali item `judulSendiri`
  * (halaman yang menulis judulnya sendiri, mis. Analitik milik DS).
  * @param {{ menu: { grup: string, item: { to: string, label: string, ikon: any, hitung?: string, judulSendiri?: boolean }[] }[],
- *   panel?: string, hitung?: Record<string, () => Promise<number>>, akun?: string }} props
+ *   panel?: string, hitung?: Record<string, () => Promise<number>>, akun?: string,
+ *   subAkun?: string }} props subAkun = teks di bawah nama pada laci HP
  */
 export function PengurusLayout({
   menu,
   panel = 'Pengurus',
   hitung: penghitung = HITUNG,
   akun = '/pengurus/akun',
+  subAkun = `${panel}, lihat akun`,
 }) {
   const { pathname } = useLocation();
   const [terbuka, setTerbuka] = useState(false);
@@ -209,7 +211,7 @@ export function PengurusLayout({
                 <span className="min-w-0">
                   <span className="block truncate text-sm leading-5 font-semibold">{nama}</span>
                   <span className="block truncate text-xs leading-4 font-medium text-muted-foreground">
-                    {panel}, lihat akun
+                    {subAkun}
                   </span>
                 </span>
               </Link>

@@ -139,7 +139,7 @@ export function AnggotaPemilikPage() {
         <p className="text-sm font-semibold text-[#101828]">
           {daftar ? `${daftar.length} anggota aktif, ${punyaGadai} punya gadai aktif` : ' '}
         </p>
-        <label className="flex min-h-11 w-full items-center gap-2 rounded-full bg-white px-4 sm:w-64">
+        <label className="flex min-h-11 w-full items-center gap-2 rounded-full bg-white px-4 max-sm:order-first sm:w-64">
           <Search className="size-4 shrink-0 text-[#667085]" aria-hidden />
           <span className="sr-only">Cari anggota</span>
           <input
@@ -188,19 +188,35 @@ export function AnggotaPemilikPage() {
                         onClick={() => setParam({ pilih: a.id }, { replace: true })}
                         className={cn(
                           kolom,
-                          'min-h-12 w-full px-4 py-2.5 text-left text-sm',
+                          'min-h-12 w-full px-4 py-2.5 text-left text-sm max-sm:grid-cols-[minmax(0,1fr)] max-sm:py-3',
                           dipilih ? 'bg-[#e7f6ec]' : 'hover:bg-muted/60',
                         )}
                       >
-                        <span className="font-semibold text-[#0b5d2a]">{a.kode_anggota}</span>
-                        <span className="min-w-0 truncate font-medium text-[#101828]">
+                        <span className="min-w-0 space-y-0.5 sm:hidden">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-[#0b5d2a]">{a.kode_anggota}</span>
+                            {g && <Lencana penanda={g.penanda} />}
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {a.nama_sesuai_ktp}, {a.gadai_aktif} barang
+                          </span>
+                          {g && (
+                            <span className="block font-heading font-bold text-[#101828]">
+                              {formatRupiah(g.pokok)}
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-semibold text-[#0b5d2a] max-sm:hidden">
+                          {a.kode_anggota}
+                        </span>
+                        <span className="min-w-0 truncate font-medium text-[#101828] max-sm:hidden">
                           {a.nama_sesuai_ktp}
                         </span>
                         <span className="text-[#101828] max-md:hidden">{a.gadai_aktif}</span>
                         <span className="text-[#101828] max-md:hidden">
                           {g ? formatRupiah(g.pokok) : '—'}
                         </span>
-                        <span className="flex items-center justify-end gap-2 md:justify-start">
+                        <span className="flex items-center justify-end gap-2 max-sm:hidden md:justify-start">
                           {g ? (
                             <Lencana penanda={g.penanda} />
                           ) : (

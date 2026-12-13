@@ -15,7 +15,7 @@ export function PilSaring({ children }) {
   return (
     <span className="relative inline-flex">
       <Filter
-        className="pointer-events-none absolute top-1/2 left-4 size-3.5 -translate-y-1/2 fill-current text-[#101828]"
+        className="pointer-events-none absolute top-1/2 left-4 size-3.5 -translate-y-1/2 fill-current text-[#101828] max-sm:left-3 max-sm:size-3"
         aria-hidden
       />
       {children}
@@ -23,7 +23,7 @@ export function PilSaring({ children }) {
   );
 }
 export const kelasPil =
-  'min-h-11 appearance-none rounded-full border border-border bg-white pr-4 pl-9 text-sm font-semibold text-[#101828]';
+  'min-h-11 appearance-none rounded-full border border-border bg-white pr-4 pl-9 text-sm font-semibold text-[#101828] max-sm:min-h-9 max-sm:pr-3 max-sm:pl-8 max-sm:text-xs';
 
 const Polos = ({ children }) => children;
 

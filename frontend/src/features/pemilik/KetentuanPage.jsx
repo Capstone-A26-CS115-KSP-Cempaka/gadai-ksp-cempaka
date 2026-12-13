@@ -216,7 +216,7 @@ export function KetentuanPage() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-[#101828]">{j.nama}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className="block truncate text-xs max-sm:line-clamp-2 max-sm:whitespace-normal text-muted-foreground">
                     {j.satuan !== 'unit' && `per ${j.satuan}, `}
                     {ringkasMerek(j.merek)}
                   </span>
