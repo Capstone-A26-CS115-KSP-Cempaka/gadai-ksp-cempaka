@@ -12,12 +12,24 @@ import v1Routes from './routes/v1/index.js';
 import { notFound, errorHandler } from './middlewares/errorHandler.js';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
-const openapi = YAML.parse(fs.readFileSync(path.join(dirname, '../../docs/openapi.yaml'), 'utf8'));
+const openapiCandidates = [
+  path.join(dirname, '../../docs/openapi.yaml'),
+  path.join(dirname, '../docs/openapi.yaml'),
+  path.resolve(process.cwd(), 'docs/openapi.yaml'),
+];
+const openapiPath = openapiCandidates.find((p) => fs.existsSync(p));
+const openapi = openapiPath
+  ? YAML.parse(fs.readFileSync(openapiPath, 'utf8'))
+  : {
+      openapi: '3.0.0',
+      info: { title: 'Gadai KSP Cempaka API', version: '0.1.0' },
+      paths: {},
+    };
 
 export function createApp() {
   const app = express();
 
-  app.set('trust proxy', 1); // Render berada di balik proxy
+  app.set('trust proxy', 1); // Railway/Render berada di balik proxy
   app.use(helmet());
   app.use(
     cors({
@@ -44,6 +56,11 @@ export function createApp() {
       },
     }),
   );
+
+  // Health check root agar URL utama Railway tidak mengembalikan 404
+  app.get('/', (_req, res) => {
+    res.json({ status: 'ok', service: 'gadai-ksp-cempaka-backend' });
+  });
 
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapi));
   app.use('/api/v1', v1Routes);
