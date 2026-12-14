@@ -5,17 +5,17 @@ const MAX_SIZE = 2 * 1024 * 1024; // 2 MB per berkas
 const GAMBAR = ['image/jpeg', 'image/png'];
 const GAMBAR_PDF = [...GAMBAR, 'application/pdf'];
 
-/** Hanya kolom dokumen pendukung yang boleh PDF; foto barang, KTP, bukti, dan foto asisten gambar saja. */
+/** Dokumen pendukung dan bukti transfer boleh PDF; foto barang, KTP, dan foto asisten gambar saja. */
 const PESAN_TIPE = {
   dokumen: 'Dokumen harus JPG, PNG, atau PDF.',
   ktp: 'Foto KTP harus JPG atau PNG.',
-  gambar: 'Gambar bukti harus JPG atau PNG.',
+  gambar: 'Bukti transfer harus JPG, PNG, atau PDF.',
   foto: 'Foto harus JPG atau PNG.',
 };
 
 /** Tipe berkas yang diizinkan per kolom upload. */
 export function tipeDiizinkan(field) {
-  return field === 'dokumen' ? GAMBAR_PDF : GAMBAR;
+  return field === 'dokumen' || field === 'gambar' ? GAMBAR_PDF : GAMBAR;
 }
 
 /**

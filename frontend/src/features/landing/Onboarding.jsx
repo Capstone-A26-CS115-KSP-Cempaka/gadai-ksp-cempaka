@@ -81,7 +81,10 @@ export function Onboarding({ ticker, onBuka, onSelesai }) {
         if (t === 7) {
           // Logo terbang ke logo navbar (diukur saat navbar masih di posisi tersembunyi).
           const m = tanda.current?.getBoundingClientRect();
-          const n = document.querySelector('[data-logo-navbar]')?.getBoundingClientRect();
+          // Ada dua logo (navbar HP dan laptop); pakai yang tampil.
+          const n = [...document.querySelectorAll('[data-logo-navbar]')]
+            .map((el) => el.getBoundingClientRect())
+            .find((r) => r.width);
           if (m && n) {
             const dx = n.left + n.width / 2 - (m.left + m.width / 2);
             const dy = n.top - TURUN_NAV + n.height / 2 - (m.top + m.height / 2);

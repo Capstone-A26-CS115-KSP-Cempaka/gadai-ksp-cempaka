@@ -1,6 +1,6 @@
 import { AppError } from '../../utils/AppError.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
-import { galatTipe } from '../../middlewares/upload.js';
+import { galatTipe, tipeDiizinkan } from '../../middlewares/upload.js';
 import { daftarBuktiSaya, gambarBukti, tagihanSaya, unggahBukti } from './bukti-bayar.service.js';
 
 /**
@@ -21,7 +21,7 @@ export async function getTagihan(req, res, next) {
 /**
  * POST /api/v1/transaksi/:kode/bukti-bayar (anggota pemilik).
  * Isi gambar dicek dari byte awalnya karena tipe dari browser bisa dipalsukan.
- * @throws {AppError} 400 gambar kosong, 415 isi berkas bukan JPG/PNG
+ * @throws {AppError} 400 gambar kosong, 415 isi berkas bukan JPG/PNG/PDF
  */
 export async function postBukti(req, res, next) {
   try {
@@ -30,7 +30,7 @@ export async function postBukti(req, res, next) {
         { field: 'gambar', message: 'Unggah gambar bukti transfer.' },
       ]);
     }
-    if (!['image/jpeg', 'image/png'].includes(jenisBerkas(req.file.buffer))) {
+    if (!tipeDiizinkan('gambar').includes(jenisBerkas(req.file.buffer))) {
       throw galatTipe('gambar');
     }
     const hasil = await unggahBukti(req.user.id, req.validated.params.kode, req.body, req.file);
