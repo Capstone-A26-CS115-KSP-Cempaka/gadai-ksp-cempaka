@@ -4,7 +4,7 @@ import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../utils/AppError.js';
 import { encryptBuffer } from '../../utils/crypto.js';
 import { jenisBerkas } from '../../utils/jenisBerkas.js';
-import { galatTipe } from '../../middlewares/upload.js';
+import { galatTipe, tipeDiizinkan } from '../../middlewares/upload.js';
 import { awalanKode, kodeBerikutnya } from '../../utils/kodeDokumen.js';
 import { tanpaBuktiMenunggu } from '../transaksi/transaksi.service.js';
 import { buktiBody } from './bukti-bayar.validation.js';
@@ -179,7 +179,7 @@ export async function postBayarTransfer(req, res, next) {
         { field: 'gambar', message: 'Foto atau unggah bukti transfer.' },
       ]);
     }
-    if (!['image/jpeg', 'image/png'].includes(jenisBerkas(req.file.buffer))) {
+    if (!tipeDiizinkan('gambar').includes(jenisBerkas(req.file.buffer))) {
       throw galatTipe('gambar');
     }
     const pelaku = { id: req.user.id, ip: req.ip ?? '' };

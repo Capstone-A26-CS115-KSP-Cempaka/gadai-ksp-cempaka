@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ImageOff, Loader2, X } from 'lucide-react';
+import { FileText, ImageOff, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -49,7 +49,7 @@ export function Gambar({ ambil, alt, className, pas = false }) {
       (blob) => {
         if (ctrl.signal.aborted) return;
         url = URL.createObjectURL(blob);
-        setHasil({ ambil, url });
+        setHasil({ ambil, url, pdf: blob.type === 'application/pdf' });
       },
       () => !ctrl.signal.aborted && setHasil({ ambil, gagal: true }),
     );
@@ -60,7 +60,7 @@ export function Gambar({ ambil, alt, className, pas = false }) {
   }, [ambil]);
 
   // Hasil gambar sebelumnya diabaikan sampai gambar yang baru selesai dimuat.
-  const { url, gagal } = hasil?.ambil === ambil ? hasil : {};
+  const { url, gagal, pdf } = hasil?.ambil === ambil ? hasil : {};
   const kotak = cn(
     'flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl bg-success/10 text-center text-xs',
     className,
@@ -77,6 +77,23 @@ export function Gambar({ ambil, alt, className, pas = false }) {
       <span className={kotak}>
         <Loader2 className="size-5 animate-spin text-success" aria-label={`Memuat ${alt}`} />
       </span>
+    );
+  }
+  // Bukti transfer boleh PDF: dibuka di tab baru (penampil PDF bawaan peramban).
+  if (pdf) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Buka ${alt} (PDF)`}
+        className={cn(
+          kotak,
+          'font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        )}
+      >
+        <FileText className="size-5 text-success" aria-hidden /> PDF
+      </a>
     );
   }
   return (

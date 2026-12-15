@@ -19,6 +19,7 @@ import { ambilEstimasi, ambilJenisBarang } from '@/api/katalog';
 import { ambilPengajuanSaya, kirimPengajuan } from '@/api/pengajuan';
 import { PilihanBulat } from '@/features/pengurus/PilihanBulat';
 import { formatPersen, formatRupiah, formatTanggalJam } from '@/lib/format';
+import { siapkanBerkas } from '@/lib/foto';
 import { cn } from '@/lib/utils';
 import {
   KepalaKonfirmasi,
@@ -45,7 +46,6 @@ import { useJudul } from './useJudul';
  */
 
 const LANGKAH = ['Data barang', 'Dokumen & foto', 'Nominal', 'Konfirmasi'];
-const MAKS_BERKAS = 2 * 1024 * 1024; // 2 MB, sama dengan back-end
 const TIPE_FOTO = ['image/jpeg', 'image/png'];
 const TIPE_DOKUMEN = [...TIPE_FOTO, 'application/pdf'];
 const MAKS_DOKUMEN = 5;
@@ -149,20 +149,6 @@ function PanelKisaran({ estimasi, galat, masa }) {
       )}
     </div>
   );
-}
-
-/**
- * Cek berkas di peramban sebelum diunggah (back-end tetap mengecek isinya).
- * @returns {string|null} pesan galat, atau null bila boleh
- */
-function cekBerkas(berkas, tipe) {
-  if (!tipe.includes(berkas.type)) {
-    return tipe.includes('application/pdf')
-      ? 'Dokumen harus JPG, PNG, atau PDF.'
-      : 'Foto harus JPG atau PNG.';
-  }
-  if (berkas.size > MAKS_BERKAS) return 'Ukuran berkas maksimal 2 MB.';
-  return null;
 }
 
 /**
@@ -387,20 +373,28 @@ export function AjukanGadaiPage() {
   };
 
   const gantiFoto = (i, baru) => setFoto((f) => f.map((x, j) => (j === i ? baru : x)));
-  const pilihFoto = (i, berkas) => {
-    const salah = cekBerkas(berkas, TIPE_FOTO);
-    setGalatBerkas(salah);
-    if (!salah) gantiFoto(i, berkas);
+  // Back-end tetap mengecek isi berkas; di sini foto kamera > 2 MB dikecilkan dulu.
+  const pilihFoto = async (i, berkas) => {
+    try {
+      const siap = await siapkanBerkas(berkas, TIPE_FOTO);
+      setGalatBerkas(null);
+      gantiFoto(i, siap);
+    } catch (err) {
+      setGalatBerkas(err.message);
+    }
   };
-  const tambahDokumen = (daftar) => {
+  const tambahDokumen = async (daftar) => {
     const baru = [...daftar];
-    const salah = baru.map((b) => cekBerkas(b, TIPE_DOKUMEN)).find(Boolean);
-    if (salah) return setGalatBerkas(salah);
     if (dokumen.length + baru.length > MAKS_DOKUMEN) {
       return setGalatBerkas(`Maksimal ${MAKS_DOKUMEN} dokumen.`);
     }
-    setGalatBerkas(null);
-    setDokumen((d) => [...d, ...baru]);
+    try {
+      const siap = await Promise.all(baru.map((b) => siapkanBerkas(b, TIPE_DOKUMEN)));
+      setGalatBerkas(null);
+      setDokumen((d) => [...d, ...siap].slice(0, MAKS_DOKUMEN));
+    } catch (err) {
+      setGalatBerkas(err.message);
+    }
   };
 
   const kirim = async () => {

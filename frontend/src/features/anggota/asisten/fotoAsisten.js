@@ -1,12 +1,12 @@
 /**
  * Olah foto lampiran Asisten (dari pemilih berkas maupun tempel/paste).
  * Modul: anggota · Penanggung jawab: Hafizh
- * Hanya JPG/PNG ≤ 2 MB yang diterima (sama dengan batas server). Foto lalu digambar ulang di kanvas
- * jadi JPG ≤ 1600 px, sekaligus membuang metadata EXIF seperti lokasi GPS.
+ * Hanya JPG/PNG. Foto selalu digambar ulang jadi JPG ≤ 1600 px (≤ 2 MB, batas server), sekaligus
+ * membuang metadata EXIF seperti lokasi GPS, jadi foto kamera di atas 2 MB tetap bisa dikirim.
  */
 
-const SISI_MAKS = 1600;
-const MAKS_BYTE = 2 * 1024 * 1024;
+import { kecilkanFoto as kecilkan } from '@/lib/foto';
+
 const JENIS = ['image/jpeg', 'image/png'];
 
 /**
@@ -16,26 +16,7 @@ const JENIS = ['image/jpeg', 'image/png'];
 async function kecilkanFoto(berkas) {
   if (!JENIS.includes(berkas.type))
     throw new Error('Hanya foto JPG atau PNG yang bisa dilampirkan.');
-  if (berkas.size > MAKS_BYTE)
-    throw new Error('Ukuran foto maksimal 2 MB. Pilih foto yang lebih kecil.');
-  let gambar;
-  try {
-    gambar = await createImageBitmap(berkas);
-  } catch {
-    throw new Error('Foto tidak bisa dibaca. Pakai foto JPG atau PNG.');
-  }
-  const skala = Math.min(1, SISI_MAKS / Math.max(gambar.width, gambar.height));
-  const kanvas = document.createElement('canvas');
-  kanvas.width = Math.round(gambar.width * skala);
-  kanvas.height = Math.round(gambar.height * skala);
-  const ctx = kanvas.getContext('2d');
-  ctx.fillStyle = '#fff'; // PNG transparan tidak jadi hitam
-  ctx.fillRect(0, 0, kanvas.width, kanvas.height);
-  ctx.drawImage(gambar, 0, 0, kanvas.width, kanvas.height);
-  gambar.close();
-  const hasil = await new Promise((r) => kanvas.toBlob(r, 'image/jpeg', 0.85));
-  if (!hasil || hasil.size > MAKS_BYTE) throw new Error('Ukuran foto maksimal 2 MB.');
-  return hasil;
+  return kecilkan(berkas);
 }
 
 /**

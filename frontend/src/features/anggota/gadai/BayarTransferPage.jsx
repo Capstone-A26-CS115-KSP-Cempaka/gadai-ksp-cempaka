@@ -22,6 +22,7 @@ import {
   kirimBukti,
 } from '@/api/gadai';
 import { formatRupiah, formatTanggal, formatTanggalJam, hariIniWib } from '@/lib/format';
+import { siapkanBerkas } from '@/lib/foto';
 import { JAM_KANTOR } from '@/lib/kantor';
 import { cn } from '@/lib/utils';
 import {
@@ -49,8 +50,7 @@ import { lencanaGadai, rincianTebus, teksBulan } from './status';
  */
 
 const LANGKAH = ['Pilih', 'Transfer', 'Unggah bukti', 'Konfirmasi'];
-const MAKS_GAMBAR = 2 * 1024 * 1024; // 2 MB, sama dengan back-end
-const TIPE_GAMBAR = ['image/jpeg', 'image/png'];
+const TIPE_GAMBAR = ['image/jpeg', 'image/png', 'application/pdf'];
 
 /** Tanggal YYYY-MM-DD digeser n hari. */
 const geserHari = (iso, n) => {
@@ -324,15 +324,15 @@ function LangkahUnggah({
   const [pilihLain, setPilihLain] = useState(lainnya);
   const ubah = (k, v) => setIsian((s) => ({ ...s, [k]: v }));
 
-  const pilihGambar = (berkas) => {
+  // Foto kamera > 2 MB dikecilkan dulu; PDF > 2 MB ditolak.
+  const pilihGambar = async (berkas) => {
     if (!berkas) return;
-    const pesan = !TIPE_GAMBAR.includes(berkas.type)
-      ? 'Foto harus JPG atau PNG.'
-      : berkas.size > MAKS_GAMBAR
-        ? 'Ukuran foto maksimal 2 MB.'
-        : null;
-    if (!pesan) ubah('gambar', berkas);
-    setGalat(pesan);
+    try {
+      ubah('gambar', await siapkanBerkas(berkas, TIPE_GAMBAR));
+      setGalat(null);
+    } catch (err) {
+      setGalat(err.message);
+    }
   };
   const lanjut = () => {
     if (!isian.gambar) return setGalat('Unggah foto bukti transfer.');
@@ -368,7 +368,9 @@ function LangkahUnggah({
           <span className="block truncate text-sm font-semibold">
             {isian.gambar?.name ?? 'Pilih foto bukti'}
           </span>
-          <span className="block text-xs text-muted-foreground">JPG atau PNG, maks. 2 MB</span>
+          <span className="block text-xs text-muted-foreground">
+            JPG, PNG, atau PDF, maks. 2 MB
+          </span>
         </span>
         <label className="inline-flex min-h-10 cursor-pointer items-center rounded-full bg-background px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-border">
           {isian.gambar ? 'Ganti foto' : 'Pilih foto'}

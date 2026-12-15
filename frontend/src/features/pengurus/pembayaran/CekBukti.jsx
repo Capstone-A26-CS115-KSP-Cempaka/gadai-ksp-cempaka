@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { CircleAlert, CircleCheck, Loader2, Maximize2, RotateCw, X } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  ExternalLink,
+  FileText,
+  Loader2,
+  Maximize2,
+  RotateCw,
+  X,
+} from 'lucide-react';
 import { api } from '@/api/axios';
 import { Alert } from '@/components/ui/alert';
 import { formatRupiah, formatTanggal, hariIniWib } from '@/lib/format';
@@ -20,6 +29,7 @@ function FotoBukti({ berkasId, url: urlLokal }) {
   const [galat, setGalat] = useState('');
   const [putar, setPutar] = useState(0);
   const [besar, setBesar] = useState(false);
+  const [pdf, setPdf] = useState(false);
 
   useEffect(() => {
     if (urlLokal || !berkasId) return;
@@ -29,6 +39,7 @@ function FotoBukti({ berkasId, url: urlLokal }) {
       ({ data }) => {
         if (batal) return;
         objek = URL.createObjectURL(data);
+        setPdf(data.type === 'application/pdf');
         setUrl(objek);
       },
       (e) => !batal && setGalat(e.message),
@@ -38,6 +49,24 @@ function FotoBukti({ berkasId, url: urlLokal }) {
       if (objek) URL.revokeObjectURL(objek);
     };
   }, [berkasId, urlLokal]);
+
+  // Bukti transfer boleh PDF (anggota): dibuka di tab baru, tanpa perbesar/putar.
+  if (pdf) {
+    return (
+      <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-[#e9edeb] sm:h-72">
+        <FileText className="size-10 text-[#667085]" aria-hidden />
+        <p className="text-sm font-semibold text-[#101828]">Bukti transfer (PDF)</p>
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(pill, warna.soft, 'h-11 px-4 text-xs')}
+        >
+          <ExternalLink className="size-3.5" aria-hidden /> Buka PDF
+        </a>
+      </div>
+    );
+  }
 
   const gambar = (kelas) => (
     <img

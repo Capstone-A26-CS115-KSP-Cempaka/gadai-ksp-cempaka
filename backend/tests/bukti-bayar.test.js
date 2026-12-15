@@ -209,6 +209,11 @@ describe('POST /transaksi/:kode/bukti-bayar', () => {
     expect(db.transaksiGadai.updateMany.mock.calls[0][0].data).toEqual({ status: 'gadai_aktif' });
   });
 
+  it('bukti PDF diterima dan disimpan sebagai application/pdf', async () => {
+    expect((await kirim({ gambar: Buffer.from('%PDF-1.4') })).status).toBe(201);
+    expect(db.berkas.create.mock.calls[0][0].data.mime).toBe('application/pdf');
+  });
+
   it('tebus: kolom bulan kosong', async () => {
     const res = await kirim({ ubah: { jenis: 'tebus', nominal_transfer: 3_570_000 } });
     expect(res.status).toBe(201);
@@ -298,9 +303,9 @@ describe('POST /transaksi/:kode/bukti-bayar', () => {
     [{ catatan: 'x'.repeat(201) }],
   ])('isian %j → 400', async (ubah) => expect((await kirim({ ubah })).status).toBe(400));
 
-  it('tanpa gambar → 400; isi bukan gambar → 415; lebih dari 2 MB → 400', async () => {
+  it('tanpa gambar → 400; isi bukan JPG/PNG/PDF → 415; lebih dari 2 MB → 400', async () => {
     expect((await kirim({ gambar: null })).status).toBe(400);
-    expect((await kirim({ gambar: Buffer.from('%PDF-1.4') })).status).toBe(415);
+    expect((await kirim({ gambar: Buffer.from('GIF89a') })).status).toBe(415);
     expect((await kirim({ gambar: Buffer.alloc(2 * 1024 * 1024 + 1) })).status).toBe(400);
   });
 
