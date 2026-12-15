@@ -11,3 +11,4 @@ joblib==1.6.0
 lightgbm==4.7.0
 faiss-cpu==1.16.0
 google-genai==3.6.1
+pillow==13.0.0
