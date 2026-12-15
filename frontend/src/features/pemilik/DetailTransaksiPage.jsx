@@ -69,6 +69,7 @@ function riwayat(d) {
       tanggal: d.tebus.tanggal_tebus,
       kegiatan: `Ditebus (${METODE[d.tebus.metode] ?? d.tebus.metode})`,
       nominal: d.tebus.biaya_tebus,
+      oleh: d.tebus.dicatat_oleh,
     },
     d.tanggal_masuk_lelang && {
       kunci: 'masuk_lelang',

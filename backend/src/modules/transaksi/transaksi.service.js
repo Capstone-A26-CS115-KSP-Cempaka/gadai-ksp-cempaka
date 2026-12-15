@@ -193,7 +193,11 @@ const PILIH = {
   },
   // BR-24: paling banyak satu bukti Menunggu per transaksi.
   bukti_pembayaran: { where: { status: 'menunggu' }, take: 1, select: PILIH_BUKTI },
-  penebusan: { where: { status: 'valid' }, take: 1, select: { kode_kuitansi: true } },
+  penebusan: {
+    where: { status: 'valid' },
+    take: 1,
+    select: { kode_kuitansi: true, pencatat: { select: { username: true } } },
+  },
 };
 
 /**
@@ -250,6 +254,7 @@ export async function detailTransaksi(kode, sekarang = new Date()) {
             bunga: Number(t.bunga_tebus),
             biaya_tebus: Number(t.pokok_tebus) + Number(t.bunga_tebus),
             kuitansi: t.penebusan?.[0]?.kode_kuitansi ?? null,
+            dicatat_oleh: t.penebusan?.[0]?.pencatat?.username ?? null,
           }
         : null,
     tanggal_masuk_lelang: t.tanggal_masuk_lelang ? isoWib(t.tanggal_masuk_lelang) : null,
