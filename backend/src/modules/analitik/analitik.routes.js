@@ -2,8 +2,14 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middlewares/auth.js';
 import { validate } from '../../middlewares/validate.js';
 import { BAGIAN } from './analitik.hitung.js';
-import { periodeQuery, rfmAnggotaQuery, snapshotQuery } from './analitik.validation.js';
-import { ambilAnggotaRfm, ambilBagian, ambilInfo } from './analitik.controller.js';
+import {
+  periodeQuery,
+  rfmAnggotaQuery,
+  rincianParams,
+  rincianQuery,
+  snapshotQuery,
+} from './analitik.validation.js';
+import { ambilAnggotaRfm, ambilBagian, ambilInfo, ambilRincian } from './analitik.controller.js';
 
 /**
  * Modul: analitik · Penanggung jawab: Patrich (Data Science)
@@ -23,6 +29,9 @@ import { ambilAnggotaRfm, ambilBagian, ambilInfo } from './analitik.controller.j
  *   GET /api/v1/analitik/wilayah            tunggakan & lelang per kecamatan (snapshot)
  *   GET /api/v1/analitik/barang-masuk       gadai baru per jenis barang dalam periode
  *   GET /api/v1/analitik/rfm/anggota        daftar anggota satu segmen RFM (?segmen=pasif-tinggi)
+ *   GET /api/v1/analitik/rincian/:bagian  baris di balik satu grafik untuk pop-up (?filter=batang,
+ *        &tampilan=jenis|bulan|pinjaman, &halaman, &per_halaman maks. 20); bagian = grafik di atas
+ *        kecuali barang-masuk, ditambah lama-tunggakan
  *   GET /api/v1/analitik/info               bulan pertama data dan bulan berjalan (pilihan periode)
  *
  * Pola file di folder ini:
@@ -38,6 +47,11 @@ router.use(requireAuth, requireRole('pemilik'));
 
 router.get('/info', ambilInfo);
 router.get('/rfm/anggota', validate({ query: rfmAnggotaQuery }), ambilAnggotaRfm);
+router.get(
+  '/rincian/:bagian',
+  validate({ params: rincianParams, query: rincianQuery }),
+  ambilRincian,
+);
 
 for (const [bagian, { snapshot }] of Object.entries(BAGIAN)) {
   const query = snapshot ? snapshotQuery : periodeQuery;

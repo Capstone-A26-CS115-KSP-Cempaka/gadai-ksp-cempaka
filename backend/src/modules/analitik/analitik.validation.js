@@ -1,5 +1,6 @@
 import Joi from 'joi';
 import { SEGMEN_KODE, keWib } from './analitik.hitung.js';
+import { BAGIAN_RINCIAN } from './analitik.rincian.js';
 
 /**
  * Skema Joi query periode analitik.
@@ -47,4 +48,20 @@ export const periodeQuery = Joi.object({
       'number.min': 'jumlah_bulan minimal 1.',
       'number.max': `jumlah_bulan maksimal ${JUMLAH_BULAN_MAKS}.`,
     }),
+});
+
+/** Rincian pop-up: bagian grafik di path; batang yang diklik (filter) dan halaman di query. */
+export const PER_HALAMAN_MAKS = 20;
+
+export const rincianParams = Joi.object({
+  bagian: Joi.string()
+    .valid(...Object.keys(BAGIAN_RINCIAN))
+    .required(),
+});
+
+export const rincianQuery = periodeQuery.keys({
+  tampilan: Joi.string().valid('jenis', 'bulan', 'pinjaman'),
+  filter: Joi.string().trim().max(60).allow(''),
+  halaman: Joi.number().integer().min(1).default(1),
+  per_halaman: Joi.number().integer().min(1).max(PER_HALAMAN_MAKS).default(PER_HALAMAN_MAKS),
 });

@@ -1,5 +1,7 @@
 import { prisma } from '../../lib/prisma.js';
-import { BAGIAN, SEGMEN_KODE, keWib, periode, rfmAnggota } from './analitik.hitung.js';
+import { bacaParameter } from '../katalog/katalog.service.js';
+import { BAGIAN, SEGMEN_KODE, kecamatan, keWib, periode, rfmAnggota } from './analitik.hitung.js';
+import { BAGIAN_RINCIAN, pernahTelat, rincian } from './analitik.rincian.js';
 
 /**
  * Service analitik: mengambil transaksi, pembayaran bunga valid, dan data anggota (sebelum batas)
@@ -112,6 +114,91 @@ export async function analitikAnggotaRfm(query, sekarang = new Date()) {
     ambilProfilAnggota(sebelum),
   ]);
   return rfmAnggota({ transaksi, anggota }, p, SEGMEN_KODE[query.segmen]);
+}
+
+// Rincian dengan kolom "Pernah telat" (gadai menunggak).
+const DENGAN_RIWAYAT = ['tunggakan', 'lama-tunggakan', 'wilayah'];
+
+/**
+ * Rincian satu grafik untuk pop-up drill-down: satu halaman baris (maks. 20) beserta jumlah total
+ * dan ringkasan. Semua baris dihitung lalu dipotong di sini; data pribadi (nama, telepon, nama
+ * barang) hanya diambil untuk baris di halaman itu.
+ * @param {{ bagian: string, bulan_akhir?: string, jumlah_bulan?: number, tampilan?: string,
+ *   filter?: string, halaman: number, per_halaman: number }} query hasil validasi
+ */
+export async function analitikRincian(query, sekarang = new Date()) {
+  const { bagian, halaman, per_halaman: per } = query;
+  const { bulan, snapshot, anggota: butuhAnggota } = BAGIAN_RINCIAN[bagian];
+  const p = periode(query.bulan_akhir, snapshot ? bulan : (query.jumlah_bulan ?? bulan), sekarang);
+  const sebelum = keUtc(p.sebelum);
+
+  const [transaksi, anggota, { batas_lelang_bulan: batasLelang }] = await Promise.all([
+    ambilTransaksi(sebelum),
+    butuhAnggota ? ambilAnggota(sebelum) : [],
+    bacaParameter(['batas_lelang_bulan']),
+  ]);
+  const pembayaran = await ambilPembayaran(sebelum, new Map(transaksi.map((t) => [t.id, t.kode])));
+  const data = { transaksi, pembayaran, anggota };
+  const { baris, ...hasil } = rincian(bagian, data, p, {
+    tampilan: query.tampilan,
+    filter: query.filter || null,
+    batasLelang,
+  });
+  const potong = baris.slice((halaman - 1) * per, halaman * per);
+  return {
+    ...hasil,
+    jumlah: baris.length,
+    halaman,
+    per_halaman: per,
+    baris: await lengkapi(potong, DENGAN_RIWAYAT.includes(bagian) && pernahTelat(data, p, potong)),
+  };
+}
+
+/** Tambah nama barang, taksiran, dan profil anggota (nama, telepon, kecamatan) ke satu halaman. */
+async function lengkapi(baris, telat) {
+  const profil = { kode_anggota: true, nama_sesuai_ktp: true, nomor_telepon: true, alamat: true };
+  const keAnggota = (a) =>
+    a && {
+      kode_anggota: a.kode_anggota,
+      nama: a.nama_sesuai_ktp,
+      nomor_telepon: a.nomor_telepon,
+      kecamatan: kecamatan(a.alamat),
+    };
+  if (!baris[0] || (!baris[0].kode && !baris[0].anggota)) return baris; // sesi & minggu
+  if (!baris[0].kode) {
+    const peta = new Map(
+      (
+        await prisma.anggota.findMany({
+          where: { id: { in: baris.map((b) => b.anggota) } },
+          select: { id: true, ...profil },
+        })
+      ).map((a) => [a.id, a]),
+    );
+    return baris.map(({ anggota, ...b }) => ({ ...b, ...keAnggota(peta.get(anggota)) }));
+  }
+  const peta = new Map(
+    (
+      await prisma.transaksiGadai.findMany({
+        where: { kode: { in: baris.map((b) => b.kode) } },
+        select: {
+          kode: true,
+          nama_barang_snap: true,
+          estimasi_taksiran: true,
+          anggota: { select: profil },
+        },
+      })
+    ).map((t) => [t.kode, t]),
+  );
+  return baris.map(({ anggota: _anggota, ...b }) => {
+    const t = peta.get(b.kode);
+    return {
+      ...b,
+      nama_barang: t?.nama_barang_snap ?? null,
+      taksiran: t ? Number(t.estimasi_taksiran) : null,
+      ...keAnggota(t?.anggota),
+      ...(telat && { pernah_telat: telat.has(b.kode) }),
+    };
+  });
 }
 
 /** Info untuk pilihan periode: bulan gadai paling awal (WIB) dan bulan berjalan (WIB). */
