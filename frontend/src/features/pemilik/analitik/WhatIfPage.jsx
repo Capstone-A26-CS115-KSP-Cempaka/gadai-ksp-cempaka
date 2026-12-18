@@ -162,8 +162,8 @@ export function WhatIfPage() {
 
   return (
     <div className="space-y-4">
-      <p className="flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3.5 py-2.5 text-sm">
-        <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
+      <p className="flex items-start gap-2 rounded-xl bg-[#FFF7ED] px-3.5 py-2.5 text-sm">
+        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
         Simulasi bukan prediksi — hanya gambaran dari asumsi yang dipilih, data aktual tidak
         berubah.
       </p>
@@ -261,7 +261,7 @@ export function WhatIfPage() {
         </section>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             {kpi.map((k, i) => (
               <Kotak key={i} {...k} gagal={galat || (!memuat && !hasil)} />
             ))}
@@ -289,15 +289,15 @@ export function WhatIfPage() {
                   {batang.map(([label, aktual, simulasi, format]) => {
                     const maks = Math.max(aktual ?? 0, simulasi ?? 0);
                     return (
-                      <div key={label} className="flex items-end justify-center gap-6">
+                      <div key={label} className="flex items-end justify-center gap-2 xl:gap-4">
                         {[aktual, simulasi].map((v, i) => (
                           <div
                             key={i}
-                            className="flex h-full w-12 flex-col items-center justify-end"
+                            className="flex h-full w-10 flex-col items-center justify-end xl:w-14"
                           >
                             <span
                               className={cn(
-                                'mb-1 font-heading text-[11px] font-bold whitespace-nowrap',
+                                'mb-1 text-center font-heading text-[10px] leading-tight font-bold sm:text-[11px]',
                                 i ? 'text-secondary' : 'text-muted-foreground',
                               )}
                             >
