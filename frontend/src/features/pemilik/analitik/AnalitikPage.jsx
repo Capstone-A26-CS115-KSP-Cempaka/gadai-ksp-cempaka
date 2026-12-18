@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { useJudul } from '@/features/anggota/useJudul';
+import { PilihTab } from './KartuAnalitik';
 import { PilihPeriode } from './PilihPeriode';
 import { TabRingkasan } from './TabRingkasan';
 import { TabSegmen } from './TabSegmen';
@@ -45,24 +45,7 @@ export function AnalitikPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start gap-3">
-        <div role="tablist" className="flex gap-1 rounded-xl bg-[#E9EDEB] p-1">
-          {TAB.map(([kunci, label]) => (
-            <button
-              key={kunci}
-              role="tab"
-              aria-selected={tab === kunci}
-              onClick={() => ubah({ tab: kunci })}
-              className={cn(
-                'min-h-11 rounded-lg px-4 text-sm sm:min-h-9',
-                tab === kunci
-                  ? 'bg-secondary font-semibold text-white'
-                  : 'font-medium text-muted-foreground',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <PilihTab nilai={tab} opsi={TAB} onUbah={(kunci) => ubah({ tab: kunci })} />
         {tab === 'ringkasan' && (
           <div className="sm:ml-auto">
             <PilihPeriode
