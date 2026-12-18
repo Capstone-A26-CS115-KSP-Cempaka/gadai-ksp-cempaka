@@ -27,12 +27,12 @@ const tunggakan = (over) => ({
 });
 const tg = (d, p) => rekomendasi('tunggakan', d, p);
 
-test('tunggakan A: satu jenis ≥ 1,5 × rata-rata, pembuka hanya data', () => {
+test('tunggakan A: satu jenis ≥ 1,5 × rata-rata, pembuka data + artinya', () => {
   const r = tg(tunggakan());
   assert.equal(r.kondisi, 'A');
   assert.equal(
     r.pembuka,
-    'Dalam 6 bulan terakhir, 30% gadai Kipas Angin / AC telat bayar, sekitar 2 kali lipat rata-rata semua barang.',
+    'Dalam 6 bulan terakhir, 30 dari 100 gadai Kipas Angin / AC telat bayar (30%), sedangkan rata-rata semua barang 15%. Jadi Kipas Angin / AC sekitar 2 kali lebih sering telat dibanding barang lain.',
   );
   assert.equal(r.poin.length, 3);
   assert.match(r.poin[0].isi, /^Nyalakan dulu unitnya/);
@@ -48,31 +48,44 @@ test('tunggakan A: jenis baru memakai kalimat umum; gadai sedikit tidak dianggap
   assert.notEqual(sedikit.kondisi, 'A');
 });
 
+const perBulan = { tampilan: 'bulan' };
+
 test('tunggakan B: naik dua bulan berturut-turut dan bulan terakhir di atas rata-rata', () => {
-  const r = tg(tunggakan({ per_jenis: [jenis('TV', 18)], per_bulan: bulan(12, 13, 14, 16, 20) }));
+  const d = tunggakan({ per_jenis: [jenis('TV', 18)], per_bulan: bulan(12, 13, 14, 16, 20) });
+  const r = tg(d, perBulan);
   assert.equal(r.kondisi, 'B');
-  assert.match(r.pembuka, /naik dua bulan berturut-turut, dari 14% menjadi 20%/);
+  assert.match(r.pembuka, /naik dua bulan berturut-turut: 14% pada .+, lalu 20% pada/);
   assert.equal(r.poin.length, 2);
 });
 
-test('tunggakan C: A dan B bersamaan → poin 1–2 dari A + tagih', () => {
-  const r = tg(tunggakan({ per_bulan: bulan(12, 13, 14, 16, 20) }));
-  assert.equal(r.kondisi, 'C');
-  assert.deepEqual(
-    r.poin.map((p) => p.judul),
-    [
-      'Lebih teliti saat menerima Kipas Angin / AC',
-      'Ingatkan pemiliknya lebih awal',
-      'Tagih segera begitu nasabah telat',
-    ],
-  );
+test('tunggakan: per jenis hanya membaca jenis, per bulan hanya membaca bulan', () => {
+  const d = tunggakan({ per_bulan: bulan(12, 13, 14, 16, 20) });
+  assert.equal(tg(d).kondisi, 'A');
+  assert.equal(tg(d, perBulan).kondisi, 'B');
+  const datar = tg(tunggakan({ per_jenis: [jenis('TV', 15)] }));
+  assert.match(datar.pembuka, /Tidak ada jenis barang yang jauh lebih sering telat/);
 });
 
 test('tunggakan D: bulan terakhir di bawah rata-rata', () => {
-  const r = tg(tunggakan({ per_jenis: [jenis('TV', 18)], per_bulan: bulan(18, 17, 16, 12) }));
+  const d = tunggakan({ per_jenis: [jenis('TV', 18)], per_bulan: bulan(18, 17, 16, 12) });
+  const r = tg(d, perBulan);
   assert.equal(r.kondisi, 'D');
   assert.match(r.pembuka, /^Gadai yang telat turun menjadi 12%/);
   assert.equal(r.poin.length, 1);
+});
+
+test('tunggakan: selisih kecil disebut hampir sama, bukan di atas/di bawah', () => {
+  const d = tunggakan({ per_jenis: [jenis('Motor', 15.4)], per_bulan: bulan(15, 14.6) });
+  assert.match(tg(d, { tampilan: 'jenis', filter: 'Motor' }).pembuka, /hampir sama/);
+  assert.match(tg(d, { tampilan: 'bulan', filter: '2026-02' }).pembuka, /hampir sama dengan/);
+});
+
+test('tunggakan periode 1 dan 2 bulan: tidak error, satu bulan tanpa perbandingan', () => {
+  const satu = tunggakan({ per_jenis: [jenis('TV', 18)], per_bulan: bulan(20) });
+  const r = tg(satu, perBulan);
+  assert.equal(r.kondisi, 'C');
+  assert.doesNotMatch(r.pembuka, /rata-rata/);
+  assert.equal(tg({ ...satu, per_bulan: bulan(20, 10) }, perBulan).kondisi, 'D');
 });
 
 test('tunggakan E: belum ada yang telat', () => {
@@ -90,7 +103,10 @@ test('tunggakan dengan filter jenis/bulan: rekomendasi khusus batang itu', () =>
   assert.equal(tg(d, { tampilan: 'jenis', filter: 'Kulkas' }).kondisi, 'E');
   const b = tg(tunggakan({ per_bulan: bulan(10, 20) }), { tampilan: 'bulan', filter: '2026-02' });
   assert.equal(b.kondisi, 'B');
-  assert.match(b.pembuka, /^Pada Feb 2026, 20% gadai telat bayar, di atas rata-rata 2 bulan/);
+  assert.match(
+    b.pembuka,
+    /^Pada Feb 2026, 20% gadai telat bayar, di atas rata-rata 2 bulan terakhir \(15%\)/,
+  );
 });
 
 test('grafik tanpa aturan → null', () => {
@@ -114,6 +130,7 @@ test('transaksi harian: A tidak merata, B merata, filter hari, E kosong', () => 
   const a = rekomendasi('transaksi-harian', hari(35, 20));
   assert.equal(a.kondisi, 'A');
   assert.match(a.ringkas, /Tambah petugas loket di hari Senin/);
+  assert.match(a.pembuka, /paling ramai di hari Senin, rata-rata 35 transaksi/);
   assert.equal(kondisi('transaksi-harian', hari(22, 20)), 'B');
   assert.equal(kondisi('transaksi-harian', hari(35, 20), { filter: 'Jumat' }), 'B');
   assert.equal(kondisi('transaksi-harian', hari(0, 0)), 'E');
@@ -134,7 +151,8 @@ test('pendapatan bunga: A turun, B bergantung tebus, D di atas rata-rata, bulan 
   assert.equal(kondisi('pendapatan-bunga', pb([45e6, 50e6], 40)), 'B');
   assert.equal(kondisi('pendapatan-bunga', pb([45e6, 50e6])), 'D');
   // Bulan berjalan tidak dibandingkan: yang dinilai bulan lengkap sebelumnya.
-  assert.equal(kondisi('pendapatan-bunga', pb([50e6, 10e6], 80, true)), 'D');
+  // Hanya satu bulan lengkap: tanpa perbandingan.
+  assert.equal(kondisi('pendapatan-bunga', pb([50e6, 10e6], 80, true)), 'C');
   assert.equal(kondisi('pendapatan-bunga', pb([50e6, 10e6], 80, true), { filter: '2026-02' }), 'E');
   assert.equal(kondisi('pendapatan-bunga', pb([0])), 'E');
 });
@@ -150,13 +168,14 @@ test('barang tersimpan: A satu jenis ≥ 20%, B lainnya, tanpa poin lemari', () 
   });
   const a = rekomendasi('jenis-barang', jb(25));
   assert.equal(a.kondisi, 'A');
-  assert.match(a.poin[1].isi, /^Hidupkan mesin/);
+  assert.match(a.poin[1].isi, /^Panaskan mesin/);
+  assert.match(a.poin[0].judul, /area parkir khusus untuk motor/);
   assert.equal(kondisi('jenis-barang', jb(18)), 'B');
   assert.ok(!JSON.stringify(rekomendasi('jenis-barang', jb(25))).includes('lemari'));
   assert.equal(kondisi('jenis-barang', { total_gadai_aktif: 0, per_jenis: [] }), 'E');
 });
 
-test('penyelesaian: A jenis, B pinjaman besar, C keduanya, D merata, minimal 20 gadai', () => {
+test('penyelesaian: A per jenis, B per pinjaman besar, D merata, minimal 20 gadai', () => {
   const ps = (pj, pk, selesaiJ = 30) => ({
     periode: PERIODE,
     selesai: 300,
@@ -173,9 +192,14 @@ test('penyelesaian: A jenis, B pinjaman besar, C keduanya, D merata, minimal 20 
   });
   const a = rekomendasi('penyelesaian', ps(17, 8));
   assert.equal(a.kondisi, 'A');
-  assert.match(a.poin[1].judul, /pemilik gadai aktif kipas angin \/ ac sebelum batas lelang/);
-  assert.equal(kondisi('penyelesaian', ps(12, 25)), 'B');
-  assert.equal(kondisi('penyelesaian', ps(17, 25)), 'C');
+  assert.match(a.poin[1].judul, /pemilik gadai aktif kipas angin \/ AC sebelum batas lelang/);
+  const pinjaman = { tampilan: 'pinjaman' };
+  // Tiap tampilan hanya membaca datanya sendiri.
+  assert.equal(kondisi('penyelesaian', ps(12, 25)), 'D');
+  assert.equal(kondisi('penyelesaian', ps(12, 25), pinjaman), 'B');
+  assert.equal(kondisi('penyelesaian', ps(17, 25)), 'A');
+  assert.equal(kondisi('penyelesaian', ps(17, 25), pinjaman), 'B');
+  assert.equal(kondisi('penyelesaian', ps(17, 8), pinjaman), 'D');
   assert.equal(kondisi('penyelesaian', ps(17, 8, 10)), 'D');
   assert.equal(
     kondisi('penyelesaian', ps(17, 25), { tampilan: 'pinjaman', filter: '> 10 juta' }),
