@@ -14,7 +14,7 @@ const OPSI_RENTANG = PILIHAN_RENTANG.map((n) => [n, `${n} bln`]);
  * @param {{ info: object|null, infoGagal?: boolean, onCobaLagiInfo?: () => void,
  *   periode: ReturnType<import('./usePeriode').usePeriode> }} props
  *   infoGagal: daftar periode gagal dimuat → tombol coba lagi di samping pilihan.
- *   penuh: tombol dan pintasan selebar wadahnya (panel What-if).
+ *   penuh: tombol selebar wadahnya tanpa pintasan bulan (panel What-if).
  */
 export function PilihPeriode({ info, infoGagal, onCobaLagiInfo, periode, penuh }) {
   const { dari, bulan, rentang, bulanBerjalan, ubah } = periode;
@@ -89,16 +89,18 @@ export function PilihPeriode({ info, infoGagal, onCobaLagiInfo, periode, penuh }
           <RefreshCw className="size-3.5" aria-hidden /> Daftar periode gagal dimuat, coba lagi
         </button>
       )}
-      <Pilihan
-        nilai={rentang}
-        opsi={OPSI_RENTANG}
-        onUbah={(n) => {
-          tutup(false);
-          ubah({ rentang: n });
-        }}
-        label="Rentang bulan terakhir"
-        className={cn('sm:min-h-[38px] sm:p-1', penuh && 'w-full *:flex-1')}
-      />
+      {!penuh && (
+        <Pilihan
+          nilai={rentang}
+          opsi={OPSI_RENTANG}
+          onUbah={(n) => {
+            tutup(false);
+            ubah({ rentang: n });
+          }}
+          label="Rentang bulan terakhir"
+          className="sm:min-h-[38px] sm:p-1"
+        />
+      )}
     </div>
   );
 }
