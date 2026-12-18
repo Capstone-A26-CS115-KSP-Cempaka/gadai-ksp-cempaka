@@ -215,6 +215,7 @@ describe('respons', () => {
       gadai_aktif: 1,
       menunggak: 1,
       persen: 100,
+      pinjaman_menunggak: 800_000,
     });
   });
 
