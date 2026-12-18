@@ -194,7 +194,7 @@ export function PopUpRincian({
                     {r.baris.length ? (
                       <div
                         ref={daftar}
-                        className="max-h-90 min-h-0 overflow-auto rounded-xl border border-border lg:max-h-none lg:flex-1"
+                        className="max-h-90 min-h-0 overflow-auto [scrollbar-gutter:stable] rounded-xl border border-border lg:max-h-none lg:flex-1"
                       >
                         <Tabel kolom={conf.kolom} baris={r.baris} />
                         <DaftarHp kolom={conf.kolom} baris={r.baris} />
@@ -258,7 +258,10 @@ function Tabel({ kolom, baris }) {
       <thead className="sticky top-0 bg-[#F5F7F6] text-xs text-muted-foreground">
         <tr>
           {kolom.map((k) => (
-            <th key={k.judul} className={cn('px-3 py-2 font-medium', k.kanan && 'text-right')}>
+            <th
+              key={k.judul}
+              className={cn('px-3 py-2 font-medium whitespace-nowrap', k.kanan && 'text-right')}
+            >
               {k.judul}
             </th>
           ))}
