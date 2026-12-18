@@ -14,8 +14,9 @@ const OPSI_RENTANG = PILIHAN_RENTANG.map((n) => [n, `${n} bln`]);
  * @param {{ info: object|null, infoGagal?: boolean, onCobaLagiInfo?: () => void,
  *   periode: ReturnType<import('./usePeriode').usePeriode> }} props
  *   infoGagal: daftar periode gagal dimuat → tombol coba lagi di samping pilihan.
+ *   penuh: tombol dan pintasan selebar wadahnya (panel What-if).
  */
-export function PilihPeriode({ info, infoGagal, onCobaLagiInfo, periode }) {
+export function PilihPeriode({ info, infoGagal, onCobaLagiInfo, periode, penuh }) {
   const { dari, bulan, rentang, bulanBerjalan, ubah } = periode;
   const [buka, setBuka] = useState(false);
   const wadahRef = useRef(null);
@@ -58,7 +59,10 @@ export function PilihPeriode({ info, infoGagal, onCobaLagiInfo, periode }) {
         aria-expanded={buka}
         aria-label={`Periode: ${labelPeriode(periode)}`}
         title={keteranganPeriode(periode) ?? undefined}
-        className="inline-flex min-h-11 min-w-36 items-center justify-between gap-2 rounded-md border border-border bg-white pr-3 pl-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 sm:min-h-[38px]"
+        className={cn(
+          'inline-flex min-h-11 min-w-36 items-center justify-between gap-2 rounded-md border border-border bg-white pr-3 pl-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 sm:min-h-[38px]',
+          penuh && 'w-full',
+        )}
       >
         {labelPeriode(periode)}
         <ChevronDown
@@ -93,7 +97,7 @@ export function PilihPeriode({ info, infoGagal, onCobaLagiInfo, periode }) {
           ubah({ rentang: n });
         }}
         label="Rentang bulan terakhir"
-        className="sm:min-h-[38px] sm:p-1"
+        className={cn('sm:min-h-[38px] sm:p-1', penuh && 'w-full *:flex-1')}
       />
     </div>
   );

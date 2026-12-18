@@ -191,6 +191,7 @@ export function WhatIfPage() {
               infoGagal={Boolean(infoHasil.galat)}
               onCobaLagiInfo={infoHasil.muatUlang}
               periode={periode}
+              penuh
             />
           </div>
           <div className="space-y-2 rounded-[10px] bg-[#F5F7F6] p-3 text-xs">
