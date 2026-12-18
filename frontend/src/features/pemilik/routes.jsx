@@ -1,4 +1,3 @@
-import { Lightbulb } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { PengurusLayout } from '@/features/pengurus/PengurusLayout';
 import {
@@ -6,6 +5,7 @@ import {
   IkonAnggota,
   IkonAnalitik,
   IkonBeranda,
+  IkonLampu,
   IkonMasterData,
   IkonTransaksi,
 } from '@/features/pengurus/ikon';
@@ -44,7 +44,7 @@ export const menuPemilik = [
   {
     grup: 'Lainnya',
     item: [
-      { to: '/pemilik/simulasi', label: 'What-if Simulator', ikon: Lightbulb },
+      { to: '/pemilik/simulasi', label: 'What-if Simulator', ikon: IkonLampu },
       { to: '/pemilik/ketentuan', label: 'Ketentuan', ikon: IkonMasterData },
       { to: '/pemilik/akun', label: 'Akun', ikon: IkonAkun },
     ],
