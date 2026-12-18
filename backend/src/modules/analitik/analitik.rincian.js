@@ -148,7 +148,7 @@ const RINCIAN = {
     };
   },
 
-  /** Kecamatan yang tampil di grafik: gadai menunggak (paling lama telat) lalu yang dilelang. */
+  /** Kecamatan yang tampil di grafik: gadai menunggak, paling lama telat dulu. */
   wilayah({ transaksi, pembayaran, anggota }, p, { filter, batasLelang }) {
     const kec = new Map(anggota.map((a) => [a.anggota, kecamatan(a.alamat)]));
     const namaKec = (t) => kec.get(t.anggota) ?? TANPA_KECAMATAN;
@@ -166,26 +166,15 @@ const RINCIAN = {
       barisGadai(t, p.akhir, batasLelang),
     );
     const sudah = dipilih.filter((t) => selesai(t) && selesai(t) < p.sebelum);
-    const dilelang = sudah
-      .filter((t) => !t.tebus)
-      .sort((x, y) => y.lelang - x.lelang)
-      .map((t) => ({
-        kode: t.kode,
-        anggota: t.anggota,
-        jenis: t.jenis,
-        pinjaman: t.pinjaman,
-        tanggal_lelang: kunciHari(t.lelang),
-        status: 'dilelang',
-      }));
     const menunggak = aktif.filter((t) => t.status === 'menunggak');
     menunggak.sort((x, y) => y.hari_telat - x.hari_telat);
     return {
-      baris: [...menunggak, ...dilelang],
+      baris: menunggak,
       ringkas: {
         gadai_aktif: aktif.length,
         menunggak: menunggak.length,
         selesai: sudah.length,
-        dilelang: dilelang.length,
+        dilelang: sudah.filter((t) => !t.tebus).length,
       },
     };
   },
