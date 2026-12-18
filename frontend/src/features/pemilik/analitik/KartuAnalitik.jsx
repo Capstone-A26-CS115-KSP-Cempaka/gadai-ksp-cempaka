@@ -2,8 +2,8 @@ import { Fragment, useState } from 'react';
 import { AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { catatan } from './catatan.js';
 import { PopUpRincian } from './PopUpRincian';
-import { rekomendasi } from './rekomendasi.js';
 import { useKunciTampil } from './useAnalitik';
 
 /**
@@ -13,8 +13,8 @@ import { useKunciTampil } from './useAnalitik';
  * Kartu memakai subgrid tiga baris (judul, grafik, insight) dari grid induknya, jadi judul dan
  * insight kartu-kartu yang bersebelahan tetap sejajar walau tinggi grafik/teksnya berbeda.
  * Grid induk cukup `grid` biasa (lihat TabRingkasan dan TabSegmen).
- * Baris ketiga = panel Rekomendasi (Figma 738:1710, "panel lembut"): satu kalimat ringkasan
- * rekomendasi utama (rekomendasi.js); seluruh panel tombol pembuka pop-up drill-down. Klik batang
+ * Baris ketiga = panel Rekomendasi (Figma 738:1710, "panel lembut"): kalimat saran grafik
+ * (catatan.js); seluruh panel tombol pembuka pop-up drill-down. Klik batang
  * di grafik kartu juga membuka pop-up, langsung dengan filter batang itu.
  * @param {{ judul: string | ((data: any|null) => string), hasil: object,
  *   children: (data: any, sorot?: { pilih: string|null, onPilih: (kunci: string) => void }) => any,
@@ -41,7 +41,9 @@ export function KartuAnalitik({
   const kunciTampil = useKunciTampil(hasil);
   // null = pop-up tertutup; { filter } = terbuka (filter null = semua).
   const [fokus, setFokus] = useState(null);
-  const rek = data && rincian && rekomendasi(rincian.bagian, data, rincian);
+  // Kalimat saran lama (catatan.js); kunci 'pendapatan-bunga' → catatan.pendapatanBunga.
+  const saran =
+    data && rincian && catatan[rincian.bagian.replace(/-(\w)/g, (_, c) => c.toUpperCase())]?.(data);
   const sorot = rincian && { pilih: null, onPilih: (filter) => setFokus({ filter }) };
 
   let isi;
@@ -68,7 +70,7 @@ export function KartuAnalitik({
       </div>
       <div className={cn('min-w-0', memuat && data && 'opacity-60')}>
         {isi}
-        {rincian && data && !galat && (
+        {rincian && rincian.petunjuk !== false && data && !galat && (
           <p className="mt-2 text-[11px] text-muted-foreground">
             Klik batang untuk melihat rinciannya
           </p>
@@ -76,7 +78,7 @@ export function KartuAnalitik({
       </div>
       {data && !galat && (rincian || aksi) && (
         <div className="flex flex-wrap content-start items-start gap-x-3 gap-y-2">
-          {rincian && <Insight isi={rek?.ringkas} onBuka={() => setFokus({ filter: null })} />}
+          {saran && <Insight isi={saran} onBuka={() => setFokus({ filter: null })} />}
           {aksi?.(data)}
         </div>
       )}
@@ -172,8 +174,8 @@ function Insight({ isi, onBuka }) {
       className="flex min-w-0 flex-1 basis-full items-center gap-3 rounded-xl bg-[#F5F7F6] p-3 text-left transition hover:bg-[#EEF2F0]"
     >
       <span className="min-w-0 flex-1">
-        <span className="block font-heading text-sm font-bold text-secondary">Rekomendasi</span>
-        <span className="mt-0.5 block text-[13px] leading-[18px] text-[#344054]">
+        <span className="block font-heading text-[13px] font-bold text-secondary">Rekomendasi</span>
+        <span className="mt-0.5 block text-xs leading-[17px] text-[#344054]">
           {/[.!?]$/.test(isi) ? isi : `${isi}.`}
         </span>
       </span>

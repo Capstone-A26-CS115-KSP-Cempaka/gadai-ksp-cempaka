@@ -195,7 +195,8 @@ export function KartuPendapatanBunga({ hasil, className }) {
             (d.periode.sementara ? `, s.d. ${waktuBatas(d.periode)}` : '')
           : keterangan.pendapatanBunga(d)
       }
-      rincian={{ bagian: 'pendapatan-bunga' }}
+      // Satu bulan tampil sebagai angka, tanpa batang yang bisa diklik.
+      rincian={{ bagian: 'pendapatan-bunga', petunjuk: hasil.data?.per_bulan.length !== 1 }}
       hasil={hasil}
       className={className}
     >

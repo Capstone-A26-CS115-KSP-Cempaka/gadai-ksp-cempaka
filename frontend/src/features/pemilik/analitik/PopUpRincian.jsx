@@ -135,31 +135,24 @@ export function PopUpRincian({
                   label={`Tampilan ${judul}`}
                 />
               )}
-              {filter && !pilihan && (
+            </div>
+            {grafik(d, { pilih: filter, onPilih: (k) => ubahFilter(k === filter ? null : k) })}
+            <div className="mt-3 flex min-h-11 items-center justify-between gap-3 text-xs sm:min-h-6">
+              <p className="text-muted-foreground">
+                {filter
+                  ? 'Klik batang lain untuk berganti, atau klik lagi untuk melepas filter.'
+                  : 'Klik batang untuk menyaring daftar di kanan.'}
+              </p>
+              {filter && (
                 <button
                   type="button"
                   onClick={() => ubahFilter(null)}
-                  className="min-h-11 text-xs font-semibold text-[#0B5D2A] hover:underline sm:min-h-0"
+                  className="shrink-0 font-semibold text-[#0B5D2A] hover:underline"
                 >
                   Tampilkan semua
                 </button>
               )}
             </div>
-            {grafik(d, { pilih: filter, onPilih: (k) => ubahFilter(k === filter ? null : k) })}
-            <p className="mt-3 text-xs text-muted-foreground">
-              {filter
-                ? 'Klik batang lain untuk berganti, atau klik lagi untuk melepas filter.'
-                : 'Klik batang untuk menyaring daftar di kanan.'}
-              {filter && pilihan && (
-                <button
-                  type="button"
-                  onClick={() => ubahFilter(null)}
-                  className="ml-2 min-h-11 font-semibold text-[#0B5D2A] hover:underline sm:min-h-0"
-                >
-                  Tampilkan semua
-                </button>
-              )}
-            </p>
           </section>
 
           <section className="flex min-h-0 min-w-0 flex-col p-4 sm:p-6" aria-busy={hasil.memuat}>
