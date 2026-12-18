@@ -1,4 +1,4 @@
-import { jatuhTempo, tambahBulan } from '../../utils/hitung.js';
+import { tambahBulan } from '../../utils/hitung.js';
 import {
   HARI,
   MINIMAL_ANGGOTA_WILAYAH,
@@ -340,38 +340,4 @@ export const BAGIAN_RINCIAN = {
  */
 export function rincian(bagian, data, p, pilihan) {
   return { periode: infoPeriode(p), ...RINCIAN[bagian](data, p, pilihan) };
-}
-
-/**
- * Anggota yang pernah telat > 30 hari di gadai lain (selain `kode`) sebelum batas periode:
- * gadai yang dilelang, ditebus setelah telat > 30 hari, atau masih aktif dan telat > 30 hari.
- * @param {Array<{ kode, anggota }>} baris baris satu halaman
- * @returns {Set<string>} kode gadai yang anggotanya pernah telat
- */
-export function pernahTelat({ transaksi, pembayaran }, p, baris) {
-  const perKode = new Map();
-  for (const b of pembayaran) {
-    if (!perKode.has(b.kode)) perKode.set(b.kode, []);
-    perKode.get(b.kode).push(b);
-  }
-  const telatLama = (t) => {
-    const s = selesai(t);
-    if (s && s < p.sebelum && !t.tebus) return true;
-    const saat = s && s < p.sebelum ? s : p.akhir;
-    const terbayar = Math.max(
-      0,
-      ...(perKode.get(t.kode) ?? []).filter((b) => b.bayar < saat).map((b) => b.bulanSampai),
-    );
-    return saat - jatuhTempo(new Date(awalHari(t.gadai)), terbayar) > 30 * HARI_MS;
-  };
-  const hasil = new Set();
-  for (const r of baris) {
-    if (
-      transaksi.some(
-        (t) => t.anggota === r.anggota && t.kode !== r.kode && t.gadai < p.sebelum && telatLama(t),
-      )
-    )
-      hasil.add(r.kode);
-  }
-  return hasil;
 }

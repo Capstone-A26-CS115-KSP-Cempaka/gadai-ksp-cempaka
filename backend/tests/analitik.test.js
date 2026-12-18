@@ -372,7 +372,6 @@ describe('rincian/:bagian', () => {
       hari_telat: 30,
       hari_ke_lelang: 62,
       status: 'menunggak',
-      pernah_telat: false,
     });
   });
 

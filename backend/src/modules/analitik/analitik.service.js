@@ -1,7 +1,7 @@
 import { prisma } from '../../lib/prisma.js';
 import { bacaParameter } from '../katalog/katalog.service.js';
 import { BAGIAN, SEGMEN_KODE, kecamatan, keWib, periode, rfmAnggota } from './analitik.hitung.js';
-import { BAGIAN_RINCIAN, pernahTelat, rincian } from './analitik.rincian.js';
+import { BAGIAN_RINCIAN, rincian } from './analitik.rincian.js';
 
 /**
  * Service analitik: mengambil transaksi, pembayaran bunga valid, dan data anggota (sebelum batas)
@@ -116,9 +116,6 @@ export async function analitikAnggotaRfm(query, sekarang = new Date()) {
   return rfmAnggota({ transaksi, anggota }, p, SEGMEN_KODE[query.segmen]);
 }
 
-// Rincian dengan kolom "Pernah telat" (gadai menunggak).
-const DENGAN_RIWAYAT = ['tunggakan', 'lama-tunggakan', 'wilayah'];
-
 /**
  * Rincian satu grafik untuk pop-up drill-down: satu halaman baris (maks. 20) beserta jumlah total
  * dan ringkasan. Semua baris dihitung lalu dipotong di sini; data pribadi (nama, telepon, nama
@@ -138,8 +135,7 @@ export async function analitikRincian(query, sekarang = new Date()) {
     bacaParameter(['batas_lelang_bulan']),
   ]);
   const pembayaran = await ambilPembayaran(sebelum, new Map(transaksi.map((t) => [t.id, t.kode])));
-  const data = { transaksi, pembayaran, anggota };
-  const { baris, ...hasil } = rincian(bagian, data, p, {
+  const { baris, ...hasil } = rincian(bagian, { transaksi, pembayaran, anggota }, p, {
     tampilan: query.tampilan,
     filter: query.filter || null,
     batasLelang,
@@ -150,12 +146,12 @@ export async function analitikRincian(query, sekarang = new Date()) {
     jumlah: baris.length,
     halaman,
     per_halaman: per,
-    baris: await lengkapi(potong, DENGAN_RIWAYAT.includes(bagian) && pernahTelat(data, p, potong)),
+    baris: await lengkapi(potong),
   };
 }
 
 /** Tambah nama barang, taksiran, dan profil anggota (nama, telepon, kecamatan) ke satu halaman. */
-async function lengkapi(baris, telat) {
+async function lengkapi(baris) {
   const profil = { kode_anggota: true, nama_sesuai_ktp: true, nomor_telepon: true, alamat: true };
   const keAnggota = (a) =>
     a && {
@@ -196,7 +192,6 @@ async function lengkapi(baris, telat) {
       nama_barang: t?.nama_barang_snap ?? null,
       taksiran: t ? Number(t.estimasi_taksiran) : null,
       ...keAnggota(t?.anggota),
-      ...(telat && { pernah_telat: telat.has(b.kode) }),
     };
   });
 }
