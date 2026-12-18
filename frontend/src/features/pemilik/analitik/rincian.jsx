@@ -10,7 +10,7 @@ import {
   rupiah,
   tanggalPendek,
 } from './format';
-import { Dua, Lencana, Telepon } from './SelRincian';
+import { Dua, Telepon } from './SelRincian';
 
 /**
  * Isi panel kanan pop-up drill-down per grafik (Figma 727:1519 & 733:1478): judul grafik kiri,
@@ -28,30 +28,35 @@ const perTanggal = (d) => `per ${tanggalPendek(d.periode.batas)}`;
 
 const kolAnggota = {
   judul: 'Anggota & Wilayah',
+  lebar: '19%',
   isi: (b) => (
     <div>
-      <p className="font-semibold text-[#101828]">
-        {b.nama ?? '-'}
-        {b.pernah_telat && <Lencana>Pernah telat</Lencana>}
-      </p>
+      <p className="font-semibold text-[#101828]">{b.nama ?? '-'}</p>
       <p className="text-xs text-muted-foreground">{b.kecamatan ?? '-'}</p>
     </div>
   ),
 };
 const kolBarang = (bawah) => ({
   judul: 'Barang Jaminan',
+  lebar: '23%',
   isi: (b) => <Dua atas={b.nama_barang ?? '-'} bawah={bawah(b)} />,
 });
 const kolPokok = (bawah) => ({
   judul: 'Pokok',
+  lebar: '17%',
   kanan: true,
   isi: (b) => (
     <Dua atas={rupiah(b.pinjaman)} bawah={bawah?.(b)} tebal className="whitespace-nowrap" />
   ),
 });
-const kolTelepon = { judul: 'Telepon', isi: (b) => <Telepon nomor={b.nomor_telepon} /> };
+const kolTelepon = {
+  judul: 'Telepon',
+  lebar: '22%',
+  isi: (b) => <Telepon nomor={b.nomor_telepon} />,
+};
 const kolTelat = {
   judul: 'Keterlambatan',
+  lebar: '19%',
   isi: (b) => (
     <div className="whitespace-nowrap">
       <p className={cn('font-semibold', b.hari_telat > 30 ? 'text-[#B42318]' : 'text-[#B54708]')}>
@@ -81,8 +86,7 @@ const kolStatus = {
 };
 
 const jenisKode = (b) => `${b.jenis} · ${b.kode}`;
-const KET_TELAT =
-  'Urut paling lama telat. "Pernah telat" = punya riwayat telat > 30 hari sebelumnya.';
+const KET_TELAT = 'Urut paling lama telat.';
 const KOLOM_TELAT = [kolAnggota, kolBarang(jenisKode), kolPokok(), kolTelat, kolTelepon];
 
 const BEBAN = [
@@ -239,8 +243,7 @@ export const RINCIAN = {
     judulGrafik: () => 'Persen menunggak dan dilelang',
     namaFilter: (f) => `Kec. ${f}`,
     satuan: 'gadai',
-    keterangan: () =>
-      'Urut paling lama telat. "Pernah telat" = punya riwayat telat > 30 hari sebelumnya.',
+    keterangan: () => 'Urut paling lama telat.',
     kotak: (r, { d, filter }) => {
       const k = d.kecamatan.find((x) => x.kecamatan === filter);
       const atas = k ?? [...d.kecamatan].sort((x, y) => y.persen_menunggak - x.persen_menunggak)[0];

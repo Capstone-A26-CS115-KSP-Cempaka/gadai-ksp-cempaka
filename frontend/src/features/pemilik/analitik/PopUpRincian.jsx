@@ -248,7 +248,13 @@ function Kotak({ label, nilai, sub, nada }) {
 /** Laptop: tabel dengan judul kolom menempel saat digulir. */
 function Tabel({ kolom, baris }) {
   return (
-    <table className="hidden w-full text-left text-sm sm:table">
+    // table-fixed + lebar kolom tetap: bentuk tabel tidak berubah saat isi atau filter berganti.
+    <table className="hidden w-full table-fixed text-left text-sm sm:table">
+      <colgroup>
+        {kolom.map((k) => (
+          <col key={k.judul} style={{ width: k.lebar }} />
+        ))}
+      </colgroup>
       <thead className="sticky top-0 bg-[#F5F7F6] text-xs text-muted-foreground">
         <tr>
           {kolom.map((k) => (
@@ -262,7 +268,10 @@ function Tabel({ kolom, baris }) {
         {baris.map((b) => (
           <tr key={kunciBaris(b)} className="border-t border-border align-middle">
             {kolom.map((k) => (
-              <td key={k.judul} className={cn('px-3 py-2.5 tabular-nums', k.kanan && 'text-right')}>
+              <td
+                key={k.judul}
+                className={cn('px-3 py-2.5 break-words tabular-nums', k.kanan && 'text-right')}
+              >
                 {k.isi(b)}
               </td>
             ))}

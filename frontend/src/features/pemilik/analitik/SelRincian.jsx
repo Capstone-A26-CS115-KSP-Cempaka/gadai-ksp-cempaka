@@ -21,9 +21,3 @@ export const Dua = ({ atas, bawah, tebal = false, className }) => (
     {bawah && <p className="text-xs text-muted-foreground">{bawah}</p>}
   </div>
 );
-
-export const Lencana = ({ children }) => (
-  <span className="ml-1.5 rounded-full bg-[#FEF0C7] px-1.5 py-0.5 text-[10px] font-semibold text-[#B54708]">
-    {children}
-  </span>
-);

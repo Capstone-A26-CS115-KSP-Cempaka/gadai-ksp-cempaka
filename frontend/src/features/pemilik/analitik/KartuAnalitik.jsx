@@ -149,7 +149,8 @@ export function PilihTab({ nilai, opsi, onUbah }) {
           {badge != null && (
             <span
               className={cn(
-                'min-w-6 rounded-full px-1.5 text-xs font-semibold leading-5',
+                // Lebar tetap: tab tidak berubah ukuran saat angka berganti.
+                'w-11 rounded-full text-center text-xs font-semibold leading-5 tabular-nums',
                 nilai === kunci ? 'bg-[#99FF00] text-secondary' : 'bg-white text-[#475467]',
               )}
             >
