@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ambilAnalitik, ambilAnggotaRfm, ambilInfo } from './api';
+import { ambilAnalitik, ambilAnggotaRfm, ambilInfo, ambilRincian } from './api';
 import { buatSimpanan } from './simpanan.js';
 
 // Hasil yang sudah dimuat disimpan selama halaman Analitik terbuka (lihat simpanan.js), supaya
@@ -95,4 +95,17 @@ export function useInfoAnalitik() {
 export function useAnggotaRfm(segmen, bulanAkhir, versi = 0) {
   const ambil = useCallback(() => ambilAnggotaRfm(segmen, bulanAkhir), [segmen, bulanAkhir]);
   return useMuat(`rfm-anggota|${segmen}|${bulanAkhir ?? ''}`, ambil, versi);
+}
+
+/**
+ * Satu halaman rincian grafik untuk pop-up. `params` = { bulan_akhir, jumlah_bulan, tampilan,
+ * filter, halaman }; halaman dipotong di backend (20 baris).
+ */
+export function useRincian(bagian, params) {
+  const { bulan_akhir, jumlah_bulan, tampilan, filter, halaman } = params;
+  const ambil = useCallback(
+    () => ambilRincian(bagian, { bulan_akhir, jumlah_bulan, tampilan, filter, halaman }),
+    [bagian, bulan_akhir, jumlah_bulan, tampilan, filter, halaman],
+  );
+  return useMuat(`rincian|${bagian}|${JSON.stringify(params)}`, ambil);
 }
