@@ -278,19 +278,23 @@ export function WhatIfPage() {
                 <span className="flex items-center gap-2">
                   <span className="h-2.5 w-4 bg-[#D0D5DD]" /> Aktual
                 </span>
-                <span className="flex items-center gap-2">
-                  <span className="h-2.5 w-4 bg-secondary" /> Simulasi
-                </span>
+                {target != null && (
+                  <span className="flex items-center gap-2">
+                    <span className="h-2.5 w-4 bg-secondary" /> Simulasi
+                  </span>
+                )}
               </div>
             </div>
             {batang ? (
               <>
                 <div className="mt-4 grid h-60 grid-cols-3 border-b border-[#E4E7EC]">
                   {batang.map(([label, aktual, simulasi, format]) => {
-                    const maks = Math.max(aktual ?? 0, simulasi ?? 0);
+                    // Batang simulasi baru muncul setelah simulasi dijalankan.
+                    const nilai = target == null ? [aktual] : [aktual, simulasi];
+                    const maks = Math.max(...nilai.map((v) => v ?? 0));
                     return (
                       <div key={label} className="flex items-end justify-center gap-2 xl:gap-4">
-                        {[aktual, simulasi].map((v, i) => (
+                        {nilai.map((v, i) => (
                           <div
                             key={i}
                             className="flex h-full w-10 flex-col items-center justify-end xl:w-14"
