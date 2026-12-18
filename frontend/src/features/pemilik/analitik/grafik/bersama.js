@@ -1,5 +1,5 @@
 import { createElement, useCallback, useState } from 'react';
-import { Tooltip } from 'recharts';
+import { ReferenceArea, Tooltip } from 'recharts';
 import { opsiAnimasi } from './animasi.js';
 import { LAPISAN_TOOLTIP, WARNA } from './gaya';
 import { TooltipGrafik } from './TooltipGrafik';
@@ -60,5 +60,43 @@ export function useAnimasi(kunci) {
   return (terakhir = true) => ({
     ...opsiAnimasi(kurangiGerak, selesai),
     onAnimationEnd: terakhir ? tandaiSelesai : undefined,
+  });
+}
+
+/**
+ * Klik batang untuk drill-down. `sorot` = { pilih, onPilih } dari kartu atau pop-up; tanpa
+ * `onPilih` grafik tidak bisa diklik. Kunci batang = `kunci` baris (mis. '2026-10'), bila tidak
+ * ada memakai `nama`. Indeks diambil dari tooltip, karena nama bulan bisa kembar (24 bulan).
+ */
+export const kunciBaris = (b) => b.kunci ?? b.nama;
+
+export const klikBatang = (data, sorot) =>
+  sorot?.onPilih
+    ? {
+        onClick: (s) => {
+          // Indeks null (klik tanpa hover) jangan jadi Number(null) = 0, batang pertama.
+          const i = s?.activeTooltipIndex ?? s?.activeIndex;
+          const b = i == null ? undefined : data[Number(i)];
+          if (b) sorot.onPilih(kunciBaris(b));
+        },
+        style: { cursor: 'pointer' },
+      }
+    : {};
+
+/** Batang yang tidak dipilih dipudarkan saat ada filter. */
+export const redup = (sorot, b) =>
+  sorot?.pilih != null && kunciBaris(b) !== sorot.pilih ? 0.35 : 1;
+
+/** Latar tipis + garis tepi di belakang batang yang dipilih (`mendatar` = grafik batang mendatar). */
+export function latarSorot(data, sorot, mendatar = false) {
+  const b = sorot?.pilih != null && data.find((x) => kunciBaris(x) === sorot.pilih);
+  if (!b) return null;
+  return createElement(ReferenceArea, {
+    key: 'sorot',
+    ...(mendatar ? { y1: b.nama, y2: b.nama } : { x1: b.nama, x2: b.nama }),
+    fill: WARNA.gelap,
+    fillOpacity: 0.05,
+    stroke: WARNA.garis,
+    strokeWidth: 1,
   });
 }

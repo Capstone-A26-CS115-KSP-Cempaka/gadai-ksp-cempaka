@@ -2,6 +2,7 @@ import { memo } from 'react';
 import {
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
   LabelList,
   ReferenceLine,
@@ -10,7 +11,6 @@ import {
   YAxis,
 } from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka, juta, namaBulan, rupiah, waktuBatas } from '../format';
 import { Angka } from './dasar';
 import {
@@ -22,6 +22,9 @@ import {
   UJUNG_ATAS,
   useAnimasi,
   useLebar,
+  klikBatang,
+  latarSorot,
+  redup,
 } from './bersama.js';
 import { WARNA } from './gaya';
 import { keterangan, labelSumbuBulan, skalaLabel } from './notebook.js';
@@ -78,16 +81,17 @@ function TickBulan({ x, y, payload, data, ukuran }) {
  * berjalan (belum lengkap) ditandai "*" (warnanya tetap). Tertinggi/terendah/rata-rata dari API
  * sudah tanpa bulan itu.
  */
-const Grafik = memo(function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d, sorot }) {
   const animasi = useAnimasi(d.per_bulan.length);
   const [lebar, ukur] = useLebar();
   const jatah = lebar > 0 ? lebar / Math.max(d.per_bulan.length, 1) : 40;
   const akhir = d.per_bulan.length - 1;
-  const sorot = d.tertinggi && d.tertinggi.bulan !== d.terendah.bulan;
+  const adaTanda = d.tertinggi && d.tertinggi.bulan !== d.terendah.bulan;
   const data = d.per_bulan.map((b, i) => {
     const belum = d.periode.sementara && i === akhir;
     const label = labelSumbuBulan(b.bulan, i);
     return {
+      kunci: b.bulan,
       nama: label.bulan + (belum ? '*' : ''),
       tahun: label.tahun,
       judulTooltip: namaBulan(b.bulan) + (belum ? ' (belum lengkap)' : ''),
@@ -96,7 +100,7 @@ const Grafik = memo(function Grafik({ d }) {
       juta_bayar: b.bayar_bunga / 1e6,
       juta_tebus: b.bunga_tebus / 1e6,
       total: b.total,
-      tanda: sorot && (b.bulan === d.tertinggi.bulan || b.bulan === d.terendah.bulan),
+      tanda: adaTanda && (b.bulan === d.tertinggi.bulan || b.bulan === d.terendah.bulan),
     };
   });
   const { atas, ticks } = skalaLabel(Math.max(...data.map((b) => b.total / 1e6)), 4, 0.12);
@@ -118,8 +122,10 @@ const Grafik = memo(function Grafik({ d }) {
           data={data}
           margin={{ top: 16, right: 0, bottom: 0, left: 0 }}
           barCategoryGap="24%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid vertical={false} {...GRID} />
+          {latarSorot(data, sorot)}
           <XAxis
             dataKey="nama"
             interval={0}
@@ -149,6 +155,9 @@ const Grafik = memo(function Grafik({ d }) {
                 {...CELAH}
                 {...animasi(terakhir)}
               >
+                {data.map((b) => (
+                  <Cell key={b.nama} fillOpacity={redup(sorot, b)} />
+                ))}
                 {terakhir && (
                   <LabelList
                     dataKey="nama"
@@ -186,11 +195,13 @@ export function KartuPendapatanBunga({ hasil, className }) {
             (d.periode.sementara ? `, s.d. ${waktuBatas(d.periode)}` : '')
           : keterangan.pendapatanBunga(d)
       }
-      saran={catatan.pendapatanBunga}
+      rincian={{ bagian: 'pendapatan-bunga' }}
       hasil={hasil}
       className={className}
     >
-      {(d) => (d.per_bulan.length === 1 ? <SatuBulan d={d} /> : <Grafik d={d} />)}
+      {(d, sorot) =>
+        d.per_bulan.length === 1 ? <SatuBulan d={d} /> : <Grafik d={d} sorot={sorot} />
+      }
     </KartuAnalitik>
   );
 }

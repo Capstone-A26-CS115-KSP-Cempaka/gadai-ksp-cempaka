@@ -10,10 +10,19 @@ import {
   YAxis,
 } from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka, persen, rupiah } from '../format';
 import { Angka, TickNama } from './dasar';
-import { cari, GRID, SUMBU, tooltip, UJUNG_KANAN, useAnimasi } from './bersama.js';
+import {
+  cari,
+  GRID,
+  SUMBU,
+  tooltip,
+  UJUNG_KANAN,
+  useAnimasi,
+  klikBatang,
+  latarSorot,
+  redup,
+} from './bersama.js';
 import { WARNA } from './gaya';
 import { barisBarang } from './barang.js';
 import { keterangan, skalaLabel } from './notebook.js';
@@ -24,7 +33,7 @@ const SERI_TOOLTIP = [
   { kunci: 'pinjaman', judul: 'Total pinjaman', format: rupiah },
 ];
 
-const Grafik = memo(function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d, sorot }) {
   const animasi = useAnimasi(d.per_jenis.length);
   const data = barisBarang(d.per_jenis).map((b, i) => ({
     ...b,
@@ -47,8 +56,10 @@ const Grafik = memo(function Grafik({ d }) {
           layout="vertical"
           margin={{ top: 0, right: 36, bottom: 0, left: 0 }}
           barCategoryGap="22%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid horizontal={false} {...GRID} />
+          {latarSorot(data, sorot, true)}
           <XAxis type="number" domain={[0, atas]} ticks={ticks} {...SUMBU} />
           <YAxis
             type="category"
@@ -62,7 +73,11 @@ const Grafik = memo(function Grafik({ d }) {
           {tooltip(SERI_TOOLTIP)}
           <Bar dataKey="nilai" radius={UJUNG_KANAN} {...animasi()}>
             {data.map((b) => (
-              <Cell key={b.nama} fill={b.teratas ? WARNA.gelap : WARNA.netral} />
+              <Cell
+                key={b.nama}
+                fill={b.teratas ? WARNA.gelap : WARNA.netral}
+                fillOpacity={redup(sorot, b)}
+              />
             ))}
             <LabelList
               dataKey="nama"
@@ -98,11 +113,11 @@ export function KartuJenisBarang({ hasil, className }) {
     <KartuAnalitik
       judul="Barang yang Tersimpan"
       keterangan={keterangan.jenisBarang}
-      saran={catatan.jenisBarang}
+      rincian={{ bagian: 'jenis-barang' }}
       hasil={hasil}
       className={className}
     >
-      {(d) => <Grafik d={d} />}
+      {(d, sorot) => <Grafik d={d} sorot={sorot} />}
     </KartuAnalitik>
   );
 }

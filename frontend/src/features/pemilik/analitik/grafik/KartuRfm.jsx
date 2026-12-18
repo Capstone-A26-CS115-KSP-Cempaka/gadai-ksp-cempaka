@@ -2,6 +2,7 @@ import { memo } from 'react';
 import {
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
   LabelList,
   ResponsiveContainer,
@@ -10,7 +11,6 @@ import {
 } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka, persen } from '../format';
 import { Angka } from './dasar';
 import {
@@ -22,6 +22,9 @@ import {
   UJUNG_ATAS,
   useAnimasi,
   useLebar,
+  klikBatang,
+  latarSorot,
+  redup,
 } from './bersama.js';
 import { WARNA } from './gaya';
 import { keterangan, skalaLabel } from './notebook.js';
@@ -56,7 +59,7 @@ function TickSegmen({ x, y, payload, data, sempit }) {
   );
 }
 
-const Grafik = memo(function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d, sorot }) {
   const animasi = useAnimasi(d.segmen.length);
   const [lebar, ukur] = useLebar();
   const jatah = lebar > 0 ? lebar / Math.max(d.segmen.length, 1) : 200;
@@ -84,8 +87,10 @@ const Grafik = memo(function Grafik({ d }) {
           margin={{ top: 16, right: 0, bottom: 0, left: 0 }}
           barGap={2}
           barCategoryGap="22%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid vertical={false} {...GRID} />
+          {latarSorot(data, sorot)}
           <XAxis
             dataKey="nama"
             interval={0}
@@ -119,6 +124,9 @@ const Grafik = memo(function Grafik({ d }) {
                 radius={UJUNG_ATAS}
                 {...animasi(i === SERI.length - 1)}
               >
+                {data.map((b) => (
+                  <Cell key={b.nama} fillOpacity={redup(sorot, b)} />
+                ))}
                 {(pinjaman || !rapat) && (
                   <LabelList
                     dataKey="nama"
@@ -153,7 +161,7 @@ export function KartuRfm({ hasil, onLihatDaftar, className }) {
     <KartuAnalitik
       judul="Segmen Anggota RFM"
       keterangan={keterangan.rfm}
-      saran={catatan.rfm}
+      rincian={{ bagian: 'rfm' }}
       aksi={(d) =>
         d.anggota > 0 &&
         onLihatDaftar && (
@@ -169,7 +177,7 @@ export function KartuRfm({ hasil, onLihatDaftar, className }) {
       hasil={hasil}
       className={className}
     >
-      {(d) => <Grafik d={d} />}
+      {(d, sorot) => <Grafik d={d} sorot={sorot} />}
     </KartuAnalitik>
   );
 }
