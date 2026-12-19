@@ -30,6 +30,7 @@ const dataValid = {
   nomor_telepon: '0812 3456 7890',
   username: 'dewi.anggraini',
   password: 'rahasia123',
+  pin: '480215',
   setuju: 'true',
 };
 
@@ -117,6 +118,11 @@ describe('POST /api/v1/pendaftaran', () => {
         'setuju',
       ]),
     );
+  });
+
+  it('menolak PIN yang bukan 6 digit angka', async () => {
+    expect(kolomGagal(await kirim({ ...dataValid, pin: '12345' }))).toContain('pin');
+    expect(kolomGagal(await kirim({ ...dataValid, pin: '12a456' }))).toContain('pin');
   });
 
   it('menolak bila persetujuan tidak dicentang', async () => {

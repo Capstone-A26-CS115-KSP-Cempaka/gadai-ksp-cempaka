@@ -29,7 +29,7 @@ export const pendaftaranBody = Joi.object({
     .required()
     .messages(pesan('Nama sesuai KTP wajib diisi, maksimal 100 karakter.')),
 
-  // Tepat 16 digit angka (FR-41). Hanya hash HMAC-nya yang disimpan (FR-43).
+  // Tepat 16 digit angka (FR-41). Disimpan sebagai HMAC dan AES-256-GCM, tidak pernah teks biasa (FR-43).
   nik: Joi.string()
     .pattern(/^\d{16}$/)
     .required()
@@ -65,6 +65,12 @@ export const pendaftaranBody = Joi.object({
     .max(72)
     .required()
     .messages(pesan('Kata sandi minimal 8 karakter, maksimal 72.')),
+
+  // PIN 6 digit untuk membuka NIK lengkap di Profil (Figma SA-03b). Disimpan sebagai bcrypt.
+  pin: Joi.string()
+    .pattern(/^\d{6}$/)
+    .required()
+    .messages(pesan('PIN harus 6 digit angka.')),
 
   // Persetujuan penggunaan data wajib dicentang. Multipart mengirim teks "true".
   setuju: Joi.boolean()

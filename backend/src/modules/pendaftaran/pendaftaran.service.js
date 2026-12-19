@@ -31,9 +31,10 @@ export function samarkanNik(nik) {
  * @throws {AppError} 409 KONFLIK bila NIK (menunggu/aktif) atau username sudah terdaftar
  */
 export async function daftarAnggota(data, ktp) {
-  // NIK hanya disimpan sebagai HMAC 32 byte, tidak pernah teks asli (FR-43).
+  // NIK untuk pencarian disimpan sebagai HMAC 32 byte; teks asli hanya dalam bentuk terenkripsi (FR-43).
   const nikHmac = Buffer.from(hashNik(data.nik), 'hex');
   const passwordHash = await bcrypt.hash(data.password, 10);
+  const pinHash = await bcrypt.hash(data.pin, 10);
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -88,6 +89,11 @@ export async function daftarAnggota(data, ktp) {
         nomor_telepon: data.nomor_telepon,
         nik_hmac: nikHmac,
         nik_tersamar: samarkanNik(data.nik),
+        // NIK lengkap terenkripsi, hanya dibuka di Profil setelah PIN benar (Figma SA-61).
+        nik_terenkripsi: encryptBuffer(Buffer.from(data.nik)),
+        pin_hash: pinHash,
+        pin_gagal: 0,
+        pin_terkunci_sampai: null,
         ktp_berkas_id: berkas.id,
         status_akun: 'menunggu',
         sumber_data: 'asli',

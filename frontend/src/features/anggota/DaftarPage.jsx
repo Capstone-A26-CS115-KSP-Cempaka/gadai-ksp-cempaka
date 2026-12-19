@@ -34,21 +34,26 @@ import {
   kelasUtama,
 } from './Alur';
 import { GambarBerkas } from './Gambar';
+import { IsianPin, rapikanPin } from './Pin';
 import { srcIlustrasi } from './Ilustrasi';
 
 /**
  * Halaman pendaftaran anggota baru + unggah foto KTP (FR-41, BR-10).
  * Penanggung jawab: Hafizh. Acuan tampilan: Figma SA-01..SA-05 (4 langkah, panduan foto KTP,
- * nota terkirim). Aturan validasi sama dengan skema Joi di back-end (pendaftaran.validation.js).
+ * nota terkirim) dan SA-03b Buat PIN (layar kedua langkah 3 Akun). Aturan validasi sama dengan skema Joi di back-end (pendaftaran.validation.js).
  */
 
 const MAKS_KTP = 2 * 1024 * 1024; // 2 MB (FR-41)
 const LANGKAH = ['Data diri', 'Foto KTP', 'Akun', 'Konfirmasi'];
-// Kolom yang diperiksa sebelum pindah dari langkah 1–3 (indeks = langkah - 1).
+// Layar di dalam form: 1 data diri, 2 foto KTP, 3 akun, 4 buat PIN, 5 konfirmasi.
+// Buat PIN masih bagian langkah 3 Akun di stepper (Figma SA-03b).
+const keStepper = (layar) => (layar >= 4 ? layar - 1 : layar);
+// Kolom yang diperiksa sebelum pindah dari layar 1–4 (indeks = layar - 1).
 const KOLOM = [
   ['nama_sesuai_ktp', 'nik', 'alamat', 'nomor_telepon'],
   ['ktp'],
   ['username', 'password', 'ulangi_password'],
+  ['pin', 'ulangi_pin'],
 ];
 
 // NIK dan nomor HP boleh diketik berspasi atau bertanda hubung; yang dikirim hanya angkanya.
@@ -88,6 +93,8 @@ const ATURAN = {
   ulangi_password: {
     validate: (v, semua) => v === semua.password || 'Kata sandi tidak sama.',
   },
+  pin: { validate: (v) => /^\d{6}$/.test(v) || 'PIN harus 6 digit angka.' },
+  ulangi_pin: { validate: (v, semua) => v === semua.pin || 'PIN tidak sama.' },
   setuju: { required: 'Centang persetujuan penggunaan data.' },
 };
 
@@ -301,6 +308,8 @@ export function DaftarPage() {
       username: '',
       password: '',
       ulangi_password: '',
+      pin: '',
+      ulangi_pin: '',
       setuju: false,
     },
   });
@@ -308,6 +317,17 @@ export function DaftarPage() {
   const ktp = watch('ktp')?.[0];
   const nik = hanyaAngka(watch('nik'));
   const daftarNik = register('nik', ATURAN.nik);
+  // Kotak PIN hanya menerima angka, berhenti di 6 digit.
+  const daftarPin = (nama) => {
+    const r = register(nama, ATURAN[nama]);
+    return {
+      ...r,
+      onChange: (e) => {
+        e.target.value = rapikanPin(e.target.value);
+        return r.onChange(e);
+      },
+    };
+  };
 
   const ke = (n) => {
     setLangkah(n);
@@ -331,6 +351,7 @@ export function DaftarPage() {
     data.append('nomor_telepon', hanyaAngka(nilai.nomor_telepon));
     data.append('username', nilai.username);
     data.append('password', nilai.password);
+    data.append('pin', nilai.pin);
     data.append('setuju', 'true');
     data.append('ktp', nilai.ktp[0]);
     try {
@@ -372,8 +393,8 @@ export function DaftarPage() {
         </header>
 
         <StripLangkah
-          langkah={LANGKAH}
-          aktif={langkah}
+          langkah={langkah === 4 ? LANGKAH.map((l, i) => (i === 2 ? 'Buat PIN' : l)) : LANGKAH}
+          aktif={keStepper(langkah)}
           kembali={langkah === 1 ? '/masuk' : () => ke(langkah - 1)}
         />
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 max-sm:hidden">
@@ -393,7 +414,7 @@ export function DaftarPage() {
               <ChevronLeft className="size-4" aria-hidden /> Kembali
             </button>
           )}
-          <Stepper langkah={LANGKAH} aktif={langkah} />
+          <Stepper langkah={LANGKAH} aktif={keStepper(langkah)} />
         </div>
 
         <form
@@ -585,6 +606,38 @@ export function DaftarPage() {
           </div>
 
           <div className={cn(langkah !== 4 && 'hidden')}>
+            <KartuLangkah
+              judul="Buat PIN keamanan"
+              sub="PIN 6 digit dipakai untuk membuka NIK dan data penting di Profil Anda."
+            >
+              <Kolom id="pin" label="Buat PIN" galat={errors.pin}>
+                <IsianPin
+                  id="pin"
+                  nilai={watch('pin')}
+                  invalid={!!errors.pin}
+                  {...daftarPin('pin')}
+                />
+              </Kolom>
+              <Kolom id="ulangi_pin" label="Ulangi PIN" galat={errors.ulangi_pin}>
+                <IsianPin
+                  id="ulangi_pin"
+                  nilai={watch('ulangi_pin')}
+                  invalid={!!errors.ulangi_pin}
+                  {...daftarPin('ulangi_pin')}
+                />
+              </Kolom>
+              <ul className="list-disc space-y-1 rounded-2xl bg-[#e7f6ec] py-3 pr-4 pl-8 text-sm text-[#0b5d2a]">
+                <li>Hindari tanggal lahir atau angka berurutan (123456).</li>
+                <li>PIN berbeda dari kata sandi dan tidak pernah diminta Pengurus.</li>
+              </ul>
+              <div className="flex justify-end gap-3 max-sm:flex-col">
+                {tombolKembali}
+                {tombolLanjut}
+              </div>
+            </KartuLangkah>
+          </div>
+
+          <div className={cn(langkah !== 5 && 'hidden')}>
             <KartuLangkah>
               <KepalaKonfirmasi
                 spot="spot-ktp"
@@ -599,6 +652,7 @@ export function DaftarPage() {
                     'NIK',
                     nik.length === 16 ? `${nik.slice(0, 4)} •••• •••• ${nik.slice(12)}` : '-',
                   ],
+                  ['PIN keamanan', watch('pin').length === 6 ? '•••••• sudah dibuat' : '-'],
                   ['Alamat', watch('alamat')],
                   ['Nomor HP', watch('nomor_telepon')],
                   ['Foto KTP', ktp ? `${ktp.name} ✓` : '-'],

@@ -30,3 +30,10 @@ export const ubahKataSandiBody = Joi.object({
     .required()
     .messages(pesan('Kata sandi baru minimal 8 karakter, maksimal 72.')),
 });
+
+export const pinBody = Joi.object({
+  pin: Joi.string()
+    .pattern(/^\d{6}$/)
+    .required()
+    .messages({ '*': 'PIN harus 6 digit angka.' }),
+});

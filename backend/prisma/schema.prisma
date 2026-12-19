@@ -40,22 +40,27 @@ model Pengguna {
 }
 
 model Anggota {
-  id                Int       @id @default(autoincrement())
-  pengguna_id       Int?      @unique
-  kode_anggota      String?   @unique @db.VarChar(20)
-  kode_pendaftaran  String?   @unique @db.VarChar(20)
-  nama_sesuai_ktp   String    @db.NVarChar(100)
-  alamat            String    @db.NVarChar(200)
-  nomor_telepon     String    @db.VarChar(15)
-  nik_hmac          Bytes?    @unique @db.VarBinary(32)
-  nik_tersamar      String?   @db.VarChar(16)
-  ktp_berkas_id     Int?      @unique
-  status_akun       String    @db.VarChar(10)
-  alasan_tolak      String?   @db.NVarChar(200)
-  diverifikasi_oleh Int?
-  diverifikasi_pada DateTime? @db.DateTime2
-  sumber_data       String    @default("historis") @db.VarChar(10)
-  dibuat_pada       DateTime  @default(now()) @db.DateTime2
+  id                  Int       @id @default(autoincrement())
+  pengguna_id         Int?      @unique
+  kode_anggota        String?   @unique @db.VarChar(20)
+  kode_pendaftaran    String?   @unique @db.VarChar(20)
+  nama_sesuai_ktp     String    @db.NVarChar(100)
+  alamat              String    @db.NVarChar(200)
+  nomor_telepon       String    @db.VarChar(15)
+  nik_hmac            Bytes?    @unique @db.VarBinary(32)
+  nik_tersamar        String?   @db.VarChar(16)
+  // NIK lengkap AES-256-GCM, dibuka hanya setelah PIN benar (profil anggota).
+  nik_terenkripsi     Bytes?    @db.VarBinary(64)
+  pin_hash            String?   @db.NVarChar(100)
+  pin_gagal           Int       @default(0) @db.TinyInt
+  pin_terkunci_sampai DateTime? @db.DateTime2
+  ktp_berkas_id       Int?      @unique
+  status_akun         String    @db.VarChar(10)
+  alasan_tolak        String?   @db.NVarChar(200)
+  diverifikasi_oleh   Int?
+  diverifikasi_pada   DateTime? @db.DateTime2
+  sumber_data         String    @default("historis") @db.VarChar(10)
+  dibuat_pada         DateTime  @default(now()) @db.DateTime2
 
   pengguna    Pengguna?           @relation("AkunAnggota", fields: [pengguna_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   verifikator Pengguna?           @relation("VerifikatorAnggota", fields: [diverifikasi_oleh], references: [id], onDelete: NoAction, onUpdate: NoAction)

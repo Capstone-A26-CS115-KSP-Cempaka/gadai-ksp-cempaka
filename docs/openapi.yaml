@@ -100,7 +100,10 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: Data profil pengguna (menyertakan detail anggota jika peran anggota)
+          description: >-
+            Data profil pengguna (menyertakan detail anggota jika peran anggota). `anggota.ada_pin`
+            true bila anggota punya PIN dan NIK lengkap bisa dibuka lewat POST /auth/saya/nik
+            (anggota lama: false). Hash PIN dan NIK terenkripsi tidak pernah dikirim.
           content:
             application/json:
               example:
@@ -120,6 +123,7 @@ paths:
                   nomor_telepon: '081234567890'
                   diverifikasi_pada: '2024-05-14T03:00:00.000Z'
                   dibuat_pada: '2024-05-10T03:00:00.000Z'
+                  ada_pin: true
         '401':
           description: 'BELUM_MASUK: Token tidak ada atau kedaluwarsa'
           content:
@@ -130,6 +134,65 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /auth/saya/nik:
+    post:
+      summary: Buka NIK lengkap anggota dengan PIN 6 digit (Profil anggota)
+      description: >-
+        Khusus anggota. Setiap permintaan mengambil satu jatah percobaan di database sebelum PIN
+        dicek; 3x salah berturut-turut dikunci 15 menit (juga untuk permintaan yang masuk
+        bersamaan). PIN benar mereset hitungan dan dicatat di jejak audit (aksi `lihat_nik`).
+      tags: [Auth]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin]
+              properties:
+                pin: { type: string, pattern: '^\d{6}$', example: '480215' }
+      responses:
+        '200':
+          description: PIN benar
+          content:
+            application/json:
+              example: { data: { nik: '3201041288030007' } }
+        '400':
+          description: 'VALIDASI_GAGAL: PIN bukan 6 digit, atau PIN salah (details[0].message berisi sisa percobaan)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: VALIDASI_GAGAL
+                  message: PIN salah.
+                  details: [{ field: pin, message: PIN salah. Sisa 2 kali percobaan. }]
+        '401':
+          description: 'BELUM_MASUK: Token tidak ada atau kedaluwarsa'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: 'AKSES_DITOLAK: Hanya anggota'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: 'PIN_BELUM_ADA: Anggota belum punya PIN (atur di kantor koperasi)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: 'PIN_DIKUNCI: 3x salah, dikunci 15 menit. details[0].terkunci_sampai = waktu buka (ISO)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: PIN_DIKUNCI
+                  message: PIN salah 3 kali berturut-turut. Coba lagi dalam 15 menit.
+                  details: [{ field: pin, terkunci_sampai: '2026-12-19T05:15:00.000Z' }]
   /auth/kata-sandi:
     patch:
       summary: Ubah kata sandi pengguna yang sedang masuk
@@ -222,7 +285,7 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [nama_sesuai_ktp, nik, alamat, nomor_telepon, username, password, setuju, ktp]
+              required: [nama_sesuai_ktp, nik, alamat, nomor_telepon, username, password, pin, setuju, ktp]
               properties:
                 nama_sesuai_ktp: { type: string, maxLength: 100, example: Dewi Anggraini (DATA CONTOH) }
                 nik: { type: string, pattern: '^\d{16}$', example: '3201041288030007' }
@@ -233,6 +296,11 @@ paths:
                   example: '081234567890'
                 username: { type: string, pattern: '^[A-Za-z0-9._]{3,50}$', example: dewi.anggraini }
                 password: { type: string, minLength: 8, maxLength: 72 }
+                pin:
+                  type: string
+                  pattern: '^\d{6}$'
+                  description: PIN 6 digit untuk membuka NIK lengkap di Profil. Disimpan sebagai bcrypt.
+                  example: '480215'
                 setuju: { type: boolean, enum: [true] }
                 ktp: { type: string, format: binary, description: Foto KTP JPG/PNG, maks 2 MB }
       responses:
