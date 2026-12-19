@@ -342,7 +342,9 @@ export function WhatIfPage() {
                   ? 'Memuat data aktual…'
                   : galat
                     ? 'Data aktual gagal dimuat.'
-                    : 'Belum ada data aktual pada periode ini.'}
+                    : !bunga && t1?.gadai_aktif
+                      ? 'Tidak ada gadai menunggak pada periode ini, jadi simulasi tunggakan belum bisa dihitung.'
+                      : 'Belum ada data aktual pada periode ini.'}
               </p>
             )}
           </section>
