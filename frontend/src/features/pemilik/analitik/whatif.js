@@ -1,5 +1,12 @@
 // Hitungan What-if Simulator. Hasil null bila data aktual kosong atau nol.
 
+/** Angka target yang diketik ("2,5" atau "2.5") dibatasi ke [min, max], 1 desimal; null bila bukan angka. */
+export function bacaTarget(teks, min, max) {
+  const n = Number(teks.trim().replace(',', '.'));
+  if (!teks.trim() || !Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(min, Math.round(n * 10) / 10));
+}
+
 /** Pendapatan bunga bila tarif bunga diganti, pinjaman dan jumlah gadai dianggap tetap. */
 export function simulasiBunga({ pendapatan, tarif, target }) {
   if (!pendapatan || !tarif) return null;

@@ -1,7 +1,16 @@
 // Tes hitungan What-if Simulator. Jalankan: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { simulasiBunga, simulasiTunggakan } from './whatif.js';
+import { bacaTarget, simulasiBunga, simulasiTunggakan } from './whatif.js';
+
+test('target diketik: koma atau titik, dibatasi ke batas simulasi, bukan angka -> null', () => {
+  assert.equal(bacaTarget('2,5', 0, 10), 2.5);
+  assert.equal(bacaTarget('3.25', 0, 10), 3.3);
+  assert.equal(bacaTarget('15', 0, 10), 10);
+  assert.equal(bacaTarget('-4', 0, 20), 0);
+  assert.equal(bacaTarget('', 0, 10), null);
+  assert.equal(bacaTarget('abc', 0, 10), null);
+});
 
 test('bunga naik dari 2% ke 2,5% menaikkan pendapatan seperempat', () => {
   assert.deepEqual(simulasiBunga({ pendapatan: 200_000_000, tarif: 2, target: 2.5 }), {

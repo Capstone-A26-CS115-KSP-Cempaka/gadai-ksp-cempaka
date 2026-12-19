@@ -8,7 +8,7 @@ import { PilihPeriode } from './PilihPeriode';
 import { angka, juta, nominal, persen, rentangBulan, tanggalPendek } from './format';
 import { kosongkanSimpanan, useAnalitik, useInfoAnalitik, useKetentuan } from './useAnalitik';
 import { usePeriode } from './usePeriode';
-import { simulasiBunga, simulasiTunggakan } from './whatif.js';
+import { bacaTarget, simulasiBunga, simulasiTunggakan } from './whatif.js';
 
 /**
  * Halaman What-if Simulator untuk Pemilik. Pemilik bisa melihat gambaran pendapatan bunga bila
@@ -50,6 +50,7 @@ export function WhatIfPage() {
   // Nilai penggeser baru dipakai setelah tombol Jalankan simulasi ditekan.
   const [geser, setGeser] = useState(null);
   const [target, setTarget] = useState(null);
+  const [ketik, setKetik] = useState(null); // teks kotak target selama diketik
   const bunga = skenario === 'bunga';
 
   const pendapatan = useAnalitik('pendapatan-bunga', berperiode, 0, bunga);
@@ -225,12 +226,30 @@ export function WhatIfPage() {
               >
                 {bunga ? 'Target bunga per bulan' : 'Target rasio tunggakan'}
               </label>
-              <output
-                htmlFor="target-simulasi"
-                className="rounded-lg border border-border px-2.5 py-1 text-[13px] font-semibold tabular-nums"
-              >
-                {persen(nilaiGeser)}
-              </output>
+              <span className="flex items-center rounded-lg border border-border px-2.5 py-1 text-[13px] font-semibold tabular-nums focus-within:ring-2 focus-within:ring-ring">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={
+                    bunga ? 'Ketik target bunga per bulan' : 'Ketik target rasio tunggakan'
+                  }
+                  value={ketik ?? angka(nilaiGeser, 1)}
+                  disabled={!hasil}
+                  onChange={(e) => {
+                    const teks = e.target.value;
+                    const n = bacaTarget(teks, min, max);
+                    // Di luar batas langsung tampil sebagai batasnya.
+                    setKetik(
+                      n != null && n !== Number(teks.replace(',', '.')) ? angka(n, 1) : teks,
+                    );
+                    if (n != null) setGeser(n);
+                  }}
+                  onBlur={() => setKetik(null)}
+                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                  className="w-9 bg-transparent text-right outline-none disabled:opacity-60"
+                />
+                %
+              </span>
             </div>
             <input
               id="target-simulasi"
