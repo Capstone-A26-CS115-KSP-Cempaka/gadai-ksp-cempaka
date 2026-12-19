@@ -158,6 +158,10 @@ const MAKS_GAGAL_PIN = 3;
  * Membuka NIK lengkap anggota setelah PIN 6 digit benar (Figma SA-61).
  * 3x PIN salah berturut-turut → dikunci 15 menit (SA-61c). Kunci disimpan di tabel,
  * jadi tetap berlaku walau server restart atau ganti perangkat.
+ *
+ * Jatah percobaan diambil dulu lewat satu UPDATE bersyarat (pin_gagal < 3) sebelum PIN dicek,
+ * jadi permintaan yang masuk bersamaan tidak bisa membaca hitungan lama: paling banyak 3 PIN
+ * yang sempat dicek, sisanya langsung ditolak.
  * @returns {Promise<{ nik: string }>}
  * @throws {AppError} 409 PIN_BELUM_ADA; 400 VALIDASI_GAGAL bila PIN salah;
  *   429 PIN_DIKUNCI dengan details[0].terkunci_sampai (ISO) untuk hitung mundur
@@ -165,13 +169,7 @@ const MAKS_GAGAL_PIN = 3;
 export async function lihatNik(penggunaId, pin, ip = '') {
   const a = await prisma.anggota.findUnique({
     where: { pengguna_id: penggunaId },
-    select: {
-      id: true,
-      pin_hash: true,
-      nik_terenkripsi: true,
-      pin_gagal: true,
-      pin_terkunci_sampai: true,
-    },
+    select: { id: true, pin_hash: true, nik_terenkripsi: true },
   });
   if (!a?.pin_hash || !a.nik_terenkripsi) {
     throw new AppError(
@@ -189,32 +187,50 @@ export async function lihatNik(penggunaId, pin, ip = '') {
       `PIN salah ${MAKS_GAGAL_PIN} kali berturut-turut. Coba lagi dalam ${sisaMenit(sampai.getTime(), kini.getTime())} menit.`,
       [{ field: 'pin', terkunci_sampai: sampai.toISOString() }],
     );
-  if (a.pin_terkunci_sampai && a.pin_terkunci_sampai > kini) throw dikunci(a.pin_terkunci_sampai);
-
-  if (!(await bcrypt.compare(pin, a.pin_hash))) {
-    // Kunci yang sudah lewat dianggap mulai dari nol lagi.
-    const gagal = (a.pin_terkunci_sampai ? 0 : a.pin_gagal) + 1;
-    const sampai = gagal >= MAKS_GAGAL_PIN ? new Date(kini.getTime() + DURASI_KUNCI_MS) : null;
-    await prisma.anggota.update({
-      where: { id: a.id },
-      data: { pin_gagal: sampai ? 0 : gagal, pin_terkunci_sampai: sampai },
+  // Pasang kunci bila jatah habis dan belum terkunci, lalu kirim waktu bukanya.
+  const kunciSekarang = async () => {
+    await prisma.anggota.updateMany({
+      where: { id: a.id, pin_terkunci_sampai: null, pin_gagal: { gte: MAKS_GAGAL_PIN } },
+      data: { pin_terkunci_sampai: new Date(kini.getTime() + DURASI_KUNCI_MS) },
     });
-    if (sampai) throw dikunci(sampai);
-    const sisa = MAKS_GAGAL_PIN - gagal;
-    throw AppError.badRequest('PIN salah.', [
-      { field: 'pin', message: `PIN salah. Sisa ${sisa} kali percobaan.` },
-    ]);
-  }
+    const { pin_terkunci_sampai } = await prisma.anggota.findUnique({
+      where: { id: a.id },
+      select: { pin_terkunci_sampai: true },
+    });
+    return dikunci(pin_terkunci_sampai ?? new Date(kini.getTime() + DURASI_KUNCI_MS));
+  };
 
-  await prisma.anggota.update({
-    where: { id: a.id },
+  // Kunci yang sudah lewat dibuka dan hitungan mulai dari nol.
+  await prisma.anggota.updateMany({
+    where: { id: a.id, pin_terkunci_sampai: { lte: kini } },
     data: { pin_gagal: 0, pin_terkunci_sampai: null },
   });
-  // Setiap NIK dibuka dicatat, supaya akses data pribadi bisa ditelusuri.
-  await prisma.jejakAudit.create({
-    data: { entitas: 'Anggota', entitas_id: a.id, aksi: 'lihat_nik', pelaku_id: penggunaId, ip },
+  const jatah = await prisma.anggota.updateMany({
+    where: { id: a.id, pin_terkunci_sampai: null, pin_gagal: { lt: MAKS_GAGAL_PIN } },
+    data: { pin_gagal: { increment: 1 } },
   });
-  return { nik: decryptBuffer(a.nik_terenkripsi).toString('utf8') };
+  if (jatah.count === 0) throw await kunciSekarang();
+
+  if (await bcrypt.compare(pin, a.pin_hash)) {
+    await prisma.anggota.updateMany({
+      where: { id: a.id },
+      data: { pin_gagal: 0, pin_terkunci_sampai: null },
+    });
+    // Setiap NIK dibuka dicatat, supaya akses data pribadi bisa ditelusuri.
+    await prisma.jejakAudit.create({
+      data: { entitas: 'Anggota', entitas_id: a.id, aksi: 'lihat_nik', pelaku_id: penggunaId, ip },
+    });
+    return { nik: decryptBuffer(a.nik_terenkripsi).toString('utf8') };
+  }
+
+  const { pin_gagal } = await prisma.anggota.findUnique({
+    where: { id: a.id },
+    select: { pin_gagal: true },
+  });
+  if (pin_gagal >= MAKS_GAGAL_PIN) throw await kunciSekarang();
+  throw AppError.badRequest('PIN salah.', [
+    { field: 'pin', message: `PIN salah. Sisa ${MAKS_GAGAL_PIN - pin_gagal} kali percobaan.` },
+  ]);
 }
 
 export async function ubahKataSandi(penggunaId, { kata_sandi_lama, kata_sandi_baru }) {
