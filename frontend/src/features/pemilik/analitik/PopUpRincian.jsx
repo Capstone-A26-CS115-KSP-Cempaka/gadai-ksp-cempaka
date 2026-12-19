@@ -244,8 +244,9 @@ function Kotak({ label, nilai, sub, nada }) {
 /** Laptop: tabel dengan judul kolom menempel saat digulir. */
 function Tabel({ kolom, baris }) {
   return (
-    // table-fixed + lebar kolom tetap: bentuk tabel tidak berubah saat isi atau filter berganti.
-    <table className="hidden w-full table-fixed text-left text-sm sm:table">
+    // table-fixed + lebar kolom tetap: bentuk tabel tidak berubah saat isi atau filter berganti;
+    // min-w-160 agar judul kolom tidak bertumpuk di laptop sempit (geser ke samping).
+    <table className="hidden w-full min-w-160 table-fixed text-left text-sm sm:table">
       <colgroup>
         {kolom.map((k) => (
           <col key={k.judul} style={{ width: k.lebar }} />
