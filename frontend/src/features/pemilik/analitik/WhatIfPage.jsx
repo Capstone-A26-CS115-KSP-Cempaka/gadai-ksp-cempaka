@@ -161,7 +161,7 @@ export function WhatIfPage() {
         ]);
 
   return (
-    <div className="space-y-4">
+    <div className="kursor-tangan space-y-4">
       <p className="flex items-start gap-2 rounded-xl bg-[#FFF7ED] px-3.5 py-2.5 text-sm">
         <span className="mt-2 size-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
         Simulasi bukan prediksi — hanya gambaran dari asumsi yang dipilih, data aktual tidak

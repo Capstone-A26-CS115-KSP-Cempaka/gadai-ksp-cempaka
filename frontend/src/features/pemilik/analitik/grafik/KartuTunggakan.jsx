@@ -240,7 +240,7 @@ export function KartuTunggakan({ hasil, className }) {
       judul="Tunggakan Gadai Aktif"
       keterangan={keterangan.tunggakan}
       pilihan={{ nilai: tampilan, opsi: OPSI, onUbah: setTampilan }}
-      rincian={{ bagian: 'tunggakan', tampilan }}
+      rincian={{ bagian: 'tunggakan', tampilan, pilihanDiPopUp: true }}
       hasil={hasil}
       className={className}
     >

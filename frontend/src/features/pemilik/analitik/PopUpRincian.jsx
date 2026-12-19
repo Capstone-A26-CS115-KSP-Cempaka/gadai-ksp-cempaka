@@ -18,21 +18,11 @@ import { useRincian } from './useAnalitik';
  * atau pilihan tampilan → halaman 1. Halaman dipotong di backend (20 baris).
  * Modul: pemilik/analitik · Penanggung jawab: Dennis
  * @param {{ judul: string, subjudul?: string, bagian: string, d: object, tampilan?: string,
- *   pilihan?: object, filterAwal?: string|null, grafik: (d, sorot) => any, onTutup: () => void }} props
+ *   pilihan?: object, grafik: (d, sorot) => any, onTutup: () => void }} props
  */
-export function PopUpRincian({
-  judul,
-  subjudul,
-  bagian,
-  d,
-  tampilan,
-  pilihan,
-  filterAwal = null,
-  grafik,
-  onTutup,
-}) {
+export function PopUpRincian({ judul, subjudul, bagian, d, tampilan, pilihan, grafik, onTutup }) {
   const conf = RINCIAN[bagian];
-  const [filter, setFilter] = useState(filterAwal);
+  const [filter, setFilter] = useState(null);
   const [tab, setTab] = useState('rincian');
   const [halaman, setHalaman] = useState(1);
   const tutup = useRef(null);

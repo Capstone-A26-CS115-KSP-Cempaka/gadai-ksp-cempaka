@@ -1,7 +1,7 @@
 import { Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// Isi sel tabel rincian pop-up (lihat rincian.jsx). Telepon sama dengan DaftarAnggotaRfm.
+// Isi sel tabel rincian pop-up (lihat rincian.jsx).
 
 export function Telepon({ nomor }) {
   if (!nomor) return <span className="text-muted-foreground">-</span>;

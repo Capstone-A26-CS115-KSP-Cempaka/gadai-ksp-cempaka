@@ -9,7 +9,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Button } from '@/components/ui/button';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
 import { angka, persen } from '../format';
 import { Angka } from './dasar';
@@ -33,7 +32,6 @@ const SERI = [
   { kunci: 'anggota', judul: 'Porsi anggota', warna: WARNA.netral },
   { kunci: 'pinjaman', judul: 'Porsi total pinjaman', warna: WARNA.gelap },
 ];
-const pasifTinggi = (d) => d.segmen.find((s) => s.segmen === 'Pasif Bernilai Tinggi')?.anggota ?? 0;
 
 /**
  * Nama segmen (dua baris: "Aktif" / "Bernilai Tinggi"; tiga baris bila sempit) dan jumlah
@@ -153,27 +151,14 @@ const Grafik = memo(function Grafik({ d, sorot }) {
 
 /**
  * Segmen anggota RFM, isi grafik mengikuti notebook: porsi anggota (netral) dan porsi total
- * pinjaman (hijau gelap) per segmen. Tombol "Lihat daftar" membuka daftar anggota (bawaan segmen
- * Pasif Bernilai Tinggi, jadi jumlah di tombol = segmen itu).
+ * pinjaman (hijau gelap) per segmen. Daftar anggota per segmen ada di pop-up drill-down.
  */
-export function KartuRfm({ hasil, onLihatDaftar, className }) {
+export function KartuRfm({ hasil, className }) {
   return (
     <KartuAnalitik
       judul="Segmen Anggota RFM"
       keterangan={keterangan.rfm}
       rincian={{ bagian: 'rfm' }}
-      aksi={(d) =>
-        d.anggota > 0 &&
-        onLihatDaftar && (
-          <Button
-            variant="secondary"
-            className="min-h-11 rounded-full px-3 text-xs sm:min-h-8"
-            onClick={onLihatDaftar}
-          >
-            Lihat daftar ({angka(pasifTinggi(d))})
-          </Button>
-        )
-      }
       hasil={hasil}
       className={className}
     >
