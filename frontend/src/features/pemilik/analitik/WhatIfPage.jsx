@@ -225,7 +225,7 @@ export function WhatIfPage() {
               type="range"
               min={min}
               max={max}
-              step={0.5}
+              step={0.1}
               value={nilaiGeser ?? min}
               disabled={!hasil}
               onChange={(e) => setGeser(Number(e.target.value))}
