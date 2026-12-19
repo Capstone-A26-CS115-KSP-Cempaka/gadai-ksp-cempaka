@@ -79,6 +79,21 @@
   }
 }
 
+/* Tailwind v4 tidak memberi kursor tangan pada tombol; di layer base agar cursor-* tetap menang. */
+@layer base {
+  .kursor-tangan
+    :is(
+      button,
+      select,
+      summary,
+      label[for],
+      [role='button'],
+      input:is([type='range'], [type='checkbox'], [type='radio'])
+    ):not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 body {
   @apply bg-background text-foreground font-sans antialiased;
 }

@@ -43,7 +43,7 @@ export function AnalitikPage() {
   useEffect(() => kosongkanSimpanan, []);
 
   return (
-    <div className="space-y-4">
+    <div className="kursor-tangan space-y-4">
       <div className="flex flex-wrap items-start gap-3">
         <PilihTab nilai={tab} opsi={TAB} onUbah={(kunci) => ubah({ tab: kunci })} />
         {tab === 'ringkasan' && (
