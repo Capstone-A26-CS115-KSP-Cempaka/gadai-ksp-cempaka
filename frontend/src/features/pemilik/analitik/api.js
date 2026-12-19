@@ -14,14 +14,6 @@ export async function ambilInfo() {
   return data.data;
 }
 
-/** GET /api/v1/analitik/rfm/anggota → daftar anggota satu segmen RFM */
-export async function ambilAnggotaRfm(segmen, bulanAkhir) {
-  const { data } = await api.get('/analitik/rfm/anggota', {
-    params: { segmen, bulan_akhir: bulanAkhir },
-  });
-  return data.data;
-}
-
 /** GET /api/v1/analitik/rincian/:bagian → satu halaman baris di balik grafik (pop-up drill-down) */
 export async function ambilRincian(bagian, params) {
   const { data } = await api.get(`/analitik/rincian/${bagian}`, { params });

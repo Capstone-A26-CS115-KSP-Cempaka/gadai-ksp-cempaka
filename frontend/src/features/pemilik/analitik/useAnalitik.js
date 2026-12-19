@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ambilAnalitik, ambilAnggotaRfm, ambilInfo, ambilRincian } from './api';
+import { ambilAnalitik, ambilInfo, ambilRincian } from './api';
 import { buatSimpanan } from './simpanan.js';
 import { ambilKetentuan } from '@/api/katalog';
 
@@ -95,12 +95,6 @@ export function useInfoAnalitik() {
 /** Ketentuan umum KSP (tarif bunga per bulan dan masa gadai). */
 export function useKetentuan() {
   return useMuat('ketentuan', ambilKetentuan);
-}
-
-/** Daftar anggota satu segmen RFM. */
-export function useAnggotaRfm(segmen, bulanAkhir, versi = 0) {
-  const ambil = useCallback(() => ambilAnggotaRfm(segmen, bulanAkhir), [segmen, bulanAkhir]);
-  return useMuat(`rfm-anggota|${segmen}|${bulanAkhir ?? ''}`, ambil, versi);
 }
 
 /**
