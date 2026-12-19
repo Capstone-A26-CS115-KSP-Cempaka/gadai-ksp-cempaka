@@ -15,15 +15,14 @@ export const persen = (nilai, desimal = 1) => (nilai == null ? '-' : `${angka(ni
 /** 45870000 -> "Rp45.870.000" (angka persis untuk tooltip) */
 export const rupiah = (nilai) => (nilai == null ? '-' : `Rp${angka(nilai)}`);
 
-export const juta = (nilai, desimal = 2) =>
-  nilai == null ? '-' : `Rp${angka(nilai / 1e6, desimal)} jt`;
-
 export const miliar = (nilai, desimal = 2) =>
   nilai == null ? '-' : `Rp${angka(nilai / 1e9, desimal)} miliar`;
 
 /** Rupiah dalam juta, atau miliar bila ≥ Rp1 miliar (mis. "Rp945,65 jt", "Rp1,13 miliar"). */
-export const nominal = (nilai, desimal = 2) =>
-  nilai >= 1e9 ? miliar(nilai) : juta(nilai, desimal);
+export const juta = (nilai, desimal = 2) =>
+  nilai >= 1e9 ? miliar(nilai) : nilai == null ? '-' : `Rp${angka(nilai / 1e6, desimal)} jt`;
+
+export const nominal = juta;
 
 /** '2026-07' -> "Jul" */
 export const bulanPendek = (kunci) => BULAN[Number(kunci.slice(5, 7)) - 1];
