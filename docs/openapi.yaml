@@ -1717,6 +1717,23 @@ paths:
         '200': { description: 'Segmen dihitung sama seperti /analitik/rfm (jumlah selalu sama); total pinjaman terbesar dulu; gadai_aktif = gadai yang masih berjalan pada batas. Data pribadi, khusus Pemilik', content: { application/json: { example: { data: { periode: { dari: '2026-10', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, segmen: Pasif Bernilai Tinggi, jumlah: 77, anggota: [{ kode_anggota: AG-0039, nama: '(nama sesuai KTP)', nomor_telepon: '08xxxxxxxxxx', gadai_terakhir: '2026-02-24', hari_sejak: 249, jumlah_gadai: 25, total_pinjaman: 150920000, gadai_aktif: 2 }] } } } } }
         '400': { description: 'segmen kosong/tidak dikenal atau bulan_akhir tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pemilik }
+  /analitik/rincian/{bagian}:
+    get:
+      summary: Baris di balik satu grafik analitik untuk pop-up drill-down, satu halaman (maks. 20)
+      tags: [Analitik]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: bagian, required: true, schema: { type: string, enum: [tunggakan, lama-tunggakan, transaksi-harian, pendapatan-bunga, jenis-barang, penyelesaian, binning, rfm, wilayah] } }
+        - { $ref: '#/components/parameters/BulanAkhir' }
+        - { $ref: '#/components/parameters/JumlahBulan' }
+        - { in: query, name: tampilan, schema: { type: string, enum: [jenis, bulan, pinjaman] }, description: 'Tab grafik yang aktif (tunggakan per jenis/bulan, penyelesaian per jenis/pinjaman)' }
+        - { in: query, name: filter, schema: { type: string, maxLength: 60 }, description: 'Batang yang diklik (jenis barang, bulan YYYY-MM, kelompok, segmen, kecamatan, hari); kosong = semua' }
+        - { in: query, name: halaman, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: per_halaman, schema: { type: integer, minimum: 1, maximum: 20, default: 20 } }
+      responses:
+        '200': { description: 'jumlah = semua baris tersaring; ringkas = isi tiga kotak pop-up (bentuk per bagian). Nama, telepon, dan nama barang hanya untuk baris di halaman itu. Data pribadi, khusus Pemilik', content: { application/json: { example: { data: { periode: { dari: '2026-06', sampai: '2026-11', batas: '2026-11-30T23:59:59+07:00', sementara: false }, ringkas: { gadai_aktif: 592, menunggak: 65, pokok: 164040000, telat_30: 26, telat_60: 12, per: '2026-11' }, jumlah: 65, halaman: 1, per_halaman: 20, baris: [{ kode: GD-2507-0067, jenis: Laptop, pinjaman: 7050000, kelompok: 5–10 juta, tanggal_gadai: '2025-07-14', hari_telat: 127, hari_ke_lelang: 0, status: menunggak, nama_barang: Laptop Asus TUF Gaming F15, taksiran: 9400000, kode_anggota: AG-0102, nama: '(nama sesuai KTP)', nomor_telepon: '08xxxxxxxxxx', kecamatan: Mejayan }] } } } } }
+        '400': { description: 'bagian tidak dikenal, tampilan/filter/halaman tidak valid, atau periode tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: Bukan pemilik }
   /analitik/info:
     get:
       summary: Rentang bulan yang bisa dipilih di halaman Analitik
