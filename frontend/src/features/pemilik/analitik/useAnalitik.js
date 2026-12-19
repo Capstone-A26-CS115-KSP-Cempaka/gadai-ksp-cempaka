@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ambilKetentuan } from '@/api/katalog';
 import { ambilAnalitik, ambilAnggotaRfm, ambilInfo } from './api';
 import { buatSimpanan } from './simpanan.js';
+import { ambilKetentuan } from '@/api/katalog';
 
 // Hasil yang sudah dimuat disimpan selama halaman Analitik terbuka (lihat simpanan.js), supaya
 // pindah tab atau kembali ke periode sebelumnya tidak meminta data ulang. Dikosongkan saat halaman

@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { useJudul } from '@/features/anggota/useJudul';
 import { cn } from '@/lib/utils';
 import { Kotak } from './BarisKpi';
-import { PilihTab } from './KartuAnalitik';
 import { PilihPeriode } from './PilihPeriode';
 import { angka, juta, nominal, persen, rentangBulan, tanggalPendek } from './format';
 import { kosongkanSimpanan, useAnalitik, useInfoAnalitik, useKetentuan } from './useAnalitik';
@@ -177,12 +176,25 @@ export function WhatIfPage() {
           </div>
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">Skenario</p>
-            <PilihTab
-              nilai={skenario}
-              opsi={SKENARIO}
-              onUbah={ganti}
-              className="w-full *:flex-1 *:justify-center *:px-2"
-            />
+            <div role="tablist" className="flex gap-1 rounded-xl bg-[#E9EDEB] p-1">
+              {SKENARIO.map(([kunci, label]) => (
+                <button
+                  key={kunci}
+                  type="button"
+                  role="tab"
+                  aria-selected={skenario === kunci}
+                  onClick={() => ganti(kunci)}
+                  className={cn(
+                    'min-h-11 flex-1 rounded-lg px-2 text-sm sm:min-h-9',
+                    skenario === kunci
+                      ? 'bg-secondary font-semibold text-white'
+                      : 'font-medium text-muted-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">Periode</p>
