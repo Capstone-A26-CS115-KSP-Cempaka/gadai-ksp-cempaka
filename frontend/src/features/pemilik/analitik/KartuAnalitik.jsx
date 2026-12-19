@@ -14,8 +14,8 @@ import { useKunciTampil } from './useAnalitik';
  * insight kartu-kartu yang bersebelahan tetap sejajar walau tinggi grafik/teksnya berbeda.
  * Grid induk cukup `grid` biasa (lihat TabRingkasan dan TabSegmen).
  * Baris ketiga = panel Rekomendasi (Figma 738:1710, "panel lembut"): kalimat saran grafik
- * (catatan.js); seluruh panel tombol pembuka pop-up drill-down. Klik batang
- * di grafik kartu juga membuka pop-up, langsung dengan filter batang itu.
+ * (catatan.js); seluruh panel tombol pembuka pop-up drill-down (satu-satunya pembuka;
+ * batang di kartu tidak bisa diklik, filter per batang ada di dalam pop-up).
  * @param {{ judul: string | ((data: any|null) => string), hasil: object,
  *   children: (data: any, sorot?: { pilih: string|null, onPilih: (kunci: string) => void }) => any,
  *   keterangan?: (data: any) => string, rincian?: { bagian: string, tampilan?: string,
@@ -39,17 +39,15 @@ export function KartuAnalitik({
   const { data, memuat, galat, muatUlang } = hasil;
   const teksJudul = typeof judul === 'function' ? judul(data ?? null) : judul;
   const kunciTampil = useKunciTampil(hasil);
-  // null = pop-up tertutup; { filter } = terbuka (filter null = semua).
-  const [fokus, setFokus] = useState(null);
+  const [buka, setBuka] = useState(false);
   // Kalimat saran lama (catatan.js); kunci 'pendapatan-bunga' → catatan.pendapatanBunga.
   const saran =
     data && rincian && catatan[rincian.bagian.replace(/-(\w)/g, (_, c) => c.toUpperCase())]?.(data);
-  const sorot = rincian && { pilih: null, onPilih: (filter) => setFokus({ filter }) };
 
   let isi;
   if (galat) isi = <Gagal pesan={galat} memuat={memuat} onCobaLagi={muatUlang} />;
   else if (!data) isi = <div className="h-48 animate-pulse rounded-xl bg-muted" />;
-  else isi = <Fragment key={kunciTampil}>{children(data, sorot)}</Fragment>;
+  else isi = <Fragment key={kunciTampil}>{children(data)}</Fragment>;
 
   return (
     <section
@@ -68,21 +66,14 @@ export function KartuAnalitik({
         </div>
         {pilihan && <Pilihan {...pilihan} label={`Tampilan ${teksJudul}`} />}
       </div>
-      <div className={cn('min-w-0', memuat && data && 'opacity-60')}>
-        {isi}
-        {rincian && rincian.petunjuk !== false && data && !galat && (
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            Klik batang untuk melihat rinciannya
-          </p>
-        )}
-      </div>
+      <div className={cn('min-w-0', memuat && data && 'opacity-60')}>{isi}</div>
       {data && !galat && (rincian || aksi) && (
         <div className="flex flex-wrap content-start items-start gap-x-3 gap-y-2">
-          {saran && <Insight isi={saran} onBuka={() => setFokus({ filter: null })} />}
+          {saran && <Insight isi={saran} onBuka={() => setBuka(true)} />}
           {aksi?.(data)}
         </div>
       )}
-      {fokus && data && (
+      {buka && data && (
         <PopUpRincian
           judul={teksJudul}
           subjudul={keterangan?.(data)}
@@ -90,9 +81,8 @@ export function KartuAnalitik({
           d={data}
           tampilan={rincian.tampilan}
           pilihan={rincian.pilihanDiPopUp ? pilihan : undefined}
-          filterAwal={fokus.filter}
           grafik={children}
-          onTutup={() => setFokus(null)}
+          onTutup={() => setBuka(false)}
         />
       )}
     </section>

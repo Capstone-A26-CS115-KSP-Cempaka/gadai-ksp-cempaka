@@ -64,7 +64,7 @@ export function useAnimasi(kunci) {
 }
 
 /**
- * Klik batang untuk drill-down. `sorot` = { pilih, onPilih } dari kartu atau pop-up; tanpa
+ * Klik batang untuk drill-down. `sorot` = { pilih, onPilih } dari pop-up; tanpa
  * `onPilih` grafik tidak bisa diklik. Kunci batang = `kunci` baris (mis. '2026-10'), bila tidak
  * ada memakai `nama`. Indeks diambil dari tooltip, karena nama bulan bisa kembar (24 bulan).
  */
