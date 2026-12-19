@@ -61,7 +61,7 @@ export function PopUpRincian({
     daftar.current?.scrollTo({ top: 0 });
   };
 
-  // Esc menutup; gulir halaman di belakang dikunci; fokus kembali ke pemicu saat ditutup.
+  // Esc atau klik di luar menutup; gulir halaman di belakang dikunci; fokus kembali ke pemicu saat ditutup.
   useEffect(() => {
     const asal = document.activeElement;
     const gulir = document.body.style.overflow;
@@ -80,7 +80,10 @@ export function PopUpRincian({
   const kotak = r ? conf.kotak(r.ringkas, { d, filter }) : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:p-6">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:p-6"
+      onMouseDown={(e) => e.target === e.currentTarget && onTutup()}
+    >
       <div
         role="dialog"
         aria-modal="true"
