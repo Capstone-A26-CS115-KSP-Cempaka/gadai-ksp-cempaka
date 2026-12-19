@@ -293,16 +293,23 @@ export function WhatIfPage() {
                     const nilai = target == null ? [aktual] : [aktual, simulasi];
                     const maks = Math.max(...nilai.map((v) => v ?? 0));
                     return (
-                      <div key={label} className="flex items-end justify-center gap-2 xl:gap-4">
+                      <div key={label} className="flex items-end justify-center">
                         {nilai.map((v, i) => (
                           <div
                             key={i}
-                            className="flex h-full w-10 flex-col items-center justify-end xl:w-14"
+                            className={cn(
+                              'flex h-full w-10 flex-col items-center justify-end xl:w-14',
+                              // Kolom simulasi melebar dari nol agar batang aktual bergeser pelan.
+                              i &&
+                                'ml-2 transition-[width,margin] duration-500 ease-out motion-reduce:transition-none xl:ml-4 starting:ml-0 starting:w-0',
+                            )}
                           >
                             <span
                               className={cn(
                                 'mb-1 text-center font-heading text-[10px] leading-tight font-bold sm:text-[11px]',
-                                i ? 'text-secondary' : 'text-muted-foreground',
+                                i
+                                  ? 'text-secondary transition-opacity delay-300 duration-300 motion-reduce:transition-none starting:opacity-0'
+                                  : 'text-muted-foreground',
                               )}
                             >
                               <span className="sr-only">
@@ -312,8 +319,8 @@ export function WhatIfPage() {
                             </span>
                             <div
                               className={cn(
-                                'w-full rounded-t-[3px] transition-[height] duration-500 motion-reduce:transition-none',
-                                i ? 'bg-secondary' : 'bg-[#D0D5DD]',
+                                'w-full origin-bottom rounded-t-[3px] transition-[height,scale] duration-500 ease-out motion-reduce:transition-none',
+                                i ? 'bg-secondary starting:scale-y-0' : 'bg-[#D0D5DD]',
                               )}
                               style={{ height: `${maks ? (v / maks) * 85 : 0}%` }}
                             />
