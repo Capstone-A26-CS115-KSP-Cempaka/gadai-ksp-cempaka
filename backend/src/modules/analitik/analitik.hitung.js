@@ -39,17 +39,17 @@ export const keWib = (d) => (d == null ? null : new Date(new Date(d).getTime() +
 /** Jam WIB -> "YYYY-MM-DDTHH:mm:ss+07:00". */
 export const isoWib = (w) => `${w.toISOString().slice(0, 19)}+07:00`;
 
-const awalHari = (w) => Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
+export const awalHari = (w) => Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
 const kunciBulan = (w) => w.toISOString().slice(0, 7);
-const kunciHari = (w) => w.toISOString().slice(0, 10);
+export const kunciHari = (w) => w.toISOString().slice(0, 10);
 const awalBulan = (tahun, bulan0) => new Date(Date.UTC(tahun, bulan0, 1));
-const selesai = (t) => t.tebus ?? t.lelang;
+export const selesai = (t) => t.tebus ?? t.lelang;
 
 /** Persen a/b dengan 2 desimal; null bila b = 0. */
 export const persen = (a, b) => (b ? bulat2((a / b) * 100) : null);
 export const bulat2 = (x) => (x == null || Number.isNaN(x) ? null : Math.round(x * 100) / 100);
 const bagi = (a, b) => (b ? a / b : null);
-const jumlah = (arr, f = (x) => x) => arr.reduce((s, x) => s + f(x), 0);
+export const jumlah = (arr, f = (x) => x) => arr.reduce((s, x) => s + f(x), 0);
 
 /** Median seperti pandas: data genap -> rata-rata dua nilai tengah. */
 export function median(arr) {
@@ -171,9 +171,10 @@ export function gadaiAktifPada(transaksi, pembayaran, { akhir, sebelum }) {
   for (const t of transaksi) {
     const s = selesai(t);
     if (t.gadai >= sebelum || (s && s < sebelum)) continue;
-    const tempo = jatuhTempo(new Date(awalHari(t.gadai)), terbayar.get(t.kode) ?? 0);
+    const bulanTerbayar = terbayar.get(t.kode) ?? 0;
+    const tempo = jatuhTempo(new Date(awalHari(t.gadai)), bulanTerbayar);
     const hariTelat = Math.max(0, Math.round((akhir - tempo) / HARI_MS));
-    hasil.push({ ...t, jatuhTempo: tempo, hariTelat, menunggak: hariTelat > 0 });
+    hasil.push({ ...t, bulanTerbayar, jatuhTempo: tempo, hariTelat, menunggak: hariTelat > 0 });
   }
   return hasil;
 }
@@ -219,7 +220,7 @@ export function tunggakan({ transaksi, pembayaran }, p) {
 // ---------- BQ2: transaksi harian ----------
 
 /** Aktivitas loket: gadai baru, bayar bunga valid, tebus. */
-function aktivitas({ transaksi, pembayaran }, dari, sebelum) {
+export function aktivitas({ transaksi, pembayaran }, dari, sebelum) {
   const dalam = (w) => w && w >= dari && w < sebelum;
   const hasil = [];
   for (const t of transaksi) {

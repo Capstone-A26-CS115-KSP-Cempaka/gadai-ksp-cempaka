@@ -325,3 +325,77 @@ describe('rfm/anggota', () => {
     expect(db.pembayaranBunga.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe('rincian/:bagian', () => {
+  beforeEach(() => {
+    db.parameterGadai = {
+      findMany: vi.fn().mockResolvedValue([{ kunci: 'batas_lelang_bulan', nilai: 4 }]),
+    };
+  });
+
+  it('tanpa token → 401', async () => {
+    expect((await request(app).get('/api/v1/analitik/rincian/tunggakan')).status).toBe(401);
+  });
+
+  it.each(['pengurus', 'anggota'])('peran %s → 403', async (peran) => {
+    expect((await ambil('/rincian/tunggakan', peran)).status).toBe(403);
+  });
+
+  it.each([
+    'barang-masuk',
+    'tunggakan?per_halaman=21',
+    'tunggakan?halaman=0',
+    'tunggakan?tampilan=hari',
+    'tunggakan?bulan_akhir=2026-12',
+  ])('%s → 400', async (q) => {
+    const res = await ambil(`/rincian/${q}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDASI_GAGAL');
+  });
+
+  it('gadai menunggak per akhir periode, satu halaman, dengan profil anggota', async () => {
+    const res = await ambil('/rincian/tunggakan');
+    expect(res.status).toBe(200);
+    const d = res.body.data;
+    expect(d).toMatchObject({ jumlah: 1, halaman: 1, per_halaman: 20 });
+    expect(d.ringkas).toEqual({
+      gadai_aktif: 1,
+      menunggak: 1,
+      pokok: 800_000,
+      telat_30: 0,
+      telat_60: 0,
+      per: '2026-10',
+    });
+    // TV digadai 1 Sep tanpa bayar: jatuh tempo 1 Okt, telat 30 hari per 31 Okt; lelang 1 Jan.
+    expect(d.baris[0]).toMatchObject({
+      kode: 'GD-2609-0001',
+      jenis: 'TV',
+      hari_telat: 30,
+      hari_ke_lelang: 62,
+      status: 'menunggak',
+    });
+  });
+
+  it('filter jenis yang tidak menunggak dan halaman di luar jumlah → kosong', async () => {
+    const a = (await ambil('/rincian/tunggakan?tampilan=jenis&filter=Motor')).body.data;
+    expect(a.jumlah).toBe(0);
+    const b = (await ambil('/rincian/tunggakan?halaman=2')).body.data;
+    expect(b).toMatchObject({ jumlah: 1, halaman: 2, baris: [] });
+  });
+
+  it('rfm: baris per anggota tanpa id internal', async () => {
+    const d = (await ambil('/rincian/rfm?filter=Pasif Bernilai Tinggi')).body.data;
+    expect(d.jumlah).toBe(1);
+    expect(d.baris[0]).toMatchObject({ nama: 'Siti', kecamatan: 'Mejayan', total_pinjaman: 12e6 });
+    expect(d.baris[0].anggota).toBeUndefined();
+  });
+
+  it('pendapatan bunga per minggu, minggu terbaru dulu', async () => {
+    const d = (await ambil('/rincian/pendapatan-bunga?jumlah_bulan=3')).body.data;
+    expect(d.baris.map((w) => [w.bulan, w.minggu])).toEqual([
+      ['2026-10', 2],
+      ['2026-09', 1],
+    ]);
+    expect(d.ringkas.total).toBe(480_000);
+  });
+});

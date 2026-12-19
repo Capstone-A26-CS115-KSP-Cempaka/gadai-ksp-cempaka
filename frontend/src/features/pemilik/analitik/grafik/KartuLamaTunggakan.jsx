@@ -10,10 +10,19 @@ import {
   YAxis,
 } from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka, tanggalPendek } from '../format';
 import { Angka } from './dasar';
-import { cari, GRID, SUMBU, tooltip, UJUNG_ATAS, useAnimasi } from './bersama.js';
+import {
+  cari,
+  GRID,
+  SUMBU,
+  tooltip,
+  UJUNG_ATAS,
+  useAnimasi,
+  klikBatang,
+  latarSorot,
+  redup,
+} from './bersama.js';
 import { WARNA } from './gaya';
 import { skalaLabel } from './notebook.js';
 
@@ -21,7 +30,7 @@ import { skalaLabel } from './notebook.js';
 const WARNA_TELAT = [WARNA.waspada, WARNA.jelek, WARNA.jelek];
 
 /** Jumlah gadai menunggak menurut lama telat. */
-const Grafik = memo(function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d, sorot }) {
   const animasi = useAnimasi(d.lama_telat.length);
   const data = d.lama_telat.map((k, i) => ({ nama: k.kelompok, nilai: k.gadai, i }));
   const { atas, ticks } = skalaLabel(Math.max(...data.map((b) => b.nilai ?? 0), 1), 4, 0.1);
@@ -39,14 +48,20 @@ const Grafik = memo(function Grafik({ d }) {
           data={data}
           margin={{ top: 16, right: 0, bottom: 0, left: 0 }}
           barCategoryGap="30%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid vertical={false} {...GRID} />
+          {latarSorot(data, sorot)}
           <XAxis dataKey="nama" interval={0} {...SUMBU} axisLine={{ stroke: WARNA.garis }} />
           <YAxis domain={[0, atas]} ticks={ticks} allowDecimals={false} width={32} {...SUMBU} />
           {tooltip([{ kunci: 'nilai', judul: 'Gadai menunggak', format: (v) => angka(v) }])}
           <Bar dataKey="nilai" radius={UJUNG_ATAS} {...animasi()}>
             {data.map((b) => (
-              <Cell key={b.nama} fill={WARNA_TELAT[b.i] ?? WARNA.jelek} />
+              <Cell
+                key={b.nama}
+                fill={WARNA_TELAT[b.i] ?? WARNA.jelek}
+                fillOpacity={redup(sorot, b)}
+              />
             ))}
             <LabelList
               dataKey="nama"
@@ -78,11 +93,11 @@ export function KartuLamaTunggakan({ hasil, className }) {
       keterangan={(d) =>
         `${angka(d.total_menunggak)} gadai menunggak per ${tanggalPendek(d.periode.batas)}`
       }
-      saran={catatan.lamaTunggakan}
+      rincian={{ bagian: 'lama-tunggakan' }}
       hasil={hasil}
       className={className}
     >
-      {(d) => <Grafik d={d} />}
+      {(d, sorot) => <Grafik d={d} sorot={sorot} />}
     </KartuAnalitik>
   );
 }

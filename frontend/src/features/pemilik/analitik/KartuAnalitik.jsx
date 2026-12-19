@@ -1,7 +1,9 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { AlertCircle, ArrowRight, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { catatan } from './catatan.js';
+import { PopUpRincian } from './PopUpRincian';
 import { useKunciTampil } from './useAnalitik';
 
 /**
@@ -11,18 +13,23 @@ import { useKunciTampil } from './useAnalitik';
  * Kartu memakai subgrid tiga baris (judul, grafik, insight) dari grid induknya, jadi judul dan
  * insight kartu-kartu yang bersebelahan tetap sejajar walau tinggi grafik/teksnya berbeda.
  * Grid induk cukup `grid` biasa (lihat TabRingkasan dan TabSegmen).
+ * Baris ketiga = panel Rekomendasi (Figma 738:1710, "panel lembut"): kalimat saran grafik
+ * (catatan.js); seluruh panel tombol pembuka pop-up drill-down. Klik batang
+ * di grafik kartu juga membuka pop-up, langsung dengan filter batang itu.
  * @param {{ judul: string | ((data: any|null) => string), hasil: object,
- *   children: (data: any) => any,
- *   keterangan?: (data: any) => string, saran?: (data: any) => string,
- *   aksi?: (data: any) => any, pilihan?: object }} props
+ *   children: (data: any, sorot?: { pilih: string|null, onPilih: (kunci: string) => void }) => any,
+ *   keterangan?: (data: any) => string, rincian?: { bagian: string, tampilan?: string,
+ *   pilihanDiPopUp?: boolean }, aksi?: (data: any) => any, pilihan?: object }} props
  *   judul fungsi = judul ikut data (mis. periode); dipanggil dengan null saat data belum ada.
- *   keterangan = periode/cakupan data di bawah judul; aksi = tombol di samping saran;
+ *   keterangan = periode/cakupan data di bawah judul; aksi = tombol di samping panel;
  *   pilihan = { nilai, opsi: [[kunci, label]], onUbah } untuk berganti tampilan grafik.
+ *   rincian = bagian API rincian & tampilan grafik untuk pop-up; pilihanDiPopUp = pilihan tampilan
+ *   ikut tampil di pop-up.
  */
 export function KartuAnalitik({
   judul,
   keterangan,
-  saran,
+  rincian,
   aksi,
   pilihan,
   hasil,
@@ -32,11 +39,17 @@ export function KartuAnalitik({
   const { data, memuat, galat, muatUlang } = hasil;
   const teksJudul = typeof judul === 'function' ? judul(data ?? null) : judul;
   const kunciTampil = useKunciTampil(hasil);
+  // null = pop-up tertutup; { filter } = terbuka (filter null = semua).
+  const [fokus, setFokus] = useState(null);
+  // Kalimat saran lama (catatan.js); kunci 'pendapatan-bunga' → catatan.pendapatanBunga.
+  const saran =
+    data && rincian && catatan[rincian.bagian.replace(/-(\w)/g, (_, c) => c.toUpperCase())]?.(data);
+  const sorot = rincian && { pilih: null, onPilih: (filter) => setFokus({ filter }) };
 
   let isi;
   if (galat) isi = <Gagal pesan={galat} memuat={memuat} onCobaLagi={muatUlang} />;
   else if (!data) isi = <div className="h-48 animate-pulse rounded-xl bg-muted" />;
-  else isi = <Fragment key={kunciTampil}>{children(data)}</Fragment>;
+  else isi = <Fragment key={kunciTampil}>{children(data, sorot)}</Fragment>;
 
   return (
     <section
@@ -55,12 +68,32 @@ export function KartuAnalitik({
         </div>
         {pilihan && <Pilihan {...pilihan} label={`Tampilan ${teksJudul}`} />}
       </div>
-      <div className={cn('min-w-0', memuat && data && 'opacity-60')}>{isi}</div>
-      {data && !galat && (saran || aksi) && (
+      <div className={cn('min-w-0', memuat && data && 'opacity-60')}>
+        {isi}
+        {rincian && rincian.petunjuk !== false && data && !galat && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            Klik batang untuk melihat rinciannya
+          </p>
+        )}
+      </div>
+      {data && !galat && (rincian || aksi) && (
         <div className="flex flex-wrap content-start items-start gap-x-3 gap-y-2">
-          {saran && <Insight isi={saran(data)} />}
+          {saran && <Insight isi={saran} onBuka={() => setFokus({ filter: null })} />}
           {aksi?.(data)}
         </div>
+      )}
+      {fokus && data && (
+        <PopUpRincian
+          judul={teksJudul}
+          subjudul={keterangan?.(data)}
+          bagian={rincian.bagian}
+          d={data}
+          tampilan={rincian.tampilan}
+          pilihan={rincian.pilihanDiPopUp ? pilihan : undefined}
+          filterAwal={fokus.filter}
+          grafik={children}
+          onTutup={() => setFokus(null)}
+        />
       )}
     </section>
   );
@@ -96,15 +129,60 @@ export function Pilihan({ nilai, opsi, onUbah, label, className }) {
   );
 }
 
-/** Saran di bawah grafik: anak panah, label Insight, lalu keterangannya, berwarna hijau tua. */
-function Insight({ isi }) {
+/** Tab segmen (Figma 752:1707): tab aktif hijau gelap; `badge` opsional di samping label. */
+export function PilihTab({ nilai, opsi, onUbah }) {
   return (
-    <p className="flex min-w-0 flex-1 gap-1.5 text-xs font-medium text-secondary">
-      <ArrowRight className="mt-px size-3.5 shrink-0" aria-hidden />
-      <span className="min-w-0">
-        <span className="font-bold">Insight:</span> {/[.!?]$/.test(isi) ? isi : `${isi}.`}
+    <div role="tablist" className="flex w-fit gap-1 rounded-xl bg-[#E9EDEB] p-1">
+      {opsi.map(([kunci, label, badge]) => (
+        <button
+          key={kunci}
+          type="button"
+          role="tab"
+          aria-selected={nilai === kunci}
+          onClick={() => onUbah(kunci)}
+          className={cn(
+            'flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm sm:min-h-9',
+            nilai === kunci
+              ? 'bg-secondary font-semibold text-white'
+              : 'font-medium text-muted-foreground',
+          )}
+        >
+          {label}
+          {badge != null && (
+            <span
+              className={cn(
+                // Lebar tetap: tab tidak berubah ukuran saat angka berganti.
+                'w-11 rounded-full text-center text-xs font-semibold leading-5 tabular-nums',
+                nilai === kunci ? 'bg-[#99FF00] text-secondary' : 'bg-white text-[#475467]',
+              )}
+            >
+              {badge}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Panel Rekomendasi (Figma 738:1710): judul, satu kalimat, tombol panah; seluruhnya tombol. */
+function Insight({ isi, onBuka }) {
+  return (
+    <button
+      type="button"
+      onClick={onBuka}
+      className="flex min-w-0 flex-1 basis-full items-center gap-3 rounded-xl bg-[#F5F7F6] p-3 text-left transition hover:bg-[#EEF2F0]"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-heading text-[13px] font-bold text-secondary">Rekomendasi</span>
+        <span className="mt-0.5 block text-xs leading-[17px] text-[#344054]">
+          {/[.!?]$/.test(isi) ? isi : `${isi}.`}
+        </span>
       </span>
-    </p>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white">
+        <ArrowRight className="size-3.5 text-secondary" aria-hidden />
+      </span>
+    </button>
   );
 }
 

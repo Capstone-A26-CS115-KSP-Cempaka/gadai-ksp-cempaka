@@ -14,13 +14,15 @@ import {
   YAxis,
 } from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka, bulanPendek, namaBulan, persen } from '../format';
 import { Angka, TickNama } from './dasar';
 import {
   cari,
   GARIS_RATA,
   GRID,
+  klikBatang,
+  latarSorot,
+  redup,
   SUMBU,
   sumbuPersen,
   tooltip,
@@ -45,7 +47,7 @@ const legendaRata = (rata) =>
   rata != null ? [{ label: `Rata-rata ${persen(rata)}`, warna: WARNA.muted, putus: true }] : [];
 
 /** Garis persen menunggak per akhir bulan; bulan puncak berlatar merah tipis. */
-const PerBulan = memo(function PerBulan({ d }) {
+const PerBulan = memo(function PerBulan({ d, sorot }) {
   const animasi = useAnimasi(d.per_bulan.length);
   const [lebar, ukur] = useLebar();
   // Sempit (mis. 12 bulan di kartu kecil): angka hanya di bulan puncak dan bulan terakhir.
@@ -55,6 +57,7 @@ const PerBulan = memo(function PerBulan({ d }) {
   const data = d.per_bulan.map((b, i) => {
     const belum = d.periode.sementara && i === akhir;
     return {
+      kunci: b.bulan,
       nama: bulanPendek(b.bulan) + (belum ? '*' : ''),
       judulTooltip: namaBulan(b.bulan) + (belum ? ' (belum lengkap)' : ''),
       nilai: b.persen,
@@ -79,7 +82,11 @@ const PerBulan = memo(function PerBulan({ d }) {
         ]}
       />
       <ResponsiveContainer width="100%" height={220} onResize={ukur}>
-        <ComposedChart data={data} margin={{ top: 16, right: 12, bottom: 0, left: 0 }}>
+        <ComposedChart
+          data={data}
+          margin={{ top: 16, right: 12, bottom: 0, left: 0 }}
+          {...klikBatang(data, sorot)}
+        >
           <CartesianGrid vertical={false} {...GRID} />
           <XAxis
             dataKey="nama"
@@ -104,6 +111,7 @@ const PerBulan = memo(function PerBulan({ d }) {
               stroke="none"
             />
           )}
+          {latarSorot(data, sorot)}
           {d.rata_rata_persen != null && <ReferenceLine y={d.rata_rata_persen} {...GARIS_RATA} />}
           {tooltip(SERI_TOOLTIP, (b) =>
             b.gadai_aktif != null
@@ -138,7 +146,7 @@ const PerBulan = memo(function PerBulan({ d }) {
 });
 
 /** Persen menunggak per jenis barang dengan garis rata-rata. */
-const PerJenis = memo(function PerJenis({ d }) {
+const PerJenis = memo(function PerJenis({ d, sorot }) {
   const animasi = useAnimasi(d.per_jenis.length);
   const rata = d.rata_rata_persen;
   const data = d.per_jenis.map((j, i) => ({
@@ -170,8 +178,10 @@ const PerJenis = memo(function PerJenis({ d }) {
           layout="vertical"
           margin={{ top: 0, right: 40, bottom: 0, left: 0 }}
           barCategoryGap="22%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid horizontal={false} {...GRID} />
+          {latarSorot(data, sorot, true)}
           <XAxis
             type="number"
             domain={[0, atas]}
@@ -192,7 +202,7 @@ const PerJenis = memo(function PerJenis({ d }) {
           {rata != null && <ReferenceLine x={rata} {...GARIS_RATA} />}
           <Bar dataKey="nilai" radius={UJUNG_KANAN} {...animasi()}>
             {data.map((b) => (
-              <Cell key={b.nama} fill={WARNA_JENIS[b.warna]} />
+              <Cell key={b.nama} fill={WARNA_JENIS[b.warna]} fillOpacity={redup(sorot, b)} />
             ))}
             <LabelList
               dataKey="nama"
@@ -230,11 +240,13 @@ export function KartuTunggakan({ hasil, className }) {
       judul="Tunggakan Gadai Aktif"
       keterangan={keterangan.tunggakan}
       pilihan={{ nilai: tampilan, opsi: OPSI, onUbah: setTampilan }}
-      saran={catatan.tunggakan}
+      rincian={{ bagian: 'tunggakan', tampilan }}
       hasil={hasil}
       className={className}
     >
-      {(d) => (tampilan === 'jenis' ? <PerJenis d={d} /> : <PerBulan d={d} />)}
+      {(d, sorot) =>
+        tampilan === 'jenis' ? <PerJenis d={d} sorot={sorot} /> : <PerBulan d={d} sorot={sorot} />
+      }
     </KartuAnalitik>
   );
 }

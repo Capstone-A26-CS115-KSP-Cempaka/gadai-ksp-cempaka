@@ -11,13 +11,15 @@ import {
   YAxis,
 } from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka, persen } from '../format';
 import { Angka, TickNama } from './dasar';
 import {
   cari,
   GARIS_RATA,
   GRID,
+  klikBatang,
+  latarSorot,
+  redup,
   SUMBU,
   sumbuPersen,
   tooltip,
@@ -46,7 +48,7 @@ const legendaRata = (rata) =>
  * Per jenis barang: batang 100% dilelang (merah) lalu ditebus (hijau). Angka di kanan = persen
  * dilelang (berjudul kolom "Dilelang"), tebal bila di atas rata-rata.
  */
-const PerJenis = memo(function PerJenis({ d }) {
+const PerJenis = memo(function PerJenis({ d, sorot }) {
   const animasi = useAnimasi(d.per_jenis.length);
   const rata = d.persen_dilelang;
   const data = d.per_jenis.map((j) => ({
@@ -73,7 +75,9 @@ const PerJenis = memo(function PerJenis({ d }) {
           layout="vertical"
           margin={{ top: 16, right: 48, bottom: 0, left: 0 }}
           barCategoryGap="22%"
+          {...klikBatang(data, sorot)}
         >
+          {latarSorot(data, sorot, true)}
           <XAxis
             type="number"
             domain={[0, 100]}
@@ -98,7 +102,11 @@ const PerJenis = memo(function PerJenis({ d }) {
             stroke="#fff"
             strokeWidth={1}
             {...animasi(false)}
-          />
+          >
+            {data.map((b) => (
+              <Cell key={b.nama} fillOpacity={redup(sorot, b)} />
+            ))}
+          </Bar>
           <Bar
             dataKey="ditebus_persen"
             stackId="jenis"
@@ -108,6 +116,9 @@ const PerJenis = memo(function PerJenis({ d }) {
             strokeWidth={1}
             {...animasi()}
           >
+            {data.map((b) => (
+              <Cell key={b.nama} fillOpacity={redup(sorot, b)} />
+            ))}
             <LabelList
               dataKey="nama"
               content={({ x, y, width, height, value }) => {
@@ -142,7 +153,7 @@ const PerJenis = memo(function PerJenis({ d }) {
 });
 
 /** Persen dilelang per besar pinjaman; di atas rata-rata merah, sisanya netral. */
-const PerPinjaman = memo(function PerPinjaman({ d }) {
+const PerPinjaman = memo(function PerPinjaman({ d, sorot }) {
   const animasi = useAnimasi(d.per_kelompok.length);
   const rata = d.persen_dilelang;
   const data = d.per_kelompok.map((k) => ({
@@ -165,8 +176,10 @@ const PerPinjaman = memo(function PerPinjaman({ d }) {
           data={data}
           margin={{ top: 16, right: 0, bottom: 0, left: 0 }}
           barCategoryGap="28%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid vertical={false} {...GRID} />
+          {latarSorot(data, sorot)}
           <XAxis dataKey="nama" interval={0} {...SUMBU} axisLine={{ stroke: WARNA.garis }} />
           <YAxis
             domain={[0, atas]}
@@ -179,7 +192,11 @@ const PerPinjaman = memo(function PerPinjaman({ d }) {
           {rata != null && <ReferenceLine y={rata} {...GARIS_RATA} />}
           <Bar dataKey="dilelang_persen" radius={UJUNG_ATAS} {...animasi()}>
             {data.map((b) => (
-              <Cell key={b.nama} fill={b.diAtas ? WARNA.jelek : WARNA.netral} />
+              <Cell
+                key={b.nama}
+                fill={b.diAtas ? WARNA.jelek : WARNA.netral}
+                fillOpacity={redup(sorot, b)}
+              />
             ))}
             <LabelList
               dataKey="nama"
@@ -211,19 +228,19 @@ export function KartuPenyelesaian({ hasil, className }) {
       judul="Gadai Selesai: Ditebus vs Dilelang"
       keterangan={keterangan.penyelesaian}
       pilihan={{ nilai: tampilan, opsi: OPSI, onUbah: setTampilan }}
-      saran={catatan.penyelesaian}
+      rincian={{ bagian: 'penyelesaian', tampilan, pilihanDiPopUp: true }}
       hasil={hasil}
       className={className}
     >
-      {(d) =>
+      {(d, sorot) =>
         !d.selesai ? (
           <p className="rounded-xl bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
             Belum ada gadai yang selesai pada periode ini.
           </p>
         ) : tampilan === 'jenis' ? (
-          <PerJenis d={d} />
+          <PerJenis d={d} sorot={sorot} />
         ) : (
-          <PerPinjaman d={d} />
+          <PerPinjaman d={d} sorot={sorot} />
         )
       }
     </KartuAnalitik>

@@ -1,4 +1,4 @@
-import { analitik, analitikAnggotaRfm, infoAnalitik } from './analitik.service.js';
+import { analitik, analitikAnggotaRfm, analitikRincian, infoAnalitik } from './analitik.service.js';
 
 /**
  * Controller analitik: membaca query periode, memanggil service, mengirim { data }.
@@ -23,6 +23,14 @@ export async function ambilInfo(req, res, next) {
 export async function ambilAnggotaRfm(req, res, next) {
   try {
     res.json({ data: await analitikAnggotaRfm(req.validated.query) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function ambilRincian(req, res, next) {
+  try {
+    res.json({ data: await analitikRincian({ ...req.validated.query, ...req.validated.params }) });
   } catch (err) {
     next(err);
   }

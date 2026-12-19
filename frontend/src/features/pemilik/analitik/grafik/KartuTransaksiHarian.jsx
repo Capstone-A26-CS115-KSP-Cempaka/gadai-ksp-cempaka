@@ -2,6 +2,7 @@ import { memo } from 'react';
 import {
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
   LabelList,
   ResponsiveContainer,
@@ -9,10 +10,20 @@ import {
   YAxis,
 } from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka } from '../format';
 import { Angka } from './dasar';
-import { cari, GRID, SUMBU, tooltip, UJUNG_ATAS, useAnimasi, useLebar } from './bersama.js';
+import {
+  cari,
+  GRID,
+  SUMBU,
+  tooltip,
+  UJUNG_ATAS,
+  useAnimasi,
+  useLebar,
+  klikBatang,
+  latarSorot,
+  redup,
+} from './bersama.js';
 import { WARNA } from './gaya';
 import { keterangan, skalaLabel } from './notebook.js';
 
@@ -28,12 +39,12 @@ const SERI_TOOLTIP = [
 // Celah putih tipis antar-bagian batang bertumpuk.
 const CELAH = { stroke: '#fff', strokeWidth: 1 };
 
-const Grafik = memo(function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d, sorot }) {
   const animasi = useAnimasi(d.per_hari.length);
   const [lebar, ukur] = useLebar();
   // Jatah per hari sempit: nama hari disingkat (Sen, Sel, ...).
   const singkat = lebar > 0 && lebar / Math.max(d.per_hari.length, 1) < 64;
-  const sorot = d.tersibuk !== d.tersepi;
+  const adaSorot = d.tersibuk !== d.tersepi;
   const data = d.per_hari.map((h) => ({
     nama: h.hari,
     bayar_bunga: h.bayar_bunga,
@@ -41,7 +52,7 @@ const Grafik = memo(function Grafik({ d }) {
     tebus: h.tebus,
     total: h.total,
     hari_buka: h.hari_buka,
-    sorot: sorot && (h.hari === d.tersibuk || h.hari === d.tersepi),
+    sorot: adaSorot && (h.hari === d.tersibuk || h.hari === d.tersepi),
   }));
   const { atas, ticks } = skalaLabel(Math.max(...data.map((b) => b.total ?? 0)), 4, 0.12);
 
@@ -53,8 +64,10 @@ const Grafik = memo(function Grafik({ d }) {
           data={data}
           margin={{ top: 16, right: 0, bottom: 0, left: 0 }}
           barCategoryGap="28%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid vertical={false} {...GRID} />
+          {latarSorot(data, sorot)}
           <XAxis
             dataKey="nama"
             interval={0}
@@ -76,6 +89,9 @@ const Grafik = memo(function Grafik({ d }) {
                 {...CELAH}
                 {...animasi(terakhir)}
               >
+                {data.map((b) => (
+                  <Cell key={b.nama} fillOpacity={redup(sorot, b)} />
+                ))}
                 {terakhir && (
                   <LabelList
                     dataKey="nama"
@@ -108,11 +124,11 @@ export function KartuTransaksiHarian({ hasil, className }) {
     <KartuAnalitik
       judul="Rata-rata Transaksi per Hari Loket Buka"
       keterangan={keterangan.transaksiHarian}
-      saran={catatan.transaksiHarian}
+      rincian={{ bagian: 'transaksi-harian' }}
       hasil={hasil}
       className={className}
     >
-      {(d) => <Grafik d={d} />}
+      {(d, sorot) => <Grafik d={d} sorot={sorot} />}
     </KartuAnalitik>
   );
 }

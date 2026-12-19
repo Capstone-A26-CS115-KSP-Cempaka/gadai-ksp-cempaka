@@ -2,6 +2,7 @@ import { memo } from 'react';
 import {
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
   LabelList,
   ReferenceLine,
@@ -10,10 +11,20 @@ import {
   YAxis,
 } from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka, persen, tanggalPendek } from '../format';
 import { Angka } from './dasar';
-import { cari, GRID, SUMBU, sumbuPersen, tooltip, UJUNG_KANAN, useAnimasi } from './bersama.js';
+import {
+  cari,
+  GRID,
+  SUMBU,
+  sumbuPersen,
+  tooltip,
+  UJUNG_KANAN,
+  useAnimasi,
+  klikBatang,
+  latarSorot,
+  redup,
+} from './bersama.js';
 import { WARNA } from './gaya';
 import { keterangan, skalaLabel } from './notebook.js';
 
@@ -45,7 +56,7 @@ function TickKecamatan({ x, y, payload, data }) {
  * urut jumlah transaksi terbanyak (dari backend), batang menunggak amber dan dilelang merah,
  * rata-rata ditandai garis putus-putus berwarna sama. Angka di atas rata-rata ditebalkan.
  */
-const Grafik = memo(function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d, sorot }) {
   const animasi = useAnimasi(d.kecamatan.length);
   const data = d.kecamatan.map((k) => ({
     nama: k.kecamatan,
@@ -82,8 +93,10 @@ const Grafik = memo(function Grafik({ d }) {
           margin={{ top: 0, right: 36, bottom: 0, left: 0 }}
           barGap={2}
           barCategoryGap="20%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid horizontal={false} {...GRID} />
+          {latarSorot(data, sorot, true)}
           <XAxis
             type="number"
             domain={[0, atas]}
@@ -118,6 +131,9 @@ const Grafik = memo(function Grafik({ d }) {
               radius={UJUNG_KANAN}
               {...animasi(i === SERI.length - 1)}
             >
+              {data.map((b) => (
+                <Cell key={b.nama} fillOpacity={redup(sorot, b)} />
+              ))}
               <LabelList
                 dataKey="nama"
                 content={({ x, y, width, height, value }) => {
@@ -150,11 +166,11 @@ export function KartuWilayah({ hasil, className }) {
     <KartuAnalitik
       judul="Tunggakan dan Lelang per Kecamatan"
       keterangan={keterangan.wilayah}
-      saran={catatan.wilayah}
+      rincian={{ bagian: 'wilayah' }}
       hasil={hasil}
       className={className}
     >
-      {(d) => <Grafik d={d} />}
+      {(d, sorot) => <Grafik d={d} sorot={sorot} />}
     </KartuAnalitik>
   );
 }

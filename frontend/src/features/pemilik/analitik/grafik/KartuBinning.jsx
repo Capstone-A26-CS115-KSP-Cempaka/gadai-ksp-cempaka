@@ -2,6 +2,7 @@ import { memo } from 'react';
 import {
   Bar,
   BarChart,
+  Cell,
   CartesianGrid,
   LabelList,
   ResponsiveContainer,
@@ -9,7 +10,6 @@ import {
   YAxis,
 } from 'recharts';
 import { KartuAnalitik, Legenda } from '../KartuAnalitik';
-import { catatan } from '../catatan';
 import { angka, persen, rupiah } from '../format';
 import { Angka } from './dasar';
 import {
@@ -21,6 +21,9 @@ import {
   UJUNG_ATAS,
   useAnimasi,
   useLebar,
+  klikBatang,
+  latarSorot,
+  redup,
 } from './bersama.js';
 import { WARNA } from './gaya';
 import { keterangan, skalaLabel } from './notebook.js';
@@ -31,7 +34,7 @@ const SERI = [
 ];
 
 /** Persen transaksi dan persen total pinjaman per kelompok besar pinjaman. */
-const Grafik = memo(function Grafik({ d }) {
+const Grafik = memo(function Grafik({ d, sorot }) {
   const animasi = useAnimasi(d.kelompok.length);
   const [lebar, ukur] = useLebar();
   // Jatah per kelompok sempit: angka hanya di batang pinjaman (yang jadi pokok cerita).
@@ -58,8 +61,10 @@ const Grafik = memo(function Grafik({ d }) {
           margin={{ top: 16, right: 0, bottom: 0, left: 0 }}
           barGap={2}
           barCategoryGap="24%"
+          {...klikBatang(data, sorot)}
         >
           <CartesianGrid vertical={false} {...GRID} />
+          {latarSorot(data, sorot)}
           <XAxis dataKey="nama" interval={0} {...SUMBU} axisLine={{ stroke: WARNA.garis }} />
           <YAxis
             domain={[0, atas]}
@@ -82,6 +87,9 @@ const Grafik = memo(function Grafik({ d }) {
                 radius={UJUNG_ATAS}
                 {...animasi(i === SERI.length - 1)}
               >
+                {data.map((b) => (
+                  <Cell key={b.nama} fillOpacity={redup(sorot, b)} />
+                ))}
                 {(pinjaman || !rapat) && (
                   <LabelList
                     dataKey="nama"
@@ -115,11 +123,11 @@ export function KartuBinning({ hasil, className }) {
     <KartuAnalitik
       judul="Kelompok Pinjaman"
       keterangan={keterangan.binning}
-      saran={catatan.binning}
+      rincian={{ bagian: 'binning' }}
       hasil={hasil}
       className={className}
     >
-      {(d) => <Grafik d={d} />}
+      {(d, sorot) => <Grafik d={d} sorot={sorot} />}
     </KartuAnalitik>
   );
 }
