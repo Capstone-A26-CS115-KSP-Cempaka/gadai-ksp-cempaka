@@ -185,12 +185,13 @@ export function tunggakan({ transaksi, pembayaran }, p) {
   const perBulan = p.bulan.map((b) => {
     const aktif = gadaiAktifPada(transaksi, pembayaran, b);
     semua.push(...aktif);
-    const menunggak = aktif.filter((t) => t.menunggak).length;
+    const telat = aktif.filter((t) => t.menunggak);
     return {
       bulan: b.bulan,
       gadai_aktif: aktif.length,
-      menunggak,
-      persen: persen(menunggak, aktif.length),
+      menunggak: telat.length,
+      persen: persen(telat.length, aktif.length),
+      pinjaman_menunggak: jumlah(telat, (t) => t.pinjaman),
     };
   });
   const perJenis = [...kelompokkan(semua, (t) => t.jenis)]

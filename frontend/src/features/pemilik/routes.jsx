@@ -5,6 +5,7 @@ import {
   IkonAnggota,
   IkonAnalitik,
   IkonBeranda,
+  IkonLampu,
   IkonMasterData,
   IkonTransaksi,
 } from '@/features/pengurus/ikon';
@@ -12,6 +13,7 @@ import { AkunPage } from './AkunPage';
 import { AnggotaPemilikPage, ProfilAnggotaPemilikPage } from './AnggotaPage';
 import { DetailTransaksiPage } from './DetailTransaksiPage';
 import { AnalitikPage } from './analitik/AnalitikPage';
+import { WhatIfPage } from './analitik/WhatIfPage';
 import { KetentuanPage } from './KetentuanPage';
 import { PemilikBeranda } from './PemilikBeranda';
 import { RekapPage } from '@/features/pengurus/rekap/RekapPage';
@@ -42,6 +44,7 @@ export const menuPemilik = [
   {
     grup: 'Lainnya',
     item: [
+      { to: '/pemilik/simulasi', label: 'What-if Simulator', ikon: IkonLampu },
       { to: '/pemilik/ketentuan', label: 'Ketentuan', ikon: IkonMasterData },
       { to: '/pemilik/akun', label: 'Akun', ikon: IkonAkun },
     ],
@@ -68,6 +71,7 @@ export const rutePemilik = {
     { path: 'anggota', element: <AnggotaPemilikPage /> },
     { path: 'anggota/:id', element: <ProfilAnggotaPemilikPage /> },
     { path: 'analitik', element: <AnalitikPage /> },
+    { path: 'simulasi', element: <WhatIfPage /> },
     { path: 'ketentuan', element: <KetentuanPage /> },
     { path: 'akun', element: <AkunPage /> },
   ],

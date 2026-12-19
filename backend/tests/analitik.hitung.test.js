@@ -169,8 +169,8 @@ describe('gadai aktif dan tunggakan (kasus batas)', () => {
     const t = [trx('G1', '2026-01-31 10:00'), trx('G2', '2026-03-05 10:00', { jenis: 'Motor' })];
     const hasil = tunggakan({ transaksi: t, pembayaran: [] }, p);
     expect(hasil.per_bulan).toEqual([
-      { bulan: '2026-02', gadai_aktif: 1, menunggak: 0, persen: 0 },
-      { bulan: '2026-03', gadai_aktif: 2, menunggak: 1, persen: 50 },
+      { bulan: '2026-02', gadai_aktif: 1, menunggak: 0, persen: 0, pinjaman_menunggak: 0 },
+      { bulan: '2026-03', gadai_aktif: 2, menunggak: 1, persen: 50, pinjaman_menunggak: 1_000_000 },
     ]);
     expect(hasil.rata_rata_persen).toBe(33.33);
     expect(hasil.per_jenis[0]).toEqual({

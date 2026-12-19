@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ambilAnalitik, ambilAnggotaRfm, ambilInfo } from './api';
 import { buatSimpanan } from './simpanan.js';
+import { ambilKetentuan } from '@/api/katalog';
 
 // Hasil yang sudah dimuat disimpan selama halaman Analitik terbuka (lihat simpanan.js), supaya
 // pindah tab atau kembali ke periode sebelumnya tidak meminta data ulang. Dikosongkan saat halaman
@@ -89,6 +90,11 @@ export function useAnalitik(bagian, periode = {}, versi = 0, aktifkan = true) {
 /** Info pilihan periode (bulan pertama data). Gagal → `muatUlang` untuk mencoba lagi. */
 export function useInfoAnalitik() {
   return useMuat('info', ambilInfo);
+}
+
+/** Ketentuan umum KSP (tarif bunga per bulan dan masa gadai). */
+export function useKetentuan() {
+  return useMuat('ketentuan', ambilKetentuan);
 }
 
 /** Daftar anggota satu segmen RFM. */

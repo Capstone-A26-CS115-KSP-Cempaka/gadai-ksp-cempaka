@@ -52,7 +52,7 @@ const Sparkline = memo(function Sparkline({ baris, format, warna = WARNA.baik, k
   );
 });
 
-function Kotak({
+export function Kotak({
   judul,
   nilai,
   keterangan,
@@ -81,6 +81,7 @@ function Kotak({
               sorot && 'text-[#99FF00]',
               nada === 'waspada' && 'text-warning',
               nada === 'jelek' && 'text-destructive',
+              nada === 'baik' && 'text-success',
             )}
           >
             {nilai}
