@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  Check,
   ChevronDown,
   ChevronRight,
+  Clock,
+  Copy,
+  Eye,
+  EyeOff,
   FileText,
   Gem,
   Inbox,
@@ -16,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { ModalPin } from './Pin';
 import { useJudul } from './useJudul';
 
 const TEKS_UBAH_DATA = 'Perubahan data diri dilakukan di kantor koperasi dengan membawa KTP asli.';
@@ -183,8 +189,91 @@ function Faq({ item: { ikon: Ikon, judul, sub, ke, langkah }, no, buka, onTekan 
   );
 }
 
-// "3201********0118" → "3201 •••• •••• 0118"
+// "3201********0118" → "3201 •••• •••• 0118"; NIK lengkap juga dikelompokkan 4 digit.
 const tampilNik = (nik) => nik?.replace(/\*/g, '•').replace(/(.{4})(?=.)/g, '$1 ') ?? '-';
+const DETIK_NIK = 30;
+
+const kelasIkonNik =
+  'inline-flex size-8 items-center justify-center rounded-full bg-muted text-foreground hover:bg-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+
+/**
+ * NIK di Profil (Figma SA-61b): bawaan tersamar dengan ikon mata tertutup. Setelah PIN benar,
+ * NIK lengkap tampil dengan mata terbuka dan tombol salin, lalu tersembunyi lagi setelah 30 detik.
+ * Anggota lama tanpa PIN hanya melihat versi tersamar.
+ */
+function NikDenganPin({ tersamar, adaPin }) {
+  const [nik, setNik] = useState(null);
+  const [minta, setMinta] = useState(false);
+  const [tersalin, setTersalin] = useState(false);
+
+  useEffect(() => {
+    if (!nik) return;
+    const t = setTimeout(() => setNik(null), DETIK_NIK * 1000);
+    return () => clearTimeout(t);
+  }, [nik]);
+
+  const salin = async () => {
+    await navigator.clipboard?.writeText(nik);
+    setTersalin(true);
+    setTimeout(() => setTersalin(false), 2000);
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-1.5 text-sm">
+        <dt className="text-muted-foreground">NIK</dt>
+        <dd className="flex min-w-0 items-center gap-1.5 font-semibold">
+          <span className="wrap-break-word">{tampilNik(nik ?? tersamar)}</span>
+          {nik && (
+            <button
+              type="button"
+              onClick={salin}
+              aria-label={tersalin ? 'NIK tersalin' : 'Salin NIK'}
+              className={kelasIkonNik}
+            >
+              {tersalin ? (
+                <Check className="size-4 text-success" aria-hidden />
+              ) : (
+                <Copy className="size-4" aria-hidden />
+              )}
+            </button>
+          )}
+          {adaPin && (
+            <button
+              type="button"
+              onClick={() => (nik ? setNik(null) : setMinta(true))}
+              aria-label={nik ? 'Sembunyikan NIK' : 'Tampilkan NIK lengkap'}
+              aria-pressed={!!nik}
+              className={cn(kelasIkonNik, 'bg-[#e7f6ec] text-[#0b5d2a]')}
+            >
+              {/* Sama dengan kata sandi: mata terbuka = NIK terlihat, tertutup = tersamar. */}
+              {nik ? (
+                <Eye className="size-4" aria-hidden />
+              ) : (
+                <EyeOff className="size-4" aria-hidden />
+              )}
+            </button>
+          )}
+        </dd>
+      </div>
+      {nik && (
+        <p className="mb-1 flex items-center gap-2 rounded-xl bg-[#e7f6ec] px-3 py-2 text-xs font-semibold text-[#0b5d2a]">
+          <Clock className="size-4 shrink-0" aria-hidden />
+          NIK disembunyikan lagi otomatis dalam {DETIK_NIK} detik
+        </p>
+      )}
+      {minta && (
+        <ModalPin
+          onTutup={() => setMinta(false)}
+          onBerhasil={(n) => {
+            setMinta(false);
+            setNik(n);
+          }}
+        />
+      )}
+    </>
+  );
+}
 const bulanTahun = (tgl) =>
   tgl
     ? new Intl.DateTimeFormat('id-ID', {
@@ -330,7 +419,7 @@ export function ProfilPage() {
                   className="text-success"
                 />
                 <Baris label="Nama sesuai KTP" nilai={a?.nama_sesuai_ktp ?? '-'} />
-                <Baris label="NIK" nilai={tampilNik(a?.nik_tersamar)} />
+                <NikDenganPin tersamar={a?.nik_tersamar} adaPin={a?.ada_pin} />
                 <Baris label="Alamat" nilai={a?.alamat ?? '-'} />
                 <Baris label="Nomor HP" nilai={a?.nomor_telepon ?? '-'} />
                 <Baris

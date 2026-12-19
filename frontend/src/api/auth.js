@@ -18,3 +18,10 @@ export async function ubahKataSandi(body) {
   const { data } = await api.patch('/auth/kata-sandi', body);
   return data;
 }
+
+// POST /api/v1/auth/saya/nik { pin } -> { data: { nik } }
+// Galat: 400 PIN salah (details[0].message), 429 PIN_DIKUNCI (details[0].terkunci_sampai), 409 PIN_BELUM_ADA
+export async function lihatNik(pin) {
+  const { data } = await api.post('/auth/saya/nik', { pin });
+  return data.data;
+}
