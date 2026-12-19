@@ -1648,7 +1648,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters: [{ $ref: '#/components/parameters/BulanAkhir' }, { $ref: '#/components/parameters/JumlahBulan' }]
       responses:
-        '200': { description: 'per_jenis = gabungan semua akhir bulan, persen tertinggi dulu', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, rata_rata_persen: 14.7, per_bulan: [{ bulan: '2026-05', gadai_aktif: 616, menunggak: 80, persen: 12.99 }], per_jenis: [{ jenis_barang: Rice Cooker, gadai_aktif: 144, menunggak: 37, persen: 25.69 }] } } } } }
+        '200': { description: 'per_jenis = gabungan semua akhir bulan, persen tertinggi dulu; pinjaman_menunggak = total pokok gadai menunggak per akhir bulan', content: { application/json: { example: { data: { periode: { dari: '2026-05', sampai: '2026-10', batas: '2026-10-31T23:59:59+07:00', sementara: false }, rata_rata_persen: 14.7, per_bulan: [{ bulan: '2026-05', gadai_aktif: 616, menunggak: 80, persen: 12.99, pinjaman_menunggak: 201450000 }], per_jenis: [{ jenis_barang: Rice Cooker, gadai_aktif: 144, menunggak: 37, persen: 25.69 }] } } } } }
         '400': { description: 'Query tidak valid', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: Bukan pemilik }
   /analitik/transaksi-harian:
