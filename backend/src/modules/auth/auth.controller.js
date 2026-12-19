@@ -1,4 +1,4 @@
-import { loginPengguna, profilSaya, ubahKataSandi } from './auth.service.js';
+import { lihatNik, loginPengguna, profilSaya, ubahKataSandi } from './auth.service.js';
 
 export async function postLogin(req, res, next) {
   try {
@@ -22,6 +22,15 @@ export async function patchKataSandi(req, res, next) {
   try {
     const hasil = await ubahKataSandi(req.user.id, req.body);
     res.json(hasil);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /api/v1/auth/saya/nik {pin}: NIK lengkap anggota setelah PIN benar (Figma SA-61). */
+export async function postLihatNik(req, res, next) {
+  try {
+    res.json({ data: await lihatNik(req.user.id, req.body.pin, req.ip ?? '') });
   } catch (err) {
     next(err);
   }

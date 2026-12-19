@@ -30,6 +30,7 @@ const data = {
   nomor_telepon: '081234567890',
   username: 'dewi.anggraini',
   password: 'rahasia123',
+  pin: '480215',
   setuju: true,
 };
 const isiKtp = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
@@ -88,6 +89,9 @@ describe('daftarAnggota', () => {
     });
     expect(anggota.nik_hmac).toHaveLength(32); // VARBINARY(32), bukan NIK asli
     expect(JSON.stringify(anggota)).not.toContain(data.nik);
+    // NIK lengkap hanya terenkripsi; PIN hanya bcrypt (Figma SA-03b/SA-61).
+    expect(decryptBuffer(anggota.nik_terenkripsi).toString()).toBe(data.nik);
+    expect(await bcrypt.compare(data.pin, anggota.pin_hash)).toBe(true);
 
     expect(tx.berkas.update).toHaveBeenCalledWith({ where: { id: 21 }, data: { entitas_id: 31 } });
   });
