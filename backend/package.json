@@ -19,6 +19,7 @@
     "db:seed": "node prisma/seed.js",
     "db:seed:data-science": "node prisma/seed-data-science.js",
     "db:seed:sintetis": "node prisma/seed-sintetis.js",
+    "openapi:salin": "node -e \"require('fs').cpSync('../docs/openapi.yaml','docs/openapi.yaml')\"",
     "prediksi:harian": "node scripts/prediksi-harian.js",
     "postinstall": "prisma generate"
   },
