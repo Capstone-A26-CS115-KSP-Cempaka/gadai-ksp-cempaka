@@ -25,7 +25,7 @@ Aplikasi online: https://gadai-ksp-cempaka.vercel.app
 |---|---|---|
 | [Git](https://git-scm.com) | terbaru | mengambil kode |
 | [Node.js](https://nodejs.org) | 20.19 ke atas (20.x) atau 22.12 ke atas | `backend/` dan `frontend/` |
-| [Python](https://www.python.org) | 3.12 ke atas (server memakai 3.14) | `ai-service/` |
+| [Python](https://www.python.org) | disarankan 3.14 (sama dengan server dan pelatihan model) | `ai-service/` |
 | [Docker](https://www.docker.com) | terbaru | SQL Server lokal. Tidak perlu bila sudah punya SQL Server |
 
 Untuk asisten virtual, siapkan juga kunci Gemini API dari [Google AI Studio](https://aistudio.google.com/apikey).
@@ -80,7 +80,9 @@ npm run db:seed:sintetis         # lanjutan data sampai 10 Desember 2026 (opsion
 ```bash
 cd ai-service
 python -m venv venv
-venv\Scripts\activate            # macOS / Linux: source venv/bin/activate
+venv\Scripts\activate            # Windows (CMD / PowerShell)
+# Git Bash: source venv/Scripts/activate
+# macOS / Linux: source venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 ```
@@ -105,7 +107,6 @@ Berkas model sudah ikut di repo, jadi **tidak perlu diunduh terpisah** setelah `
 |---|---|---|
 | LightGBM `lgbm-2.0` | Prediksi risiko tunggakan | [ds_prediksi_tunggakan_v2_produksi.joblib](https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka/raw/main/ai-service/models/ds_prediksi_tunggakan_v2_produksi.joblib) |
 | TF-IDF + LinearSVC | Klasifikasi maksud pertanyaan di asisten | [intent_model.joblib](https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka/raw/main/ai-service/models/intent_model.joblib) |
-| Indeks vektor (embedding) | Pencarian ketentuan gadai untuk jawaban asisten | [vector_cache.npz](https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka/raw/main/ai-service/models/vector_cache.npz) |
 
 Bila diunduh manual, simpan di `ai-service/models/` dengan nama yang sama. Untuk memuat model di Python, jalankan dari folder `ai-service/` dengan venv aktif:
 
@@ -119,7 +120,7 @@ prediksi = joblib.load("models/ds_prediksi_tunggakan_v2_produksi.joblib")
 print(prediksi["versi"], prediksi["fitur"])
 ```
 
-Asisten juga memakai Gemini lewat API, jadi tidak ada berkas model Gemini yang perlu diunduh. Cara melatih, hasil evaluasi, dan batasan model ada di [ai-service/README.md](ai-service/README.md).
+Indeks pencarian asisten (TF-IDF + FAISS) dibangun otomatis dari `ai-service/data/asisten/` saat layanan AI menyala. Asisten juga memakai Gemini lewat API, jadi tidak ada berkas model Gemini yang perlu diunduh. Cara melatih, hasil evaluasi, dan batasan model ada di [ai-service/README.md](ai-service/README.md).
 
 ## Cara menjalankan aplikasi
 
@@ -129,7 +130,9 @@ Terminal 1, layanan AI:
 
 ```bash
 cd ai-service
-venv\Scripts\activate            # macOS / Linux: source venv/bin/activate
+venv\Scripts\activate            # Windows (CMD / PowerShell)
+# Git Bash: source venv/Scripts/activate
+# macOS / Linux: source venv/bin/activate
 uvicorn app.main:app --port 8000
 ```
 
@@ -198,7 +201,7 @@ frontend/  (Vercel)
    │
    ▼
 backend/   (Railway)  ──Prisma──▶  SQL Server (MonsterASP.NET)
-   │  HTTPS + X-API-Key, batas waktu 8 detik
+   │  HTTPS + X-API-Key, batas waktu diatur lewat AI_SERVICE_TIMEOUT_MS
    ▼
 ai-service/ (Railway)  ──▶  Gemini API
 ```
