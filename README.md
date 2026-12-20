@@ -1,15 +1,177 @@
 # Platform Pencatatan dan Pemantauan Transaksi Gadai · KSP Cempaka
 
+## Deskripsi singkat proyek
+
 Platform pencatatan dan pemantauan transaksi gadai yang terpusat untuk **KSP Cempaka Charta Sejahtera**, agar pelayanan koperasi lebih cepat, akurat, dan transparan.
 Capstone Asah 2026, tim **UPN Terbang (A26-CS115)**.
 
-## Fitur utama
+Anggota mengajukan dan memantau gadai lewat website, Pengurus memproses pengajuan sampai penebusan, dan Pemilik melihat kondisi usaha. Dua fitur memakai machine learning: **asisten virtual** untuk pertanyaan seputar gadai dan **prediksi risiko tunggakan** untuk gadai yang aktif.
+
+Aplikasi online: https://gadai-ksp-cempaka.vercel.app
+
+### Fitur utama
 
 | Peran | Yang bisa dilakukan |
 |---|---|
 | **Anggota** | Daftar dengan unggah KTP, ajukan gadai online, pantau gadai dan tagihan, bertanya ke asisten virtual |
 | **Pengurus** | Verifikasi anggota, review pengajuan, peninjauan barang, catat pembayaran dan penebusan, pantau risiko |
 | **Pemilik** | Melihat ringkasan, laporan, dan dasbor analitik (hanya baca) |
+
+## Petunjuk setup environment
+
+### 1. Yang perlu dipasang
+
+| Kebutuhan | Versi | Untuk |
+|---|---|---|
+| [Git](https://git-scm.com) | terbaru | mengambil kode |
+| [Node.js](https://nodejs.org) | 20.19 ke atas (20.x) atau 22.12 ke atas | `backend/` dan `frontend/` |
+| [Python](https://www.python.org) | 3.12 ke atas (server memakai 3.14) | `ai-service/` |
+| [Docker](https://www.docker.com) | terbaru | SQL Server lokal. Tidak perlu bila sudah punya SQL Server |
+
+Untuk asisten virtual, siapkan juga kunci Gemini API dari [Google AI Studio](https://aistudio.google.com/apikey).
+
+### 2. Ambil kode
+
+```bash
+git clone https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka.git
+cd gadai-ksp-cempaka
+```
+
+Semua perintah `cd` di bawah dimulai dari folder `gadai-ksp-cempaka`. Di Windows Command Prompt, ganti `cp` dengan `copy`.
+
+### 3. Basis data (SQL Server lokal)
+
+Ganti `IsiPasswordKuat123!` dengan password sendiri:
+
+```bash
+docker run --name gadai-sql -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=IsiPasswordKuat123!" -p 1433:1433 -d mcr.microsoft.com/mssql/server:2022-latest
+```
+
+### 4. Back-end
+
+```bash
+cd backend
+npm install
+cp .env.example .env
+```
+
+Isi `backend/.env`:
+
+| Variabel | Isi |
+|---|---|
+| `DATABASE_URL` | `sqlserver://localhost:1433;database=gadai;user=sa;password=PASSWORD_DI_LANGKAH_3;encrypt=true;trustServerCertificate=true` |
+| `JWT_SECRET` | hasil `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `KTP_ENCRYPTION_KEY` | hasil `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `SEED_DEMO_PASSWORD` | kata sandi akun demo, buat sendiri, minimal 8 karakter |
+| `AI_SERVICE_URL` | `http://localhost:8000` |
+| `AI_SERVICE_API_KEY` | kosong untuk lokal. Bila diisi, harus sama dengan yang di `ai-service/.env` |
+
+Variabel lain boleh memakai nilai bawaan. Lalu buat tabel dan isi data awal, **berurutan**:
+
+```bash
+npx prisma migrate deploy        # membuat tabel
+npm run db:seed                  # katalog barang, parameter gadai, akun demo
+npm run db:seed:data-science     # data historis koperasi (opsional)
+npm run db:seed:sintetis         # lanjutan data sampai 10 Desember 2026 (opsional, setelah data historis)
+```
+
+### 5. Layanan AI
+
+```bash
+cd ai-service
+python -m venv venv
+venv\Scripts\activate            # macOS / Linux: source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Isi `GEMINI_API_KEY` di `ai-service/.env`. Prediksi tunggakan tetap berjalan tanpa kunci ini.
+
+### 6. Front-end
+
+```bash
+cd frontend
+npm install
+cp .env.example .env             # isinya sudah cocok untuk lokal
+```
+
+Folder `dashboard/` hanya berisi notebook analisis data, jadi tidak perlu disiapkan untuk memakai aplikasi.
+
+## Tautan model ML
+
+Berkas model sudah ikut di repo, jadi **tidak perlu diunduh terpisah** setelah `git clone`. Semuanya dimuat otomatis oleh `ai-service/`.
+
+| Model | Kegunaan | Unduh |
+|---|---|---|
+| LightGBM `lgbm-2.0` | Prediksi risiko tunggakan | [ds_prediksi_tunggakan_v2_produksi.joblib](https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka/raw/main/ai-service/models/ds_prediksi_tunggakan_v2_produksi.joblib) |
+| TF-IDF + LinearSVC | Klasifikasi maksud pertanyaan di asisten | [intent_model.joblib](https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka/raw/main/ai-service/models/intent_model.joblib) |
+| Indeks vektor (embedding) | Pencarian ketentuan gadai untuk jawaban asisten | [vector_cache.npz](https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka/raw/main/ai-service/models/vector_cache.npz) |
+
+Bila diunduh manual, simpan di `ai-service/models/` dengan nama yang sama. Untuk memuat model di Python, jalankan dari folder `ai-service/` dengan venv aktif:
+
+```python
+import joblib
+
+intent = joblib.load("models/intent_model.joblib")
+print(intent.predict(["berapa bunga gadai per bulan?"]))
+
+prediksi = joblib.load("models/ds_prediksi_tunggakan_v2_produksi.joblib")
+print(prediksi["versi"], prediksi["fitur"])
+```
+
+Asisten juga memakai Gemini lewat API, jadi tidak ada berkas model Gemini yang perlu diunduh. Cara melatih, hasil evaluasi, dan batasan model ada di [ai-service/README.md](ai-service/README.md).
+
+## Cara menjalankan aplikasi
+
+Pastikan SQL Server menyala (`docker start gadai-sql`), lalu buka **tiga terminal** dari folder `gadai-ksp-cempaka`.
+
+Terminal 1, layanan AI:
+
+```bash
+cd ai-service
+venv\Scripts\activate            # macOS / Linux: source venv/bin/activate
+uvicorn app.main:app --port 8000
+```
+
+Terminal 2, back-end:
+
+```bash
+cd backend
+npm run dev
+```
+
+Terminal 3, front-end:
+
+```bash
+cd frontend
+npm run dev
+```
+
+Buka **http://localhost:5173**. Untuk memastikan tiap layanan menyala:
+
+| Layanan | Alamat |
+|---|---|
+| Website | http://localhost:5173 |
+| Back-end | http://localhost:3000/api/v1/health |
+| Dokumentasi API | http://localhost:3000/api/docs |
+| Layanan AI | http://localhost:8000/health |
+
+Masuk dengan akun demo dari `npm run db:seed`. Kata sandinya adalah `SEED_DEMO_PASSWORD` yang diisi di `backend/.env`:
+
+| Peran | Nama pengguna |
+|---|---|
+| Pengurus | `pengurus01` |
+| Pemilik | `pemilik01` |
+| Anggota (aktif) | `anggota01` |
+
+Bila memakai data historis, hitung label risiko tunggakan pertama kali dengan layanan AI menyala:
+
+```bash
+cd backend
+npm run prediksi:harian
+```
+
+Tanpa layanan AI, aplikasi tetap bisa dipakai, tetapi asisten dan prediksi tunggakan tidak aktif.
 
 ## Isi repo
 
@@ -35,10 +197,10 @@ Browser (HP / laptop)
 frontend/  (Vercel)
    │
    ▼
-backend/   (Render)  ──Prisma──▶  Azure SQL Database
+backend/   (Railway)  ──Prisma──▶  SQL Server (MonsterASP.NET)
    │  HTTPS + X-API-Key, batas waktu 8 detik
    ▼
-ai-service/ (Hugging Face Spaces)  ──▶  Gemini API
+ai-service/ (Railway)  ──▶  Gemini API
 ```
 
 Dasbor analitik Pemilik adalah halaman di `frontend/` yang mengambil angka dari `backend/`, jadi datanya selalu terbaru. Rumusnya mengikuti notebook di `dashboard/notebooks/`.
@@ -56,50 +218,21 @@ Aturan arsitektur:
 |---|---|
 | Front-end | React 18, Vite, Tailwind CSS, shadcn/ui, React Router, Axios, React Hook Form, Recharts |
 | Back-end | Node.js 20, Express, Joi, Prisma, JWT, bcrypt, Multer, helmet |
-| Basis data | Microsoft SQL Server (Azure SQL Database) |
-| Layanan AI | Python, FastAPI, scikit-learn, sentence-transformers, ChromaDB/FAISS, Gemini API |
+| Basis data | Microsoft SQL Server (online di MonsterASP.NET) |
+| Layanan AI | Python, FastAPI, scikit-learn, LightGBM, FAISS, Gemini API |
 | Analisis data | Python, Jupyter Notebook, pandas, matplotlib, seaborn |
-
-## Mulai cepat
-
-```bash
-git clone https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka.git
-cd gadai-ksp-cempaka
-```
-
-Jalankan back-end lebih dulu (terminal 1):
-
-```bash
-cd backend
-npm install
-cp .env.example .env      # isi nilainya, lihat backend/README.md
-npm run dev               # http://localhost:3000/api/v1/health
-```
-
-Lalu front-end (terminal 2):
-
-```bash
-cd frontend
-npm install
-cp .env.example .env      # VITE_API_URL=http://localhost:3000/api/v1
-npm run dev               # http://localhost:5173
-```
-
-Di Windows, ganti `cp` dengan `copy`.
-
-Setup `ai-service/` dijelaskan di README folder tersebut. Folder `dashboard/` hanya berisi notebook analisis data, jadi tidak perlu dijalankan untuk memakai aplikasi.
 
 ## Deploy
 
 Semua layanan mengambil kode dari repo ini, dibedakan lewat **Root Directory**:
 
-| Layanan | Platform | Root Directory |
-|---|---|---|
-| Front-end | Vercel | `frontend` |
-| Back-end | Render (Web Service) | `backend` |
-| Layanan AI | Hugging Face Spaces / Render | `ai-service` |
+| Layanan | Platform | Root Directory | Tautan |
+|---|---|---|---|
+| Front-end | Vercel | `frontend` | https://gadai-ksp-cempaka.vercel.app |
+| Back-end | Railway | `backend` | https://gadai-ksp-cempaka-production.up.railway.app/api/v1/health |
+| Layanan AI | Railway | `ai-service` | https://ai-service-production-c1f2720f.up.railway.app/health |
 
-Tautan deploy: _(diisi setelah online)_
+Basis data online memakai Microsoft SQL Server di MonsterASP.NET. Bila ada migrasi baru, jalankan `npx prisma migrate deploy` pada basis data produksi.
 
 ## Cara berkontribusi
 
