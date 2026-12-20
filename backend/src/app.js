@@ -15,7 +15,9 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openapiCandidates = [
   path.join(dirname, '../../docs/openapi.yaml'),
   path.join(dirname, '../docs/openapi.yaml'),
+  path.join(dirname, '../backend/docs/openapi.yaml'),
   path.resolve(process.cwd(), 'docs/openapi.yaml'),
+  path.resolve(process.cwd(), 'backend/docs/openapi.yaml'),
 ];
 const openapiPath = openapiCandidates.find((p) => fs.existsSync(p));
 const openapi = openapiPath
@@ -62,7 +64,15 @@ export function createApp() {
     res.json({ status: 'ok', service: 'gadai-ksp-cempaka-backend' });
   });
 
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapi));
+  app.use(
+    '/api/docs',
+    (_req, res, next) => {
+      res.removeHeader('Content-Security-Policy');
+      next();
+    },
+    swaggerUi.serve,
+    swaggerUi.setup(openapi, { explorer: true }),
+  );
   app.use('/api/v1', v1Routes);
 
   app.use(notFound);
