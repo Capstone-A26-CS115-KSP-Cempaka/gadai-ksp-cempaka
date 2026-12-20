@@ -11,6 +11,15 @@ Satu website untuk tiga peran:
 | Anggota              | `/anggota`  | Hafizh           |
 | Pemilik (hanya baca) | `/pemilik`  | Atfal            |
 
+## Halaman
+
+| Peran    | Halaman                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publik   | halaman depan (`/`), masuk (`/masuk`), daftar anggota (`/daftar`)                                                                                         |
+| Anggota  | Beranda, Cek barang dan estimasi, Ajukan Gadai, Pengajuan Saya, Gadai Saya, bayar dan tebus lewat transfer, Notifikasi, Asisten, Profil                   |
+| Pengurus | Beranda, Pendaftaran, Pengajuan Masuk, Pembayaran & Tebus, Pemantauan, Anggota, Pesan Anggota, Riwayat asisten, Master Data, Parameter Gadai, Rekap, Akun |
+| Pemilik  | Beranda, Analitik Usaha, Transaksi, Anggota, What-if Simulator, Ketentuan, Rekap, Akun                                                                    |
+
 ## Teknologi
 
 | Bagian                 | Pustaka                                                      |
@@ -29,29 +38,32 @@ Front-end **hanya** berkomunikasi dengan [`backend/`](../backend). Front-end tid
 
 ```
 src/
-├── api/
-│   ├── axios.js         # baseURL, sisipan token, pesan galat yang ramah
-│   └── auth.js          # contoh pemanggilan API: login
+├── main.jsx             # titik masuk aplikasi
+├── api/                 # pemanggil API per bagian, semuanya lewat axios.js
+│   └── axios.js         # baseURL, sisipan token, pesan galat yang ramah
+├── assets/              # logo dan gambar
 ├── components/
-│   ├── ui/              # Button, Input, Label, Card, Alert (gaya shadcn/ui)
-│   └── layout/          # AppLayout: navbar + drawer di ponsel
+│   ├── ui/              # Button, Input, Label, Card, Alert, Modal, Select (gaya shadcn/ui)
+│   └── layout/          # logo, navbar ponsel, chip profil
 ├── features/
+│   ├── landing/         # halaman depan dan onboarding
 │   ├── auth/            # login dan sesi (AuthContext)
-│   ├── pengurus/        # halaman Pengurus  → Daniel
 │   ├── anggota/         # halaman Anggota   → Hafizh
+│   ├── pengurus/        # halaman Pengurus  → Daniel
 │   └── pemilik/         # halaman Pemilik   → Atfal
 ├── routes/              # daftar rute + pembatas halaman per peran
 ├── lib/
 │   ├── format.js        # formatRupiah, formatTanggal (WIB)
+│   ├── foto.js          # mengecilkan foto sebelum diunggah
+│   ├── kantor.js        # alamat, jam, dan telepon kantor koperasi
 │   ├── session.js       # simpan/hapus sesi login
 │   └── utils.js         # cn() untuk menggabungkan class
-├── hooks/               # custom hook bersama
 └── styles/index.css     # warna dan font dari design system Figma
 ```
 
 ## Persiapan
 
-Yang dibutuhkan: Node.js 20 atau lebih baru, dan Git.
+Yang dibutuhkan: Git, dan Node.js 20.19 ke atas (20.x) atau 22.12 ke atas.
 
 ```bash
 git clone https://github.com/Capstone-A26-CS115-KSP-Cempaka/gadai-ksp-cempaka.git
@@ -60,7 +72,7 @@ npm install
 cp .env.example .env      # Windows: copy .env.example .env
 ```
 
-Isi `VITE_API_URL` di `.env` dengan alamat back-end, misalnya `http://localhost:3000/api/v1`.
+Isi `VITE_API_URL` di `.env` dengan alamat back-end, misalnya `http://localhost:3000/api/v1`. Back-end harus menyala lebih dulu, lihat [backend/README.md](../backend/README.md).
 
 ## Menjalankan
 
@@ -70,10 +82,12 @@ npm run build      # membuat versi produksi di folder dist/
 npm run preview    # mencoba hasil build
 ```
 
-| Perintah         | Fungsi                |
-| ---------------- | --------------------- |
-| `npm run lint`   | mengecek kode         |
-| `npm run format` | merapikan format kode |
+| Perintah               | Fungsi                               |
+| ---------------------- | ------------------------------------ |
+| `npm run lint`         | mengecek kode                        |
+| `npm test`             | menjalankan tes                      |
+| `npm run format`       | merapikan format kode                |
+| `npm run format:check` | mengecek format kode (dijalankan CI) |
 
 ## Menambah halaman baru
 
@@ -100,7 +114,7 @@ npx shadcn@latest add dialog
 ## Deploy (Vercel)
 
 1. Import repo `gadai-ksp-cempaka` di Vercel, lalu set **Root Directory** = `frontend`.
-2. Isi Environment Variable `VITE_API_URL` dengan alamat back-end di Render.
+2. Isi Environment Variable `VITE_API_URL` dengan alamat back-end di Railway, diakhiri `/api/v1`. Setelah mengubahnya, deploy ulang.
 3. `vercel.json` sudah mengarahkan semua alamat ke `index.html`, supaya refresh halaman tidak error.
 
 ## Kontribusi
@@ -109,5 +123,5 @@ Baca [CONTRIBUTING.md](../CONTRIBUTING.md): aturan branch, pesan commit, dan pul
 
 ## Tautan
 
-- Website: _(diisi setelah online di Vercel)_
+- Website: https://gadai-ksp-cempaka.vercel.app
 - Back-end: [`backend/`](../backend)
