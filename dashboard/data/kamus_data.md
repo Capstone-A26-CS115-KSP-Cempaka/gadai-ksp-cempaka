@@ -29,7 +29,7 @@ Kolom `sumber_data` ada di tabel **Anggota**, **PengajuanGadai**, dan **Transaks
 | `historis` | Catatan KSP Cempaka sebelum aplikasi dipakai (November 2021 sampai Oktober 2026), dimuat dari CSV hasil cleaning `dashboard/notebooks/explaratory-analysis.ipynb` lewat `npm run db:seed:data-science` |
 | `sintetis` | Data buatan `npm run db:seed:sintetis` untuk menutup kekosongan dari 1 November sampai 10 Desember 2026, diteruskan dari riwayat tiap anggota |
 
-- Data `historis` adalah **data asli koperasi yang telah disesuaikan** untuk menjaga kerahasiaan anggota dan keuangan koperasi.
+- Data `historis` adalah **data asli koperasi yang telah melalui tahap fabrikasi** untuk menjaga kerahasiaan anggota dan keuangan koperasi. Identitas anggota (nama, alamat, nomor telepon) disamarkan, dan sebagian nilai nominal serta pendapatan difabrikasi.
 - `asli` dan `historis` sama-sama data koperasi. Nama `asli` hanya berarti "dicatat lewat aplikasi".
 - Nilai bawaan kolom adalah `historis`, sehingga 3 anggota contoh dari `npm run db:seed` juga berlabel `historis`. Aplikasi selalu mengisi `asli` untuk data baru.
 
