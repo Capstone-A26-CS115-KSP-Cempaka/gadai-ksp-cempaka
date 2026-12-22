@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Check, ChevronLeft, FileText, Printer, ReceiptText } from 'lucide-react';
+import { Check, ChevronLeft, FileText, ReceiptText } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { ambilBuktiSaya, ambilDetailGadai } from '@/api/gadai';
 import { Merek } from '@/components/layout/Merek';
@@ -225,7 +225,7 @@ function PratinjauKuitansi({ g, b }) {
         kuitansi={b.kode_kuitansi}
         className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
       >
-        <Printer className="size-4" aria-hidden /> Cetak / Unduh kuitansi
+        Cetak / Unduh kuitansi
       </TombolDokumen>
     </div>
   );
