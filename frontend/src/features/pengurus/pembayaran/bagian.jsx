@@ -363,7 +363,7 @@ export function PanelBerhasil({ kode, anggota, hasil, tebus, kembalian, lanjut, 
                 kode={kode}
                 jenis={tebus ? 'kuitansi-tebus' : 'kuitansi-bayar'}
                 kuitansi={tebus ? undefined : hasil.kuitansi}
-                className={cn(kelasPutih, 'w-full')}
+                className={cn(kelasPutih, 'w-full flex-none')}
               >
                 Cetak kuitansi
               </TombolDokumen>
